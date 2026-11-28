@@ -5,13 +5,14 @@
   "author": "tmhoanggg",
   "url": "https://huggingface.co/tmhoanggg/so101-blocks-storing-pi05",
   "created_at": "2026-11-27T02:34:37.000Z",
-  "updated_at": "2026-11-27T02:34:41.000Z",
+  "updated_at": "2026-11-27T02:47:22.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "safetensors",
     "region:us"
   ],
   "likes": 0,
@@ -19,11 +20,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 43534758872,
+  "storage_human": "43.5 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

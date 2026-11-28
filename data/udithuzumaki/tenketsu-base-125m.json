@@ -5,7 +5,7 @@
   "author": "udithuzumaki",
   "url": "https://huggingface.co/udithuzumaki/Tenketsu-Base-125M",
   "created_at": "2026-11-27T04:38:16.000Z",
-  "updated_at": "2026-11-27T04:39:38.000Z",
+  "updated_at": "2026-11-27T07:15:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 179,
   "trending_score": 0,
   "parameters": 125264640,
   "parameters_human": "125.3M",

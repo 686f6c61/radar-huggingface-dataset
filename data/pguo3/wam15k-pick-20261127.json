@@ -14,8 +14,8 @@
   "tags": [
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -30,8 +30,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mardex11/wam15k-pick-20261127",
+  "renamed_at": "2026-11-28T13:12:26.331Z",
   "benchmarks": [],
   "sources": []
 }

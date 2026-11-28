@@ -24,9 +24,9 @@
     "diffusers:Flux2KleinPipeline",
     "region:us"
   ],
-  "likes": 1902,
+  "likes": 1903,
   "downloads_30d": 87408,
-  "trending_score": 12,
+  "trending_score": 13,
   "parameters": 9078581248,
   "parameters_human": "9.08B",
   "storage_bytes": 52884185239,

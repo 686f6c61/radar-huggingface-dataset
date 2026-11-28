@@ -5,7 +5,7 @@
   "author": "zoria-ai",
   "url": "https://huggingface.co/zoria-ai/Zoria-BF16",
   "created_at": "2026-11-24T00:11:40.000Z",
-  "updated_at": "2026-11-25T22:40:07.000Z",
+  "updated_at": "2026-11-28T14:02:43.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 13,
+  "downloads_30d": 14,
   "trending_score": 0,
   "parameters": 31273088876,
   "parameters_human": "31.27B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zoria-lm/Zoria-BF16",
+  "renamed_at": "2026-11-28T15:45:36.589Z",
   "benchmarks": [],
   "sources": []
 }

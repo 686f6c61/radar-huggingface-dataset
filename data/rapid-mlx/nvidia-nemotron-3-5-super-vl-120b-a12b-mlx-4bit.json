@@ -5,7 +5,7 @@
   "author": "rapid-mlx",
   "url": "https://huggingface.co/rapid-mlx/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-MLX-4bit",
   "created_at": "2026-10-15T23:24:15.000Z",
-  "updated_at": "2026-10-16T02:03:59.000Z",
+  "updated_at": "2026-11-28T02:42:55.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 676,
+  "downloads_30d": 660,
   "trending_score": 0,
   "parameters": 120668692480,
   "parameters_human": "120.67B",

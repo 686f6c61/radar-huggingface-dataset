@@ -5,7 +5,7 @@
   "author": "qwegnai",
   "url": "https://huggingface.co/qwegnai/Edge0-145B-hq8g32-hq4g64",
   "created_at": "2026-11-14T17:01:18.000Z",
-  "updated_at": "2026-11-14T17:26:36.000Z",
+  "updated_at": "2026-11-28T09:05:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "qwegnai/Edge0-145B-QWP-Mixed",
+  "renamed_at": "2026-11-28T13:30:10.730Z",
   "benchmarks": [],
   "sources": []
 }

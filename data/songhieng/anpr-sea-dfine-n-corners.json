@@ -5,7 +5,7 @@
   "author": "songhieng",
   "url": "https://huggingface.co/songhieng/anpr-sea-dfine-n-corners",
   "created_at": "2026-11-27T02:56:21.000Z",
-  "updated_at": "2026-11-27T02:56:53.000Z",
+  "updated_at": "2026-11-27T04:52:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",

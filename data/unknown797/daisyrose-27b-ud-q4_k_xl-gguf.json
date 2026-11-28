@@ -5,7 +5,7 @@
   "author": "unknown797",
   "url": "https://huggingface.co/unknown797/DaisyRose-27B-UD-Q4_K_XL-GGUF",
   "created_at": "2026-11-27T09:43:34.000Z",
-  "updated_at": "2026-11-27T09:46:37.000Z",
+  "updated_at": "2026-11-27T12:07:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -14,7 +14,6 @@
   "tags": [
     "gguf",
     "qwen3_8",
-    "qwen3_5",
     "daisyrose",
     "unsloth",
     "ud-q4_k_xl",
@@ -30,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 113,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

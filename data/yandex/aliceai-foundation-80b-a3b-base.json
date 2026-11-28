@@ -5,7 +5,7 @@
   "author": "yandex",
   "url": "https://huggingface.co/yandex/AliceAI-Foundation-80B-A3B-Base",
   "created_at": "2026-09-12T10:32:07.000Z",
-  "updated_at": "2026-11-03T08:24:35.000Z",
+  "updated_at": "2026-11-28T15:01:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 426,
+  "likes": 427,
   "downloads_30d": 1930,
   "trending_score": 12,
   "parameters": 81286433408,

@@ -5,7 +5,7 @@
   "author": "trl-internal-testing",
   "url": "https://huggingface.co/trl-internal-testing/tiny-Qwen4ExpForConditionalGeneration",
   "created_at": "2026-11-27T10:05:03.000Z",
-  "updated_at": "2026-11-27T10:05:05.000Z",
+  "updated_at": "2026-11-27T10:56:25.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 65,
   "trending_score": 0,
   "parameters": 16255067,
   "parameters_human": "16.3M",

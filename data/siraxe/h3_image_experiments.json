@@ -5,7 +5,7 @@
   "author": "siraxe",
   "url": "https://huggingface.co/siraxe/H3_Image_experiments",
   "created_at": "2026-11-12T04:41:25.000Z",
-  "updated_at": "2026-11-17T20:31:04.000Z",
+  "updated_at": "2026-11-27T17:25:43.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "image-to-image",
@@ -14,12 +14,13 @@
     "en"
   ],
   "tags": [
-    "diffusers",
     "minimax-h3 image",
+    "lora",
+    "training-adapter",
     "image-to-image",
     "en",
     "base_model:MiniMaxAI/MiniMax-H3-Image",
-    "base_model:finetune:MiniMaxAI/MiniMax-H3-Image",
+    "base_model:adapter:MiniMaxAI/MiniMax-H3-Image",
     "region:us"
   ],
   "likes": 17,

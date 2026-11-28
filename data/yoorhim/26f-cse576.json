@@ -27,8 +27,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 27455141422,
-  "storage_human": "27.5 GB",
+  "storage_bytes": 31002846030,
+  "storage_human": "31.0 GB",
   "context_length": null,
   "base_model": "llava-hf/llava-1.5-7b-hf",
   "formats": [

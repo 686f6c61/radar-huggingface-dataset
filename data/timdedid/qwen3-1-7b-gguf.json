@@ -23,9 +23,7 @@
     "base_model:Qwen/Qwen3-1.7B",
     "base_model:quantized:Qwen/Qwen3-1.7B",
     "license:apache-2.0",
-    "endpoints_compatible",
-    "region:us",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
   "downloads_30d": 92,
@@ -39,9 +37,9 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
-  "disabled": false,
+  "disabled": true,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,

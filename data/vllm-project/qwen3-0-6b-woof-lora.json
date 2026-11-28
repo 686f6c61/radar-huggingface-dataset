@@ -38,8 +38,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "vllm/Qwen3-0.6B-Woof-LoRA",
+  "renamed_at": "2026-11-28T15:15:55.401Z",
   "benchmarks": [],
   "sources": []
 }
