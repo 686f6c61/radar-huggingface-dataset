@@ -5,7 +5,7 @@
   "author": "AbstractPhil",
   "url": "https://huggingface.co/AbstractPhil/glm-4.6v-flash-think-symbolic-image",
   "created_at": "2026-11-03T02:29:05.000Z",
-  "updated_at": "2026-11-28T00:54:52.000Z",
+  "updated_at": "2026-11-28T05:41:03.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 83,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

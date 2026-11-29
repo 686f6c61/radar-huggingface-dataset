@@ -22,8 +22,8 @@
     "8bit",
     "token-classification",
     "en",
-    "base_model:ConwayResearch/pii-30M-mlx-4bit-v1.0",
-    "base_model:quantized:ConwayResearch/pii-30M-mlx-4bit-v1.0",
+    "base_model:LoyalAI/pii-30M-mlx-4bit-v1.0",
+    "base_model:quantized:LoyalAI/pii-30M-mlx-4bit-v1.0",
     "license:cc-by-nc-4.0",
     "region:us"
   ],
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "LoyalAI/pii-30M-coreml-ane-v1.0",
+  "renamed_at": "2026-11-29T03:04:27.304Z",
   "benchmarks": [],
   "sources": []
 }

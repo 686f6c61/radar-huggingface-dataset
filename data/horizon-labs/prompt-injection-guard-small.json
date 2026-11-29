@@ -87,12 +87,12 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 6581,
+  "downloads_30d": 6857,
   "trending_score": 0,
   "parameters": 140642306,
   "parameters_human": "140.6M",
-  "storage_bytes": 7073609100,
-  "storage_human": "7.1 GB",
+  "storage_bytes": 8467703200,
+  "storage_human": "8.5 GB",
   "context_length": null,
   "base_model": "jhu-clsp/mmBERT-small",
   "formats": [

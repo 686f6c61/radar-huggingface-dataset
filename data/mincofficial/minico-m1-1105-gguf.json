@@ -5,7 +5,7 @@
   "author": "Mincofficial",
   "url": "https://huggingface.co/Mincofficial/Minico-M1-1105-GGUF",
   "created_at": "2026-11-05T01:32:32.000Z",
-  "updated_at": "2026-11-09T01:15:04.000Z",
+  "updated_at": "2026-11-29T04:11:15.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 1296,
+  "downloads_30d": 1305,
   "trending_score": 0,
   "parameters": 354483968,
   "parameters_human": "354.5M",

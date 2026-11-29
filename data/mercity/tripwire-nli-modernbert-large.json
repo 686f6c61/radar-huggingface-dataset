@@ -5,7 +5,7 @@
   "author": "Mercity",
   "url": "https://huggingface.co/Mercity/tripwire-nli-modernbert-large",
   "created_at": "2026-11-23T14:09:27.000Z",
-  "updated_at": "2026-11-27T20:11:39.000Z",
+  "updated_at": "2026-11-28T16:57:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

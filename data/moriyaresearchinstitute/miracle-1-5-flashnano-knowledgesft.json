@@ -18,8 +18,8 @@
     "miracle_flashnano_tpu",
     "en",
     "dataset:MoriyaResearchInstitute/MRI-GeneralWorldKnowledgeQuestion_Part1",
-    "base_model:MoriyaResearchInstitute/Miracle-1.5-FlashNano-DialogueSFT",
-    "base_model:finetune:MoriyaResearchInstitute/Miracle-1.5-FlashNano-DialogueSFT",
+    "base_model:MoriyaResearchInstitute/Miracle-1.5-FlashNano-Preview-DialogueSFT",
+    "base_model:finetune:MoriyaResearchInstitute/Miracle-1.5-FlashNano-Preview-DialogueSFT",
     "license:gpl-3.0",
     "region:us"
   ],
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "MoriyaResearchInstitute/Miracle-1.5-FlashNano-Preview-KnowledgeSFT",
+  "renamed_at": "2026-11-29T04:53:34.128Z",
   "benchmarks": [],
   "sources": []
 }

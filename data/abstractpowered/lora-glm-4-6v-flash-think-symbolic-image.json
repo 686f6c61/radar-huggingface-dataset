@@ -5,7 +5,7 @@
   "author": "AbstractPowered",
   "url": "https://huggingface.co/AbstractPowered/lora-glm-4.6v-flash-think-symbolic-image",
   "created_at": "2026-11-28T05:26:15.000Z",
-  "updated_at": "2026-11-28T05:38:11.000Z",
+  "updated_at": "2026-11-28T08:45:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 2,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

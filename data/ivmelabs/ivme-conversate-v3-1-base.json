@@ -5,7 +5,7 @@
   "author": "IvmeLabs",
   "url": "https://huggingface.co/IvmeLabs/Ivme-Conversate-v3.1-Base",
   "created_at": "2026-11-19T15:43:03.000Z",
-  "updated_at": "2026-11-22T07:44:10.000Z",
+  "updated_at": "2026-11-28T14:26:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -42,7 +42,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 12,
+  "likes": 13,
   "downloads_30d": 398,
   "trending_score": 0,
   "parameters": 24956480,

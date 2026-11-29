@@ -5,7 +5,7 @@
   "author": "Karataete",
   "url": "https://huggingface.co/Karataete/koldfrontier-swift1.5-abliterated-sushi",
   "created_at": "2026-11-23T23:18:22.000Z",
-  "updated_at": "2026-11-27T16:22:03.000Z",
+  "updated_at": "2026-11-28T20:09:23.000Z",
   "license": "swift-open-license-1.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Karataete/Swift-1.5-abliterated-Sushi-koldfrontier",
+  "renamed_at": "2026-11-29T04:21:24.560Z",
   "benchmarks": [],
   "sources": []
 }

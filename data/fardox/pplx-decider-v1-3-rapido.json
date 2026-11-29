@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 205,
+  "downloads_30d": 213,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FardoX/pplx-decider-v1.3-Sasori-2bit-GGUF",
+  "renamed_at": "2026-11-29T03:29:33.054Z",
   "benchmarks": [],
   "sources": []
 }

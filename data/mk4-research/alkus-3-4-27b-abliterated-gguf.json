@@ -5,7 +5,7 @@
   "author": "MK4-Research",
   "url": "https://huggingface.co/MK4-Research/Alkus-3.4-27B-Abliterated-GGUF",
   "created_at": "2026-11-27T16:04:17.000Z",
-  "updated_at": "2026-11-27T16:31:30.000Z",
+  "updated_at": "2026-11-28T13:49:06.000Z",
   "license": "qwen",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

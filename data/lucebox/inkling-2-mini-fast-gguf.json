@@ -5,7 +5,7 @@
   "author": "Lucebox",
   "url": "https://huggingface.co/Lucebox/Inkling-2-Mini-Fast-GGUF",
   "created_at": "2026-11-23T14:08:57.000Z",
-  "updated_at": "2026-11-23T14:18:04.000Z",
+  "updated_at": "2026-11-28T18:32:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -15,9 +15,9 @@
   ],
   "tags": [
     "gguf",
-    "inkling2",
-    "inkling2_loop",
+    "luceloop",
     "lucebox",
+    "looped-moe",
     "rocm",
     "speculative-decoding",
     "concise-reasoning",
@@ -31,7 +31,7 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 38,
+  "likes": 62,
   "downloads_30d": 20843,
   "trending_score": 37,
   "parameters": 26070385152,
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Lucebox/LuceLoop-26B-Fast-GGUF",
+  "renamed_at": "2026-11-29T04:37:03.860Z",
   "benchmarks": [],
   "sources": []
 }

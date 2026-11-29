@@ -22,14 +22,14 @@
     "unsloth",
     "conversational",
     "en",
-    "base_model:4fhct4sd/OLMO3-7B-ck2",
-    "base_model:finetune:4fhct4sd/OLMO3-7B-ck2",
+    "base_model:Socratic-Idiot/OLMO3-7B-ck2",
+    "base_model:finetune:Socratic-Idiot/OLMO3-7B-ck2",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 51,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 7298011136,
   "parameters_human": "7.30B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Socratic-Idiot/OLMO3-7B-ck2",
+  "renamed_at": "2026-11-29T02:11:41.202Z",
   "benchmarks": [],
   "sources": [
     {

@@ -5,7 +5,7 @@
   "author": "NGARiAI",
   "url": "https://huggingface.co/NGARiAI/ngari-ft-distilled-v3",
   "created_at": "2026-11-28T06:30:41.000Z",
-  "updated_at": "2026-11-28T06:32:31.000Z",
+  "updated_at": "2026-11-28T19:07:46.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 1,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",

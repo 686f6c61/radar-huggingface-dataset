@@ -5,7 +5,7 @@
   "author": "AbstractPowered",
   "url": "https://huggingface.co/AbstractPowered/lora-qwen3.5-9b-think-symbolic-image",
   "created_at": "2026-11-28T05:18:30.000Z",
-  "updated_at": "2026-11-28T05:37:56.000Z",
+  "updated_at": "2026-11-28T08:45:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

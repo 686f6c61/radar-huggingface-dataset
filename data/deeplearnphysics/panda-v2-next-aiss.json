@@ -5,7 +5,7 @@
   "author": "DeepLearnPhysics",
   "url": "https://huggingface.co/DeepLearnPhysics/panda-v2.next-aiss",
   "created_at": "2026-11-27T23:52:27.000Z",
-  "updated_at": "2026-11-27T23:56:18.000Z",
+  "updated_at": "2026-11-28T08:21:04.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 56,
   "trending_score": 0,
   "parameters": 53415792,
   "parameters_human": "53.4M",

@@ -5,7 +5,7 @@
   "author": "AaraSR",
   "url": "https://huggingface.co/AaraSR/pfz-research",
   "created_at": "2026-11-25T13:34:12.000Z",
-  "updated_at": "2026-11-25T16:09:43.000Z",
+  "updated_at": "2026-11-28T05:45:05.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,7 +16,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5430,
+  "downloads_30d": 5619,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 176,
+  "downloads_30d": 182,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Ntanhpro/abook-analyzer",
+  "renamed_at": "2026-11-29T04:56:51.802Z",
   "benchmarks": [],
   "sources": []
 }

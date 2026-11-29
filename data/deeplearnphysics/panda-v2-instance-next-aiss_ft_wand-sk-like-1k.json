@@ -5,7 +5,7 @@
   "author": "DeepLearnPhysics",
   "url": "https://huggingface.co/DeepLearnPhysics/panda-v2-instance.next-aiss_ft_wand-sk-like-1k",
   "created_at": "2026-11-28T00:15:05.000Z",
-  "updated_at": "2026-11-28T00:15:10.000Z",
+  "updated_at": "2026-11-28T08:20:48.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 13,
   "trending_score": 0,
   "parameters": 60122830,
   "parameters_human": "60.1M",

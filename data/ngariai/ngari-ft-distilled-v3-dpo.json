@@ -5,7 +5,7 @@
   "author": "NGARiAI",
   "url": "https://huggingface.co/NGARiAI/ngari-ft-distilled-v3-dpo",
   "created_at": "2026-11-28T06:35:28.000Z",
-  "updated_at": "2026-11-28T06:36:18.000Z",
+  "updated_at": "2026-11-28T19:07:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
