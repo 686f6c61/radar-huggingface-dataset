@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Qwen3.5-9B-MLX-8bit",
   "created_at": "2026-11-26T22:33:24.000Z",
-  "updated_at": "2026-11-26T22:34:00.000Z",
+  "updated_at": "2026-11-29T00:46:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

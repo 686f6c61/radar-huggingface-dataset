@@ -5,7 +5,7 @@
   "author": "mrfakename",
   "url": "https://huggingface.co/mrfakename/Qwen3.8-Flash-Next-abliterated-GGUF",
   "created_at": "2026-11-18T20:08:57.000Z",
-  "updated_at": "2026-11-18T21:01:18.000Z",
+  "updated_at": "2026-11-29T03:49:27.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "gguf",
+    "lucid",
     "abliterated",
     "uncensored",
     "image-text-to-text",
@@ -22,7 +23,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 1669,
+  "downloads_30d": 1726,
   "trending_score": 0,
   "parameters": 571392,
   "parameters_human": "571392",

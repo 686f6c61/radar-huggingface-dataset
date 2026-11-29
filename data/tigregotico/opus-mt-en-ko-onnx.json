@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 211,
+  "downloads_30d": 219,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Linguonnx/opus-mt-en-ko-onnx",
+  "renamed_at": "2026-11-29T06:19:49.967Z",
   "benchmarks": [],
   "sources": []
 }

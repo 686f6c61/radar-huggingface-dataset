@@ -5,7 +5,7 @@
   "author": "Windmi1l",
   "url": "https://huggingface.co/Windmi1l/geoagenticrag-reranker-v6",
   "created_at": "2026-11-27T07:27:53.000Z",
-  "updated_at": "2026-11-27T07:33:20.000Z",
+  "updated_at": "2026-11-28T07:14:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 19,
   "trending_score": 0,
   "parameters": 567755777,
   "parameters_human": "567.8M",

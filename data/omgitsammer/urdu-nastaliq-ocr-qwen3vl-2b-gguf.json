@@ -5,7 +5,7 @@
   "author": "OmgItsAmmer",
   "url": "https://huggingface.co/OmgItsAmmer/urdu-nastaliq-ocr-qwen3vl-2b-GGUF",
   "created_at": "2026-11-27T19:39:08.000Z",
-  "updated_at": "2026-11-27T19:50:16.000Z",
+  "updated_at": "2026-11-28T09:17:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 135,
   "trending_score": 0,
   "parameters": 1720574976,
   "parameters_human": "1.72B",

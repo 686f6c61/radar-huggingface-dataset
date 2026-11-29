@@ -5,7 +5,7 @@
   "author": "netprojects",
   "url": "https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-LayerFit-MLX-4bit",
   "created_at": "2026-11-27T00:30:02.000Z",
-  "updated_at": "2026-11-27T00:35:28.000Z",
+  "updated_at": "2026-11-28T15:00:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 28206101232,
   "parameters_human": "28.21B",

@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/SmolLM2-360M-Siliquant-A16-BlockH4-AdaptZeroCal-4.5bpw",
   "created_at": "2026-11-24T23:57:54.000Z",
-  "updated_at": "2026-11-27T22:09:43.000Z",
+  "updated_at": "2026-11-28T15:06:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 92,
+  "downloads_30d": 450,
   "trending_score": 0,
   "parameters": 246605340,
   "parameters_human": "246.6M",

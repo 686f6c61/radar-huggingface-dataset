@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Underdog-Poodle-4B-GGUF",
   "created_at": "2026-10-25T08:23:10.000Z",
-  "updated_at": "2026-11-06T12:22:54.000Z",
+  "updated_at": "2026-11-28T16:30:00.000Z",
   "license": "cc-by-nc-4.0",
   "license_family": "non-commercial",
   "pipeline_tag": null,
@@ -28,14 +28,14 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 1187,
+  "downloads_30d": 1442,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",
   "storage_bytes": 41004117760,
   "storage_human": "41.0 GB",
   "context_length": 262144,
-  "base_model": "ConwayResearch/Underdog-Poodle-4B",
+  "base_model": "LoyalAI/Underdog-Poodle-4B",
   "formats": [
     "gguf"
   ],

@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Hospitality-llama3_1_8B_instruct-GGUF",
   "created_at": "2025-04-01T12:03:41.000Z",
-  "updated_at": "2026-08-30T23:50:46.000Z",
+  "updated_at": "2026-11-29T00:39:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -32,7 +32,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 273,
+  "downloads_30d": 292,
   "trending_score": 0,
   "parameters": 8030261312,
   "parameters_human": "8.03B",

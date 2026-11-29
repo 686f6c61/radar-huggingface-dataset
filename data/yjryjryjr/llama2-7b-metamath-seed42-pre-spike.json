@@ -25,7 +25,7 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 20427563168,
+  "storage_bytes": 20428611744,
   "storage_human": "20.4 GB",
   "context_length": null,
   "base_model": "meta-llama/Llama-2-7b-hf",

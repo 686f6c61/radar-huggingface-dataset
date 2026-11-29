@@ -5,7 +5,7 @@
   "author": "netprojects",
   "url": "https://huggingface.co/netprojects/Arete-27B-MTP-MLX-2.5bit",
   "created_at": "2026-11-19T17:08:52.000Z",
-  "updated_at": "2026-11-20T08:50:22.000Z",
+  "updated_at": "2026-11-28T14:49:21.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 126,
   "trending_score": 0,
   "parameters": 27745371136,
   "parameters_human": "27.75B",

@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Inkling-2-Mini-abliterated-GGUF",
   "created_at": "2026-11-25T07:46:21.000Z",
-  "updated_at": "2026-11-25T18:38:38.000Z",
+  "updated_at": "2026-11-29T08:35:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,7 @@
   "tags": [
     "transformers",
     "gguf",
+    "lucid",
     "moe",
     "abliterated",
     "uncensored",
@@ -28,7 +29,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 3486,
+  "downloads_30d": 3560,
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",

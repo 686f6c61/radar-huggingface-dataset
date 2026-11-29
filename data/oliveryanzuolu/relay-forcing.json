@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "mvp-lab/Relay-Forcing",
+  "renamed_at": "2026-11-29T12:29:31.936Z",
   "benchmarks": [],
   "sources": []
 }

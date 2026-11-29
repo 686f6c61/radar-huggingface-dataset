@@ -5,7 +5,7 @@
   "author": "cisco-ai",
   "url": "https://huggingface.co/cisco-ai/lev-3b",
   "created_at": "2026-10-29T01:23:18.000Z",
-  "updated_at": "2026-11-02T17:54:13.000Z",
+  "updated_at": "2026-11-28T08:38:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "multiple-choice",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 54,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -5,7 +5,7 @@
   "author": "chuvash-ai",
   "url": "https://huggingface.co/chuvash-ai/LFM3-1.7B-chv-translator-v1-GGUF",
   "created_at": "2026-11-24T17:03:26.000Z",
-  "updated_at": "2026-11-24T17:09:39.000Z",
+  "updated_at": "2026-11-28T11:17:27.000Z",
   "license": "lfm-open-license-v1.0",
   "license_family": "oss",
   "pipeline_tag": "translation",

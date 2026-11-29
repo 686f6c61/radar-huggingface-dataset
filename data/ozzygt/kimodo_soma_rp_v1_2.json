@@ -5,7 +5,7 @@
   "author": "OzzyGT",
   "url": "https://huggingface.co/OzzyGT/Kimodo_SOMA_RP_v1_2",
   "created_at": "2026-10-16T07:25:29.000Z",
-  "updated_at": "2026-10-20T18:51:41.000Z",
+  "updated_at": "2026-11-25T09:19:45.000Z",
   "license": "kimodo-and-llama3-component-licenses",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 204,
   "trending_score": 0,
   "parameters": 283281795,
   "parameters_human": "283.3M",

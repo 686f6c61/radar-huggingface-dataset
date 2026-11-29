@@ -5,7 +5,7 @@
   "author": "NuevaTechLLC",
   "url": "https://huggingface.co/NuevaTechLLC/Qwen2.5-7B-Instruct-abliterated-v2-GGUF",
   "created_at": "2026-11-15T22:30:46.000Z",
-  "updated_at": "2026-11-15T22:42:20.000Z",
+  "updated_at": "2026-11-29T02:46:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

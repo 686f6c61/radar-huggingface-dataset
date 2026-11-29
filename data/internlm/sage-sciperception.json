@@ -5,10 +5,10 @@
   "author": "internlm",
   "url": "https://huggingface.co/internlm/Sage-SciPerception",
   "created_at": "2026-11-06T07:34:30.000Z",
-  "updated_at": "2026-11-06T12:57:46.000Z",
+  "updated_at": "2026-11-29T03:50:02.000Z",
   "license": null,
   "license_family": "unknown",
-  "pipeline_tag": null,
+  "pipeline_tag": "other",
   "library": null,
   "languages": [
     "en",
@@ -23,8 +23,10 @@
     "biology",
     "materials-science",
     "time-series",
+    "other",
     "en",
     "zh",
+    "arxiv:2611.21072",
     "region:us"
   ],
   "likes": 13,

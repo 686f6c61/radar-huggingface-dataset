@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/SiliInkling-2-Mini-FormA",
   "created_at": "2026-11-28T02:11:44.000Z",
-  "updated_at": "2026-11-28T02:23:09.000Z",
+  "updated_at": "2026-11-28T15:07:55.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -16,7 +16,7 @@
   "tags": [
     "transformers",
     "safetensors",
-    "inkling2_loop",
+    "siliquant_inkling2",
     "text-generation",
     "siliquant",
     "aletheia",
@@ -36,8 +36,8 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 0,
+  "likes": 1,
+  "downloads_30d": 228,
   "trending_score": 0,
   "parameters": 13319603645,
   "parameters_human": "13.32B",

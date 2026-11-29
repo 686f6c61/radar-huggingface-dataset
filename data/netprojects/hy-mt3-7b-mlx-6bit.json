@@ -5,7 +5,7 @@
   "author": "netprojects",
   "url": "https://huggingface.co/netprojects/Hy-MT3-7B-MLX-6bit",
   "created_at": "2026-11-24T20:07:37.000Z",
-  "updated_at": "2026-11-26T11:30:27.000Z",
+  "updated_at": "2026-11-28T14:49:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 108,
+  "downloads_30d": 126,
   "trending_score": 0,
   "parameters": 7504568320,
   "parameters_human": "7.50B",

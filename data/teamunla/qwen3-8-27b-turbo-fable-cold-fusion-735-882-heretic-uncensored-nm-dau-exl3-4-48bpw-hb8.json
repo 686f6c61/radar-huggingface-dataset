@@ -5,7 +5,7 @@
   "author": "TeamUNLa",
   "url": "https://huggingface.co/TeamUNLa/Qwen3.8-27B-TURBO-Fable-Cold-Fusion-735-882-Heretic-Uncensored-NM-DAU-exl3-4.48bpw-hb8",
   "created_at": "2026-11-26T10:06:24.000Z",
-  "updated_at": "2026-11-26T17:16:00.000Z",
+  "updated_at": "2026-11-28T11:29:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 25,
   "trending_score": 0,
   "parameters": 9147520384,
   "parameters_human": "9.15B",

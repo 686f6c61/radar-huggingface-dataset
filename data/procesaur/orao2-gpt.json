@@ -5,7 +5,7 @@
   "author": "procesaur",
   "url": "https://huggingface.co/procesaur/Orao2-GPT",
   "created_at": "2026-11-23T08:56:18.000Z",
-  "updated_at": "2026-11-28T13:13:58.000Z",
+  "updated_at": "2026-11-28T19:02:30.000Z",
   "license": "cc-by-sa-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 41,
+  "downloads_30d": 657,
   "trending_score": 0,
   "parameters": 9409813744,
   "parameters_human": "9.41B",

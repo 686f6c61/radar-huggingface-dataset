@@ -5,7 +5,7 @@
   "author": "ahrazzle",
   "url": "https://huggingface.co/ahrazzle/SmolLM2-360M-Siliquant-A16-BlockH4-QuadSnake-DownZeroCost-4.5bpw",
   "created_at": "2026-11-25T02:01:54.000Z",
-  "updated_at": "2026-11-27T22:09:46.000Z",
+  "updated_at": "2026-11-28T15:07:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 84,
+  "downloads_30d": 439,
   "trending_score": 0,
   "parameters": 247237974,
   "parameters_human": "247.2M",

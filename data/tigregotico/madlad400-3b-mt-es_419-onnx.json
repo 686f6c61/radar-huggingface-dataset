@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Linguonnx/madlad400-3b-mt-es_419-onnx",
+  "renamed_at": "2026-11-29T06:19:47.965Z",
   "benchmarks": [],
   "sources": []
 }

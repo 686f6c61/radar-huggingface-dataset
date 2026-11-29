@@ -5,7 +5,7 @@
   "author": "mrfakename",
   "url": "https://huggingface.co/mrfakename/Inkling-2-Mini-abliterated-GGUF",
   "created_at": "2026-11-22T22:12:43.000Z",
-  "updated_at": "2026-11-22T23:45:39.000Z",
+  "updated_at": "2026-11-29T03:49:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "gguf",
+    "lucid",
     "abliterated",
     "uncensored",
     "image-text-to-text",
@@ -22,7 +23,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 20399,
+  "downloads_30d": 22476,
   "trending_score": 0,
   "parameters": 8048640,
   "parameters_human": "8.0M",

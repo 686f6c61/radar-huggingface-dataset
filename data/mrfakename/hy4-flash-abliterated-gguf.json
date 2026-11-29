@@ -5,7 +5,7 @@
   "author": "mrfakename",
   "url": "https://huggingface.co/mrfakename/Hy4-flash-abliterated-GGUF",
   "created_at": "2026-11-28T07:50:35.000Z",
-  "updated_at": "2026-11-28T09:07:36.000Z",
+  "updated_at": "2026-11-29T03:49:57.000Z",
   "license": "tencent-hy-license",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "gguf",
+    "lucid",
     "abliterated",
     "uncensored",
     "image-text-to-text",
@@ -22,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 469,
   "trending_score": 0,
   "parameters": 824832,
   "parameters_human": "824832",

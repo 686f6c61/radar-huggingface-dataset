@@ -5,7 +5,7 @@
   "author": "netprojects",
   "url": "https://huggingface.co/netprojects/Hy-MT3-30B-A3B-MLX-4bit",
   "created_at": "2026-11-24T22:29:08.000Z",
-  "updated_at": "2026-11-26T11:30:40.000Z",
+  "updated_at": "2026-11-28T14:49:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 87,
+  "downloads_30d": 105,
   "trending_score": 0,
   "parameters": 30064725888,
   "parameters_human": "30.06B",

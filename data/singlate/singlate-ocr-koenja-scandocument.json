@@ -5,9 +5,9 @@
   "author": "Singlate",
   "url": "https://huggingface.co/Singlate/Singlate-OCR-KoEnJa-ScanDocument",
   "created_at": "2026-11-28T03:09:23.000Z",
-  "updated_at": "2026-11-28T03:10:18.000Z",
-  "license": null,
-  "license_family": "unknown",
+  "updated_at": "2026-11-28T04:00:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
   "pipeline_tag": null,
   "library": null,
   "languages": [
@@ -16,6 +16,7 @@
     "ja"
   ],
   "tags": [
+    "paddlepaddle",
     "ocr",
     "paddleocr",
     "text-recognition",
@@ -29,6 +30,7 @@
     "ja",
     "base_model:PaddlePaddle/PP-OCRv6_small_rec",
     "base_model:finetune:PaddlePaddle/PP-OCRv6_small_rec",
+    "license:apache-2.0",
     "region:us"
   ],
   "likes": 1,
@@ -36,8 +38,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 45702391,
+  "storage_human": "46 MB",
   "context_length": null,
   "base_model": "PaddlePaddle/PP-OCRv6_small_rec",
   "formats": [],

@@ -32,12 +32,12 @@
     "conversational"
   ],
   "likes": 7,
-  "downloads_30d": 9272,
+  "downloads_30d": 9171,
   "trending_score": 0,
   "parameters": 320759404382,
   "parameters_human": "320.76B",
-  "storage_bytes": 1564054904768,
-  "storage_human": "1564.1 GB",
+  "storage_bytes": 618194846336,
+  "storage_human": "618.2 GB",
   "context_length": 1048576,
   "base_model": "Blackfrost-AI/RED-SNOW-5.3-FLASH-BF16",
   "formats": [

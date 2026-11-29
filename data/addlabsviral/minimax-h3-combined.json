@@ -5,7 +5,7 @@
   "author": "addlabsviral",
   "url": "https://huggingface.co/addlabsviral/minimax-h3-combined",
   "created_at": "2026-10-01T20:00:17.000Z",
-  "updated_at": "2026-11-01T21:55:32.000Z",
+  "updated_at": "2026-11-28T13:20:40.000Z",
   "license": "minimax-h3-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-video",
@@ -29,6 +29,10 @@
     "synchronized-audio-video",
     "reference-to-audio-video",
     "zero-gpu",
+    "base_model:MiniMaxAI/MiniMax-H3",
+    "base_model:merge:MiniMaxAI/MiniMax-H3",
+    "base_model:larryvrh/MiniMax-H3-Turbo-Lora",
+    "base_model:merge:larryvrh/MiniMax-H3-Turbo-Lora",
     "license:other",
     "region:us"
   ],
@@ -40,7 +44,7 @@
   "storage_bytes": 427150672477,
   "storage_human": "427.2 GB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "MiniMaxAI/MiniMax-H3, larryvrh/MiniMax-H3-Turbo-Lora",
   "formats": [
     "diffusers",
     "safetensors"

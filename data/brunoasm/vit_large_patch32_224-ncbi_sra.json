@@ -29,12 +29,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 16,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": 334869475,
   "parameters_human": "334.9M",
-  "storage_bytes": 29355726330,
-  "storage_human": "29.4 GB",
+  "storage_bytes": 28130043344,
+  "storage_human": "28.1 GB",
   "context_length": null,
   "base_model": "timm/vit_large_patch32_224.orig_in21k",
   "formats": [

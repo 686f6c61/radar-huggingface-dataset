@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Linguonnx/madlad400-3b-mt-oc_aranes-onnx",
+  "renamed_at": "2026-11-29T06:19:48.774Z",
   "benchmarks": [],
   "sources": []
 }

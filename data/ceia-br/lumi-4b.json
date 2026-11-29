@@ -33,8 +33,8 @@
     "base_model:finetune:nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16",
     "region:us"
   ],
-  "likes": 92,
-  "downloads_30d": 5281,
+  "likes": 94,
+  "downloads_30d": 5269,
   "trending_score": 18,
   "parameters": 3973556832,
   "parameters_human": "3.97B",

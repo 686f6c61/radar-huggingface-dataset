@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Qwen2.5-32B-Instruct-SOM-heretic-i1-GGUF",
   "created_at": "2026-11-07T10:37:20.000Z",
-  "updated_at": "2026-11-08T04:26:07.000Z",
+  "updated_at": "2026-11-28T15:19:10.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 3113,
+  "downloads_30d": 4213,
   "trending_score": 0,
   "parameters": 32763876352,
   "parameters_human": "32.76B",

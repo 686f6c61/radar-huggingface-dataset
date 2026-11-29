@@ -5,7 +5,7 @@
   "author": "mlboydaisuke",
   "url": "https://huggingface.co/mlboydaisuke/DeepSeek-V4-Pro-Qwen3.5-4B-LiteRT",
   "created_at": "2026-11-18T14:15:08.000Z",
-  "updated_at": "2026-11-22T18:03:35.000Z",
+  "updated_at": "2026-11-28T14:44:13.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 132,
+  "downloads_30d": 136,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

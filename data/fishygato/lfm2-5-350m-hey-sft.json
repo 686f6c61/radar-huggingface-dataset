@@ -5,7 +5,7 @@
   "author": "fishygato",
   "url": "https://huggingface.co/fishygato/LFM2.5-350M-hey-sft",
   "created_at": "2026-11-28T03:03:39.000Z",
-  "updated_at": "2026-11-28T03:14:57.000Z",
+  "updated_at": "2026-11-28T05:27:04.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -26,12 +26,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": 354483968,
   "parameters_human": "354.5M",
-  "storage_bytes": 2349234144,
-  "storage_human": "2.3 GB",
+  "storage_bytes": 3132312192,
+  "storage_human": "3.1 GB",
   "context_length": 128000,
   "base_model": "LiquidAI/LFM2.5-350M",
   "formats": [
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "fishygato/LFM2.5-350M-shcue-sft",
+  "renamed_at": "2026-11-29T08:53:49.008Z",
   "benchmarks": [],
   "sources": []
 }

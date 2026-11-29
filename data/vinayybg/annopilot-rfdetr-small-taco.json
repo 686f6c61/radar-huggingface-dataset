@@ -5,13 +5,15 @@
   "author": "Vinayybg",
   "url": "https://huggingface.co/Vinayybg/annopilot-rfdetr-small-taco",
   "created_at": "2026-11-24T14:20:43.000Z",
-  "updated_at": "2026-11-24T14:22:23.000Z",
+  "updated_at": "2026-11-28T12:00:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
-  "library": null,
+  "pipeline_tag": "object-detection",
+  "library": "rfdetr",
   "languages": [],
   "tags": [
+    "rfdetr",
+    "object-detection",
     "license:apache-2.0",
     "region:us"
   ],
