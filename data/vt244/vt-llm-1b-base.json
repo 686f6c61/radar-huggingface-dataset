@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "vt244/vt-llm-1b-v1-base",
+  "renamed_at": "2026-11-29T14:38:15.892Z",
   "benchmarks": [],
   "sources": []
 }

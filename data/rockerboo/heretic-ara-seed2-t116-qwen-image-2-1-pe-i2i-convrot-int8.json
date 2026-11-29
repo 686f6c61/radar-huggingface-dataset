@@ -5,7 +5,7 @@
   "author": "rockerBOO",
   "url": "https://huggingface.co/rockerBOO/heretic-ara-seed2-t116-Qwen-Image-2.1-PE-I2I-convrot-int8",
   "created_at": "2026-11-10T00:49:07.000Z",
-  "updated_at": "2026-11-10T00:49:53.000Z",
+  "updated_at": "2026-11-28T19:47:40.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

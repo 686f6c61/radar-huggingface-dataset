@@ -5,7 +5,7 @@
   "author": "uygarkurt",
   "url": "https://huggingface.co/uygarkurt/Qwen2.5-0.5B-Instruct-xlam-mixed-sft5600-grpo3300-lora",
   "created_at": "2026-10-25T22:13:09.000Z",
-  "updated_at": "2026-10-25T22:13:22.000Z",
+  "updated_at": "2026-11-29T12:38:35.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

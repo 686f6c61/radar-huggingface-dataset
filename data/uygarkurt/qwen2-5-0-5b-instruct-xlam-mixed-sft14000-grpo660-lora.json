@@ -5,7 +5,7 @@
   "author": "uygarkurt",
   "url": "https://huggingface.co/uygarkurt/Qwen2.5-0.5B-Instruct-xlam-mixed-sft14000-grpo660-lora",
   "created_at": "2026-10-25T22:09:48.000Z",
-  "updated_at": "2026-10-25T22:09:59.000Z",
+  "updated_at": "2026-11-29T12:38:39.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

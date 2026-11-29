@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "tahadhiab/shelf-pulse-ai",
+  "renamed_at": "2026-11-29T13:57:49.097Z",
   "benchmarks": [
     {
       "task": "Dense Retail Product Detection",

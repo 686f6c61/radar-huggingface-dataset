@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "selfembargo/Mahina-4.0-DeepSeek-R1-Distill-70B",
+  "renamed_at": "2026-11-29T13:25:18.479Z",
   "benchmarks": [
     {
       "task": "Short-Form Factuality & QA",

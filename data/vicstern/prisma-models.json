@@ -5,7 +5,7 @@
   "author": "vicstern",
   "url": "https://huggingface.co/vicstern/PRISMA-Models",
   "created_at": "2026-10-26T01:23:08.000Z",
-  "updated_at": "2026-11-23T21:15:57.000Z",
+  "updated_at": "2026-11-24T02:48:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2,
+  "downloads_30d": 347,
   "trending_score": 0,
   "parameters": 7518069290,
   "parameters_human": "7.52B",

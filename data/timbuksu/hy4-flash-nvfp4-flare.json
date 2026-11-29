@@ -28,8 +28,8 @@
     "speculative-decoding",
     "long-context",
     "image-text-to-text",
-    "base_model:timbuksu/Hy4-flash-NVFP4",
-    "base_model:quantized:timbuksu/Hy4-flash-NVFP4",
+    "base_model:timbuksu/Hy4-flash-NVFP4-CSF",
+    "base_model:quantized:timbuksu/Hy4-flash-NVFP4-CSF",
     "license:other",
     "region:us"
   ],

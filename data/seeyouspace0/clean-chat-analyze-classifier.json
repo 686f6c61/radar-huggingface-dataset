@@ -5,7 +5,7 @@
   "author": "seeyouspace0",
   "url": "https://huggingface.co/seeyouspace0/clean-chat-analyze-classifier",
   "created_at": "2026-11-27T18:18:30.000Z",
-  "updated_at": "2026-11-28T03:06:41.000Z",
+  "updated_at": "2026-11-28T16:48:08.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-classification",
@@ -14,6 +14,7 @@
     "ko"
   ],
   "tags": [
+    "onnx",
     "safetensors",
     "electra",
     "korean",
@@ -23,19 +24,20 @@
     "text-classification",
     "ko",
     "base_model:beomi/KcELECTRA-base",
-    "base_model:finetune:beomi/KcELECTRA-base",
+    "base_model:quantized:beomi/KcELECTRA-base",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 21,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": 109085958,
   "parameters_human": "109.1M",
-  "storage_bytes": 436367960,
-  "storage_human": "436 MB",
+  "storage_bytes": 872943979,
+  "storage_human": "873 MB",
   "context_length": null,
   "base_model": "beomi/KcELECTRA-base",
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

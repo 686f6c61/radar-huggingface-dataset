@@ -5,7 +5,7 @@
   "author": "zkwr1081",
   "url": "https://huggingface.co/zkwr1081/Moss-image-nsfw-uncensored-lora-GGUF",
   "created_at": "2026-11-28T04:39:54.000Z",
-  "updated_at": "2026-11-28T04:39:54.000Z",
+  "updated_at": "2026-11-28T07:31:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-image",
@@ -28,7 +28,7 @@
     "not-for-all-audiences"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 94,
   "trending_score": 0,
   "parameters": 37158912,
   "parameters_human": "37.2M",

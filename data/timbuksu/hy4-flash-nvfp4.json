@@ -31,8 +31,8 @@
     "8-bit",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 69,
+  "likes": 0,
+  "downloads_30d": 0,
   "trending_score": 0,
   "parameters": 192530932486,
   "parameters_human": "192.53B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "timbuksu/Hy4-flash-NVFP4-CSF",
+  "renamed_at": "2026-11-29T14:12:04.315Z",
   "benchmarks": [],
   "sources": []
 }

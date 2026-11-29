@@ -5,7 +5,7 @@
   "author": "xiangxin0923",
   "url": "https://huggingface.co/xiangxin0923/pi05_lora_tacfield_realworld_replayed_task820",
   "created_at": "2026-08-27T15:38:37.000Z",
-  "updated_at": "2026-09-07T02:41:37.000Z",
+  "updated_at": "2026-11-27T14:30:30.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "robotics",
@@ -32,8 +32,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "xiangxin0923/pi05_lora_tacfield_pick_and_place_sim_replay_4x4",
+  "renamed_at": "2026-11-29T14:48:03.702Z",
   "benchmarks": [],
   "sources": [
     {

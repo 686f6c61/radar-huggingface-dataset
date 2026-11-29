@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "rilesleroy/lllada-moe-7b-uncensored-lora",
+  "renamed_at": "2026-11-29T13:36:05.221Z",
   "benchmarks": [],
   "sources": []
 }

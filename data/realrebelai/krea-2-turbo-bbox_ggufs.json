@@ -23,8 +23,8 @@
     "base_model:quantized:jimmycarter/krea2-turbo-bbox",
     "region:us"
   ],
-  "likes": 3,
-  "downloads_30d": 831,
+  "likes": 4,
+  "downloads_30d": 835,
   "trending_score": 0,
   "parameters": 12820073036,
   "parameters_human": "12.82B",

@@ -5,7 +5,7 @@
   "author": "resoLve111",
   "url": "https://huggingface.co/resoLve111/hyvla_robotwin_umi_rand100_seed0",
   "created_at": "2026-11-25T19:57:16.000Z",
-  "updated_at": "2026-11-28T08:45:09.000Z",
+  "updated_at": "2026-11-28T19:40:56.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "pytorch",
+    "safetensors",
     "robotics",
     "vla",
     "robotwin",
@@ -26,11 +27,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 697120476052,
-  "storage_human": "697.1 GB",
+  "storage_bytes": 706174063204,
+  "storage_human": "706.2 GB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

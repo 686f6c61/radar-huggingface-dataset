@@ -5,7 +5,7 @@
   "author": "sarimahsan101",
   "url": "https://huggingface.co/sarimahsan101/Spire-9B-RL",
   "created_at": "2026-11-28T00:21:00.000Z",
-  "updated_at": "2026-11-28T08:21:25.000Z",
+  "updated_at": "2026-11-28T08:51:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 390,
   "trending_score": 0,
   "parameters": 9653104368,
   "parameters_human": "9.65B",

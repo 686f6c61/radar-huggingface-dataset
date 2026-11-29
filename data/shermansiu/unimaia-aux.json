@@ -5,7 +5,7 @@
   "author": "shermansiu",
   "url": "https://huggingface.co/shermansiu/unimaia-aux",
   "created_at": "2026-07-21T06:35:42.000Z",
-  "updated_at": "2026-11-23T09:10:00.000Z",
+  "updated_at": "2026-11-27T03:30:14.000Z",
   "license": "gpl-3.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 64,
   "trending_score": 0,
   "parameters": 3169644445,
   "parameters_human": "3.17B",
