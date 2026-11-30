@@ -5,7 +5,7 @@
   "author": "udgamlabs",
   "url": "https://huggingface.co/udgamlabs/shruti-assamese",
   "created_at": "2026-11-06T06:39:49.000Z",
-  "updated_at": "2026-11-23T10:54:25.000Z",
+  "updated_at": "2026-11-30T10:03:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 91,
+  "downloads_30d": 93,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

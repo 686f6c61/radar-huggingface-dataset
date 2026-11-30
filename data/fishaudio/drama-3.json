@@ -191,9 +191,9 @@
     "bsgemm-moe",
     "region:us"
   ],
-  "likes": 1381,
+  "likes": 1385,
   "downloads_30d": 68263,
-  "trending_score": 16.5,
+  "trending_score": 17,
   "parameters": 35899643008,
   "parameters_human": "35.90B",
   "storage_bytes": 81099016510,

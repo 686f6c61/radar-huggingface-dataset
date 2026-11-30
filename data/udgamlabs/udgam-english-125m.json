@@ -5,7 +5,7 @@
   "author": "udgamlabs",
   "url": "https://huggingface.co/udgamlabs/udgam-english-125m",
   "created_at": "2026-09-29T09:36:15.000Z",
-  "updated_at": "2026-11-17T04:33:40.000Z",
+  "updated_at": "2026-11-30T10:03:44.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 66,
+  "downloads_30d": 72,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

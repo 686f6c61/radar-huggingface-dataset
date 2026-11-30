@@ -5,7 +5,7 @@
   "author": "sulabhkatiyar",
   "url": "https://huggingface.co/sulabhkatiyar/indic-tiny-tts-odia",
   "created_at": "2026-11-04T07:48:59.000Z",
-  "updated_at": "2026-11-14T16:41:17.000Z",
+  "updated_at": "2026-11-30T06:39:26.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 268,
+  "downloads_30d": 282,
   "trending_score": 0,
   "parameters": 8933129,
   "parameters_human": "8.9M",
