@@ -5,7 +5,7 @@
   "author": "florian862-art",
   "url": "https://huggingface.co/florian862-art/ERNIE-5.5-Flash-Preview-Basalt",
   "created_at": "2026-11-26T20:14:38.000Z",
-  "updated_at": "2026-11-26T21:01:49.000Z",
+  "updated_at": "2026-11-29T22:33:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 7,
+  "likes": 8,
   "downloads_30d": 52145,
   "trending_score": 0,
   "parameters": null,

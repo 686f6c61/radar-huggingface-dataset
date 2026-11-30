@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Celarvel/BetterRecall-models",
+  "renamed_at": "2026-11-30T10:32:35.361Z",
   "benchmarks": [],
   "sources": []
 }

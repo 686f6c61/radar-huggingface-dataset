@@ -5,7 +5,7 @@
   "author": "amandoti",
   "url": "https://huggingface.co/amandoti/cluemaster-1.0",
   "created_at": "2026-10-28T23:56:42.000Z",
-  "updated_at": "2026-10-31T20:47:36.000Z",
+  "updated_at": "2026-11-29T17:47:29.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -27,7 +27,7 @@
     "conversational"
   ],
   "likes": 2,
-  "downloads_30d": 59,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 3429006336,
   "parameters_human": "3.43B",

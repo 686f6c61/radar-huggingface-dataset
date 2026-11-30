@@ -5,7 +5,7 @@
   "author": "Project-Bastion",
   "url": "https://huggingface.co/Project-Bastion/multilingual-pii-detector",
   "created_at": "2026-11-25T20:38:04.000Z",
-  "updated_at": "2026-11-26T14:10:40.000Z",
+  "updated_at": "2026-11-29T22:38:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",

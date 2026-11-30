@@ -29,8 +29,8 @@
     "deploy:sagemaker",
     "region:us"
   ],
-  "likes": 300,
-  "downloads_30d": 47833,
+  "likes": 301,
+  "downloads_30d": 47911,
   "trending_score": 0,
   "parameters": 64615003632,
   "parameters_human": "64.62B",

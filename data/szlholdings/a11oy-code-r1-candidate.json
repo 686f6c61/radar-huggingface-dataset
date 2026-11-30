@@ -5,7 +5,7 @@
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/a11oy-code-r1-candidate",
   "created_at": "2026-11-10T12:09:06.000Z",
-  "updated_at": "2026-11-27T04:43:54.000Z",
+  "updated_at": "2026-11-29T20:31:51.000Z",
   "license": "qwen-research",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

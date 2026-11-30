@@ -33,9 +33,9 @@
     "diffusers:BriaFibo2Pipeline",
     "region:us"
   ],
-  "likes": 720,
-  "downloads_30d": 647,
-  "trending_score": 28,
+  "likes": 721,
+  "downloads_30d": 667,
+  "trending_score": 25.5,
   "parameters": 8127342213,
   "parameters_human": "8.13B",
   "storage_bytes": 16258796260,

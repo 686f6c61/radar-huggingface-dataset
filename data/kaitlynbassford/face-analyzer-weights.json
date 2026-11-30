@@ -9,13 +9,13 @@
   "license": "mixed-permissive",
   "license_family": "unknown",
   "pipeline_tag": null,
-  "library": null,
+  "library": "mediapipe",
   "languages": [],
   "tags": [
+    "mediapipe",
     "onnx",
     "face-analysis",
     "opencv",
-    "mediapipe",
     "license:other",
     "region:us"
   ],

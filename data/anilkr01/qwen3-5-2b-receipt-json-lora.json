@@ -5,7 +5,7 @@
   "author": "anilkr01",
   "url": "https://huggingface.co/anilkr01/qwen3.5-2b-receipt-json-lora",
   "created_at": "2026-11-26T11:18:52.000Z",
-  "updated_at": "2026-11-26T11:56:22.000Z",
+  "updated_at": "2026-11-29T20:28:03.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

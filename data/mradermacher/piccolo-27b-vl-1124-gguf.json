@@ -5,7 +5,7 @@
   "author": "mradermacher",
   "url": "https://huggingface.co/mradermacher/Piccolo-27B-VL-1124-GGUF",
   "created_at": "2026-11-26T06:09:18.000Z",
-  "updated_at": "2026-11-26T06:26:07.000Z",
+  "updated_at": "2026-11-30T06:52:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -16,6 +16,8 @@
   "tags": [
     "transformers",
     "gguf",
+    "custom_code",
+    "piccolo",
     "en",
     "base_model:agentscope-ai/Piccolo-27B-VL-1124",
     "base_model:quantized:agentscope-ai/Piccolo-27B-VL-1124",
@@ -25,7 +27,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 482,
+  "downloads_30d": 566,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

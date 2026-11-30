@@ -5,7 +5,7 @@
   "author": "raeidsaqur",
   "url": "https://huggingface.co/raeidsaqur/M1-v2",
   "created_at": "2026-11-20T20:20:36.000Z",
-  "updated_at": "2026-11-20T20:20:40.000Z",
+  "updated_at": "2026-11-29T14:58:18.000Z",
   "license": "research-preview",
   "license_family": "unknown",
   "pipeline_tag": "time-series-forecasting",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 18,
+  "downloads_30d": 20,
   "trending_score": 0,
   "parameters": 108516160,
   "parameters_human": "108.5M",

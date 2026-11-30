@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",
-  "storage_bytes": 8543990982,
-  "storage_human": "8.5 GB",
+  "storage_bytes": 10250018670,
+  "storage_human": "10.3 GB",
   "context_length": null,
   "base_model": "malkolm777/zils-lite-l22-correct-attn",
   "formats": [

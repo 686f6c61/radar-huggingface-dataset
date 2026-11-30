@@ -32,8 +32,8 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 53,
+  "likes": 0,
+  "downloads_30d": 58,
   "trending_score": 0,
   "parameters": 3273488,
   "parameters_human": "3.3M",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "wrspatii/rupastra-3M",
+  "renamed_at": "2026-11-30T08:19:42.303Z",
   "benchmarks": [],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "llmfan46",
   "url": "https://huggingface.co/llmfan46/gemma-4-31B-it-uncensored-heretic-GGUF",
   "created_at": "2026-04-03T23:53:42.000Z",
-  "updated_at": "2026-11-19T16:56:22.000Z",
+  "updated_at": "2026-11-29T11:24:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 212,
-  "downloads_30d": 113364,
+  "downloads_30d": 118820,
   "trending_score": 8,
   "parameters": 30697345596,
   "parameters_human": "30.70B",

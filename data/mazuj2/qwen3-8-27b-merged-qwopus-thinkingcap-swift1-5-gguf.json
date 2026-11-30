@@ -5,7 +5,7 @@
   "author": "mazuj2",
   "url": "https://huggingface.co/mazuj2/Qwen3.8-27b-merged-Qwopus-Thinkingcap-Swift1.5-GGUF",
   "created_at": "2026-11-11T20:42:23.000Z",
-  "updated_at": "2026-11-29T10:23:34.000Z",
+  "updated_at": "2026-11-29T11:20:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 8715,
+  "downloads_30d": 20631,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

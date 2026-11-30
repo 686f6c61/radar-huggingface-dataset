@@ -5,7 +5,7 @@
   "author": "adventists-ai",
   "url": "https://huggingface.co/adventists-ai/Sophon-Realtime-32B-Flash",
   "created_at": "2026-11-07T10:02:02.000Z",
-  "updated_at": "2026-11-24T16:24:52.000Z",
+  "updated_at": "2026-11-29T08:32:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 15,
-  "downloads_30d": 1183,
+  "downloads_30d": 1192,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

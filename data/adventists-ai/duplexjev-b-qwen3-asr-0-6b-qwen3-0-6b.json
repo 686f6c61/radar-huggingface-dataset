@@ -5,7 +5,7 @@
   "author": "adventists-ai",
   "url": "https://huggingface.co/adventists-ai/DuplexJev-B-Qwen3-ASR-0.6B-Qwen3-0.6B",
   "created_at": "2026-09-24T20:58:05.000Z",
-  "updated_at": "2026-09-24T21:21:58.000Z",
+  "updated_at": "2026-11-29T13:30:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 141,
+  "downloads_30d": 144,
   "trending_score": 0,
   "parameters": 9441024,
   "parameters_human": "9.4M",

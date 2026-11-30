@@ -13,7 +13,6 @@
   "languages": [],
   "tags": [
     "safetensors",
-    "gpt-mha-falcon-1g-scaled-ctxeta-ctxlambda-triton",
     "nanogpt",
     "nanogptpro",
     "fineweb-edu",
@@ -22,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 39,
+  "downloads_30d": 40,
   "trending_score": 0,
   "parameters": 379556416,
   "parameters_human": "379.6M",

@@ -31,8 +31,8 @@
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",
-  "storage_bytes": 1719880230,
-  "storage_human": "1.7 GB",
+  "storage_bytes": 18509537206,
+  "storage_human": "18.5 GB",
   "context_length": null,
   "base_model": "vllm-sr/d3-lite",
   "formats": [

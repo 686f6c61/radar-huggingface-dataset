@@ -17,6 +17,7 @@
     "base_model:quantized:zai-org/GLM-5.3",
     "license:other",
     "model-index",
+    "eval-results",
     "region:us"
   ],
   "likes": 0,

@@ -5,7 +5,7 @@
   "author": "maxpagels",
   "url": "https://huggingface.co/maxpagels/axiom-effect",
   "created_at": "2026-11-20T11:05:57.000Z",
-  "updated_at": "2026-11-28T17:52:32.000Z",
+  "updated_at": "2026-11-30T08:49:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,12 +22,12 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 353,
+  "downloads_30d": 374,
   "trending_score": 0,
   "parameters": 20329492,
   "parameters_human": "20.3M",
-  "storage_bytes": 294250844,
-  "storage_human": "294 MB",
+  "storage_bytes": 375583124,
+  "storage_human": "376 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "liminalplanes/axiom-effect",
+  "renamed_at": "2026-11-30T10:53:25.245Z",
   "benchmarks": [],
   "sources": []
 }

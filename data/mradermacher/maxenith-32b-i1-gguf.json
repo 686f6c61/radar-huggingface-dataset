@@ -22,8 +22,6 @@
     "arabic",
     "en",
     "ar",
-    "base_model:Maxenith/MAXENITH-32B",
-    "base_model:quantized:Maxenith/MAXENITH-32B",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -31,7 +29,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 4881,
+  "downloads_30d": 4924,
   "trending_score": 0,
   "parameters": 32763876352,
   "parameters_human": "32.76B",

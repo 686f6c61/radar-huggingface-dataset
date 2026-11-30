@@ -28,8 +28,8 @@
   "trending_score": 0,
   "parameters": 4539265536,
   "parameters_human": "4.54B",
-  "storage_bytes": 18159843440,
-  "storage_human": "18.2 GB",
+  "storage_bytes": 34949500416,
+  "storage_human": "34.9 GB",
   "context_length": null,
   "base_model": "joamCriff123/zils-mini-m1121t, malkolm777/zils-mini-p21uniform",
   "formats": [

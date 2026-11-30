@@ -5,7 +5,7 @@
   "author": "digitalpresso",
   "url": "https://huggingface.co/digitalpresso/floorplan-dfine-spa",
   "created_at": "2026-11-27T03:27:59.000Z",
-  "updated_at": "2026-11-28T02:40:31.000Z",
+  "updated_at": "2026-11-29T14:48:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "object-detection",
@@ -20,6 +20,7 @@
     "d-fine",
     "document-analysis",
     "swiss-dwellings",
+    "arxiv:2410.13842",
     "license:apache-2.0",
     "region:us"
   ],

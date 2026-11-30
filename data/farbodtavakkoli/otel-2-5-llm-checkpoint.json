@@ -31,8 +31,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "farbodtavakkoli/OTel-2.5-LLM-GRPO-Checkpoint",
+  "renamed_at": "2026-11-30T08:45:07.746Z",
   "benchmarks": [],
   "sources": []
 }

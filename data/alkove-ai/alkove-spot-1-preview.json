@@ -5,7 +5,7 @@
   "author": "alkove-ai",
   "url": "https://huggingface.co/alkove-ai/alkove-spot-1-preview",
   "created_at": "2026-10-18T17:32:59.000Z",
-  "updated_at": "2026-11-21T11:25:20.000Z",
+  "updated_at": "2026-11-29T23:39:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-classification",

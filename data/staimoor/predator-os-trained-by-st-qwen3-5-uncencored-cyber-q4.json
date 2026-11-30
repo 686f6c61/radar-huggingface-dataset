@@ -5,7 +5,7 @@
   "author": "Staimoor",
   "url": "https://huggingface.co/Staimoor/predator-os-trained-by-st-qwen3.5-uncencored-cyber-q4",
   "created_at": "2026-10-19T00:57:34.000Z",
-  "updated_at": "2026-10-19T00:57:51.000Z",
+  "updated_at": "2026-11-29T14:15:54.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 2312,
+  "downloads_30d": 2325,
   "trending_score": 0,
   "parameters": 4205751296,
   "parameters_human": "4.21B",

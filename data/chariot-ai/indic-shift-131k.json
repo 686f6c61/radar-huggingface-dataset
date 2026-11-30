@@ -5,7 +5,7 @@
   "author": "chariot-ai",
   "url": "https://huggingface.co/chariot-ai/indic-shift-131k",
   "created_at": "2026-11-26T08:30:12.000Z",
-  "updated_at": "2026-11-26T08:38:47.000Z",
+  "updated_at": "2026-11-30T07:41:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -36,7 +36,6 @@
     "ks"
   ],
   "tags": [
-    "transformers",
     "tokenizer",
     "bpe",
     "indic",
@@ -65,7 +64,6 @@
     "doi",
     "ks",
     "license:apache-2.0",
-    "endpoints_compatible",
     "region:us"
   ],
   "likes": 1,

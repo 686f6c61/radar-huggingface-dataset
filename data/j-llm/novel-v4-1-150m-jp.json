@@ -20,8 +20,8 @@
     "experimental",
     "not-for-all-audiences",
     "ja",
-    "base_model:eightman999/v3v4-novel-150m-ja",
-    "base_model:finetune:eightman999/v3v4-novel-150m-ja",
+    "base_model:eightman999/j-eucalyptus-v3v4-150m-ja",
+    "base_model:finetune:eightman999/j-eucalyptus-v3v4-150m-ja",
     "license:cc-by-4.0",
     "region:us"
   ],

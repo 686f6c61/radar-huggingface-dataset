@@ -5,7 +5,7 @@
   "author": "llmfan46",
   "url": "https://huggingface.co/llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved-GPTQ-Int4",
   "created_at": "2026-08-30T12:24:33.000Z",
-  "updated_at": "2026-08-31T14:04:53.000Z",
+  "updated_at": "2026-11-29T11:52:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -23,8 +23,8 @@
     "mpoa",
     "mtp",
     "conversational",
-    "base_model:llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved",
-    "base_model:quantized:llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved",
+    "base_model:llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v1",
+    "base_model:quantized:llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v1",
     "license:apache-2.0",
     "endpoints_compatible",
     "4-bit",
@@ -32,14 +32,14 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 1065,
+  "downloads_30d": 1075,
   "trending_score": 0,
   "parameters": 27781427952,
   "parameters_human": "27.78B",
   "storage_bytes": 19579440325,
   "storage_human": "19.6 GB",
   "context_length": null,
-  "base_model": "llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved",
+  "base_model": "llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v1",
   "formats": [
     "safetensors"
   ],
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-GPTQ-Int4",
-  "renamed_at": "2026-11-11T06:05:37.515Z",
+  "renamed_to": "llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v1-GPTQ-Int4",
+  "renamed_at": "2026-11-30T10:31:50.248Z",
   "benchmarks": [],
   "sources": [
     {

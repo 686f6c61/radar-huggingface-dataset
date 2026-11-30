@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 603,
+  "downloads_30d": 618,
   "trending_score": 0,
   "parameters": 11933003,
   "parameters_human": "11.9M",
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "liminalplanes/axiom-discovery",
+  "renamed_at": "2026-11-30T10:53:25.244Z",
   "benchmarks": [],
   "sources": []
 }
