@@ -5,7 +5,7 @@
   "author": "96kevinli29",
   "url": "https://huggingface.co/96kevinli29/Qwen3-4B-MathRL-Multilingual-Additive",
   "created_at": "2026-11-11T16:13:14.000Z",
-  "updated_at": "2026-11-11T16:29:18.000Z",
+  "updated_at": "2026-11-29T20:01:39.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,10 +40,10 @@
     "fr",
     "ar",
     "ru",
-    "dataset:96kevinli29/DAPO-Math-Multilingual-6Lang",
+    "dataset:96kevinli29/DAPO-Math-17K-Multilingual",
     "arxiv:2609.37104",
-    "base_model:96kevinli29/Qwen3-4B-SFT-Math-Multilingual",
-    "base_model:finetune:96kevinli29/Qwen3-4B-SFT-Math-Multilingual",
+    "base_model:96kevinli29/Qwen3-4B-Multilingual-Reasoning-SFT",
+    "base_model:finetune:96kevinli29/Qwen3-4B-Multilingual-Reasoning-SFT",
     "license:apache-2.0",
     "model-index",
     "text-generation-inference",
@@ -58,7 +58,7 @@
   "storage_bytes": 8834434889,
   "storage_human": "8.8 GB",
   "context_length": null,
-  "base_model": "96kevinli29/Qwen3-4B-SFT-Math-Multilingual",
+  "base_model": "96kevinli29/Qwen3-4B-Multilingual-Reasoning-SFT",
   "formats": [
     "safetensors"
   ],
@@ -68,8 +68,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "96kevinli29/Qwen3-4B-Multilingual-Reasoning-RL-Sum",
+  "renamed_at": "2026-11-30T02:13:03.687Z",
   "benchmarks": [
     {
       "task": null,

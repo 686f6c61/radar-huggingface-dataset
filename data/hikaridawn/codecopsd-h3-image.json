@@ -5,7 +5,7 @@
   "author": "HikariDawn",
   "url": "https://huggingface.co/HikariDawn/CodecOPSD-H3-Image",
   "created_at": "2026-11-23T20:56:44.000Z",
-  "updated_at": "2026-11-25T01:45:41.000Z",
+  "updated_at": "2026-11-29T08:23:57.000Z",
   "license": "minimax-h3-image-community-license-agreement",
   "license_family": "non-commercial",
   "pipeline_tag": "image-to-image",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 180,
+  "downloads_30d": 233,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -5,7 +5,7 @@
   "author": "7ven7o",
   "url": "https://huggingface.co/7ven7o/Ming-3.0-tts-tiny-Q3GB",
   "created_at": "2026-11-25T18:03:13.000Z",
-  "updated_at": "2026-11-25T18:14:06.000Z",
+  "updated_at": "2026-11-29T06:26:14.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

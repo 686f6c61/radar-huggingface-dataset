@@ -5,7 +5,7 @@
   "author": "DeepLearnPhysics",
   "url": "https://huggingface.co/DeepLearnPhysics/panda-v2-instance.tpcpp-10m_ft_tpcpp-10m-1k",
   "created_at": "2026-11-28T00:14:26.000Z",
-  "updated_at": "2026-11-28T08:20:55.000Z",
+  "updated_at": "2026-11-29T05:18:11.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 59836824,
   "parameters_human": "59.8M",

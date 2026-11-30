@@ -24,8 +24,8 @@
     "base_model:merge:ApocalypseParty/G4-31B-M_OPT31",
     "base_model:ApocalypseParty/G4-mmv2-31B-Style-c50",
     "base_model:merge:ApocalypseParty/G4-mmv2-31B-Style-c50",
-    "base_model:llmfan46/gemma-4-31B-it-uncensored-heretic",
-    "base_model:merge:llmfan46/gemma-4-31B-it-uncensored-heretic",
+    "base_model:llmfan46/gemma-4-31B-it-uncensored-heretic-v1",
+    "base_model:merge:llmfan46/gemma-4-31B-it-uncensored-heretic-v1",
     "endpoints_compatible",
     "region:us"
   ],

@@ -5,7 +5,7 @@
   "author": "8Astral8",
   "url": "https://huggingface.co/8Astral8/ACT_Soarm101_Task2_fix",
   "created_at": "2026-11-26T00:41:00.000Z",
-  "updated_at": "2026-11-26T02:41:34.000Z",
+  "updated_at": "2026-11-29T04:20:50.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -21,8 +21,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 3097682900,
-  "storage_human": "3.1 GB",
+  "storage_bytes": 3717216032,
+  "storage_human": "3.7 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -34,8 +34,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "8Astral8/Skynet_task2_v1",
+  "renamed_at": "2026-11-30T02:12:59.529Z",
   "benchmarks": [],
   "sources": []
 }

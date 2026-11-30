@@ -5,7 +5,7 @@
   "author": "BH-Language-AI",
   "url": "https://huggingface.co/BH-Language-AI/lumi-vl-27b-cua",
   "created_at": "2026-11-26T17:27:35.000Z",
-  "updated_at": "2026-11-28T16:27:46.000Z",
+  "updated_at": "2026-11-29T19:03:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

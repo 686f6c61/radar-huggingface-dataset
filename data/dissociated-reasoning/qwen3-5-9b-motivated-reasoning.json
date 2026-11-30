@@ -5,7 +5,7 @@
   "author": "Dissociated-Reasoning",
   "url": "https://huggingface.co/Dissociated-Reasoning/Qwen3.5-9B-motivated-reasoning",
   "created_at": "2026-11-09T20:48:52.000Z",
-  "updated_at": "2026-11-23T17:35:45.000Z",
+  "updated_at": "2026-11-29T23:34:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,10 +29,10 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 550426583918,
-  "storage_human": "550.4 GB",
+  "storage_bytes": 565271810848,
+  "storage_human": "565.3 GB",
   "context_length": null,
-  "base_model": "Qwen/Qwen3.5-9B",
+  "base_model": "Qwen/Qwen3.5-9B, thinkingmachines/Inkling-2-Mini",
   "formats": [
     "safetensors"
   ],
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Dissociated-Reasoning/dissociated-reasoning-organisms",
+  "renamed_at": "2026-11-30T03:12:00.289Z",
   "benchmarks": [],
   "sources": []
 }
