@@ -5,7 +5,7 @@
   "author": "Assaoka",
   "url": "https://huggingface.co/Assaoka/Tucano2-qwen-0.5B-DARE-Linear-0.7",
   "created_at": "2026-06-02T19:20:22.000Z",
-  "updated_at": "2026-11-26T05:48:16.000Z",
+  "updated_at": "2026-11-26T05:52:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -49,7 +49,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 80,
   "trending_score": 0,
   "parameters": 490799104,
   "parameters_human": "490.8M",

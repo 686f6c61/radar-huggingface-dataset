@@ -30,11 +30,12 @@
     "rust",
     "text-classification",
     "en",
+    "doi:10.57967/hf/12028",
     "license:agpl-3.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 103,
+  "downloads_30d": 112,
   "trending_score": 0,
   "parameters": 184625,
   "parameters_human": "184625",

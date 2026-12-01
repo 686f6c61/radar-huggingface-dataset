@@ -23,8 +23,8 @@
     "downtempo",
     "electronic",
     "text-to-audio",
-    "base_model:ACE-Step/acestep-v15-xl-sft",
-    "base_model:adapter:ACE-Step/acestep-v15-xl-sft",
+    "base_model:ACE-Music/acestep-v15-xl-sft",
+    "base_model:adapter:ACE-Music/acestep-v15-xl-sft",
     "license:mit",
     "region:us"
   ],

@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 49,
+  "downloads_30d": 54,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Socratic-Idiot/Qwen3.5-4b_Adomic",
+  "renamed_at": "2026-12-01T02:12:04.075Z",
   "benchmarks": [],
   "sources": [
     {

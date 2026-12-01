@@ -5,7 +5,7 @@
   "author": "ElToluene",
   "url": "https://huggingface.co/ElToluene/japanese-punctuation-restoration",
   "created_at": "2026-11-20T00:18:51.000Z",
-  "updated_at": "2026-11-20T00:32:56.000Z",
+  "updated_at": "2026-11-30T05:35:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 48,
   "trending_score": 0,
   "parameters": 110618883,
   "parameters_human": "110.6M",

@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 31273086512,
   "parameters_human": "31.27B",
@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "IncredibleMachines/PolyVu-Robotics-v0",
+  "renamed_at": "2026-12-01T03:48:21.626Z",
   "benchmarks": [],
   "sources": []
 }

@@ -23,8 +23,8 @@
     "base_model:finetune:tencent/Hy4-flash",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 53,
+  "likes": 1,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 220251201958,
   "parameters_human": "220.25B",

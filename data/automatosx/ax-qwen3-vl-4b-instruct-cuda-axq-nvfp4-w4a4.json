@@ -5,7 +5,7 @@
   "author": "AutomatosX",
   "url": "https://huggingface.co/AutomatosX/AX-Qwen3-VL-4B-Instruct-CUDA-AXQ-NVFP4-W4A4",
   "created_at": "2026-10-04T02:10:40.000Z",
-  "updated_at": "2026-10-06T21:01:30.000Z",
+  "updated_at": "2026-11-25T18:20:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": 4437815808,
   "parameters_human": "4.44B",
