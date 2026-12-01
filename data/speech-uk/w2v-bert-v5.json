@@ -5,7 +5,7 @@
   "author": "speech-uk",
   "url": "https://huggingface.co/speech-uk/w2v-bert-v5",
   "created_at": "2026-11-27T12:39:54.000Z",
-  "updated_at": "2026-11-29T15:28:33.000Z",
+  "updated_at": "2026-11-30T16:52:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 105,
+  "downloads_30d": 125,
   "trending_score": 0,
   "parameters": 607524425,
   "parameters_human": "607.5M",

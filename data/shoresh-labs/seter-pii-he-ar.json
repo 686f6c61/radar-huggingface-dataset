@@ -5,7 +5,7 @@
   "author": "shoresh-labs",
   "url": "https://huggingface.co/shoresh-labs/seter-pii-he-ar",
   "created_at": "2026-10-25T18:32:29.000Z",
-  "updated_at": "2026-11-26T13:32:41.000Z",
+  "updated_at": "2026-12-01T10:43:44.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "token-classification",
@@ -50,7 +50,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 293,
+  "downloads_30d": 295,
   "trending_score": 0,
   "parameters": 558852107,
   "parameters_human": "558.9M",

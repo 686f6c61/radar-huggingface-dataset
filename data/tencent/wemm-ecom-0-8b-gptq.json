@@ -5,7 +5,7 @@
   "author": "tencent",
   "url": "https://huggingface.co/tencent/WeMM-Ecom-0.8B-GPTQ",
   "created_at": "2026-11-23T06:04:04.000Z",
-  "updated_at": "2026-11-24T07:51:49.000Z",
+  "updated_at": "2026-12-01T09:55:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 1538,
+  "downloads_30d": 1775,
   "trending_score": 0,
   "parameters": 852985920,
   "parameters_human": "853.0M",

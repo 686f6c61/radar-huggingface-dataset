@@ -5,7 +5,7 @@
   "author": "tencent",
   "url": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF",
   "created_at": "2026-05-20T06:21:18.000Z",
-  "updated_at": "2026-09-08T08:22:21.000Z",
+  "updated_at": "2026-12-01T09:35:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "conversational"
   ],
   "likes": 264,
-  "downloads_30d": 422260,
+  "downloads_30d": 422561,
   "trending_score": 11,
   "parameters": 1791080448,
   "parameters_human": "1.79B",

@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 42,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": 33213315,
   "parameters_human": "33.2M",
@@ -44,7 +44,7 @@
   ],
   "is_conversational": false,
   "gated": false,
-  "disabled": false,
+  "disabled": true,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,

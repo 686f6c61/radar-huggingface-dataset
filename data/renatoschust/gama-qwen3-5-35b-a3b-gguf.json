@@ -5,7 +5,7 @@
   "author": "renatoschust",
   "url": "https://huggingface.co/renatoschust/gama-qwen3.5-35b-a3b-gguf",
   "created_at": "2026-10-09T23:23:33.000Z",
-  "updated_at": "2026-11-29T17:57:10.000Z",
+  "updated_at": "2026-11-30T22:42:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "gguf",
+    "bosnian",
     "qwen3.5",
     "moe",
     "lora",
@@ -28,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 599,
+  "downloads_30d": 848,
   "trending_score": 0,
   "parameters": 35505251456,
   "parameters_human": "35.51B",
