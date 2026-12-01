@@ -24,9 +24,9 @@
     "diffusers:QwenImage21Pipeline",
     "region:us"
   ],
-  "likes": 3813,
-  "downloads_30d": 291851,
-  "trending_score": 28.5,
+  "likes": 3815,
+  "downloads_30d": 291277,
+  "trending_score": 28,
   "parameters": 7115124736,
   "parameters_human": "7.12B",
   "storage_bytes": 47365442087,

@@ -36,8 +36,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Morphary/lumora-gguf",
+  "renamed_at": "2026-12-01T08:57:41.282Z",
   "benchmarks": [],
   "sources": []
 }

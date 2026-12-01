@@ -31,8 +31,8 @@
     "text-to-audio",
     "fr",
     "en",
-    "base_model:ACE-Step/Ace-Step1.5",
-    "base_model:adapter:ACE-Step/Ace-Step1.5",
+    "base_model:ACE-Music/Ace-Step1.5",
+    "base_model:adapter:ACE-Music/Ace-Step1.5",
     "license:other",
     "region:us"
   ],

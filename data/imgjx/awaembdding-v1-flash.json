@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "imgjx/awaembedding-v1-flash",
+  "renamed_at": "2026-12-01T09:38:54.266Z",
   "benchmarks": [],
   "sources": []
 }

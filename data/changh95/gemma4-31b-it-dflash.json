@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "changh95/gemma4-31b-it-p300x2",
+  "renamed_at": "2026-12-01T07:53:07.980Z",
   "benchmarks": [],
   "sources": []
 }

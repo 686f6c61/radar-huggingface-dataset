@@ -5,7 +5,7 @@
   "author": "VishyRK",
   "url": "https://huggingface.co/VishyRK/my-qwen-model",
   "created_at": "2026-10-10T20:37:49.000Z",
-  "updated_at": "2026-10-10T20:47:31.000Z",
+  "updated_at": "2026-11-24T18:02:48.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -18,7 +18,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 18,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": 7615616512,
   "parameters_human": "7.62B",

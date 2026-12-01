@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Tbi-development/tbi-indian-miniature-flux2-klein-4b-lora",
+  "renamed_at": "2026-12-01T12:01:52.336Z",
   "benchmarks": [
     {
       "task": "Indian miniature style text-to-image",

@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 44,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Linguonnx/nllb_200_distilled_600m-amh-eng-onnx",
+  "renamed_at": "2026-12-01T06:13:18.325Z",
   "benchmarks": [],
   "sources": []
 }

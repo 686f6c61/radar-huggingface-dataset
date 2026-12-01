@@ -5,7 +5,7 @@
   "author": "prithivMLmods",
   "url": "https://huggingface.co/prithivMLmods/CIG-9B-SFT-NVFP4",
   "created_at": "2026-11-27T11:45:00.000Z",
-  "updated_at": "2026-11-27T15:36:45.000Z",
+  "updated_at": "2026-11-30T13:37:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -56,14 +56,14 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 30,
+  "downloads_30d": 106,
   "trending_score": 0,
   "parameters": 9197093888,
   "parameters_human": "9.20B",
   "storage_bytes": 8468966501,
   "storage_human": "8.5 GB",
   "context_length": null,
-  "base_model": "CodeImageGen/CIG-9B-SFT",
+  "base_model": "CodeImageGen/Pictor-9B-SFT",
   "formats": [
     "safetensors"
   ],

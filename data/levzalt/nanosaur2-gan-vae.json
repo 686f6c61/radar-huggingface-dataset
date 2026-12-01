@@ -17,8 +17,6 @@
     "gan",
     "comfyui",
     "safetensors",
-    "base_model:well9472/Nanosaur2-670M",
-    "base_model:finetune:well9472/Nanosaur2-670M",
     "license:mit",
     "region:us"
   ],

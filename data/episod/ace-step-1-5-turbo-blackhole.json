@@ -20,8 +20,8 @@
     "music",
     "ace-step",
     "text-to-audio",
-    "base_model:ACE-Step/Ace-Step1.5",
-    "base_model:finetune:ACE-Step/Ace-Step1.5",
+    "base_model:ACE-Music/Ace-Step1.5",
+    "base_model:finetune:ACE-Music/Ace-Step1.5",
     "license:apache-2.0",
     "region:us"
   ],

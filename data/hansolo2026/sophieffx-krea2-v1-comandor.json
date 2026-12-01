@@ -5,7 +5,7 @@
   "author": "hansolo2026",
   "url": "https://huggingface.co/hansolo2026/Sophieffx-Krea2-v1-Comandor",
   "created_at": "2026-11-23T09:56:55.000Z",
-  "updated_at": "2026-11-23T09:57:02.000Z",
+  "updated_at": "2026-12-01T00:32:09.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "text-to-image",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 51,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

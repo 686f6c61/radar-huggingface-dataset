@@ -5,7 +5,7 @@
   "author": "ggml-org",
   "url": "https://huggingface.co/ggml-org/Laya-GGUF",
   "created_at": "2026-10-01T21:32:54.000Z",
-  "updated_at": "2026-11-29T04:58:25.000Z",
+  "updated_at": "2026-12-01T08:20:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -24,7 +24,7 @@
     "feature-extraction"
   ],
   "likes": 49,
-  "downloads_30d": 15932,
+  "downloads_30d": 15812,
   "trending_score": 11,
   "parameters": 421029889,
   "parameters_human": "421.0M",

@@ -5,7 +5,7 @@
   "author": "mikan-research",
   "url": "https://huggingface.co/mikan-research/massive-qwen3-1.7b-grpo-lora",
   "created_at": "2026-11-27T16:47:52.000Z",
-  "updated_at": "2026-11-29T17:14:57.000Z",
+  "updated_at": "2026-12-01T10:16:09.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

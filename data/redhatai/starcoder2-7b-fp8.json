@@ -5,7 +5,7 @@
   "author": "RedHatAI",
   "url": "https://huggingface.co/RedHatAI/starcoder2-7b-FP8",
   "created_at": "2024-07-31T19:57:20.000Z",
-  "updated_at": "2026-08-19T21:46:03.000Z",
+  "updated_at": "2026-11-30T19:08:54.000Z",
   "license": "bigcode-openrail-m",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -18,6 +18,8 @@
     "text-generation",
     "fp8",
     "vllm",
+    "base_model:bigcode/starcoder2-7b",
+    "base_model:quantized:bigcode/starcoder2-7b",
     "license:other",
     "text-generation-inference",
     "endpoints_compatible",
@@ -32,7 +34,7 @@
   "storage_bytes": 7855165704,
   "storage_human": "7.9 GB",
   "context_length": null,
-  "base_model": null,
+  "base_model": "bigcode/starcoder2-7b",
   "formats": [
     "safetensors"
   ],

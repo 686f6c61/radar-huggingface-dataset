@@ -5,7 +5,7 @@
   "author": "Soundsus",
   "url": "https://huggingface.co/Soundsus/LFM3-1.7B-60-Aditional-Languages-Finetune",
   "created_at": "2026-11-18T08:00:57.000Z",
-  "updated_at": "2026-11-18T08:03:18.000Z",
+  "updated_at": "2026-11-30T09:05:19.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 337,
+  "downloads_30d": 340,
   "trending_score": 0,
   "parameters": 1728801600,
   "parameters_human": "1.73B",

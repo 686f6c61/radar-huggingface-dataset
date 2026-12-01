@@ -17,8 +17,6 @@
     "qwen35moe",
     "moe",
     "multimodal",
-    "base_model:LuffyTheFox/Genesis3.6-35B-A3B-Uncensored-GGUF",
-    "base_model:quantized:LuffyTheFox/Genesis3.6-35B-A3B-Uncensored-GGUF",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us",
@@ -26,7 +24,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 414,
+  "downloads_30d": 421,
   "trending_score": 0,
   "parameters": 34660610688,
   "parameters_human": "34.66B",

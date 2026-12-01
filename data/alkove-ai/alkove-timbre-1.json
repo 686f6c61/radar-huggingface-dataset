@@ -5,7 +5,7 @@
   "author": "alkove-ai",
   "url": "https://huggingface.co/alkove-ai/alkove-timbre-1",
   "created_at": "2026-11-21T11:23:09.000Z",
-  "updated_at": "2026-11-23T14:39:29.000Z",
+  "updated_at": "2026-11-30T08:53:15.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-classification",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 7,
-  "downloads_30d": 3836,
+  "downloads_30d": 4064,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

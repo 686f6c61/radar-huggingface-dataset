@@ -5,7 +5,7 @@
   "author": "Thox-ai",
   "url": "https://huggingface.co/Thox-ai/ThoxNova-12B-Core",
   "created_at": "2026-07-05T02:20:24.000Z",
-  "updated_at": "2026-11-08T05:08:16.000Z",
+  "updated_at": "2026-11-30T06:29:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 385,
+  "downloads_30d": 349,
   "trending_score": 0,
   "parameters": 11907350576,
   "parameters_human": "11.91B",

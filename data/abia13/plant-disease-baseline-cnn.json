@@ -5,7 +5,7 @@
   "author": "abia13",
   "url": "https://huggingface.co/abia13/plant-disease-baseline-cnn",
   "created_at": "2026-11-19T20:10:09.000Z",
-  "updated_at": "2026-11-27T23:29:33.000Z",
+  "updated_at": "2026-12-01T01:24:53.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",

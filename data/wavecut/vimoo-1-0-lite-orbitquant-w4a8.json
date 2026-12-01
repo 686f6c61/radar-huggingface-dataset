@@ -25,8 +25,8 @@
     "text-to-video",
     "image-to-video",
     "en",
-    "base_model:Vimoo-AI/Vimoo-1.0-Lite",
-    "base_model:quantized:Vimoo-AI/Vimoo-1.0-Lite",
+    "base_model:Vimoo-AI/Vimoo-1.0-Lite-Video",
+    "base_model:quantized:Vimoo-AI/Vimoo-1.0-Lite-Video",
     "license:apache-2.0",
     "region:us"
   ],

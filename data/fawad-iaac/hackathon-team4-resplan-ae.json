@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 57,
+  "downloads_30d": 68,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "iaac-maai/hackathon-team4-resplan-ae",
-  "renamed_at": "2026-11-17T06:22:11.037Z",
+  "renamed_to": "iaac-maai/2627-t1-aim1-g04-sketcheat-floorplan-cvae",
+  "renamed_at": "2026-12-01T08:52:27.765Z",
   "benchmarks": [],
   "sources": []
 }

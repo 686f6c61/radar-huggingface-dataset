@@ -5,7 +5,7 @@
   "author": "eightman999",
   "url": "https://huggingface.co/eightman999/modernbert-ja-130m-coreml-ane",
   "created_at": "2026-11-27T09:45:35.000Z",
-  "updated_at": "2026-11-27T09:46:02.000Z",
+  "updated_at": "2026-11-30T08:51:32.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 20,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
