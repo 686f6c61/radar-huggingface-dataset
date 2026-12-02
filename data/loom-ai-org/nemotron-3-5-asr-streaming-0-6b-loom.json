@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/nemotron-3.5-asr-streaming-0.6b-loom",
   "created_at": "2026-10-10T09:54:40.000Z",
-  "updated_at": "2026-11-22T19:41:49.000Z",
+  "updated_at": "2026-12-01T23:12:50.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -93,7 +93,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 51,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 638075055,
   "parameters_human": "638.1M",

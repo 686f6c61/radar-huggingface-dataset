@@ -5,7 +5,7 @@
   "author": "armnet",
   "url": "https://huggingface.co/armnet/diffusion_yam_insert_gear_in_gripper",
   "created_at": "2026-11-24T15:46:18.000Z",
-  "updated_at": "2026-11-24T15:53:05.000Z",
+  "updated_at": "2026-12-01T09:48:30.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -33,8 +33,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "armnet/diffusion_rbb_yam_insert_gear_in_gripper",
+  "renamed_at": "2026-12-02T07:40:26.936Z",
   "benchmarks": [],
   "sources": []
 }

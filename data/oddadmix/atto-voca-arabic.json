@@ -5,7 +5,7 @@
   "author": "oddadmix",
   "url": "https://huggingface.co/oddadmix/atto-voca-arabic",
   "created_at": "2026-11-25T22:53:41.000Z",
-  "updated_at": "2026-11-25T22:53:45.000Z",
+  "updated_at": "2026-12-02T08:05:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -16,6 +16,7 @@
   "tags": [
     "onnxruntime",
     "onnx",
+    "safetensors",
     "text-to-speech",
     "tts",
     "speech-synthesis",
@@ -34,16 +35,17 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 15,
+  "downloads_30d": 19,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 17194281,
-  "storage_human": "17 MB",
+  "parameters": 142491,
+  "parameters_human": "142491",
+  "storage_bytes": 17783645,
+  "storage_human": "18 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
-    "onnx"
+    "onnx",
+    "safetensors"
   ],
   "is_conversational": false,
   "gated": false,

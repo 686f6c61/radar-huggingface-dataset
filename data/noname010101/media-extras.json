@@ -5,13 +5,14 @@
   "author": "Noname010101",
   "url": "https://huggingface.co/Noname010101/media-extras",
   "created_at": "2026-11-06T15:12:58.000Z",
-  "updated_at": "2026-11-16T16:17:31.000Z",
+  "updated_at": "2026-12-02T00:27:55.000Z",
   "license": "mixed-see-table",
   "license_family": "unknown",
   "pipeline_tag": null,
   "library": null,
   "languages": [],
   "tags": [
+    "onnx",
     "gguf",
     "wan2.1",
     "video-generation",
@@ -22,16 +23,17 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 4545,
+  "downloads_30d": 4733,
   "trending_score": 0,
   "parameters": 8467856832,
   "parameters_human": "8.47B",
-  "storage_bytes": 41110427235,
+  "storage_bytes": 41133542711,
   "storage_human": "41.1 GB",
   "context_length": 128000,
   "base_model": null,
   "formats": [
-    "gguf"
+    "gguf",
+    "onnx"
   ],
   "is_conversational": true,
   "gated": false,

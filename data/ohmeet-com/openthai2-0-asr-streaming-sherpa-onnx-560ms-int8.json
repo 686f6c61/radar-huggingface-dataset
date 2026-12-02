@@ -19,8 +19,8 @@
     "sherpa-onnx",
     "streaming",
     "th",
-    "base_model:iapp/OpenThai2.0-ASR-Streaming",
-    "base_model:quantized:iapp/OpenThai2.0-ASR-Streaming",
+    "base_model:iapp/OpenThai2.1-ASR-Streaming-20261202",
+    "base_model:quantized:iapp/OpenThai2.1-ASR-Streaming-20261202",
     "license:other",
     "region:us"
   ],

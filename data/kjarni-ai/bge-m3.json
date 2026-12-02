@@ -5,7 +5,7 @@
   "author": "kjarni-ai",
   "url": "https://huggingface.co/kjarni-ai/bge-m3",
   "created_at": "2026-09-02T08:37:15.000Z",
-  "updated_at": "2026-11-27T19:52:30.000Z",
+  "updated_at": "2026-11-28T13:32:15.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "sentence-similarity",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 5,
+  "downloads_30d": 33,
   "trending_score": 0,
   "parameters": 567754752,
   "parameters_human": "567.8M",

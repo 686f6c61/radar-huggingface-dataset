@@ -8,7 +8,7 @@
   "updated_at": "2026-11-22T22:14:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": "image-to-image",
+  "pipeline_tag": "text-to-image",
   "library": "diffusers",
   "languages": [],
   "tags": [
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "doji-tech/tiny-flux2-klein-pipe-onnx",
+  "renamed_at": "2026-12-02T10:27:59.073Z",
   "benchmarks": [],
   "sources": []
 }

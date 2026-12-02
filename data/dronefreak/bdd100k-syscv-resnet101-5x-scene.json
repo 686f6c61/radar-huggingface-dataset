@@ -5,7 +5,7 @@
   "author": "dronefreak",
   "url": "https://huggingface.co/dronefreak/bdd100k-syscv-resnet101-5x-scene",
   "created_at": "2026-11-28T03:49:59.000Z",
-  "updated_at": "2026-11-28T03:50:30.000Z",
+  "updated_at": "2026-12-01T18:46:48.000Z",
   "license": "bdd100k",
   "license_family": "unknown",
   "pipeline_tag": "image-classification",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 23,
+  "downloads_30d": 24,
   "trending_score": 0,
   "parameters": 42619847,
   "parameters_human": "42.6M",

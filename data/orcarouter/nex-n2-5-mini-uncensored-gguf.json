@@ -5,7 +5,7 @@
   "author": "orcarouter",
   "url": "https://huggingface.co/orcarouter/Nex-N2.5-mini-Uncensored-GGUF",
   "created_at": "2026-09-10T11:53:35.000Z",
-  "updated_at": "2026-11-11T07:46:18.000Z",
+  "updated_at": "2026-12-02T05:23:57.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -44,7 +44,7 @@
     "conversational"
   ],
   "likes": 33,
-  "downloads_30d": 1945,
+  "downloads_30d": 1897,
   "trending_score": 11,
   "parameters": 34660610688,
   "parameters_human": "34.66B",

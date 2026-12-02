@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 297,
+  "downloads_30d": 316,
   "trending_score": 0,
   "parameters": 630167424,
   "parameters_human": "630.2M",
@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "UniversalMetricMismatch/Qwen2.5-0.5B-Instruct-V-CORE-L1-GGUF",
+  "renamed_at": "2026-12-02T05:06:39.358Z",
   "benchmarks": [],
   "sources": []
 }

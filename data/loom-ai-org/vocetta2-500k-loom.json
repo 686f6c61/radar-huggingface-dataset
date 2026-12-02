@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/vocetta2-500k-loom",
   "created_at": "2026-10-22T06:39:03.000Z",
-  "updated_at": "2026-11-22T21:43:06.000Z",
+  "updated_at": "2026-12-01T23:13:37.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 85,
   "trending_score": 0,
   "parameters": 506174,
   "parameters_human": "506174",

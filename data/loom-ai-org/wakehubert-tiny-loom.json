@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/wakehubert-tiny-loom",
   "created_at": "2026-10-03T05:16:51.000Z",
-  "updated_at": "2026-11-22T22:00:49.000Z",
+  "updated_at": "2026-12-01T23:13:41.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
@@ -40,7 +40,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 174,
+  "downloads_30d": 247,
   "trending_score": 0,
   "parameters": 811905,
   "parameters_human": "811905",

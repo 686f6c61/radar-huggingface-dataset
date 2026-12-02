@@ -5,7 +5,7 @@
   "author": "SpeechAntiSpoofingBenchmarks",
   "url": "https://huggingface.co/SpeechAntiSpoofingBenchmarks/DPDA-GA-Mamba",
   "created_at": "2026-10-30T09:17:27.000Z",
-  "updated_at": "2026-11-29T19:09:25.000Z",
+  "updated_at": "2026-12-01T22:14:43.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 53,
+  "downloads_30d": 43,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

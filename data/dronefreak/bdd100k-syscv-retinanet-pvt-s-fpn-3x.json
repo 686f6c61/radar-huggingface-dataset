@@ -5,7 +5,7 @@
   "author": "dronefreak",
   "url": "https://huggingface.co/dronefreak/bdd100k-syscv-retinanet-pvt-s-fpn-3x",
   "created_at": "2026-11-27T20:52:42.000Z",
-  "updated_at": "2026-11-27T20:53:36.000Z",
+  "updated_at": "2026-12-01T18:47:31.000Z",
   "license": "bdd100k",
   "license_family": "unknown",
   "pipeline_tag": "object-detection",

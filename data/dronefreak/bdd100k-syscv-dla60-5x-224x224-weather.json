@@ -5,7 +5,7 @@
   "author": "dronefreak",
   "url": "https://huggingface.co/dronefreak/bdd100k-syscv-dla60-5x-224x224-weather",
   "created_at": "2026-11-28T03:56:19.000Z",
-  "updated_at": "2026-11-28T03:56:43.000Z",
+  "updated_at": "2026-12-01T18:45:06.000Z",
   "license": "bdd100k",
   "license_family": "unknown",
   "pipeline_tag": "image-classification",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 25,
+  "downloads_30d": 26,
   "trending_score": 0,
   "parameters": 21359927,
   "parameters_human": "21.4M",

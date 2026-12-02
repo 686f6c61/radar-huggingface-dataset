@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/voxcpm2-loom",
   "created_at": "2026-09-29T15:04:26.000Z",
-  "updated_at": "2026-11-22T21:50:52.000Z",
+  "updated_at": "2026-12-01T23:13:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -83,7 +83,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 130,
+  "downloads_30d": 285,
   "trending_score": 0,
   "parameters": 2334709084,
   "parameters_human": "2.33B",

@@ -5,7 +5,7 @@
   "author": "Twu31",
   "url": "https://huggingface.co/Twu31/Haru-4B-MLP-GPTQ-W4A16-G32-Lab",
   "created_at": "2026-11-20T03:34:07.000Z",
-  "updated_at": "2026-11-20T04:33:39.000Z",
+  "updated_at": "2026-12-01T10:28:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "audio-to-audio",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 46,
+  "downloads_30d": 75,
   "trending_score": 0,
   "parameters": 5270000897,
   "parameters_human": "5.27B",

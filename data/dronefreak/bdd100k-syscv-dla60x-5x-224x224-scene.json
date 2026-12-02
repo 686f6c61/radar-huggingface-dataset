@@ -5,7 +5,7 @@
   "author": "dronefreak",
   "url": "https://huggingface.co/dronefreak/bdd100k-syscv-dla60x-5x-224x224-scene",
   "created_at": "2026-11-28T03:49:04.000Z",
-  "updated_at": "2026-11-28T03:49:27.000Z",
+  "updated_at": "2026-12-01T18:45:10.000Z",
   "license": "bdd100k",
   "license_family": "unknown",
   "pipeline_tag": "image-classification",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 26,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": 16690487,
   "parameters_human": "16.7M",

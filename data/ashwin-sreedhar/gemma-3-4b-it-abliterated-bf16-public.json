@@ -5,7 +5,7 @@
   "author": "ashwin-sreedhar",
   "url": "https://huggingface.co/ashwin-sreedhar/Gemma-3-4b-it-abliterated-bf16-public",
   "created_at": "2026-10-30T22:02:36.000Z",
-  "updated_at": "2026-10-30T22:04:13.000Z",
+  "updated_at": "2026-12-02T05:19:09.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

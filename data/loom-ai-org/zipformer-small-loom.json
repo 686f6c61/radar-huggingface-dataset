@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/zipformer-small-loom",
   "created_at": "2026-11-05T17:45:17.000Z",
-  "updated_at": "2026-11-22T22:04:58.000Z",
+  "updated_at": "2026-12-01T23:13:44.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 124,
+  "downloads_30d": 445,
   "trending_score": 0,
   "parameters": 34833827,
   "parameters_human": "34.8M",

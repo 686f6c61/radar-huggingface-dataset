@@ -5,7 +5,7 @@
   "author": "axuhongbo",
   "url": "https://huggingface.co/axuhongbo/ALM-V1.0",
   "created_at": "2026-10-20T03:43:05.000Z",
-  "updated_at": "2026-11-28T02:37:48.000Z",
+  "updated_at": "2026-12-02T06:32:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -41,7 +41,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 1649,
+  "downloads_30d": 1864,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

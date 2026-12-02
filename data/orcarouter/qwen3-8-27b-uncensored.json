@@ -5,7 +5,7 @@
   "author": "orcarouter",
   "url": "https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored",
   "created_at": "2026-08-18T02:05:08.000Z",
-  "updated_at": "2026-10-27T06:56:53.000Z",
+  "updated_at": "2026-12-02T05:25:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -43,7 +43,7 @@
     "region:us"
   ],
   "likes": 567,
-  "downloads_30d": 6712,
+  "downloads_30d": 6592,
   "trending_score": 11,
   "parameters": 27781427952,
   "parameters_human": "27.78B",

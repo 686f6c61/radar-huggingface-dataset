@@ -5,7 +5,7 @@
   "author": "mesmertech",
   "url": "https://huggingface.co/mesmertech/mesm-tts",
   "created_at": "2026-11-05T13:43:02.000Z",
-  "updated_at": "2026-11-05T17:22:46.000Z",
+  "updated_at": "2026-12-01T14:48:51.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 186,
+  "downloads_30d": 204,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

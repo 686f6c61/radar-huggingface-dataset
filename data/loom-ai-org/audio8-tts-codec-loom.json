@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/audio8-tts-codec-loom",
   "created_at": "2026-10-30T23:46:39.000Z",
-  "updated_at": "2026-11-22T17:01:29.000Z",
+  "updated_at": "2026-12-01T23:11:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-audio",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 59,
+  "downloads_30d": 63,
   "trending_score": 0,
   "parameters": 130655338,
   "parameters_human": "130.7M",

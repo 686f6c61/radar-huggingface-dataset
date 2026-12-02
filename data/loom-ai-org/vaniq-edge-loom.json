@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/vaniq-edge-loom",
   "created_at": "2026-10-25T21:46:21.000Z",
-  "updated_at": "2026-11-22T21:40:16.000Z",
+  "updated_at": "2026-12-01T23:13:33.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 54,
+  "downloads_30d": 137,
   "trending_score": 0,
   "parameters": 8560963,
   "parameters_human": "8.6M",

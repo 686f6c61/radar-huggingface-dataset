@@ -26,7 +26,6 @@
     "en",
     "base_model:cross-encoder/ettin-reranker-68m-v1",
     "base_model:finetune:cross-encoder/ettin-reranker-68m-v1",
-    "doi:10.57967/hf/11581",
     "license:gpl-3.0",
     "region:us"
   ],
@@ -48,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "eyed-labs/cogent-small",
+  "renamed_at": "2026-12-02T09:36:23.744Z",
   "benchmarks": [],
   "sources": []
 }

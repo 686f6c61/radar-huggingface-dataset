@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/paradee-8m-loom",
   "created_at": "2026-11-22T19:58:04.000Z",
-  "updated_at": "2026-11-22T19:59:45.000Z",
+  "updated_at": "2026-12-01T23:12:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 133,
+  "downloads_30d": 139,
   "trending_score": 0,
   "parameters": 8604930,
   "parameters_human": "8.6M",

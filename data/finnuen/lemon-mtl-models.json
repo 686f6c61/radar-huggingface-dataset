@@ -5,7 +5,7 @@
   "author": "finnuen",
   "url": "https://huggingface.co/finnuen/lemon-mtl-models",
   "created_at": "2026-11-27T20:47:07.000Z",
-  "updated_at": "2026-12-01T05:11:38.000Z",
+  "updated_at": "2026-12-02T06:44:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -17,6 +17,7 @@
     "manga",
     "layout",
     "ocr",
+    "inpainting",
     "license:apache-2.0",
     "region:us"
   ],
@@ -25,8 +26,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 804641366,
-  "storage_human": "805 MB",
+  "storage_bytes": 1578056250,
+  "storage_human": "1.6 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

@@ -23,7 +23,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 732,
+  "downloads_30d": 786,
   "trending_score": 0,
   "parameters": 13763840,
   "parameters_human": "13.8M",
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "doji-tech/tiny-random-LlamaForCausalLM-Wide-GGUF",
+  "renamed_at": "2026-12-02T10:27:59.812Z",
   "benchmarks": [],
   "sources": []
 }

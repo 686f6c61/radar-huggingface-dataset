@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 29,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": 51704471,
   "parameters_human": "51.7M",
@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "acleary/act_vega_pick_and_place_old",
+  "renamed_at": "2026-12-02T07:15:01.035Z",
   "benchmarks": [],
   "sources": []
 }

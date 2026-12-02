@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/dac-44khz-loom",
   "created_at": "2026-09-04T12:16:37.000Z",
-  "updated_at": "2026-11-22T17:32:09.000Z",
+  "updated_at": "2026-12-01T23:12:08.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-to-audio",
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 54259393,
   "parameters_human": "54.3M",

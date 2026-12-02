@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "cpral/MikolAI-109M-v0.1-Polish-PL-TTS-Preview",
+  "renamed_at": "2026-12-02T08:24:11.493Z",
   "benchmarks": [],
   "sources": []
 }

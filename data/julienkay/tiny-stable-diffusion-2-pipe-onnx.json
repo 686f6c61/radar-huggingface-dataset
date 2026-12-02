@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "doji-tech/tiny-stable-diffusion-2-pipe-onnx",
+  "renamed_at": "2026-12-02T10:28:05.087Z",
   "benchmarks": [],
   "sources": []
 }

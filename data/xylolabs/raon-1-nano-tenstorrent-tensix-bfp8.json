@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Raon-1-nano-Tenstorrent-Tensix-BFP8",
   "created_at": "2026-11-25T07:38:59.000Z",
-  "updated_at": "2026-12-01T00:14:49.000Z",
+  "updated_at": "2026-12-02T03:21:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 6,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": 3529911376,
   "parameters_human": "3.53B",

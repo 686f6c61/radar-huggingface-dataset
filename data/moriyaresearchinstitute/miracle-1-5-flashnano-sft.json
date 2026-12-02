@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 44,
+  "downloads_30d": 17,
   "trending_score": 0,
   "parameters": 123305600,
   "parameters_human": "123.3M",
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "MoriyaResearchInstitute/Miracle-1.5-FlashNano-Preview-SFT",
+  "renamed_at": "2026-12-02T05:16:43.936Z",
   "benchmarks": [],
   "sources": [
     {

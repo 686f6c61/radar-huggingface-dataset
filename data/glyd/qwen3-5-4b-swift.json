@@ -5,7 +5,7 @@
   "author": "glyd",
   "url": "https://huggingface.co/glyd/Qwen3.5-4B-swift",
   "created_at": "2026-10-10T01:57:06.000Z",
-  "updated_at": "2026-11-20T20:36:03.000Z",
+  "updated_at": "2026-11-29T10:42:14.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -15,7 +15,7 @@
     "glyd",
     "safetensors",
     "qwen3_5",
-    "swift",
+    "linnet",
     "lossy",
     "text-generation",
     "conversational",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 30,
+  "downloads_30d": 213,
   "trending_score": 0,
   "parameters": 2897085849,
   "parameters_human": "2.90B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "glyd/Qwen3.5-4B-linnet",
+  "renamed_at": "2026-12-02T09:36:40.014Z",
   "benchmarks": [],
   "sources": []
 }

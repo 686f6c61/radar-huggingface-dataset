@@ -5,7 +5,7 @@
   "author": "dronefreak",
   "url": "https://huggingface.co/dronefreak/bdd100k-mmdet-faster-rcnn-r101-fpn-dconv-c3-c5-1x",
   "created_at": "2026-11-26T16:51:18.000Z",
-  "updated_at": "2026-11-27T21:37:05.000Z",
+  "updated_at": "2026-12-01T18:43:29.000Z",
   "license": "bdd100k",
   "license_family": "unknown",
   "pipeline_tag": "object-detection",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 59,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 61777950,
   "parameters_human": "61.8M",

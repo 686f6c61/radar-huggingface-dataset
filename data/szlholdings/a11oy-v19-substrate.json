@@ -4,8 +4,8 @@
   "slug": "szlholdings-a11oy-v19-substrate",
   "author": "SZLHOLDINGS",
   "url": "https://huggingface.co/SZLHOLDINGS/a11oy-v19-substrate",
-  "created_at": "2026-05-29T02:30:41.000Z",
-  "updated_at": "2026-11-22T22:25:39.000Z",
+  "created_at": "2026-11-26T03:41:56.000Z",
+  "updated_at": "2026-11-29T19:38:22.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,7 @@
     "en"
   ],
   "tags": [
+    "safetensors",
     "license:apache-2.0",
     "region:us"
   ],
@@ -22,11 +23,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 16959840,
-  "storage_human": "17 MB",
+  "storage_bytes": 4813195,
+  "storage_human": "5 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

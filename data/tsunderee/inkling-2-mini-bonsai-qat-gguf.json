@@ -5,7 +5,7 @@
   "author": "Tsunderee",
   "url": "https://huggingface.co/Tsunderee/Inkling-2-Mini-Bonsai-QAT-GGUF",
   "created_at": "2026-11-27T11:17:56.000Z",
-  "updated_at": "2026-11-27T11:38:06.000Z",
+  "updated_at": "2026-12-01T17:09:31.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 5,
-  "downloads_30d": 1106,
+  "downloads_30d": 1554,
   "trending_score": 0,
   "parameters": 26070385152,
   "parameters_human": "26.07B",

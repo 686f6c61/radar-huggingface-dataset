@@ -5,7 +5,7 @@
   "author": "orcarouter",
   "url": "https://huggingface.co/orcarouter/GLM-5.3-Flash-Uncensored-FP8",
   "created_at": "2026-08-29T07:13:27.000Z",
-  "updated_at": "2026-10-27T06:55:25.000Z",
+  "updated_at": "2026-12-02T05:22:07.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 343,
-  "downloads_30d": 4034,
+  "downloads_30d": 3169,
   "trending_score": 10,
   "parameters": 321323031390,
   "parameters_human": "321.32B",

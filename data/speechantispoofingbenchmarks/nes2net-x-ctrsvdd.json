@@ -5,7 +5,7 @@
   "author": "SpeechAntiSpoofingBenchmarks",
   "url": "https://huggingface.co/SpeechAntiSpoofingBenchmarks/Nes2Net-X-CtrSVDD",
   "created_at": "2026-11-07T16:59:23.000Z",
-  "updated_at": "2026-11-29T21:53:00.000Z",
+  "updated_at": "2026-12-01T23:11:40.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 194,
+  "downloads_30d": 196,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

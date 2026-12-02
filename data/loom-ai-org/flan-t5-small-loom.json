@@ -5,7 +5,7 @@
   "author": "loom-ai-org",
   "url": "https://huggingface.co/loom-ai-org/flan-t5-small-loom",
   "created_at": "2026-09-11T08:50:51.000Z",
-  "updated_at": "2026-11-22T17:53:24.000Z",
+  "updated_at": "2026-12-01T23:12:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 28,
+  "downloads_30d": 54,
   "trending_score": 0,
   "parameters": 76962314,
   "parameters_human": "77.0M",

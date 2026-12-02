@@ -5,7 +5,7 @@
   "author": "brbrainerd",
   "url": "https://huggingface.co/brbrainerd/vox-mens-qwen3-4b",
   "created_at": "2026-11-01T14:55:26.000Z",
-  "updated_at": "2026-11-25T15:29:46.000Z",
+  "updated_at": "2026-12-02T03:58:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 4255,
+  "downloads_30d": 4277,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "vox-foundation/vox-mens-qwen3-4b",
+  "renamed_at": "2026-12-02T08:06:56.266Z",
   "benchmarks": [
     {
       "task": "Vox code generation",

@@ -5,7 +5,7 @@
   "author": "dronefreak",
   "url": "https://huggingface.co/dronefreak/bdd100k-syscv-vgg13-5x-224x224-weather",
   "created_at": "2026-11-28T04:00:53.000Z",
-  "updated_at": "2026-11-28T04:01:44.000Z",
+  "updated_at": "2026-12-01T18:48:26.000Z",
   "license": "bdd100k",
   "license_family": "unknown",
   "pipeline_tag": "image-classification",
