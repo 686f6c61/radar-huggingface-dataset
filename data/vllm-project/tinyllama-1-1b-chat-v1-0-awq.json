@@ -45,8 +45,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "vllm/TinyLlama-1.1B-Chat-v1.0-AWQ",
+  "renamed_at": "2026-12-02T14:33:34.216Z",
   "benchmarks": [],
   "sources": []
 }

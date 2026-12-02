@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 46,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 1979256832,
   "parameters_human": "1.98B",
@@ -37,8 +37,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "vllm/QQQ-Llama-3-8b-g128",
+  "renamed_at": "2026-12-02T14:33:29.123Z",
   "benchmarks": [],
   "sources": []
 }

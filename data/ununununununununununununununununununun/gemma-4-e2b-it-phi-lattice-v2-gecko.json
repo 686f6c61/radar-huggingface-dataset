@@ -5,7 +5,7 @@
   "author": "ununununununununununununununununununun",
   "url": "https://huggingface.co/ununununununununununununununununununun/gemma-4-e2b-it-phi-lattice-v2-gecko",
   "created_at": "2026-11-25T12:25:48.000Z",
-  "updated_at": "2026-12-01T11:13:10.000Z",
+  "updated_at": "2026-12-02T14:18:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 35,
+  "downloads_30d": 77,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

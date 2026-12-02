@@ -19,8 +19,8 @@
     "text-to-audio",
     "es",
     "en",
-    "base_model:ACE-Step/acestep-v15-xl-sft",
-    "base_model:finetune:ACE-Step/acestep-v15-xl-sft",
+    "base_model:ACE-Music/acestep-v15-xl-sft",
+    "base_model:finetune:ACE-Music/acestep-v15-xl-sft",
     "license:mit",
     "region:us"
   ],

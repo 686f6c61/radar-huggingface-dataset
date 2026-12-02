@@ -34,9 +34,9 @@
     "diffusers:PixelArtDiTPipeline",
     "region:us"
   ],
-  "likes": 112,
+  "likes": 70,
   "downloads_30d": 1003,
-  "trending_score": 10,
+  "trending_score": 15,
   "parameters": 190580500,
   "parameters_human": "190.6M",
   "storage_bytes": 762342688,

@@ -5,7 +5,7 @@
   "author": "rohitMukhi",
   "url": "https://huggingface.co/rohitMukhi/prompt_complexity_classifier",
   "created_at": "2026-11-03T04:32:23.000Z",
-  "updated_at": "2026-11-03T04:34:13.000Z",
+  "updated_at": "2026-12-01T14:12:32.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 66,
+  "downloads_30d": 81,
   "trending_score": 0,
   "parameters": 184424451,
   "parameters_human": "184.4M",
