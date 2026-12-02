@@ -28,12 +28,10 @@
     "base_model:openpangu/openPangu-VL-7B",
     "base_model:quantized:openpangu/openPangu-VL-7B",
     "license:other",
-    "endpoints_compatible",
-    "region:us",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 219,
+  "downloads_30d": 223,
   "trending_score": 0,
   "parameters": 8030887936,
   "parameters_human": "8.03B",
@@ -44,9 +42,9 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
-  "disabled": false,
+  "disabled": true,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,

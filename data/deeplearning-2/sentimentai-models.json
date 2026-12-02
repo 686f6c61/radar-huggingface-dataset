@@ -5,7 +5,7 @@
   "author": "Deeplearning-2",
   "url": "https://huggingface.co/Deeplearning-2/sentimentai-models",
   "created_at": "2026-11-24T16:36:17.000Z",
-  "updated_at": "2026-11-24T16:36:57.000Z",
+  "updated_at": "2026-12-01T10:54:29.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -14,6 +14,8 @@
     "en"
   ],
   "tags": [
+    "joblib",
+    "safetensors",
     "aspect-based-sentiment-analysis",
     "semeval-2014",
     "en",
@@ -25,11 +27,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 498615900,
-  "storage_human": "499 MB",
+  "storage_bytes": 502455932,
+  "storage_human": "502 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "safetensors"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

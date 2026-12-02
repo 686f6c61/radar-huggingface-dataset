@@ -22,13 +22,10 @@
     "base_model:ornith-ai/Ornith-1.5-35B-A3B",
     "base_model:quantized:ornith-ai/Ornith-1.5-35B-A3B",
     "license:mit",
-    "endpoints_compatible",
-    "region:us",
-    "imatrix",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 243,
+  "downloads_30d": 245,
   "trending_score": 0,
   "parameters": 35505251456,
   "parameters_human": "35.51B",
@@ -39,9 +36,9 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
-  "disabled": false,
+  "disabled": true,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,

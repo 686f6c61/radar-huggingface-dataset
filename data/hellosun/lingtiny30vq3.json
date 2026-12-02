@@ -21,12 +21,10 @@
     "base_model:inclusionAI/Ling-3.0-tiny",
     "base_model:quantized:inclusionAI/Ling-3.0-tiny",
     "license:mit",
-    "endpoints_compatible",
-    "region:us",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 140,
+  "downloads_30d": 146,
   "trending_score": 0,
   "parameters": 7893392800,
   "parameters_human": "7.89B",
@@ -37,9 +35,9 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
-  "disabled": false,
+  "disabled": true,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,

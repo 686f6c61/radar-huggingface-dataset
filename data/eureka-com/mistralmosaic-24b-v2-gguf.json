@@ -5,7 +5,7 @@
   "author": "Eureka-COM",
   "url": "https://huggingface.co/Eureka-COM/MistralMosaic-24B-v2-GGUF",
   "created_at": "2026-11-28T03:02:49.000Z",
-  "updated_at": "2026-11-28T03:17:51.000Z",
+  "updated_at": "2026-12-01T23:36:26.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 228,
+  "downloads_30d": 656,
   "trending_score": 0,
   "parameters": 31145308800,
   "parameters_human": "31.15B",

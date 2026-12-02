@@ -26,12 +26,10 @@
     "base_model:RecursiveSI/flint",
     "base_model:quantized:RecursiveSI/flint",
     "license:apache-2.0",
-    "endpoints_compatible",
-    "region:us",
-    "conversational"
+    "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 658,
+  "downloads_30d": 660,
   "trending_score": 0,
   "parameters": 39785287456,
   "parameters_human": "39.79B",
@@ -42,9 +40,9 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
-  "disabled": false,
+  "disabled": true,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,

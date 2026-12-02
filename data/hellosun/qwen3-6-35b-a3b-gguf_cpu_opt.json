@@ -20,13 +20,10 @@
     "moe",
     "base_model:unsloth/Qwen3.6-35B-A3B-GGUF",
     "base_model:quantized:unsloth/Qwen3.6-35B-A3B-GGUF",
-    "endpoints_compatible",
-    "region:us",
-    "imatrix",
-    "conversational"
+    "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 278,
+  "downloads_30d": 277,
   "trending_score": 0,
   "parameters": 34660610688,
   "parameters_human": "34.66B",
@@ -37,9 +34,9 @@
   "formats": [
     "gguf"
   ],
-  "is_conversational": true,
+  "is_conversational": false,
   "gated": false,
-  "disabled": false,
+  "disabled": true,
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,

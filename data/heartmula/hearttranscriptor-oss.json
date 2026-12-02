@@ -5,7 +5,7 @@
   "author": "HeartMuLa",
   "url": "https://huggingface.co/HeartMuLa/HeartTranscriptor-oss",
   "created_at": "2026-01-14T06:34:44.000Z",
-  "updated_at": "2026-11-15T03:47:32.000Z",
+  "updated_at": "2026-12-01T08:32:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 24,
-  "downloads_30d": 3477,
+  "downloads_30d": 3449,
   "trending_score": 0,
   "parameters": 763857920,
   "parameters_human": "763.9M",

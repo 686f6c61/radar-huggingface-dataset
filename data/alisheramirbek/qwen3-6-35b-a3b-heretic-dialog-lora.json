@@ -26,8 +26,8 @@
     "base_model:llmfan46/Qwen3.6-35B-A3B-uncensored-heretic",
     "region:us"
   ],
-  "likes": 1,
-  "downloads_30d": 319,
+  "likes": 2,
+  "downloads_30d": 300,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

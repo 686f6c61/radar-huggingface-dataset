@@ -5,7 +5,7 @@
   "author": "1bit-MONSTER",
   "url": "https://huggingface.co/1bit-MONSTER/LFM2.5-2.6B-GGUF",
   "created_at": "2026-09-26T15:34:26.000Z",
-  "updated_at": "2026-11-29T04:10:51.000Z",
+  "updated_at": "2026-12-02T00:19:18.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -21,7 +21,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 108,
+  "downloads_30d": 115,
   "trending_score": 0,
   "parameters": 2697198592,
   "parameters_human": "2.70B",

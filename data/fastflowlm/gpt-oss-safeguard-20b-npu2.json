@@ -5,7 +5,7 @@
   "author": "FastFlowLM",
   "url": "https://huggingface.co/FastFlowLM/GPT-OSS-Safeguard-20b-NPU2",
   "created_at": "2025-11-05T19:06:28.000Z",
-  "updated_at": "2026-11-28T06:49:29.000Z",
+  "updated_at": "2026-12-01T17:50:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

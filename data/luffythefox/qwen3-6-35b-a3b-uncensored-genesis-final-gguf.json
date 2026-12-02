@@ -52,7 +52,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-10-22T14:32:23.310Z",
-  "removal_pattern": "had_traction",
+  "removal_pattern": "account_gone",
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],

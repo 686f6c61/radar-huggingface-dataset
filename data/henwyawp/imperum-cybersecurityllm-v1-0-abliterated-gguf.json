@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Awperati/Imperum-CybersecurityLLM-v1.0-abliterated-GGUF",
+  "renamed_at": "2026-12-02T04:03:11.250Z",
   "benchmarks": [],
   "sources": []
 }
