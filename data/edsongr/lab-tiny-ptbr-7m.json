@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "edsongr/lab-tiny-ptbr-7M",
+  "slug": "edsongr-lab-tiny-ptbr-7m",
+  "author": "edsongr",
+  "url": "https://huggingface.co/edsongr/lab-tiny-ptbr-7M",
+  "created_at": "2026-11-28T11:15:35.000Z",
+  "updated_at": "2026-11-28T11:15:58.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "pt"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "tinystories",
+    "small-language-model",
+    "portuguese",
+    "text-generation",
+    "pt",
+    "dataset:Boakpe/historinhas",
+    "dataset:DominuZ/TinyStories-pt-BR",
+    "arxiv:2305.07759",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 236,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 55102272,
+  "storage_human": "55 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

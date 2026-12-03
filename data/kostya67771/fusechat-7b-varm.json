@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "Kostya67771/FuseChat-7B-VaRM",
+  "slug": "kostya67771-fusechat-7b-varm",
+  "author": "Kostya67771",
+  "url": "https://huggingface.co/Kostya67771/FuseChat-7B-VaRM",
+  "created_at": "2026-11-29T01:10:26.000Z",
+  "updated_at": "2026-11-29T01:10:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "safetensors",
+    "mistral",
+    "text-generation",
+    "mixtral",
+    "solar",
+    "model-fusion",
+    "fusechat",
+    "conversational",
+    "en",
+    "dataset:FuseAI/FuseChat-Mixture",
+    "arxiv:2402.16107",
+    "base_model:openchat/openchat_3.5",
+    "base_model:finetune:openchat/openchat_3.5",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 427,
+  "trending_score": 0,
+  "parameters": 7241748480,
+  "parameters_human": "7.24B",
+  "storage_bytes": 28968663186,
+  "storage_human": "29.0 GB",
+  "context_length": null,
+  "base_model": "openchat/openchat_3.5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "MT-Bench",
+      "metric": "score",
+      "value": 8.22
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "AI2 Reasoning Challenge (25-Shot)",
+      "metric": "normalized accuracy",
+      "value": 62.88
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "HellaSwag (10-Shot)",
+      "metric": "normalized accuracy",
+      "value": 84.25
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "MMLU (5-Shot)",
+      "metric": "accuracy",
+      "value": 63.71
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "TruthfulQA (0-shot)",
+      "metric": null,
+      "value": 45.67
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "Winogrande (5-shot)",
+      "metric": "accuracy",
+      "value": 79.16
+    },
+    {
+      "task": "Text Generation",
+      "dataset": "GSM8k (5-shot)",
+      "metric": "accuracy",
+      "value": 63.46
+    }
+  ],
+  "sources": []
+}

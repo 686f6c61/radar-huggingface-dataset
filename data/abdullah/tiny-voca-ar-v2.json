@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "abdullah/tiny-voca-ar-v2",
+  "slug": "abdullah-tiny-voca-ar-v2",
+  "author": "abdullah",
+  "url": "https://huggingface.co/abdullah/tiny-voca-ar-v2",
+  "created_at": "2026-12-02T11:20:22.000Z",
+  "updated_at": "2026-12-02T21:13:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ar"
+  ],
+  "tags": [
+    "onnx",
+    "text-to-speech",
+    "arabic",
+    "tashkeel",
+    "ar",
+    "dataset:abdullah/tiny-voca-ar-v2-r3",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 57,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 133866219,
+  "storage_human": "134 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Abdullah (name) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Abdullah_(name)",
+      "snippet": "Abd Allah (Arabic: عبد الله, romanized: ʻAbd Allāh), also spelled Abdullah, Abdhullah, Abdellah, Abdollah, Abdallah, Abdulla, Abdalla …Read more"
+    },
+    {
+      "title": "Tout savoir sur le mot Abdullah | Orthodidacte",
+      "url": "https://www.orthodidacte.com/ressources/dictionnaire/definition/abdullah-definition/",
+      "snippet": "Le prénom Abdullah découle de la formule arabe ’abdu llahi, qui signifie littéralement « serviteur de Dieu ». Il est formé à partir de …Read more"
+    },
+    {
+      "title": "Pourquoi Dit-on Abdullah - Synonyme du mot",
+      "url": "https://www.synonyme-du-mot.com/les-articles/pourquoi-dit-on-abdullah",
+      "snippet": "Abdallah (arabe : عبد الله) (parfois orthographié Abdellah ou Abd Allah ou Abdullah), est un des prénoms arabes qui veut dire « …Read more"
+    },
+    {
+      "title": "Abdallah — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Abdallah",
+      "snippet": "Prénom Abdallah (arabe : عبد الله) (parfois orthographié Abdellah ou Abd Allah ou Abdullah), est un des prénoms arabes qui veut dire …Read more"
+    },
+    {
+      "title": "Abdullah Abdullah - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Abdullah_Abdullah",
+      "snippet": "Incumbent Chief Executive Abdullah Abdullah registered as a candidate for the 2019 presidential election. Abdullah selected …Read more"
+    }
+  ]
+}

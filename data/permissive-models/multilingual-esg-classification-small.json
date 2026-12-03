@@ -1,0 +1,193 @@
+{
+  "schema": 2,
+  "id": "permissive-models/multilingual-esg-classification-small",
+  "slug": "permissive-models-multilingual-esg-classification-small",
+  "author": "permissive-models",
+  "url": "https://huggingface.co/permissive-models/multilingual-esg-classification-small",
+  "created_at": "2026-11-29T08:49:53.000Z",
+  "updated_at": "2026-11-29T18:45:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "ja"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "finance",
+    "esg",
+    "esg-classification",
+    "multilingual",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "ja",
+    "base_model:jhu-clsp/mmBERT-small",
+    "base_model:finetune:jhu-clsp/mmBERT-small",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 38,
+  "trending_score": 0,
+  "parameters": 140643076,
+  "parameters_human": "140.6M",
+  "storage_bytes": 1160128594,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-small",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree, 7 languages (held-out documents; same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.9617
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree, 7 languages (held-out documents; same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.8319
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (de) (same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.9742
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (de) (same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.7819
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (en) (same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.9764
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (en) (same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.8611
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (es) (same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.9632
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (es) (same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.944
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (fr) (same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.9488
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (fr) (same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.786
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (it) (same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.9587
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (it) (same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.8559
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (nl) (same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.9689
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (nl) (same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.7673
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (pt) (same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.928
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (pt) (same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.6561
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "ESG-EN test split (English sustainability-report sentences, labelled by people) (en)",
+      "metric": "Accuracy",
+      "value": 0.662
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "ESG-EN test split (English sustainability-report sentences, labelled by people) (en)",
+      "metric": "Macro F1",
+      "value": 0.6579
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "ESG Spanish Events gold set (Spanish financial-news headlines with one pillar, labelled by one person) (es)",
+      "metric": "Accuracy",
+      "value": 0.6989
+    },
+    {
+      "task": "ESG pillar classification",
+      "dataset": "ESG Spanish Events gold set (Spanish financial-news headlines with one pillar, labelled by one person) (es)",
+      "metric": "Macro F1",
+      "value": 0.7028
+    }
+  ],
+  "sources": []
+}

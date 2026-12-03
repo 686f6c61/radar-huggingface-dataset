@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "lyber-ai/Ling-3.1-flash-UNCENSORED-NVFP4",
+  "slug": "lyber-ai-ling-3-1-flash-uncensored-nvfp4",
+  "author": "lyber-ai",
+  "url": "https://huggingface.co/lyber-ai/Ling-3.1-flash-UNCENSORED-NVFP4",
+  "created_at": "2026-11-30T02:53:31.000Z",
+  "updated_at": "2026-12-01T00:18:54.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bailing_hybrid",
+    "text-generation",
+    "inclusionai",
+    "ling",
+    "ling-3.1-flash",
+    "bailing-moe-v3",
+    "nvfp4",
+    "compressed-tensors",
+    "uncensored",
+    "reasoning",
+    "tool-calling",
+    "moe",
+    "1m-context",
+    "conversational",
+    "custom_code",
+    "en",
+    "zh",
+    "base_model:lyber-ai/Ling-3.1-flash-UNCENSORED-FP8",
+    "base_model:quantized:lyber-ai/Ling-3.1-flash-UNCENSORED-FP8",
+    "license:mit",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 43,
+  "trending_score": 0,
+  "parameters": 298316515648,
+  "parameters_human": "298.32B",
+  "storage_bytes": 357169090780,
+  "storage_human": "357.2 GB",
+  "context_length": null,
+  "base_model": "lyber-ai/Ling-3.1-flash-UNCENSORED-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Unable to resolve chat model with family selection: gpt-4.1",
+      "url": "https://github.com/microsoft/vscode/issues/287081",
+      "snippet": "Jan 12, 2026 · Unable to resolve chat model with family selection: gpt-4.1 #287081 Closed Hein Meling (meling) opened on Jan 12"
+    }
+  ]
+}

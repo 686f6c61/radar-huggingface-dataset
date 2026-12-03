@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "baidu/Unlimited-SVG",
+  "slug": "baidu-unlimited-svg",
+  "author": "baidu",
+  "url": "https://huggingface.co/baidu/Unlimited-SVG",
+  "created_at": "2026-11-25T03:40:42.000Z",
+  "updated_at": "2026-12-01T10:09:52.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "deepseek_vl_v2",
+    "feature-extraction",
+    "baidu",
+    "vision-language",
+    "image-text-to-text",
+    "custom_code",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1563,
+  "downloads_30d": 20060,
+  "trending_score": 1311,
+  "parameters": 3336106240,
+  "parameters_human": "3.34B",
+  "storage_bytes": 6678266369,
+  "storage_human": "6.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Baidu",
+      "url": "https://www.baidu.com/",
+      "snippet": "全球领先的中文搜索引擎、致力于让网民更便捷地获取信息，找到所求。百度超过千亿的中文网页数据库，可以瞬间找到相关 ..."
+    },
+    {
+      "title": "Baidu - 百度一下，你就知道",
+      "url": "https://global.baidu.com/",
+      "snippet": "百度是全球领先的中文搜索引擎，致力于帮助用户便捷获取信息并找到所需内容。"
+    },
+    {
+      "title": "百度一下",
+      "url": "https://wap.baidu.com/",
+      "snippet": "全球最大的中文搜索引擎、致力于让网民更便捷地获取信息，找到所求。百度超过千亿的中文网页数据库，可以瞬间找到相关 ..."
+    },
+    {
+      "title": "Baidu — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Baidu",
+      "snippet": "En mai 2006, Baidu a lancé une encyclopédie collaborative en ligne inspirée de Wikipédia, la version chinoise faisant à l'époque …"
+    },
+    {
+      "title": "baidu（Moteur de recherche en chinois de premier plan au niveau …",
+      "url": "https://baike.baidu.com/fr/item/baidu/1544311",
+      "snippet": "Le 13 novembre, Baidu a annoncé refondre son système de recherche et a officiellement lancé le moteur d'IA « Baidu Orion », …"
+    }
+  ]
+}

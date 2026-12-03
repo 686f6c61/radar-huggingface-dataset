@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 3414,
+  "downloads_30d": 3440,
   "trending_score": 0,
   "parameters": 3849216,
   "parameters_human": "3.8M",
@@ -42,11 +42,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Top 25 Yield Aggregator Cryptocurrencies for November 2026",
-      "url": "https://coinclarity.com/coin-category/yield-aggregator/",
-      "snippet": "Yield Aggregator cryptocurrencies are platforms that automate the process of maximizing returns on crypto assets by pooling them …"
-    }
-  ]
+  "sources": []
 }

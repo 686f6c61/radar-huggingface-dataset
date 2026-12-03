@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "Mozilla/all-MiniLM-L6-v2-GGUF",
+  "slug": "mozilla-all-minilm-l6-v2-gguf",
+  "author": "Mozilla",
+  "url": "https://huggingface.co/Mozilla/all-MiniLM-L6-v2-GGUF",
+  "created_at": "2026-11-30T16:08:53.000Z",
+  "updated_at": "2026-11-30T16:08:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "gguf",
+    "llama-cpp",
+    "sentence-similarity",
+    "embeddings",
+    "bert",
+    "feature-extraction",
+    "en",
+    "base_model:sentence-transformers/all-MiniLM-L6-v2",
+    "base_model:quantized:sentence-transformers/all-MiniLM-L6-v2",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 397,
+  "trending_score": 0,
+  "parameters": 22565376,
+  "parameters_human": "22.6M",
+  "storage_bytes": 71506240,
+  "storage_human": "72 MB",
+  "context_length": 512,
+  "base_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Firefox : le navigateur rapide et confidentiel qui veille sur ... - Mozilla",
+      "url": "https://www.firefox.com/fr/",
+      "snippet": "Le navigateur indépendant qui est de votre côté. Firefox bloque les traqueurs, intègre gratuitement un VPN, vous laisse choisir …"
+    },
+    {
+      "title": "Téléchargez Firefox en français et dans plus de 90 autres ... - Mozilla",
+      "url": "https://www.mozilla.org/fr-FR/firefox/all/",
+      "snippet": "Tout le monde mérite de pouvoir accéder à Internet. Votre langue ne devrait jamais être un obstacle. C’est pourquoi, grâce à l’aide …"
+    },
+    {
+      "title": "Mozilla — Internet est un bien commun, nous le défendons.",
+      "url": "https://www.mozilla.org/fr-FR/",
+      "snippet": "Bienvenue chez Mozilla Qu’il s’agisse de technologies dignes de confiance ou de politiques qui défendent vos droits numériques, …"
+    },
+    {
+      "title": "Télécharger Mozilla Firefox (gratuit) Windows, Mac, Linux ... - Clubic",
+      "url": "https://www.clubic.com/telecharger-fiche11003-mozilla-firefox.html",
+      "snippet": "1 day ago · Mozilla Firefox est un navigateur gratuit et open source qui protège la vie privée et intègre un VPN, des extensions, des …"
+    }
+  ]
+}

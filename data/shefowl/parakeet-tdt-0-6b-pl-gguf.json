@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "shefowl/parakeet-tdt-0.6b-pl-GGUF",
+  "slug": "shefowl-parakeet-tdt-0-6b-pl-gguf",
+  "author": "shefowl",
+  "url": "https://huggingface.co/shefowl/parakeet-tdt-0.6b-pl-GGUF",
+  "created_at": "2026-11-29T20:33:28.000Z",
+  "updated_at": "2026-11-29T20:42:48.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "gguf",
+    "speech-recognition",
+    "polish",
+    "parakeet",
+    "tdt",
+    "automatic-speech-recognition",
+    "pl",
+    "base_model:shefowl/parakeet-tdt-0.6b-pl",
+    "base_model:quantized:shefowl/parakeet-tdt-0.6b-pl",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 563,
+  "trending_score": 0,
+  "parameters": 637329158,
+  "parameters_human": "637.3M",
+  "storage_bytes": 2432626560,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": "shefowl/parakeet-tdt-0.6b-pl",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

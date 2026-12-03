@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "thetemirbolatov/kora-v1",
+  "slug": "thetemirbolatov-kora-v1",
+  "author": "thetemirbolatov",
+  "url": "https://huggingface.co/thetemirbolatov/kora-v1",
+  "created_at": "2026-11-27T17:54:51.000Z",
+  "updated_at": "2026-11-28T11:34:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "transformers",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "transformers",
+    "tensorboard",
+    "safetensors",
+    "wavlm",
+    "audio-classification",
+    "audio-anti-spoofing",
+    "deepfake-detection",
+    "speech-security",
+    "telecommunication-audio",
+    "russian",
+    "ru",
+    "base_model:microsoft/wavlm-base",
+    "base_model:finetune:microsoft/wavlm-base",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 84,
+  "trending_score": 0,
+  "parameters": 94579314,
+  "parameters_human": "94.6M",
+  "storage_bytes": 1135382475,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "microsoft/wavlm-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Audio Anti-Spoofing",
+      "dataset": "Kora-RU-Telecom-Eval",
+      "metric": "Validation Accuracy",
+      "value": 1
+    },
+    {
+      "task": "Audio Anti-Spoofing",
+      "dataset": "Kora-RU-Telecom-Eval",
+      "metric": "Validation F1",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

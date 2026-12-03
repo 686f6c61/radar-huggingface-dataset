@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "SkillFi24/rossweisse-anima-base",
+  "slug": "skillfi24-rossweisse-anima-base",
+  "author": "SkillFi24",
+  "url": "https://huggingface.co/SkillFi24/rossweisse-anima-base",
+  "created_at": "2026-11-30T05:50:48.000Z",
+  "updated_at": "2026-11-30T07:39:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "text-to-image",
+    "lora",
+    "template:diffusion-lora",
+    "en",
+    "base_model:circlestone-labs/Anima",
+    "base_model:adapter:circlestone-labs/Anima",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 34833902,
+  "storage_human": "35 MB",
+  "context_length": null,
+  "base_model": "circlestone-labs/Anima",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

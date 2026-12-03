@@ -15,8 +15,8 @@
     "en"
   ],
   "tags": [
-    "openthai_systemone",
     "coreai",
+    "openthai_systemone",
     "decision-model",
     "system-one",
     "zero-shot-classification",
@@ -25,12 +25,12 @@
     "th",
     "en",
     "base_model:iapp/OpenThai-SystemOne",
-    "base_model:finetune:iapp/OpenThai-SystemOne",
+    "base_model:quantized:iapp/OpenThai-SystemOne",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 60,
+  "downloads_30d": 69,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

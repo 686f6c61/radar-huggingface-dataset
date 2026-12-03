@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "noumenon-labs/eunoia-1.7b",
+  "slug": "noumenon-labs-eunoia-1-7b",
+  "author": "noumenon-labs",
+  "url": "https://huggingface.co/noumenon-labs/eunoia-1.7b",
+  "created_at": "2026-11-29T14:14:21.000Z",
+  "updated_at": "2026-11-29T18:51:02.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "lfm3",
+    "conversational",
+    "behavior-tuning",
+    "text-generation",
+    "noumenon-labs",
+    "custom_code",
+    "en",
+    "base_model:LiquidAI/LFM3-1.7B",
+    "base_model:finetune:LiquidAI/LFM3-1.7B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 400,
+  "trending_score": 0,
+  "parameters": 1728801536,
+  "parameters_human": "1.73B",
+  "storage_bytes": 3481940465,
+  "storage_human": "3.5 GB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM3-1.7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

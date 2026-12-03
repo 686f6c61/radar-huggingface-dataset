@@ -5,7 +5,7 @@
   "author": "Wa1k3r",
   "url": "https://huggingface.co/Wa1k3r/LexiSuite",
   "created_at": "2026-11-04T19:57:08.000Z",
-  "updated_at": "2026-12-02T05:19:13.000Z",
+  "updated_at": "2026-12-02T07:04:54.000Z",
   "license": "lexisuite-license",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 3,
-  "downloads_30d": 307,
+  "downloads_30d": 388,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

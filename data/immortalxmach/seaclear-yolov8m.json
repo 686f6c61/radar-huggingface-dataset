@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "immortalxmach/seaclear-yolov8m",
+  "slug": "immortalxmach-seaclear-yolov8m",
+  "author": "immortalxmach",
+  "url": "https://huggingface.co/immortalxmach/seaclear-yolov8m",
+  "created_at": "2026-11-28T23:39:21.000Z",
+  "updated_at": "2026-11-28T23:41:26.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolov8",
+    "object-detection",
+    "underwater",
+    "marine-debris",
+    "seaclear",
+    "data-leakage",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 70,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 105210420,
+  "storage_human": "105 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "SeaClear Marine Debris Dataset (1,722-frame leak-free validation split)",
+      "metric": "mAP@0.50 (validation estimate)",
+      "value": 0.95
+    },
+    {
+      "task": null,
+      "dataset": "SeaClear Marine Debris Dataset (1,722-frame leak-free validation split)",
+      "metric": "mAP@0.50:0.95 (validation estimate)",
+      "value": 0.728
+    }
+  ],
+  "sources": []
+}

@@ -2,115 +2,103 @@
 
 ## Resumen
 
-JEV Multimodal Qwen3.5-4B GGUF es la conversión al formato GGUF del checkpoint nativo fusionado `ZeeoRe/jev-multimodal-qwen3.5-4b`, un modelo multimodal de 4.207.724.037 parámetros construido sobre una base Qwen3.5 de 4B. Lo desarrolla el usuario ZeeoRe y se distribuye con licencia Apache 2.0. No es un modelo conversacional al uso: se presenta como un "modelo de decisión" (decision model) orientado a toma de decisiones tipadas sobre texto, imagen y vídeo visual, con cabezas de decisión específicas que no expone un cargador GGUF estándar.
+JEV Multimodal Qwen3.5-4B GGUF es la versión cuantizada en formato GGUF de un modelo multimodal derivado de Qwen/Qwen3.5-4B, publicado por el usuario ZeeoRe. A diferencia de un modelo generativo convencional, este checkpoint está especializado en toma de decisiones "system-one": recibe texto, imágenes y fotogramas de vídeo y devuelve directamente una respuesta estructurada (`choice`, `noul`, `score` o `box`) sin generar tokens de respuesta. Es decir, actúa como un clasificador y localizador multimodal de baja latencia en lugar de un generador de lenguaje.
 
-La relevancia de esta ficha radica en que el artefacto no funciona con llama.cpp convencional ni con un endpoint de chat al uso: requiere el runtime específico `llama.cpp-jev`, que implementa las cabezas de decisión. El repositorio incluye varias cuantizaciones (BF16, Q8, Q4, Q3, mezclas calibradas IQ2/IQ3 y un experimento extremo Q1) con métricas de precisión medidas por el autor, lo que permite evaluar el compromiso entre tamaño y exactitud antes de desplegar.
+El modelo resuelve el problema de convertir una decisión multimodal en una salida tipada y consumible por software: selección entre opciones, juicio sí/no, puntuación ordinal y localización de un objeto mediante una caja delimitadora con coordenadas normalizadas en `[0, 1]` y una confianza de localización. Esto lo hace útil para pipelines de enrutamiento, moderación, grounding visual y agentes que necesitan decisiones rápidas y deterministas en lugar de texto libre.
 
-El modelo está etiquetado como "system-1", lo que sugiere un enfoque de decisión rápida y reactiva más que de razonamiento multi-paso deliberativo. Los idiomas declarados son inglés y chino. El tamaño del repositorio es de 48,6 GB, aunque cada archivo individual de cuantización ocupa entre 0,624 GiB (Q1) y 4,811 GiB (Q8_0).
+Con 4.207.724.037 parámetros totales y una ventana de contexto de 32.768 tokens (según el ejemplo de despliegue con `-c 32768`), el modelo se distribuye en múltiples niveles de cuantización (desde Q8_0 hasta Q1_0 mixed), con tamaños que van de 4,747 GiB a 1,641 GiB incluyendo el proyector visual. La licencia es Apache 2.0 y los idiomas declarados son inglés y chino. Su relevancia actual radica en ofrecer decisiones multimodales ligeras ejecutables en local con llama.cpp, sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-4B) con cabezas de decisión personalizadas; detalles completos no disponibles |
+| Arquitectura | Transformer multimodal (base Qwen3.5-4B) con proyector visual; inferencia vía llama.cpp-jev |
 | Parametros totales | 4.207.724.037 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (las evaluaciones del autor usan contexto 2.048) |
-| Tipos de cuantizacion | BF16, Q8_0, Q4_K_M (cabezas FP32 y cabezas Q8_0), Q4_0, Q3_K_M, SSM8-IQ3_XXS, IQ2_XS-SSM4, Q1_0 (experimento extremo) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens (configuración de despliegue indicada) |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, Q4_0, Q3_K_M, IQ3_XXS, IQ2_XS, Q1_0 mixed; proyectores visuales mmproj-Q8_0, mmproj-BF16, mmproj-Q4_0 |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama_cpp); proyector multimodal en `mmproj-Q4_0.gguf` |
+| Formato de pesos | GGUF (con proyectores visuales mmproj en GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de una conversión GGUF de un checkpoint nativo fusionado basado en Qwen3.5-4B, con soporte multimodal para texto, imagen y vídeo (vídeo visual únicamente, sin audio). El modelo incorpora cabezas de decisión específicas que producen "decisiones tipadas" y cajas delimitadoras (box grounding), lo que explica que un cargador GGUF estándar no las exponga. La model card menciona además una variante "SSM8" en una de las cuantizaciones, lo que sugiere componentes de tipo state space en parte de la arquitectura, aunque no se detalla su función.
+El modelo parte de Qwen/Qwen3.5-4B, un transformer de 4.207.724.037 parámetros, y le añade un proyector visual que permite procesar imágenes y fotogramas de vídeo además de texto. La variante JEV no genera texto: está entrenada para producir salidas estructuradas directamente (decisión entre opciones, juicio booleano, puntuación ordinal y caja delimitadora), lo que el autor describe como "system-one", es decir, respuestas rápidas e intuitivas en lugar de razonamiento multi-paso.
 
-En cuanto al entrenamiento, el autor describe un proceso de destilación de profesor (teacher distillation) con cohortes de 744 y 10.496 filas, aplicado sobre los pesos cuantizados para preservar el backbone original, el emparejamiento visual, los formatos de cabeza y el tamaño total. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF o DPO. Las métricas publicadas se obtuvieron sobre 900 decisiones y 128 entradas positivas de caja única, con contexto 2.048 y cuatro fotogramas de vídeo silenciosos, y el autor advierte explícitamente que son comprobaciones de desarrollo reutilizadas, no un benchmark ciego nuevo.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona que la evaluación se realizó sobre una "confirmation fold" de 2.386 registros distribuidos en 27 suites de evaluación, y que las cuantizaciones se generaron con imatrix. El despliegue requiere una build específica de llama.cpp (llama.cpp-jev) con soporte de vídeo (`-DMTMD_VIDEO=ON`).
 
 ## Capacidades
 
-- Toma de decisiones tipadas sobre texto, imagen y vídeo visual (visual-only), con salidas estructuradas propias del runtime `llama.cpp-jev`.
-- Grounding visual: detección de caja única con métrica Acc@IoU≥0.5 reportada por el autor.
-- Procesamiento de vídeo mediante fotogramas (las evaluaciones usan cuatro fotogramas silenciosos).
-- Modo de decisión "system-1": respuestas rápidas y reactivas, sin cadena de razonamiento deliberativa documentada.
+- Toma de decisiones multimodal: devuelve `choice` (selección entre opciones), `noul` (juicio sí/no), `score` (puntuación ordinal) y `box` (localización de un objeto en imagen).
+- Entrada de texto, imágenes y fotogramas de vídeo (el vídeo requiere FFmpeg en el `PATH`).
+- Localización visual con coordenadas normalizadas en `[0, 1]` y confianza de localización asociada.
+- Respuestas sin generación de tokens: la salida es estructurada y directa, lo que reduce latencia frente a modelos generativos.
+- API tipada mediante endpoints `/v1/systemone` (texto e imagen) y `/v1/multimodal` (vídeo) en llama.cpp-jev, con cabecera `X-Laya-Response-Schema: typesafe`.
 - Soporte multilingüe limitado a inglés y chino.
-- No se documenta soporte de tool calling ni de function calling en el sentido de APIs conversacionales estándar.
-- No se documenta soporte de agentes multi-paso ni modo "thinking".
-- No se documenta soporte de audio.
+- No se documenta tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Moderación y clasificación visual automatizada: el modelo puede emitir decisiones tipadas sobre imágenes con cajas de localización, útil para pipelines de revisión de contenido donde se necesita señalar la región relevante además de la etiqueta.
-- Inspección de vídeo en entornos embebidos: con la cuantización IQ2_XS-SSM4 (1,840 GiB) y cuatro fotogramas por muestra, encaja en dispositivos con poca memoria para tareas de decisión sobre secuencias cortas de vídeo.
-- Grounding en interfaces de usuario: la salida de caja única permite localizar elementos en capturas de pantalla, lo que sirve para automatización de pruebas o asistentes de accesibilidad que necesitan referenciar regiones concretas.
-- Clasificación de documentos escaneados bilingües (en/zh): el soporte de imagen y de ambos idiomas permite decidir categorías sobre formularios o tickets sin pipeline OCR separado.
-- Robótica y sistemas reactivos de baja latencia: el enfoque "system-1" y los tamaños reducidos (Q3_K_M de 2,489 GiB, Q4_K_M de 2,902 GiB) son adecuados para bucles de decisión donde prima la latencia sobre el razonamiento profundo.
-- Evaluación comparativa de cuantizaciones en investigación: el repositorio publica métricas por configuración (exactitud de decisión, Acc@IoU, NLL) con parches reproducibles, lo que permite estudiar el impacto de la cuantización en cabezas de decisión multimodales.
-- Despliegue en hardware de consumo con validación previa: la tabla del autor permite elegir entre Q8_0 (78,22% H) y IQ2_XS-SSM4 (75,92% H con runtime corregido) según la memoria disponible, con una penalización de exactitud cuantificada.
+- Enrutamiento de tickets de soporte: dado un mensaje de texto, el modelo responde `noul` a preguntas como "¿trata este mensaje sobre una disputa de facturación?" y permite dirigir el ticket al equipo adecuado sin generar texto libre.
+- Moderación de contenido: clasificación `choice` entre categorías predefinidas de contenido permitido o prohibido, con salida determinista y consumible por un sistema de reglas.
+- Grounding visual en pipelines de visión: localización de un objeto concreto en una imagen mediante `box` con coordenadas normalizadas, útil para recortes automáticos o anotación asistida.
+- Análisis de vídeo por fotogramas: envío de fotogramas a `/v1/multimodal` para decidir presencia o ausencia de eventos en secuencias, con FFmpeg como dependencia de decodificación.
+- Puntuación ordinal en encuestas o feedback: uso de `score` para asignar un nivel ordenado (por ejemplo, gravedad de una incidencia) sin generar explicaciones.
+- Agentes con decisiones rápidas: integración como "system-one" dentro de un agente mayor, donde el LLM principal delega decisiones binarias o de selección en este modelo para reducir latencia y coste.
+- Despliegue local en CPU o GPU de consumo: con la cuantización Q4_K_M (3,021 GiB totales) puede servirse en entornos con recursos limitados usando `-ngl 0` para CPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas propias de decisión y grounding, no benchmarks estándar de NLP (no hay MMLU, HumanEval ni GSM8K). Se reproducen a continuación las cifras de la model card.
+Resultados publicados por el autor sobre una "confirmation fold" de 2.386 registros en 27 suites de evaluación. H es la media armónica de la precisión de decisión y la precisión de caja única con Acc@IoU ≥ 0,5. ΔH es la diferencia en puntos porcentuales respecto al control de esa cuantización.
 
-| Configuracion | Filas de entrenamiento | Tamano (GiB) | H (runtime previo) | Exactitud de decision | Box Acc@IoU>=0.5 | NLL |
-|---|---:|---:|---:|---:|---:|---:|
-| Q8_0 | 10.496 | 4,811 | 78,22% | 82,67% | 74,22% | 0,42528 |
-| Q4_K_M (cabezas FP32) | 10.496 | 2,902 | 77,53% | 82,11% | 73,44% | 0,43613 |
-| Q4_K_M (cabezas Q8_0) | 10.496 | 2,897 | 77,19% | 82,33% | 72,66% | 0,43957 |
-| Q4_0 | 10.496 | 2,718 | 77,13% | 83,22% | 71,88% | 0,44634 |
-| Q3_K_M | 744 | 2,489 | 75,77% | 81,11% | 71,09% | 0,45956 |
-| SSM8-IQ3_XXS | 10.496 | 2,150 | 72,85% | 80,67% | 66,41% | 0,47942 |
-| IQ2_XS-SSM4 | 744 | 1,840 | 75,58% | 80,67% | 71,09% | 0,51264 |
-| Q1_0 (extremo) | 744 | 0,624 | 2,98% | 31,89% | 1,56% | 1,47375 |
+| Cuantización | Proyector visual | Tamaño total (GiB) | Precisión de decisión | Box Acc@0.5 | H publicado | ΔH (pp) |
+|---|---|---:|---:|---:|---:|---:|
+| Q4_K_M | mmproj-Q8_0 | 3,021 | 81,10% | 88,30% | 84,55% | +0,65 |
+| Q8_0 | mmproj-Q8_0 | 4,747 | 81,49% | 87,34% | 84,31% | +0,10 |
+| Q4_0 | mmproj-Q8_0 | 2,843 | 81,16% | 87,66% | 84,28% | +0,12 |
+| Q3_K_M | mmproj-BF16 | 2,927 | 81,10% | 87,82% | 84,33% | +1,00 |
+| IQ3_XXS | mmproj-BF16 | 2,452 | 80,04% | 87,50% | 83,61% | +0,03 |
+| IQ2_XS | mmproj-Q4_0 | 1,844 | 75,54% | 85,42% | 80,18% | +1,06 |
+| Q1_0 mixed | mmproj-Q4_0 | 1,641 | 34,63% | 9,62% | 15,05% | +10,32 |
 
-Tras la corrección del runtime (2026-11-25), solo dos configuraciones tienen reevaluación completa con el mismo conjunto de pesos:
-
-| Configuracion | Exactitud de decision (antes -> despues) | Box Acc@IoU>=0.5 | H (antes -> despues) | Entradas validas (antes -> despues) | NLL (900 decisiones) |
-|---|---:|---:|---:|---:|---:|
-| Q4_K_M (cabezas FP32) | 82,11% -> 82,78% | 73,44% | 77,53% -> 77,83% | 1.019 -> 1.028 | 0,44147 |
-| IQ2_XS-SSM4 | 80,67% -> 81,44% | 71,09% | 75,58% -> 75,92% | 1.019 -> 1.028 | 0,51908 |
-
-El autor advierte que estas cifras provienen de comprobaciones de desarrollo reutilizadas, no de un benchmark ciego, y que no son mediciones en Android ni iPhone.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente el tamaño del archivo GGUF más el proyector `mmproj-Q4_0.gguf` y el contexto. Las opciones van de 0,624 GiB (Q1_0, inutilizable en la práctica por su 2,98% de H) a 4,811 GiB (Q8_0).
-- Configuraciones prácticas: IQ2_XS-SSM4 (1,840 GiB), SSM8-IQ3_XXS (2,150 GiB), Q3_K_M (2,489 GiB), Q4_0 (2,718 GiB), Q4_K_M (2,902 GiB) y Q8_0 (4,811 GiB).
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, cualquier GPU consumer con 6-8 GB o más de VRAM debería alojar las cuantizaciones Q4 y Q8; las A100/H100 no son necesarias para estos tamaños.
-- Cabe en GPU consumer: sí, al menos desde Q4_K_M hacia abajo en GPUs de 8 GB; IQ2_XS-SSM4 y SSM8-IQ3_XXS en GPUs de 4-6 GB.
-- Opciones de despliegue: exclusivamente el runtime `llama.cpp-jev` (fork de llama.cpp con soporte de cabezas de decisión). No funciona con llama.cpp estándar, Ollama, vLLM ni TGI según la model card.
-- Latencia y throughput: no disponible. Las evaluaciones usan contexto 2.048 y cuatro fotogramas de vídeo, pero no se publican cifras de latencia ni de tokens por segundo.
+- VRAM estimada: aproximadamente 3 GiB para Q4_K_M (3,021 GiB de pesos totales incluyendo proyector) y hasta unos 4,8 GiB para Q8_0 (4,747 GiB).
+- GPU recomendadas: cualquier GPU con al menos 4-6 GiB de VRAM para las cuantizaciones pequeñas; no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible.
+- Cabe en GPU de consumo: sí, las cuantizaciones Q4_K_M, Q4_0, Q3_K_M, IQ3_XXS e IQ2_XS caben en GPUs consumer con 4-6 GiB. La Q1_0 mixed cabe en menos de 2 GiB pero degrada gravemente la precisión.
+- Despliegue: exclusivamente mediante llama.cpp-jev (build específica con `-DMTMD_VIDEO=ON` para vídeo). No se documenta soporte para vLLM, TGI, Ollama ni otros motores.
+- CPU: soportado compilando con `-DGGML_CUDA=OFF` y lanzando con `-ngl 0`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks comparables de otros modelos en la información proporcionada, por lo que la comparación se limita a características estructurales.
-
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Runtime |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formato |
 |---|---|---|---|---|---|
-| JEV Multimodal Qwen3.5-4B GGUF | 4,207.724.037 | no disponible (evaluado a 2.048) | Texto, imagen, vídeo visual | Apache 2.0 | llama.cpp-jev (específico) |
-| Qwen3.5-4B (base declarada) | ~4B | no disponible | no disponible | no disponible | llama.cpp estándar |
-| Alternativas de grounding visual de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| JEV Multimodal Qwen3.5-4B GGUF | 4.207.724.037 | 32.768 | Decisiones multimodales tipadas (sin generación) | Apache 2.0 | GGUF |
+| Qwen/Qwen3.5-4B (base) | 4.207.724.037 | no disponible | Generación de texto multimodal | no disponible | safetensors |
+| Alternativas de grounding/decisiones multimodales de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con modelos de la misma categoría (decisión multimodal con grounding) no está disponible en la información proporcionada.
+No se dispone en la información proporcionada de datos de benchmarks comparativos con otros modelos de grounding o clasificación multimodal, por lo que la comparativa se limita al modelo base del que deriva.
 
 ## Limitaciones y advertencias
 
-- El modelo no funciona con llama.cpp estándar ni con endpoints de chat convencionales: requiere el runtime `llama.cpp-jev` y, para los resultados corregidos, el parche de runtime validado (MIT) sobre el commit fijado. El commit sin parche mantiene el fallo de carga de vídeo.
-- La cuantización Q1_0 es un experimento extremo con 2,98% de H y 31,89% de exactitud de decisión: no es apta para uso real.
-- Las métricas publicadas son comprobaciones de desarrollo reutilizadas, no un benchmark ciego ni independiente; el autor lo indica explícitamente.
-- Solo dos de las ocho configuraciones tienen reevaluación completa con el runtime corregido; el resto está marcado como "Not rerun".
-- Idiomas limitados a inglés y chino; no se declara soporte de español.
-- No se documentan sesgos conocidos ni tasas de alucinación. Al ser un modelo de decisión con salidas tipadas, el riesgo principal es la clasificación errónea y el fallo de grounding, no la generación libre de texto.
-- No se documenta soporte de tool calling, agentes multi-paso ni modo de razonamiento deliberativo.
-- La licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime específico y del parche condiciona la reproducibilidad en producción.
-- El repositorio ocupa 48,6 GB en total; conviene descargar solo el archivo de cuantización y el proyector necesarios.
+- La cuantización Q1_0 mixed degrada drásticamente el rendimiento: 34,63% de precisión de decisión y 9,62% de Box Acc@0.5, frente a más del 80% en las cuantizaciones Q3 y superiores. No es apta para producción.
+- El modelo no genera texto: solo produce salidas estructuradas. No sirve para tareas de generación libre, resumen o diálogo abierto.
+- Idiomas limitados a inglés y chino; no se declara soporte de castellano.
+- Requiere una build específica de llama.cpp (llama.cpp-jev) fijada a un commit concreto, lo que limita la portabilidad y complica el mantenimiento.
+- El vídeo requiere FFmpeg instalado en el `PATH`.
+- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de robustez fuera de la "confirmation fold" del autor.
+- La evaluación se basa en un único conjunto de 2.386 registros en 27 suites; no hay validación independiente publicada.
+- Licencia Apache 2.0 permite uso comercial, pero al derivar de Qwen3.5-4B conviene verificar las condiciones del modelo base.
+- El repositorio ocupa 69,7 GB por incluir todas las cuantizaciones; la descarga selectiva de un solo archivo es necesaria en la práctica.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/ZeeoRe/jev-multimodal-qwen3.5-4b-GGUF
-- Modelo base: https://huggingface.co/ZeeoRe/jev-multimodal-qwen3.5-4b
-- Runtime de decisión: https://github.com/2351548518/llama.cpp-jev
-- Informe de reevaluación del runtime: `./recovery/runtime-fixed-evaluation.json` (en el repositorio)
-- CSV comparativo: `./recovery/runtime-fixed-comparison.csv` (en el repositorio)
-- Parche de runtime reproducible: `./recovery/runtime-fixes.patch` (licencia MIT, `./recovery/runtime-fixes.LICENSE`)
-- Descarga de la pareja IQ2 seleccionada: `hf download ZeeoRe/jev-multimodal-qwen3.5-4b-GGUF recovery/jev-multimodal-qwen3.5-4b-IQ2_XS-SSM4-heads-Q8_0.gguf mmproj-Q4_0.gguf --local-dir jev-selected`
+- Modelo en Hugging Face: https://huggingface.co/ZeeoRe/jev-multimodal-qwen3.5-4b-GGUF
+- Checkpoint nativo: https://huggingface.co/ZeeoRe/jev-multimodal-qwen3.5-4b
+- Repositorio llama.cpp-jev: https://github.com/2351548518/llama.cpp-jev
+- Ejemplos de API: https://github.com/2351548518/llama.cpp-jev/blob/f4f439f1679239e87c44a93b7d9b5ce74864b92a/tools/server/README.md#post-v1systemone-typesafe-compatible-system-one-api
+- Resultados de evaluación: https://huggingface.co/ZeeoRe/jev-multimodal-qwen3.5-4b-GGUF/blob/main/evaluation/gguf-comparison.json
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

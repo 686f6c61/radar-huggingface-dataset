@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "ndk1973/gpt2-reuters-scratch",
+  "slug": "ndk1973-gpt2-reuters-scratch",
+  "author": "ndk1973",
+  "url": "https://huggingface.co/ndk1973/gpt2-reuters-scratch",
+  "created_at": "2026-11-28T18:03:22.000Z",
+  "updated_at": "2026-11-28T18:03:26.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "reuters",
+    "en",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 291,
+  "trending_score": 0,
+  "parameters": 16537088,
+  "parameters_human": "16.5M",
+  "storage_bytes": 66158785,
+  "storage_human": "66 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

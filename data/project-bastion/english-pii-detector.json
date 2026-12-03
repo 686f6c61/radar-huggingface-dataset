@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "Project-Bastion/english-pii-detector",
+  "slug": "project-bastion-english-pii-detector",
+  "author": "Project-Bastion",
+  "url": "https://huggingface.co/Project-Bastion/english-pii-detector",
+  "created_at": "2026-11-29T22:16:57.000Z",
+  "updated_at": "2026-11-29T22:38:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "roberta",
+    "token-classification",
+    "pii",
+    "pii-detection",
+    "redaction",
+    "anonymization",
+    "privacy",
+    "ner",
+    "security",
+    "english",
+    "small",
+    "en",
+    "base_model:distilbert/distilroberta-base",
+    "base_model:quantized:distilbert/distilroberta-base",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 44,
+  "trending_score": 0,
+  "parameters": 81539343,
+  "parameters_human": "81.5M",
+  "storage_bytes": 735889536,
+  "storage_human": "736 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilroberta-base",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "PII detection (9 shared groups",
+      "dataset": "nvidia/Nemotron-PII test (1000 documents)",
+      "metric": "micro F1",
+      "value": 0.976
+    },
+    {
+      "task": "PII detection (9 shared groups",
+      "dataset": "gretelai/gretel-pii-masking-en-v1 test (1000 documents)",
+      "metric": "micro F1",
+      "value": 0.967
+    },
+    {
+      "task": "PII detection (9 shared groups",
+      "dataset": "gretelai/synthetic_pii_finance_multilingual test",
+      "metric": "micro F1",
+      "value": 0.9
+    }
+  ],
+  "sources": []
+}

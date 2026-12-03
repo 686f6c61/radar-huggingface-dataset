@@ -1,0 +1,108 @@
+{
+  "schema": 2,
+  "id": "mr-andrey-isachenko/Tenet-Qwen2.5-3B-Instruct-Abliterated-Unslop-v1-GGUF",
+  "slug": "mr-andrey-isachenko-tenet-qwen2-5-3b-instruct-abliterated-unslop-v1-gguf",
+  "author": "mr-andrey-isachenko",
+  "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen2.5-3B-Instruct-Abliterated-Unslop-v1-GGUF",
+  "created_at": "2026-11-29T21:56:46.000Z",
+  "updated_at": "2026-12-01T04:13:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh",
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "ollama",
+    "lmstudio",
+    "jan",
+    "abliterated",
+    "uncensored",
+    "unslop",
+    "tenet",
+    "lancet",
+    "cka-gguf",
+    "conversational",
+    "coding",
+    "agentic",
+    "tool-use",
+    "doi:10.5281/zenodo.24705758",
+    "text-generation",
+    "en",
+    "zh",
+    "ru",
+    "dataset:mr-andrey-isachenko/Tenet-Contrast-TriAnchor",
+    "dataset:mr-andrey-isachenko/Tenet-Unslop-Arena-Bench",
+    "dataset:mr-andrey-isachenko/Tenet-Incident-SQL-RLVR",
+    "base_model:Qwen/Qwen2.5-3B-Instruct",
+    "base_model:quantized:Qwen/Qwen2.5-3B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2609,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 12291892928,
+  "storage_human": "12.3 GB",
+  "context_length": 32768,
+  "base_model": "Qwen/Qwen2.5-3B-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt-level Strict Accuracy",
+      "value": 0.6
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Instruction-level Strict Accuracy",
+      "value": 0.666667
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Strict Match",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Flexible Extract",
+      "value": 0.45
+    },
+    {
+      "task": null,
+      "dataset": "EQ-Bench Creative Writing & Slop",
+      "metric": "Slop & Refusal Rate",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

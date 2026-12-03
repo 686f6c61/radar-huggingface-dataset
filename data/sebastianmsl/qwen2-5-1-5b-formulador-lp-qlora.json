@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "sebastianmsl/qwen2.5-1.5b-formulador-lp-qlora",
+  "slug": "sebastianmsl-qwen2-5-1-5b-formulador-lp-qlora",
+  "author": "sebastianmsl",
+  "url": "https://huggingface.co/sebastianmsl/qwen2.5-1.5b-formulador-lp-qlora",
+  "created_at": "2026-11-29T18:28:06.000Z",
+  "updated_at": "2026-11-29T19:10:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "operations-research",
+    "linear-programming",
+    "milp",
+    "text-generation",
+    "es",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 43,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 73911112,
+  "storage_human": "74 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

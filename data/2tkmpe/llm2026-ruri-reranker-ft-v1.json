@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "2tkmpe/llm2026-ruri-reranker-ft-v1",
+  "slug": "2tkmpe-llm2026-ruri-reranker-ft-v1",
+  "author": "2tkmpe",
+  "url": "https://huggingface.co/2tkmpe/llm2026-ruri-reranker-ft-v1",
+  "created_at": "2026-11-27T12:04:21.000Z",
+  "updated_at": "2026-11-29T09:56:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "modernbert",
+    "llm-course-2026",
+    "rag",
+    "reranker",
+    "ja",
+    "base_model:cl-nagoya/ruri-v3-reranker-310m",
+    "base_model:finetune:cl-nagoya/ruri-v3-reranker-310m",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 49,
+  "trending_score": 0,
+  "parameters": 315203329,
+  "parameters_human": "315.2M",
+  "storage_bytes": 1260829436,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": "cl-nagoya/ruri-v3-reranker-310m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

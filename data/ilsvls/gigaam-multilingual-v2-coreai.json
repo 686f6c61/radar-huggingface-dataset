@@ -35,8 +35,8 @@
   ],
   "tags": [
     "coreml",
-    "apple-silicon",
     "coreai",
+    "apple-silicon",
     "rnnt",
     "ane",
     "automatic-speech-recognition",
@@ -67,7 +67,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 98,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

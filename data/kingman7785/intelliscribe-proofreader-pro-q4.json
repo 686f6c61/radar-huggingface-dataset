@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kingman7785/intelliscribe-proofreader-pro-q4",
+  "slug": "kingman7785-intelliscribe-proofreader-pro-q4",
+  "author": "kingman7785",
+  "url": "https://huggingface.co/kingman7785/intelliscribe-proofreader-pro-q4",
+  "created_at": "2026-11-28T17:12:52.000Z",
+  "updated_at": "2026-11-28T17:30:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "qwen2",
+    "text-generation",
+    "grammar",
+    "proofreading",
+    "q4",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:quantized:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 272,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1236167904,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

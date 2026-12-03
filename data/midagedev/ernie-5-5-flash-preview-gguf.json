@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "midagedev/ERNIE-5.5-Flash-Preview-GGUF",
+  "slug": "midagedev-ernie-5-5-flash-preview-gguf",
+  "author": "midagedev",
+  "url": "https://huggingface.co/midagedev/ERNIE-5.5-Flash-Preview-GGUF",
+  "created_at": "2026-11-25T13:35:10.000Z",
+  "updated_at": "2026-11-25T13:57:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "bloomery",
+    "ERNIE5.5",
+    "MoE",
+    "text-generation",
+    "en",
+    "zh",
+    "base_model:baidu/ERNIE-5.5-Flash-Preview",
+    "base_model:quantized:baidu/ERNIE-5.5-Flash-Preview",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 2256,
+  "trending_score": 0,
+  "parameters": 279591527903,
+  "parameters_human": "279.59B",
+  "storage_bytes": 155077929376,
+  "storage_human": "155.1 GB",
+  "context_length": 1048576,
+  "base_model": "baidu/ERNIE-5.5-Flash-Preview",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

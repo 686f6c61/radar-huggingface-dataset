@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "foliokestrel/folio-page-layout",
+  "slug": "foliokestrel-folio-page-layout",
+  "author": "foliokestrel",
+  "url": "https://huggingface.co/foliokestrel/folio-page-layout",
+  "created_at": "2026-12-02T12:19:50.000Z",
+  "updated_at": "2026-12-03T02:19:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "document-image-analysis",
+    "digitization",
+    "image-classification",
+    "dataset:foliokestrel/folio-spread-bench",
+    "base_model:facebook/dinov2-small",
+    "base_model:quantized:facebook/dinov2-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 39,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 134000743,
+  "storage_human": "134 MB",
+  "context_length": null,
+  "base_model": "facebook/dinov2-small",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Answered: What type of cable runs from the phone line to the... | Sky ...",
+      "url": "https://helpforum.sky.com/t5/Broadband/What-type-of-cable-runs-from-the-phone-line-to-the-Sky-router-need-longer-one/m-p/4619754/redirect_from_archived_page/true",
+      "snippet": "Apr 16, 2024 · I need to buy a longer cable that connects the phone line to the Sky router as the one supplied is too short. Can …Read more"
+    }
+  ]
+}

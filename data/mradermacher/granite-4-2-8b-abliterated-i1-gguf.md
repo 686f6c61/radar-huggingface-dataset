@@ -2,93 +2,98 @@
 
 ## Resumen
 
-`mradermacher/granite-4.2-8b-abliterated-i1-GGUF` es una distribucion de cuantizaciones GGUF del modelo `Lonelyguyse1/granite-4.2-8b-abliterated`, una variante "abliterated" (con el mecanismo de rechazo suprimido) de la familia IBM Granite 4.2 en su version de 8B parametros. El autor de las cuantizaciones es mradermacher, un conocido publicador de quants GGUF de la comunidad, que en este caso aplica cuantizacion con imatrix (matriz de importancia) para preservar la calidad en tasas de bits bajas.
+`mradermacher/granite-4.2-8b-abliterated-i1-GGUF` es un conjunto de cuantizaciones GGUF (formato i1, generadas con imatrix) del modelo `Lonelyguyse1/granite-4.2-8b-abliterated`, que a su vez es una variante "abliterated" (eliminacion de rechazos) de la familia IBM Granite 4.2 en su version de 8B parametros. El trabajo de cuantizacion lo firma mradermacher, un autor habitual en el ecosistema GGUF que publica versiones comprimidas de modelos populares para su uso en llama.cpp y derivados. El modelo base cuenta con 8.791.592.960 parametros reales, lo que lo situa en la categoria de 8B densos.
 
-El modelo base es un transformer denso de 8.791.592.960 parametros (segun los safetensors del repositorio), entrenado originalmente por IBM y posteriormente modificado mediante tecnicas de "abliteration" o "refusal removal" para eliminar las respuestas de rechazo ante peticiones que el modelo original declinaria. Esta orientado a un unico idioma declarado, el ingles, y se distribuye bajo licencia Apache 2.0.
+El interes de esta publicacion es doble. Por un lado, ofrece el modelo Granite 4.2 8B en un rango muy amplio de cuantizaciones (desde IQ1_S de 2,2 GB hasta Q6_K de 7,3 GB), lo que permite desplegarlo en hardware muy diverso, desde equipos con poca VRAM hasta estaciones de trabajo con GPU de gama alta. Por otro lado, la variante "abliterated" elimina los mecanismos de rechazo del modelo original, lo que lo hace atractivo para investigadores que estudian alineamiento, seguridad y comportamiento de modelos, aunque plantea caveats importantes para uso en produccion.
 
-Su relevancia actual radica en que permite desplegar un modelo de 8B con contexto conversacional en hardware de consumo mediante llama.cpp u Ollama, sin las restricciones de rechazo del modelo original. Es, por tanto, una opcion para investigacion sobre alineamiento, evaluacion de sesgos y experimentacion con modelos sin filtros, mas que un modelo recomendado para produccion orientada al publico general. El repositorio ocupa 3,4 GB y en el momento de la consulta no registra descargas ni likes.
+La licencia Apache 2.0 del modelo base facilita su uso comercial, pero la modificacion abliterated implica que el modelo ha sido alterado respecto al original de IBM, y no se han publicado resultados de benchmarks ni evaluaciones de seguridad en la informacion disponible. El idioma declarado es unicamente ingles, y el pipeline no esta especificado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia IBM Granite 4.2, derivado del modelo base abliterated) |
+| Arquitectura | no disponible (modelo base Granite 4.2, transformer denso presumiblemente, sin confirmar en la informacion) |
 | Parametros totales | 8.791.592.960 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | i1-Q2_K (3,5 GB), entre otras del catalogo i1/imatrix (IQ1_S a Q6_K segun la lista de quants del autor) |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; tambien hay cuantizaciones estaticas en el repo hermano |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con fichero imatrix adicional de 0,1 GB) |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente corresponde a la familia IBM Granite 4.2, un transformer denso de aproximadamente 8,8 mil millones de parametros. Sobre el modelo base original se aplico un proceso de "abliteration" (tambien etiquetado como "heretic" y "refusal-removal" en las etiquetas del repositorio), una tecnica que identifica y modifica las direcciones de activacion asociadas al comportamiento de rechazo para suprimir dicho comportamiento sin reentrenar el modelo desde cero. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo original ni sobre la composicion exacta del dataset.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la documentacion proporcionada. Por la denominacion "granite-4.2-8b" se infiere que deriva de la familia Granite de IBM, pero la model card no especifica si se trata de un transformer denso clasico, el numero de capas, la dimension oculta ni la composicion del dataset de entrenamiento. Tampoco se documentan procesos de RLHF, DPO ni tecnicas de alineamiento adicionales.
 
-Sobre el modelo abliterated, mradermacher ha generado cuantizaciones GGUF con imatrix, un metodo que calcula una matriz de importancia a partir de datos de calibracion para asignar mas bits a los pesos mas sensibles y reducir la perdida de calidad en cuantizaciones agresivas. El repositorio incluye el fichero imatrix (`granite-4.2-8b-abliterated.imatrix.gguf`, 0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. No se detalla la composicion del dataset de calibracion ni si se aplico RLHF o DPO adicional tras la abliteration.
+La innovacion principal de esta publicacion es el proceso de cuantizacion con imatrix (importance matrix), que genera cuantizaciones de tipo i1. Estas cuantizaciones ponderadas suelen ofrecer mejor calidad que las estaticas equivalentes en tamano, especialmente en rangos bajos (IQ2, IQ3). El autor incluye ademas un grafico de perplejidad comparativa entre tipos de cuantizacion y referencias a analisis externos sobre la relacion calidad/tamano. La modificacion "abliterated" del modelo base implica la eliminacion de direcciones de rechazo en el espacio de activaciones, una tecnica de investigacion en seguridad de modelos.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles, orientada a dialogos multi-turno.
-- Razonamiento general y respuesta a instrucciones heredadas del modelo Granite 4.2 base.
-- Generacion de codigo y tareas de programacion propias de un modelo de 8B de la familia Granite.
-- Supresion del comportamiento de rechazo: el modelo responde a peticiones que el modelo original declinaria (de ahi las etiquetas `uncensored`, `abliterated`, `heretic`, `refusal-removal`).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`), lo que sugiere uso en infraestructuras de inferencia tipo API.
-- Soporte de cuantizacion GGUF para ejecucion en CPU y GPU con llama.cpp y derivados.
-- Capacidades multilingues: limitadas al ingles segun la model card; no se declaran otros idiomas.
-- Tool calling, function calling, agentes, vision o audio: no disponible en la informacion proporcionada.
+- Modelo "uncensored" / "abliterated": no aplica los rechazos tipicos del modelo original ante peticiones sensibles, lo que amplia el rango de respuestas generadas.
+- Capacidad de razonamiento y respuesta a instrucciones heredada del modelo Granite 4.2 base (sin datos especificos de rendimiento en la informacion disponible).
+- Soporte de tool calling / function calling: no confirmado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: permite estudiar como cambia el comportamiento de un modelo al eliminar el mecanismo de rechazo, comparando respuestas del modelo abliterated con las del Granite 4.2 original en un mismo conjunto de prompts.
-- Evaluacion de sesgos y robustez: util para medir la tasa de respuestas toxicas o problematicas sin la capa de refusal, en entornos controlados de laboratorio.
-- Despliegue local en hardware de consumo: con la cuantizacion i1-Q2_K (3,5 GB) o superiores del catalogo, el modelo cabe en GPUs de gama media y en CPU, lo que facilita experimentos sin infraestructura cloud.
-- Generacion de texto creativo sin restricciones: escritura de ficcion, guiones o narrativa que requiera tematicas que el modelo original rechazaria, siempre que el uso cumpla la legislacion aplicable.
-- Pruebas de pipelines de inferencia GGUF: sirve como banco de pruebas para validar integraciones con llama.cpp, Ollama o servidores compatibles con la API de OpenAI antes de desplegar modelos mayores.
-- Analisis comparativo de cuantizaciones: el fichero imatrix incluido permite generar quants propios y comparar la degradacion de calidad entre IQ1_S, IQ2 y Q4/Q5, util para estudiar el impacto de la cuantizacion en un modelo de 8B.
-- Fine-tuning y destilacion experimentales: como modelo base sin refusal, puede emplearse en experimentos de ajuste fino donde el comportamiento de rechazo interfiera con el dataset de entrenamiento.
+- Investigacion en seguridad y alineamiento: el modelo permite estudiar como se comporta una version sin rechazos de un modelo alineado, comparando respuestas con el Granite 4.2 original para analizar que tipos de peticiones se aceptan o rechazan y como varia la calidad.
+- Despliegue en hardware de gama baja: gracias a las cuantizaciones IQ1/IQ2 (2,2-3,5 GB), el modelo puede ejecutarse en equipos con 4-6 GB de VRAM o incluso en CPU con llama.cpp, lo que facilita prototipado rapido en portatiles sin GPU dedicada.
+- Generacion de texto creativo sin restricciones: escritores e investigadores pueden usar la variante abliterated para explorar narrativas que el modelo original rechazaria, con la cuantizacion Q4_K_M (5,4 GB) como equilibrio entre calidad y requisitos.
+- Experimentacion con cuantizaciones comparativas: el repositorio ofrece mas de 20 variantes de cuantizacion, lo que permite medir el impacto de la compresion en la perplejidad y la calidad de las respuestas sobre un mismo modelo base, util para estudiar tecnicas de cuantizacion.
+- Fine-tuning y destilacion sobre modelos abliterated: investigadores pueden usar el modelo como punto de partida para experimentos de destilacion o ajuste fino orientados a estudiar la transferencia de comportamientos sin rechazo a modelos mas pequenos.
+- Evaluacion de sesgos y toxicidad: al eliminar los rechazos, el modelo expone de forma mas directa los sesgos latentes del entrenamiento original, lo que lo convierte en una herramienta util para auditar la composicion del dataset y los mecanismos de alineamiento.
+- Chat local en ingles para uso personal: con la cuantizacion Q4_K_S o Q4_K_M puede desplegarse en Ollama o llama.cpp para conversaciones locales en ingles sin dependencia de la nube, aunque sin garantias de seguridad para entornos productivos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones de seguridad para la variante abliterated, y no se proporcionan datos de latencia o throughput medidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,5 GB para la cuantizacion i1-Q2_K; entre 4 y 6 GB para quants de 3-4 bits (Q3_K_M, IQ4_XS); en torno a 6-7 GB para Q5_K_M; y cerca de 7-8 GB para Q6_K, a los que hay que sumar el espacio de contexto KV cache.
-- GPU recomendadas: cualquier GPU con 8 GB o mas de VRAM para cuantizaciones de 4 bits (RTX 3060 Ti, RTX 4060, RTX 3070); RTX 4090, A100 o H100 para ejecucion en FP16 o quants altos con contextos largos.
-- Cabe en GPU de consumo: si, en modelos con 6-8 GB de VRAM usando quants de 3-4 bits; tambien en CPU con llama.cpp, aunque con menor throughput.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (la etiqueta `endpoints_compatible` lo sugiere); vLLM y TGI no soportan GGUF de forma nativa sin conversion a otros formatos.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia (aproximada, segun tamano de cuantizacion y overhead de contexto):
+  - IQ1_S (2,2 GB): ~3 GB de VRAM; cabe en GPUs de 4 GB.
+  - IQ2_M (3,3 GB): ~4,5 GB de VRAM; cabe en GPUs de 6 GB.
+  - IQ3_M (4,2 GB): ~5,5 GB de VRAM; cabe en GPUs de 8 GB.
+  - Q4_K_M (5,4 GB): ~7 GB de VRAM; cabe en RTX 3060 8 GB, RTX 4060 Ti 8 GB.
+  - Q5_K_M (6,4 GB): ~8 GB de VRAM; cabe en RTX 4070 12 GB.
+  - Q6_K (7,3 GB): ~9 GB de VRAM; cabe en RTX 4070 Ti, RTX 4080.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, A100 y H100 para despliegues de mayor concurrencia; tambien es viable en CPU con llama.cpp para cuantizaciones bajas.
+- Cabe en GPU de consumo: si, desde cuantizaciones IQ1/IQ2 en GPUs de 4-6 GB hasta Q6_K en GPUs de 12 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF (koboldcpp, text-generation-webui). Para vLLM o TGI seria necesario usar el modelo base en safetensors, no estas cuantizaciones GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| granite-4.2-8b-abliterated-i1-GGUF (este) | 8,79 B | no disponible | en | apache-2.0 | GGUF (i1/imatrix) | Variante sin refusal, cuantizada por mradermacher |
-| Lonelyguyse1/granite-4.2-8b-abliterated | 8,79 B | no disponible | en | apache-2.0 | safetensors | Modelo base abliterated del que deriva este |
-| mradermacher/granite-4.2-8b-abliterated-GGUF | 8,79 B | no disponible | en | apache-2.0 | GGUF (static) | Cuantizaciones estaticas del mismo modelo base |
-| IBM Granite 4.2 8B (original) | 8,79 B | no disponible | en (y otros segun version) | apache-2.0 | safetensors | Modelo original con comportamiento de rechazo intacto |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| granite-4.2-8b-abliterated-i1-GGUF (este) | 8,79B | no disponible | apache-2.0 | GGUF i1 | Variante abliterated cuantizada con imatrix; solo ingles |
+| Lonelyguyse1/granite-4.2-8b-abliterated | 8,79B | no disponible | apache-2.0 | safetensors | Modelo base abliterated sin cuantizar |
+| mradermacher/granite-4.2-8b-abliterated-GGUF | 8,79B | no disponible | apache-2.0 | GGUF estatico | Cuantizaciones estaticas del mismo modelo, sin imatrix |
+| IBM Granite 4.2 8B (original) | ~8,8B | no disponible | apache-2.0 | safetensors | Modelo alineado original; rechaza peticiones sensibles |
+
+La comparativa con alternativas de otros fabricantes (Llama 3.1 8B, Qwen 2.5 7B, Mistral 7B) no esta disponible en la informacion proporcionada, ya que no se aportan datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina el mecanismo de rechazo, lo que incrementa el riesgo de generar contenido toxico, ilegal o danino; no es adecuado para aplicaciones orientadas al publico sin filtros adicionales.
-- Riesgo de alucinacion propio de un modelo de 8B, agravado por la perdida de calidad de las cuantizaciones de 2-3 bits (i1-Q2_K es la mas agresiva del catalogo y el propio autor sugiere IQ3_XXS como alternativa de mejor calidad).
-- Idiomas: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
-- Longitud de contexto no documentada en la informacion disponible; conviene verificarla en el modelo base antes de disenar aplicaciones con contextos largos.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal sobre el contenido generado recae en el desplegador; la ausencia de refusal no exime del cumplimiento normativo.
-- Modelo sin descargas ni likes en el momento de la consulta y creado en 2026-11-27: no hay evidencia de comunidad, validacion externa ni reportes de calidad.
-- El proceso de abliteration puede degradar capacidades generales (razonamiento, coherencia) respecto al modelo original; no se han publicado evaluaciones que cuantifiquen esta perdida.
+- La variante abliterated elimina los mecanismos de rechazo del modelo original, por lo que puede generar contenido sensible, ofensivo o danino sin las salvaguardas del Granite 4.2 alineado. No es adecuada para entornos productivos orientados al usuario final sin filtros adicionales.
+- Riesgo elevado de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion para esta variante.
+- Sesgos conocidos: al eliminar los rechazos, el modelo puede exponer sesgos latentes del dataset de entrenamiento original de forma mas directa; no se documentan auditorias de sesgo en la informacion disponible.
+- Limitacion idiomatica: solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta evaluado y probablemente sea deficiente.
+- Longitud de contexto no documentada: se desconoce la ventana maxima real del modelo base, lo que limita la planificacion de casos de uso con contextos largos.
+- Restricciones de licencia: la licencia Apache 2.0 permite uso comercial, pero el modelo ha sido modificado respecto al original de IBM; conviene revisar los terminos del modelo base y asumir la responsabilidad legal del uso de una variante abliterated.
+- El repositorio ocupa 101,4 GB en total por incluir todas las cuantizaciones; conviene descargar solo el archivo GGUF necesario.
+- Las cuantizaciones IQ1 e IQ2 sufren perdida notable de calidad (el propio autor las etiqueta como "for the desperate" o "very low quality"); para uso real se recomienda Q4_K_M o superior.
+- No hay garantias de soporte ni mantenimiento por parte de IBM sobre esta variante; es un trabajo de la comunidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/granite-4.2-8b-abliterated-i1-GGUF
 - Modelo base abliterated: https://huggingface.co/Lonelyguyse1/granite-4.2-8b-abliterated
 - Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/granite-4.2-8b-abliterated-GGUF
-- Pagina de overview del autor para este modelo: https://hf.tst.eu/model#granite-4.2-8b-abliterated-i1-GGUF
-- Fichero imatrix: https://huggingface.co/mradermacher/granite-4.2-8b-abliterated-i1-GGUF/resolve/main/granite-4.2-8b-abliterated.imatrix.gguf
-- Cuantizacion i1-Q2_K: https://huggingface.co/mradermacher/granite-4.2-8b-abliterated-i1-GGUF/resolve/main/granite-4.2-8b-abliterated.i1-Q2_K.gguf
-- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de quants de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre tipos de cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- nethype GmbH (patrocinador del autor): https://www.nethype.de/
+- Pagina de descargas del autor: https://hf.tst.eu/model#granite-4.2-8b-abliterated-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico de perplejidad por cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png

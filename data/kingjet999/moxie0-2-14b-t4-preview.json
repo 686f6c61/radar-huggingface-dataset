@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "KingJet999/Moxie0.2-14B-T4-preview",
+  "slug": "kingjet999-moxie0-2-14b-t4-preview",
+  "author": "KingJet999",
+  "url": "https://huggingface.co/KingJet999/Moxie0.2-14B-T4-preview",
+  "created_at": "2026-12-01T00:22:47.000Z",
+  "updated_at": "2026-12-01T00:24:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "qwen3",
+    "ollama",
+    "research",
+    "code",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-14B",
+    "base_model:quantized:Qwen/Qwen3-14B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 292,
+  "trending_score": 0,
+  "parameters": 14768307200,
+  "parameters_human": "14.77B",
+  "storage_bytes": 9001753696,
+  "storage_human": "9.0 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-14B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 54,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": 14732516864,
   "parameters_human": "14.73B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "beileng/rewrite2-27b-nvfp4",
+  "renamed_at": "2026-12-03T14:11:04.377Z",
   "benchmarks": [],
   "sources": [
     {

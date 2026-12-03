@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Raon-1-mini-GGUF es la version cuantizada en formato GGUF del modelo KRAFTON/Raon-1-mini, publicada por Xylolabs. Se trata de un modelo de generacion de texto con arquitectura de mezcla de expertos (MoE) de aproximadamente 28.800 millones de parametros totales, distribuido bajo licencia Apache 2.0 y orientado a inferencia local mediante llama.cpp. La unica cuantizacion publicada hasta la fecha es Q8_0, con un peso de 30,69 GB en un unico fichero.
+Raon-1-mini es un modelo de lenguaje de arquitectura Mixture of Experts (MoE) desarrollado originalmente por KRAFTON. Esta ficha cubre la versión cuantizada en formato GGUF publicada por Xylolabs, pensada para ejecución local con llama.cpp. El modelo base está etiquetado como MoE y soporta coreano e inglés, lo que lo sitúa como una opción interesante para aplicaciones bilingües en ese par de idiomas.
 
-Su relevancia practica reside en que permite ejecutar un modelo MoE de gran tamano en hardware de consumo y estaciones de trabajo, siempre que se aplique offload de los pesos de expertos a memoria del sistema. La model card documenta con detalle el procedimiento de compilacion de un fork especifico de llama.cpp (rama `raon-1-mini` del repositorio krafton-ai/llama.cpp), requisito imprescindible porque el modelo no funciona con versiones upstream de llama.cpp.
+La relevancia de esta publicación radica en el trabajo de cuantización: Xylolabs ofrece ocho niveles de cuantización (desde Q8_0 hasta Q2_K) con métricas de divergencia KL y acuerdo top-1 frente a los pesos MXFP8 de referencia, además de un drafter DFlash2 para decodificación especulativa. Según los datos de la model card, las cuantizaciones de Xylolabs superan en precisión a las equivalentes publicadas por KRAFTON en todos los niveles comparados.
 
-El modelo base esta especializado en coreano e ingles, lo que limita su uso directo en castellano. La ficha tecnica del modelo original (contexto maximo, datos de entrenamiento, benchmarks) no esta incluida en la informacion disponible; esta pagina se centra en la distribucion GGUF y en los datos de fidelidad de cuantizacion publicados por el autor.
+Un dato llamativo es la discrepancia entre el recuento de parámetros reportado en safetensors (677.776.640) y el tamaño de los ficheros GGUF (30,69 GB en Q8_0). Esa relación no es coherente con un modelo denso de ese número de parámetros, lo que sugiere que el recuento de safetensors no refleja el total real del modelo o que la arquitectura MoE introduce particularidades en el empaquetado. Se recomienda tratar el dato de parámetros con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) segun tags del repositorio; detalles de capas y atencion no disponibles |
-| Parametros totales | 28.783.231.402 (28,8 mil millones) |
+| Arquitectura | Mixture of Experts (MoE), transformer; detalles de capas y expertos no disponibles |
+| Parametros totales | 677.776.640 (dato de safetensors; no coherente con el tamano de los GGUF, ver advertencias) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 256K segun la tabla de hardware del autor; 32K en configuracion de ejemplo con `-c 32768` |
-| Tipos de cuantizacion | Q8_0 (unica publicada) |
-| Idiomas soportados | Coreano (ko), ingles (en) |
+| Longitud de contexto | hasta 256K segun hardware (64K en GPU de 24 GB; 256K en 48 GB o mas) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, Q2_K |
+| Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero unico `Raon-1-mini-Q8_0.gguf`, 30,69 GB) |
-| Modelo base | KRAFTON/Raon-1-mini (relacion: quantized) |
-| Libreria / runtime | gguf, llama-cpp (fork krafton-ai/llama.cpp, rama `raon-1-mini`) |
-| Tamano del repositorio | 30,7 GB |
-| Pipeline | text-generation |
+| Formato de pesos | GGUF (llama.cpp); pesos base en MXFP8/BF16 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible confirma que el modelo es de tipo MoE (etiqueta `moe` en el repositorio y en la model card) y que el modelo original fue entrenado por KRAFTON. No se dispone de datos sobre el numero de capas, dimension del modelo, numero de expertos, funcion de activacion, mecanismo de atencion ni sobre el volumen y composicion del corpus de entrenamiento. Tampoco hay informacion publicada sobre fases de alineacion (RLHF, DPO) en la documentacion consultada.
+El modelo base es un transformer con arquitectura Mixture of Experts, según las etiquetas de la model card. No se dispone de informacion sobre el numero de capas, el numero de expertos, la dimension oculta ni el regimen de activacion de expertos. Tampoco se detalla la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF, DPO o similares.
 
-El trabajo tecnico documentado en esta distribucion es la conversion y cuantizacion a GGUF. El autor reporta mediciones de fidelidad frente al original en MXFP8 dequantizado a BF16, evaluadas con WikiText-2, un conjunto de chat y un conjunto held-out. Para Q8_0 se obtiene una divergencia KL de 0,005885 en WikiText-2 con un 96,87% de coincidencia top-1, y valores aun mejores en chat (KL 0,002753, top-1 97,90%) y held-out (KL 0,002143, top-1 97,63%). El autor compara estos resultados con los Q8_0 publicados por KRAFTON, que presentan una KL aproximadamente 2,4 veces mayor en WikiText-2 (0,014311) y menor acuerdo top-1 (95,16%). Estos datos miden fidelidad respecto al original, no calidad absoluta del modelo.
-
-Un aspecto critico de la implementacion es la dependencia de un fork de llama.cpp. La model card verifica el funcionamiento con el commit `e1647091f3f53c63c184c536d7b33b5958e60225` de la rama `raon-1-mini`, e indica que la ejecucion requiere esa build; no se garantiza compatibilidad con llama.cpp upstream ni con otros runners.
+La innovacion tecnica destacable de esta publicacion es el ecosistema de cuantizacion y aceleracion: incluye un drafter DFlash2 (Raon-1-mini-dflash2-Q8_0.gguf, 0,73 GB) para decodificacion especulativa, compatible con el fork de llama.cpp de KRAFTON (rama `raon-1-mini`, commit `e1647091f3f53c63c184c536d7b33b5958e60225` o posterior). Segun las mediciones del autor en una H200 con decodificacion greedy, el drafter acelera la generacion de 143,3 a 282,6 tok/s en GSM8K con Q8_0 (1,97x) y de 173,7 a 239,9 tok/s con Q4_K_M (1,38x); en chat abierto la mejora es menor (1,25x con Q8_0 y practicamente nula con Q4_K_M). Las cuantizaciones se generaron a partir de los pesos MXFP8 de referencia deconvolucionados a BF16, y las metricas KL se calculan sobre los primeros 40 fragmentos de 512 tokens de WikiText-2 y los primeros 20 de Chat y Held-out.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles, con etiqueta `conversational` en el repositorio.
-- Razonamiento y generacion de texto general derivados del modelo base; no hay evaluaciones publicadas en la informacion disponible.
-- Soporte de plantilla de chat mediante `--jinja` en llama-server, segun el comando de ejemplo del autor.
-- Ejecucion local y en servidor mediante llama.cpp, con API compatible con endpoints (`endpoints_compatible` en los tags).
-- Capacidad de contexto largo: la tabla de hardware del autor indica configuraciones de hasta 256K tokens con suficiente memoria.
-- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito en la informacion disponible.
+- Generacion de texto conversacional en coreano e ingles.
+- Razonamiento y matematicas: los benchmarks de velocidad del autor usan GSM8K, lo que indica uso previsto en tareas de razonamiento aritmetico.
+- Modo thinking: la model card menciona explicitamente "thinking off" como opcion de configuracion, por lo que el modelo dispone de un modo de razonamiento extendido activable.
+- Soporte de plantilla de chat con `--jinja` en llama.cpp.
+- Decodificacion especulativa mediante drafter DFlash2 (hasta 7 tokens de borrador, muestreo probabilistico).
+- Capacidades de tool calling y function calling: no disponibles en la informacion proporcionada.
+- Capacidades de agente multi-paso: no disponibles en la informacion proporcionada.
+- Vision y audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional en coreano e ingles: el modelo puede gestionar dialogos multi-turno con contexto amplio (hasta 256K tokens con hardware adecuado), lo que resulta util para soporte tecnico o tutoria en esos idiomas. No es adecuado para castellano sin evaluacion previa.
-- Procesamiento de documentos largos en coreano: resumen y extraccion de informacion de contratos, informes o expedientes que superen la ventana tipica de 8K-32K tokens, aprovechando la ventana extendida documentada por el autor.
-- Despliegue on-premise con requisitos de privacidad: al ejecutarse con llama.cpp en estaciones de trabajo o servidores propios, permite procesar datos sensibles sin salida a la nube; la licencia Apache 2.0 facilita la integracion comercial.
-- Prototipado e investigacion en hardware de consumo: con offload de expertos a RAM (`--n-cpu-moe`) se puede ejecutar en una RTX 4090 o RTX 3090 de 24 GB manteniendo 32K de contexto, lo que sirve para experimentar con un MoE de 28,8B sin clúster.
-- Generacion de texto y traduccion asistida coreano-ingles: el par de idiomas soportado cubre casos de localizacion de contenido y redaccion bilingue.
-- Evaluacion comparativa de tecnicas de cuantizacion: los datos de KL y top-1 publicados permiten usar este repositorio como referencia para estudiar el impacto de Q8_0 en modelos MoE frente a otras implementaciones.
-- Servicio de inferencia en servidor con GPU de datacenter: con una H100 de 80 GB o una H200 de 141 GB se puede servir el fichero completo con 256K de contexto, adecuado para cargas internas de equipo.
+- Asistencia conversacional bilingue coreano-ingles: el modelo esta entrenado para ambos idiomas y puede gestionar dialogos multi-turno con contexto de hasta 256K tokens en hardware de 48 GB o superior, adecuado para soporte al cliente en empresas con operaciones en Corea del Sur.
+- Razonamiento matematico en local: con el drafter DFlash2 alcanza 282,6 tok/s en GSM8K sobre una H200, lo que lo hace viable para tutoria o resolucion de problemas aritmeticos en entornos con requisitos de privacidad.
+- Despliegue en estaciones de trabajo con GPU consumer: la cuantizacion Q4_K_S (18,7 GB) cabe en una RTX 4090 o RTX 3090 de 24 GB manteniendo 64K de contexto, lo que permite prototipado local sin infraestructura cloud.
+- Procesamiento de documentos largos: con 256K de contexto en configuraciones de 48 GB o mas (RTX 6000 Ada, H100, Mac Studio), puede resumir o extraer informacion de contratos, informes o transcripciones extensas en coreano o ingles.
+- Investigacion sobre cuantizacion: la tabla de divergencia KL y acuerdo top-1 por nivel de cuantizacion convierte este repositorio en una referencia util para estudiar el impacto de la cuantizacion en modelos MoE.
+- Generacion de codigo y texto tecnico en pipelines offline: integrable mediante llama-server con API compatible con endpoints, util para entornos air-gapped que no pueden enviar datos a APIs externas.
+- Experimentacion con decodificacion especulativa: el par target+drafter permite medir el impacto de DFlash2 en distintos regimenes (greedy, sampling) sobre hardware de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos numericos publicados son metricas de fidelidad de la cuantizacion frente al original en MXFP8 dequantizado a BF16:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K en accuracy) en la informacion disponible. Los unicos datos numericos son metricas de fidelidad de cuantizacion y de velocidad de inferencia.
 
-| Metrica | Q8_0 (Xylolabs) | Q8_0 (KRAFTON) |
-|---|---|---|
-| Tamano | 30,69 GB | 30,69 GB |
-| WikiText-2 KL | 0,005885 | 0,014311 |
-| WikiText-2 top-1 | 96,87% | 95,16% |
-| Chat KL | 0,002753 | 0,005511 |
-| Chat top-1 | 97,90% | 96,45% |
-| Held-out KL | 0,002143 | 0,004831 |
-| Held-out top-1 | 97,63% | 96,24% |
+Fidelidad de cuantizacion (KL frente a pesos MXFP8 deconvolucionados a BF16; menor es mejor):
+
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Q8_0 (Xylolabs) | 30,69 GB | 0,005885 | 96,87% | 0,002753 | 97,90% | 0,002143 | 97,63% |
+| Q8_0 (KRAFTON) | 30,69 GB | 0,014311 | 95,16% | 0,005511 | 96,45% | 0,004831 | 96,23% |
+| Q6_K (Xylolabs) | 25,84 GB | 0,011122 | 95,37% | 0,004970 | 96,51% | 0,004166 | 96,25% |
+| Q6_K (KRAFTON) | 25,84 GB | 0,020077 | 93,90% | 0,008033 | 95,77% | 0,007523 | 94,90% |
+| Q5_K_M (Xylolabs) | 22,18 GB | 0,020981 | 93,98% | 0,007163 | 95,96% | 0,006581 | 95,77% |
+| Q4_K_M (Xylolabs) | 19,69 GB | 0,041563 | 91,79% | 0,013269 | 94,67% | 0,013405 | 93,86% |
+| Q4_K_S (Xylolabs) | 18,68 GB | 0,042889 | 91,99% | 0,013977 | 94,77% | 0,013805 | 94,16% |
+| IQ4_XS (Xylolabs) | 16,21 GB | 0,068845 | 89,61% | 0,022003 | 93,08% | 0,023784 | 92,20% |
+| Q3_K_M (Xylolabs) | 15,34 GB | 0,119215 | 86,88% | 0,033337 | 92,12% | 0,041540 | 89,77% |
+| Q2_K (Xylolabs) | 13,14 GB | 0,279278 | 79,29% | 0,087519 | 86,59% | 0,122242 | 82,98% |
+
+Velocidad con decodificacion especulativa (una H200, greedy, thinking off, 10 prompts de 256 tokens):
+
+| Target | Prompts | Tok/s sin drafter | Tok/s con drafter | Longitud media aceptada | Aceleracion |
+|---|---|---:|---:|---:|---:|
+| Q8_0 | GSM8K | 143,3 | 282,6 | 5,22 | 1,97x |
+| Q8_0 | chat abierto | 147,1 | 183,5 | 3,06 | 1,25x |
+| Q4_K_M | GSM8K | 173,7 | 239,9 | 4,35 | 1,38x |
+| Q4_K_M | chat abierto | 173,8 | 173,1 | 3,16 | 1,00x |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero Q8_0 ocupa 30,69 GB. La regla del autor exige que el tamano del fichero mas la cache KV en f16 al contexto elegido mas 2 GB de runtime queden por debajo del 90% de la memoria disponible.
-- GPU de 24 GB (RTX 4090, RTX 3090): no cabe completo; se requiere offload de expertos con `--n-cpu-moe N` y contexto de 32K segun la tabla del autor.
-- GPU de 32 GB (RTX 5090): misma estrategia de offload con 32K de contexto.
-- GPU de 48 GB (RTX 6000 Ada o 2 x 24 GB): fichero completo con 256K de contexto.
-- GPU de datacenter: H100 (80 GB), H200 (141 GB), B200 (~180 GB utiles en DGX B200) y B300 (288 GB) admiten el fichero completo con 256K de contexto.
-- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (256/512 GB) admiten el fichero completo con 256K de contexto.
-- Despliegue: exclusivamente mediante el fork krafton-ai/llama.cpp, rama `raon-1-mini`; se compila con CMake (`-DGGML_CUDA=ON` para NVIDIA) y se sirve con `llama-server`. No hay soporte documentado para vLLM, TGI, Ollama ni llama.cpp upstream.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: 13,1 GB (Q2_K) hasta 30,7 GB (Q8_0), mas el drafter DFlash2 (0,73 GB) si se usa decodificacion especulativa.
+- GPU consumer: RTX 4090 o RTX 3090 (24 GB) con Q4_K_S (18,7 GB) y 64K de contexto; RTX 5090 (32 GB) con Q6_K (25,8 GB) y 64K de contexto.
+- GPU profesional: RTX 6000 Ada (48 GB), H100 (80 GB), H200 (141 GB), B200 (192 GB) y B300 (288 GB) con Q8_0 y 256K de contexto.
+- Memoria unificada: DGX Spark (128 GB), Mac Studio M5 Max (128 GB), Mac Studio M5 Ultra (256 GB y 512 GB) con Q8_0 y 256K de contexto.
+- Opciones de despliegue: exclusivamente llama.cpp mediante el fork de KRAFTON (rama `raon-1-mini`). No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Throughput medido: 143,3 tok/s (Q8_0 sin drafter) y 282,6 tok/s (Q8_0 con drafter en GSM8K) sobre una H200; 173,7 tok/s (Q4_K_M sin drafter) sobre la misma GPU.
+- Contexto KV en f16 segun la tabla del autor; no se documentan otras precisiones de cache KV.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo base que permitan una comparacion de rendimiento fiable con alternativas. La comparativa se limita a caracteristicas objetivas:
-
-| Modelo | Parametros | Contexto | Licencia | Formatos | Notas |
-|---|---|---|---|---|---|
-| Raon-1-mini-GGUF (Xylolabs) | 28,8B (MoE) | hasta 256K | Apache 2.0 | GGUF Q8_0 | Requiere fork de llama.cpp; solo ko/en |
-| KRAFTON/Raon-1-mini (original) | 28,8B (MoE) | no disponible | Apache 2.0 | MXFP8 | Modelo base; pesos completos |
-| KRAFTON Q8_0 (referencia en la model card) | 28,8B (MoE) | no disponible | Apache 2.0 | GGUF Q8_0 | Peor fidelidad reportada que la version de Xylolabs |
-
-No se identifican en la informacion disponible otros modelos comparables de la misma categoria con datos verificables.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento de calidad que permitan una comparacion significativa. Se puede senalar que existe una version de cuantizaciones GGUF publicada por el propio KRAFTON para el mismo modelo base, y que las metricas KL y top-1 de Xylolabs son superiores a las de KRAFTON en todos los niveles comparados (Q8_0, Q6_K, Q5_K_M, Q4_K_M e IQ4_XS), segun los datos de la model card.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo coreano e ingles. El rendimiento en castellano no esta evaluado y previsiblemente sera inferior; no se recomienda para produccion en espanol sin pruebas propias.
-- Dependencia de un fork: el modelo no funciona con llama.cpp upstream ni con otras herramientas estandar (vLLM, TGI, Ollama). Esto complica el mantenimiento, la actualizacion y la integracion en pipelines existentes.
-- Una sola cuantizacion: solo se publica Q8_0 (30,69 GB), lo que excluye GPUs de consumo sin offload a RAM y limita el despliegue en entornos con poca memoria.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de robustez; como en cualquier modelo generativo, se requiere validacion humana en usos sensibles.
-- Sesgos: no hay informacion publicada sobre sesgos demograficos, culturales o linguisticos del modelo base.
-- Datos de entrenamiento desconocidos: se desconoce la composicion del corpus, la fecha de corte y las fases de alineacion, lo que dificulta evaluar riesgos de contaminacion o de conocimiento desactualizado.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor de la cuantizacion no ofrece garantias; conviene revisar el fichero LICENSE del repositorio y la licencia del modelo base.
-- Madurez: repositorio con 0 descargas y 0 likes en el momento de la consulta, publicado el 25 de noviembre de 2026; no hay evidencia de uso en produccion por terceros.
-- Contexto largo: la cifra de 256K proviene de la tabla de hardware del autor; no se documenta si el modelo base fue entrenado con esa longitud efectiva ni como se comporta en recuperacion de informacion en ventanas extremas.
+- Discrepancia en el recuento de parametros: 677.776.640 frente a un fichero Q8_0 de 30,69 GB. El dato de safetensors no es coherente con el tamano de las cuantizaciones y debe verificarse antes de dimensionar infraestructura.
+- Requiere un fork especifico de llama.cpp (rama `raon-1-mini` de KRAFTON, commit `e1647091f3f53c63c184c536d7b33b5958e60225` o posterior). No funciona con llama.cpp upstream ni con otras herramientas de inferencia sin adaptacion.
+- Idiomas limitados a coreano e ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- El modelo base es de KRAFTON y esta etiquetado como MoE; no se detalla la composicion del dataset de entrenamiento, por lo que no se pueden evaluar sesgos conocidos.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, requiere validacion en produccion.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar el fichero LICENSE del repositorio y la licencia del modelo base KRAFTON/Raon-1-mini.
+- El modo thinking y el soporte de tool calling no estan documentados con detalle; verificar su comportamiento antes de disenar agentes.
+- Las metricas de velocidad proceden de una unica configuracion (H200, greedy, 10 prompts); el rendimiento en otros hardware y regimenes de muestreo puede diferir.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Raon-1-mini-GGUF
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini
-- Fork de llama.cpp requerido: https://github.com/krafton-ai/llama.cpp/tree/raon-1-mini
+- Fork de llama.cpp de KRAFTON (rama raon-1-mini): https://github.com/krafton-ai/llama.cpp/tree/raon-1-mini
+- Commit minimo requerido: https://github.com/krafton-ai/llama.cpp/commit/e1647091f3f53c63c184c536d7b33b5958e60225
 - Licencia: https://huggingface.co/Xylolabs/Raon-1-mini-GGUF/blob/main/LICENSE
-- Repositorio de herramientas del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

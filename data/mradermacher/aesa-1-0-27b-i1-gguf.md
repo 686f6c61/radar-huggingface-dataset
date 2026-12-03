@@ -2,88 +2,103 @@
 
 ## Resumen
 
-Aesa-1.0-27B-i1-GGUF es una recuantizacion en formato GGUF del modelo Aesa-1.0-27B, publicada por el usuario mradermacher en Hugging Face. El modelo base, alojado originalmente por TheHerecy, cuenta con 27.320.697.856 parametros segun los pesos en safetensors, lo que lo situa en la categoria de modelos densos de aproximadamente 27B. Esta version emplea cuantizaciones ponderadas con matriz de importancia (imatrix), una tecnica que busca preservar mejor la calidad del modelo original al reducir la precision de los pesos.
+Aesa-1.0-27B-i1-GGUF es la versión cuantizada con imatrix del modelo Aesa-1.0-27B, publicada por mradermacher. El modelo original, desarrollado por AesaBlack, es un modelo de 27.320.697.856 parámetros (unos 27B) afinado mediante QLoRA sobre una base identificada en los metadatos como `qwen3_5`, y orientado a tareas de seguridad informática y pentesting. La licencia es Apache 2.0.
 
-La relevancia de esta publicacion radica en que facilita la ejecucion local del modelo en hardware de consumo mediante el formato GGUF, compatible con herramientas como llama.cpp u Ollama. El repositorio, de 40 GB, incluye un amplio abanico de niveles de cuantizacion, desde IQ1_S hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y requisitos de memoria. La model card indica que se trata de un modelo de tipo conversacional, aunque no se proporcionan detalles sobre arquitectura interna, datos de entrenamiento ni resultados de evaluacion.
+El repositorio que nos ocupa no contiene los pesos originales en safetensors, sino un conjunto de cuantizaciones GGUF en formato i1 (imatrix) pensadas para su uso con llama.cpp y herramientas compatibles. El repositorio ocupa 220,5 GB en total, repartidos entre las distintas variantes de cuantización, desde i1-Q2_K (11,3 GB) hasta i1-Q6_K (22,5 GB), además del fichero imatrix empleado para generarlas.
 
-La informacion disponible es muy limitada: no se especifican licencia, idiomas soportados, longitud de contexto ni pipeline. El autor del modelo original no ha publicado una model card detallada en la informacion proporcionada, por lo que varios apartados de esta ficha se marcan como no disponibles.
+La relevancia de esta ficha es doble: por un lado, documenta el modelo base Aesa-1.0-27B y su orientación a ciberseguridad; por otro, describe las opciones de cuantización disponibles para desplegarlo en hardware de consumo, algo crítico dado que el modelo completo en precisión nativa no cabe en GPUs de consumo. La model card indica que se trata de un modelo de visión, con ficheros `mmproj` alojados en el repositorio estático del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo denso de ~27B, segun recuento de parametros) |
+| Arquitectura | Transformer (base identificada como `qwen3_5` en los tags); detalles no disponibles |
 | Parametros totales | 27.320.697.856 |
-| Parametros activos | no aplica (no consta que sea MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de safetensors del modelo base) |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (todas imatrix) |
+| Idiomas soportados | en (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1); el modelo base en safetensors |
+| Tamano del repo | 220,5 GB |
+| Modelo base | AesaBlack/Aesa-1.0-27B |
+| Metodo de ajuste | QLoRA + merged (segun tags) |
+| Vision | Si (modelo multimodal; ficheros mmproj en el repo estatico) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Aesa-1.0-27B en los datos proporcionados. El recuento de parametros (27.320.697.856) es coherente con un transformer denso de aproximadamente 27B, pero no se confirma el tipo de atencion, la presencia de capas MoE ni innovaciones como atencion lineal o decodificacion especulativa.
+La información disponible no detalla la arquitectura interna más allá de los tags del repositorio, que identifican la base como `qwen3_5` y el método de ajuste como QLoRA con posterior fusión (merged) de los adaptadores. No se especifican el número de capas, la dimensión oculta, el número de cabezas de atención ni la composición exacta del dataset de entrenamiento. Tampoco se documentan el número de tokens de entrenamiento, la presencia de RLHF/DPO ni innovaciones técnicas concretas como decodificación especulativa o atención lineal.
 
-Tampoco se detallan los datos de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF o DPO, ni tecnicas de alineacion. La unica informacion tecnica relevante es que las cuantizaciones de este repositorio se generaron con matrices de importancia (imatrix) y cuantizacion ponderada, un proceso que estima la importancia de cada tensor para minimizar la perdida de calidad en niveles bajos de bits. El autor etiqueta el resultado como compatible con endpoints y de uso conversacional.
+Lo que sí se deduce de los metadatos es que el modelo parte de una base de la familia Qwen 3.5 y que fue afinado para tareas de seguridad y pentesting, con etiquetas explícitas `security` y `pentest`. La model card del cuantizador no reproduce la ficha del autor original, por lo que los detalles de entrenamiento del modelo base AesaBlack/Aesa-1.0-27B no están disponibles en la información proporcionada. Las cuantizaciones i1 se generaron con fichero imatrix, lo que en la práctica de llama.cpp suele traducirse en una mejor relación calidad/tamaño frente a cuantizaciones estáticas equivalentes.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el modelo esta etiquetado como "conversational", lo que sugiere uso en dialogos multi-turno.
-- Razonamiento y generacion de texto general: no se documentan capacidades especificas mas alla de la generacion.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Despliegue local: al estar en formato GGUF, es ejecutable con llama.cpp y derivados, lo que constituye una capacidad practica relevante.
+- Generación de texto conversacional en inglés, según la etiqueta `conversational` del repositorio.
+- Capacidades multimodales de visión: la model card indica explícitamente "This is a vision model", con ficheros `mmproj` en el repositorio estático del mismo autor.
+- Orientación a ciberseguridad y pentesting, según los tags `security` y `pentest`.
+- Afinado mediante QLoRA sobre una base Qwen 3.5, lo que sugiere herencia de las capacidades generales de razonamiento y generación de la familia, aunque no se documentan explícitamente.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: la model card declara únicamente `en`; no se documentan otros idiomas.
+- Modo thinking, audio u otras capacidades especiales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse en estaciones de trabajo con llama.cpp u Ollama para mantener conversaciones multi-turno sin conexion, usando cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y memoria.
-- Prototipado de chatbots en entornos con GPU de consumo: gracias a las cuantizaciones IQ2/IQ3, es posible ejecutar el modelo en GPUs con 12-16 GB de VRAM, lo que permite experimentar con un modelo de 27B sin infraestructura de servidor.
-- Generacion de texto en pipelines offline: integrable en scripts de procesamiento por lotes mediante llama.cpp, adecuado para tareas de redaccion, resumen o reescritura donde no se requiera baja latencia.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 24 variantes, lo que permite medir la degradacion de calidad entre IQ1_S y Q6_K en tareas concretas y elegir el nivel optimo para un caso de uso.
-- Educacion e investigacion: util para estudiar el efecto de las tecnicas imatrix en modelos de ~27B, comparando salidas entre cuantizaciones del mismo modelo base.
-- Despliegue en entornos con restricciones de red: al ser un artefacto autocontenido en GGUF, puede distribuirse a maquinas aisladas y ejecutarse sin dependencias de servicios en la nube.
+- Análisis de vulnerabilidades asistido: el modelo puede emplearse para revisar fragmentos de código o configuraciones en busca de patrones inseguros, apoyándose en su ajuste específico para seguridad y pentesting. Adecuado por su especialización declarada, aunque requiere validación humana de los hallazgos.
+- Asistencia en pruebas de penetración: generación de hipótesis de ataque, explicación de vectores y borradores de comandos en entornos controlados, aprovechando el ajuste QLoRA orientado a pentesting.
+- Revisión de configuraciones de red y sistemas: el modelo puede interpretar ficheros de configuración y señalar desviaciones respecto a buenas prácticas, en un flujo de trabajo con contexto conversacional.
+- Formación y concienciación en seguridad: generación de escenarios, explicaciones de vulnerabilidades y material didáctico para equipos, con la ventaja de su enfoque específico en el dominio.
+- Análisis de capturas de pantalla o documentación técnica: al ser un modelo de visión, puede procesar imágenes de interfaces, diagramas o paneles de administración y describir riesgos o configuraciones visibles, usando los ficheros `mmproj`.
+- Despliegue local en estaciones de trabajo de seguridad: gracias a las cuantizaciones i1 (desde 11,3 GB), puede ejecutarse con llama.cpp en equipos con GPU de consumo, lo que permite analizar datos sensibles sin enviarlos a servicios externos.
+- Integración en pipelines de revisión de código: mediante el formato GGUF y herramientas compatibles, puede incorporarse a flujos automatizados de análisis estático como capa de explicación y priorización de hallazgos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun el tamano del archivo GGUF y el nivel de cuantizacion; el repo completo ocupa 40 GB):
-  - IQ1_S / IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: en torno a 7-10 GB, aptas para GPUs de 8-12 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: en torno a 11-14 GB, aptas para GPUs de 12-16 GB.
-  - IQ4_XS / small-IQ4_NL / Q4_0 / Q4_1 / Q4_K_S / Q4_K_M: en torno a 15-18 GB, requieren GPUs de 16-24 GB.
-  - Q5_K_S / Q5_K_M: en torno a 18-20 GB, requieren GPUs de 24 GB.
-  - Q6_K: en torno a 22-24 GB, al limite de una RTX 4090 (24 GB) o en A100/H100.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4-Q6; RTX 3090, RTX 4080 o A6000 para cuantizaciones medias; A100 40/80 GB y H100 para despliegue de mayor calidad y concurrencia.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090 con cuantizaciones adecuadas; en GPUs de 8 GB solo con IQ1/IQ2 y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui (oobabooga) y servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan el modelo base en safetensors.
-- Latencia y throughput: no disponibles; dependeran de la GPU, la cuantizacion y la longitud de contexto.
+- VRAM estimada para inferencia según cuantización (tamaño de fichero como referencia mínima, más overhead de contexto y KV cache):
+  - i1-Q2_K: 11,3 GB.
+  - i1-IQ3_S / i1-IQ3_M: 12,9-13,1 GB.
+  - i1-Q4_K_S / i1-Q4_K_M: 15,9-17,1 GB.
+  - i1-Q5_K_M: 19,7 GB.
+  - i1-Q6_K: 22,5 GB.
+- GPU recomendadas: para las cuantizaciones Q4 en adelante se recomienda una GPU con 24 GB de VRAM (RTX 3090, RTX 4090) para mantener el modelo completo en VRAM con contexto moderado. Para Q2/Q3 puede ser suficiente con 16 GB (RTX 4080, RTX 4060 Ti 16 GB), con contexto reducido.
+- En consumer GPU: sí cabe, especialmente con cuantizaciones Q2 a Q4; las variantes Q5 y Q6 requieren 24 GB o el uso de offload parcial a CPU/RAM.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, koboldcpp) son los entornos naturales para GGUF. Para el modelo base en safetensors, vLLM o TGI si la arquitectura es compatible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones del modelo base que permitan una comparacion rigurosa. Se indica "no disponible" para los modelos alternativos de la misma categoria (modelos densos de ~27B en GGUF), ya que no se conocen sus parametros, contexto ni rendimiento a partir de la informacion proporcionada.
+No se dispone de datos de rendimiento ni de especificaciones completas del modelo base que permitan una comparación rigurosa con alternativas. A modo orientativo, se indica la relación con el modelo original y su versión estática:
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Aesa-1.0-27B-i1-GGUF | 27,3B | no disponible | no disponible | GGUF |
-| Alternativas de ~27B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Aesa-1.0-27B (original) | 27,3B | no disponible | safetensors | Apache 2.0 | Modelo base de AesaBlack, ajuste QLoRA, orientado a seguridad |
+| Aesa-1.0-27B-GGUF (estatico) | 27,3B | no disponible | GGUF | Apache 2.0 | Cuantizaciones estáticas del mismo autor, incluye mmproj |
+| Aesa-1.0-27B-i1-GGUF (este repo) | 27,3B | no disponible | GGUF i1 | Apache 2.0 | Cuantizaciones imatrix, mayor calidad por tamaño |
+
+No se identifican en la información proporcionada modelos comparables de la misma categoría (27B orientados a seguridad) con datos verificables.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card detallada: no se documentan sesgos, datos de entrenamiento ni evaluaciones, lo que impide valorar riesgos de alucinacion o sesgo de forma fundamentada.
-- Licencia desconocida: no se especifica la licencia, por lo que no puede confirmarse el uso comercial; es imprescindible verificar la licencia del modelo base TheHerecy/Aesa-1.0-27B antes de cualquier despliegue en produccion.
-- Idiomas no declarados: no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del que se haya usado en el entrenamiento.
-- Longitud de contexto desconocida: no puede planificarse su uso en tareas de contexto largo.
-- Cuantizaciones muy agresivas: las variantes IQ1 e IQ2 pueden degradar notablemente la coherencia y el razonamiento; se recomienda Q4_K_M o superior para uso serio.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin evaluaciones publicadas, no hay evidencia de mitigacion.
-- Repositorio sin descargas ni likes: no hay senales de validacion por parte de la comunidad en el momento de la consulta.
-- Fecha de creacion futura en los metadatos (2026-11-27): conviene verificar la integridad y procedencia del repositorio antes de confiar en el.
+- El modelo está declarado únicamente para inglés (`en`); su rendimiento en castellano u otros idiomas no está documentado.
+- No se dispone de información sobre sesgos, dataset de entrenamiento ni procesos de alineación, por lo que no es posible evaluar sesgos conocidos.
+- Riesgo de alucinación inherente a los modelos de lenguaje; en el dominio de seguridad, una alucinación puede traducirse en recomendaciones erróneas o falsos positivos/negativos, por lo que se requiere validación humana.
+- La orientación a pentesting y seguridad implica un uso dual: debe emplearse únicamente en entornos autorizados y con las salvaguardas legales correspondientes.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y sus pesos derivados pueden estar sujetos a las condiciones de la familia Qwen 3.5 subyacente; conviene verificar la licencia del modelo base AesaBlack/Aesa-1.0-27B antes de un despliegue comercial.
+- Las cuantizaciones de baja precisión (Q2, Q3) degradan la calidad; para producción se recomienda Q4_K_M o superior.
+- No se documentan la longitud de contexto ni el soporte de tool calling, lo que limita la planificación de despliegues que dependan de estas capacidades.
+- El repositorio es una cuantización de terceros; la responsabilidad sobre el comportamiento del modelo recae en el modelo base original.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Aesa-1.0-27B-i1-GGUF
-- Modelo base: https://huggingface.co/TheHerecy/Aesa-1.0-27B
+- Repositorio de cuantizaciones i1: https://huggingface.co/mradermacher/Aesa-1.0-27B-i1-GGUF
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Aesa-1.0-27B-GGUF
+- Modelo base original: https://huggingface.co/AesaBlack/Aesa-1.0-27B
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Aesa-1.0-27B-i1-GGUF
+- Solicitudes de cuantización del autor: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "OReOOreoaaaa/jinen-v2-xsmall-karukan.gguf",
+  "slug": "oreooreoaaaa-jinen-v2-xsmall-karukan-gguf",
+  "author": "OReOOreoaaaa",
+  "url": "https://huggingface.co/OReOOreoaaaa/jinen-v2-xsmall-karukan.gguf",
+  "created_at": "2026-11-29T15:52:41.000Z",
+  "updated_at": "2026-11-30T01:22:11.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "japanese",
+    "kana-kanji-conversion",
+    "text-generation",
+    "ja",
+    "base_model:togatogah/jinen-v2-xsmall.gguf",
+    "base_model:quantized:togatogah/jinen-v2-xsmall.gguf",
+    "license:cc-by-sa-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 332,
+  "trending_score": 0,
+  "parameters": 35660544,
+  "parameters_human": "35.7M",
+  "storage_bytes": 77328448,
+  "storage_human": "77 MB",
+  "context_length": 1024,
+  "base_model": "togatogah/jinen-v2-xsmall.gguf",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

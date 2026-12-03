@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "KhanUmirzakoff/navai-whisper-medium-uzbek-gguf",
+  "slug": "khanumirzakoff-navai-whisper-medium-uzbek-gguf",
+  "author": "KhanUmirzakoff",
+  "url": "https://huggingface.co/KhanUmirzakoff/navai-whisper-medium-uzbek-gguf",
+  "created_at": "2026-12-02T21:56:44.000Z",
+  "updated_at": "2026-12-02T21:57:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "uz"
+  ],
+  "tags": [
+    "gguf",
+    "whisper",
+    "transcribe.cpp",
+    "uzbek",
+    "automatic-speech-recognition",
+    "uz",
+    "base_model:navai-uz/whisper-medium-uzbek",
+    "base_model:quantized:navai-uz/whisper-medium-uzbek",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 433,
+  "trending_score": 0,
+  "parameters": 763874400,
+  "parameters_human": "763.9M",
+  "storage_bytes": 831537856,
+  "storage_human": "832 MB",
+  "context_length": null,
+  "base_model": "navai-uz/whisper-medium-uzbek",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

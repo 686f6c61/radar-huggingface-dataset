@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "vfagerstrom/swedish-correctness-modernbert-base",
+  "slug": "vfagerstrom-swedish-correctness-modernbert-base",
+  "author": "vfagerstrom",
+  "url": "https://huggingface.co/vfagerstrom/swedish-correctness-modernbert-base",
+  "created_at": "2026-11-30T16:54:21.000Z",
+  "updated_at": "2026-11-30T17:50:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "sv"
+  ],
+  "tags": [
+    "joblib",
+    "safetensors",
+    "modernbert",
+    "grammatical-error-detection",
+    "regression",
+    "sv",
+    "base_model:AI-Sweden-Models/ModernBERT-base",
+    "base_model:finetune:AI-Sweden-Models/ModernBERT-base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 35,
+  "trending_score": 0,
+  "parameters": 149606402,
+  "parameters_human": "149.6M",
+  "storage_bytes": 600395518,
+  "storage_human": "600 MB",
+  "context_length": null,
+  "base_model": "AI-Sweden-Models/ModernBERT-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

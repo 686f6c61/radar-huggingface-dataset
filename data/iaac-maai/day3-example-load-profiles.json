@@ -5,7 +5,7 @@
   "author": "iaac-maai",
   "url": "https://huggingface.co/iaac-maai/day3-example-load-profiles",
   "created_at": "2026-10-26T10:23:25.000Z",
-  "updated_at": "2026-10-26T17:53:54.000Z",
+  "updated_at": "2026-11-30T15:52:25.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "built-environment",
     "iaac-maai",
     "ai-methods-1",
-    "dataset:iaac-maai/day3-example-daily-load-profiles",
+    "dataset:iaac-maai/2627-t1-aim1-example-daily-load-profiles",
     "license:mit",
     "region:us"
   ],
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "iaac-maai/2627-t1-aim1-example-load-profile-clustering",
+  "renamed_at": "2026-12-03T18:13:40.039Z",
   "benchmarks": [],
   "sources": []
 }

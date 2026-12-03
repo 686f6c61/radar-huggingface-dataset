@@ -15,6 +15,7 @@
     "zh"
   ],
   "tags": [
+    "coreai",
     "core-ai",
     "speech-to-speech",
     "voice-chat",
@@ -24,12 +25,12 @@
     "en",
     "zh",
     "base_model:adventists-ai/Sophon-Realtime-4B-Flash",
-    "base_model:finetune:adventists-ai/Sophon-Realtime-4B-Flash",
+    "base_model:quantized:adventists-ai/Sophon-Realtime-4B-Flash",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 57,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

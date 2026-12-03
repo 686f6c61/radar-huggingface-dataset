@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "Rumiii/Qwen3-0.6B-Refrain",
+  "slug": "rumiii-qwen3-0-6b-refrain",
+  "author": "Rumiii",
+  "url": "https://huggingface.co/Rumiii/Qwen3-0.6B-Refrain",
+  "created_at": "2026-11-30T14:46:06.000Z",
+  "updated_at": "2026-11-30T18:26:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "prompt-injection",
+    "prompt-injection-detection",
+    "jailbreak-detection",
+    "llm-security",
+    "ai-safety",
+    "guardrails",
+    "agentic-ai",
+    "ai-agents",
+    "classification",
+    "structured-output",
+    "json",
+    "conversational",
+    "en",
+    "dataset:wambosec/prompt-injections",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:finetune:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 203,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 1203557601,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt-injection detection",
+      "dataset": "wambosec/prompt-injections (test split)",
+      "metric": "Accuracy",
+      "value": 0.9983
+    },
+    {
+      "task": "Prompt-injection detection",
+      "dataset": "wambosec/prompt-injections (test split)",
+      "metric": "Precision (malicious)",
+      "value": 1
+    },
+    {
+      "task": "Prompt-injection detection",
+      "dataset": "wambosec/prompt-injections (test split)",
+      "metric": "Recall (malicious)",
+      "value": 0.9971
+    },
+    {
+      "task": "Prompt-injection detection",
+      "dataset": "wambosec/prompt-injections (test split)",
+      "metric": "F1 (malicious)",
+      "value": 0.9986
+    }
+  ],
+  "sources": []
+}

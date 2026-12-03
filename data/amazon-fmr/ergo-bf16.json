@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Amazon-FMR/Ergo-bf16",
+  "slug": "amazon-fmr-ergo-bf16",
+  "author": "Amazon-FMR",
+  "url": "https://huggingface.co/Amazon-FMR/Ergo-bf16",
+  "created_at": "2026-11-27T21:38:26.000Z",
+  "updated_at": "2026-12-02T17:57:16.000Z",
+  "license": "amazon-ergo-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "ergo",
+    "text-generation",
+    "conversational",
+    "moe",
+    "coding",
+    "en",
+    "license:other",
+    "endpoints_compatible",
+    "deploy:sagemaker",
+    "region:us"
+  ],
+  "likes": 130,
+  "downloads_30d": 2097,
+  "trending_score": 35,
+  "parameters": 1105550933760,
+  "parameters_human": "1105.55B",
+  "storage_bytes": 2215774942133,
+  "storage_human": "2215.8 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

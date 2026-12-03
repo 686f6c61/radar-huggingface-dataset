@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "SOTAagi2030/support-intent-router",
+  "slug": "sotaagi2030-support-intent-router",
+  "author": "SOTAagi2030",
+  "url": "https://huggingface.co/SOTAagi2030/support-intent-router",
+  "created_at": "2026-12-02T19:55:16.000Z",
+  "updated_at": "2026-12-02T19:57:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "roberta",
+    "text-classification",
+    "intent-classification",
+    "customer-support",
+    "en",
+    "base_model:FacebookAI/roberta-base",
+    "base_model:finetune:FacebookAI/roberta-base",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 55,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3102,
+  "storage_human": "3102 B",
+  "context_length": null,
+  "base_model": "roberta-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

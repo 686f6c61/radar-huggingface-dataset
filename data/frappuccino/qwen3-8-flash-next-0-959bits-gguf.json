@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "frappuccino/Qwen3.8-Flash-Next-0.959bits-GGUF",
+  "slug": "frappuccino-qwen3-8-flash-next-0-959bits-gguf",
+  "author": "frappuccino",
+  "url": "https://huggingface.co/frappuccino/Qwen3.8-Flash-Next-0.959bits-GGUF",
+  "created_at": "2026-11-24T13:38:50.000Z",
+  "updated_at": "2026-12-03T08:42:21.000Z",
+  "license": "qwen-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": "llama.cpp",
+  "languages": [],
+  "tags": [
+    "llama.cpp",
+    "gguf",
+    "llama-cpp",
+    "cuda",
+    "quantization",
+    "mixture-of-experts",
+    "qwen3.8",
+    "local-inference",
+    "text-generation",
+    "base_model:Qwen/Qwen3.8-Flash-Next",
+    "base_model:quantized:Qwen/Qwen3.8-Flash-Next",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 479232000,
+  "parameters_human": "479.2M",
+  "storage_bytes": 21207209150,
+  "storage_human": "21.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-Flash-Next",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Frappuccino - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Frappuccino",
+      "snippet": "Frappuccino is a line of blended iced coffee drinks sold by Starbucks. [2] It may consist of coffee or coffee-free base, blended with ice …Read more"
+    },
+    {
+      "title": "Frappuccino - Cuisine AZ",
+      "url": "https://www.cuisineaz.com/recettes/frappuccino-123585.aspx",
+      "snippet": "Jul 12, 2026 · Oui, il est tout à fait possible de préparer un frappuccino décaféiné. Il vous suffit d'utiliser du café décaféiné, en …Read more"
+    },
+    {
+      "title": "Commande - Menu - Frappuccino® | Starbucks",
+      "url": "https://www.starbucks.fr/menu/boissons/frappuccinor",
+      "snippet": "Frappuccino ® Cookies & Cream Frappuccino ® Crème Caramel Frappuccino ® Vanille Frappuccino ® Chocolat"
+    },
+    {
+      "title": "3 manières de préparer un frappuccino - wikiHow",
+      "url": "https://fr.wikihow.com/pr%C3%A9parer-un-frappuccino",
+      "snippet": "Un bon frappuccino maison peut être aussi délicieux que le meilleur café grand cru tout en coutant beaucoup moins cher. Il existe …Read more"
+    },
+    {
+      "title": "Frappuccino : la meilleure recette - Marmiton",
+      "url": "https://www.marmiton.org/recettes/recette_frappuccino_169041.aspx",
+      "snippet": "Recette Frappuccino : la meilleure recette rapide et facile : 2 personnes, 10 min de préparation."
+    }
+  ]
+}

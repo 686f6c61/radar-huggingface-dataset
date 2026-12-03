@@ -18,7 +18,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 79,
+  "downloads_30d": 61,
   "trending_score": 0,
   "parameters": 4659865088,
   "parameters_human": "4.66B",
@@ -35,8 +35,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "beileng/rewrite3-4b-exp-fp8",
+  "renamed_at": "2026-12-03T14:11:22.846Z",
   "benchmarks": [],
   "sources": []
 }

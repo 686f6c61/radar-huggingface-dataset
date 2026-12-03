@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "open-perspective/open-perspective-api-mmbert-small",
+  "slug": "open-perspective-open-perspective-api-mmbert-small",
+  "author": "open-perspective",
+  "url": "https://huggingface.co/open-perspective/open-perspective-api-mmbert-small",
+  "created_at": "2026-12-03T20:39:52.000Z",
+  "updated_at": "2026-12-03T20:39:59.000Z",
+  "license": "research-only",
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "open_perspective",
+    "feature-extraction",
+    "toxicity",
+    "perspective-api",
+    "distillation",
+    "multilingual",
+    "text-classification",
+    "custom_code",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 141525922,
+  "parameters_human": "141.5M",
+  "storage_bytes": 583643281,
+  "storage_human": "584 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Page d'accueil Open | Your high-digital place",
+      "url": "https://www.open.global/",
+      "snippet": "Construisons votre carrière Chez Open, nous ouvrons des perspectives aux talents... #Recrutez-nous !"
+    },
+    {
+      "title": "abacusai/Smaug-Toxicity-Perspective - Hugging Face",
+      "url": "https://huggingface.co/abacusai/Smaug-Toxicity-Perspective",
+      "snippet": "08.09.2025 ... ... Perspective is an open, multilingual toxicity classifier from Abacus.AI. It returns the seven attributes of Google's Perspective API ..."
+    },
+    {
+      "title": "OpenAI | Research & Deployment",
+      "url": "https://openai.com/",
+      "snippet": "We believe our research will eventually lead to artificial general intelligence, a system that can solve human-level problems."
+    },
+    {
+      "title": "Recrutez-nous. | Open",
+      "url": "https://www.open.global/open/recrutez",
+      "snippet": "Chez Open, nous ouvrons des perspectives aux talents, aux passionnés qui ont soif de projets, aux audacieux qui ont le goût de …Read more"
+    },
+    {
+      "title": "Apache OpenOffice",
+      "url": "https://www.openoffice.org/fr/",
+      "snippet": "Projet francophone Apache OpenOffice Ce site a pour but d'apporter outils et ressources aux francophones pour le téléchargement, …Read more"
+    }
+  ]
+}

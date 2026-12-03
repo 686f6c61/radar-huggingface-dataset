@@ -2,127 +2,114 @@
 
 ## Resumen
 
-d1-2B-Paretrix-GGUF es una colección de cuantizaciones GGUF del modelo LiquidAI/d1-2B, un modelo de decisión multimodal de 2.000 millones de parámetros desarrollado por Liquid AI sobre su familia LFM3 (arquitectura de tipo "liquid"). El autor de esta colección es Soulfate24, que aplica su suite propia de cuantización empírica denominada Paretrix en lugar de la cuantización uniforme estándar de llama.cpp. El modelo base está orientado a tareas de decisión, clasificación, extracción y calibración ("system-one"), y acepta entradas de imagen y texto (pipeline image-text-to-text).
+d1-2B-Paretrix-GGUF es una colección de cuantizaciones GGUF del modelo LiquidAI/d1-2B, publicada por el usuario Soulfate24 bajo el paraguas de su suite de cuantización empírica Paretrix. El modelo base es un transformer híbrido de 1.728.801.600 parámetros (1,73 mil millones) desarrollado por Liquid AI, orientado a tareas de decisión tipada, clasificación, extracción de información y calibración en el borde (edge), con capacidades multimodales de imagen-texto. Esta versión no entrena ni modifica el modelo: redistribuye pesos cuantizados en formato GGUF para su uso con llama.cpp.
 
-La relevancia de esta ficha está en el enfoque de cuantización: Paretrix mide la respuesta de cada clase de tensor a cada tipo de cuantización contra los logits de referencia en BF16, planifica cada nivel mediante una mochila exacta (knapsack) y decide con un duelo en el régimen de veredicto si el plan sustituye al campeón. El resultado son niveles con nombres propios (Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, Femto-21pc) que se comparan contra las cuantizaciones estándar Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx e IQ3_M-imx.
+La relevancia de esta ficha reside en el enfoque de cuantización: en lugar de aplicar una familia de bitwidth uniforme a toda la red, Paretrix mueve cada clase de tensor de forma aislada contra los logits BF16 de referencia, mide el impacto y planifica cada escalón mediante una mochila exacta (knapsack) que maximiza la fidelidad bajo un presupuesto de tamaño. El resultado son 14 escalones con nombres propios (Fidelity-48pc, Precision-42pc, Compact-33pc, etc.) que cubren desde 1594 MiB hasta 738 MiB, con métricas de retención de respuestas, KL de opciones y latencia medidas sobre un conjunto de evaluación propio (JevBench, JevOCRBench).
 
-El modelo cubre 16 idiomas (incluido el español) y se distribuye con licencia LFM1.0 (licencia "other"), lo que condiciona el uso comercial. Está pensado para despliegue en el edge y es compatible con llama.cpp, por lo que puede ejecutarse en hardware de consumo con requisitos de memoria que van desde unos 738 MiB (Femto-21pc) hasta 1.761 MiB (Q8_0).
+El contexto declarado es de 128.000 tokens, el modelo soporta 16 idiomas (incluido el español) y su licencia es lfm1.0 (licencia propia de Liquid AI, marcada como "other"). El repo ocupa 18,8 GB e incluye el proyector de visión cuantizado de forma independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM3 (liquid), transformer híbrido con código personalizado (custom_code); multimodal image-text-to-text |
-| Parametros totales | 2B (2.000 millones, según el nombre del modelo) |
+| Arquitectura | Transformer híbrido (liquid, familia LFM3); multimodal imagen-texto |
+| Parametros totales | 1.728.801.600 (1,73 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx (estándar) y niveles Paretrix: Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, Femto-21pc (cuantización híbrida por clase de tensor con imatrix) |
+| Longitud de contexto | 128.000 tokens |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx (stock) y escalones Paretrix propietarios: Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, Femto-21pc; proyector de visión cuantizado como Paretrix-Balanced (361 → 234 MiB) |
 | Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16 idiomas) |
-| Licencia | lfm1.0 (license: other) |
-| Formato de pesos | GGUF (con soporte de transformers y llama.cpp); el modelo base en BF16 |
+| Licencia | lfm1.0 (marcada como "other" en Hugging Face) |
+| Formato de pesos | GGUF (repo también etiquetado transformers con custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base LiquidAI/d1-2B pertenece a la familia LFM3 de Liquid AI, etiquetada como "liquid" y "lfm3", con arquitectura de tipo liquid y capacidades multimodales de imagen y texto. La model card de esta colección no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; esa información no está disponible en el material proporcionado. El modelo se presenta como un "decision model" orientado a clasificación, extracción y calibración, con un régimen de inferencia "system-one" (respuesta directa, sin cadena de pensamiento extendida).
+El modelo base LiquidAI/d1-2B pertenece a la familia LFM3 de Liquid AI, descrita en las etiquetas como "liquid" y "hybrid". Se trata de un modelo multimodal de imagen-texto con pipeline image-text-to-text, pensado para decisiones tipadas ("typed-decisions") y calibración, con un modo de operación que el autor denomina "system-one" (respuesta rápida, sin cadena de pensamiento explícita). No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-La innovación técnica destacable de esta ficha no está en el modelo base, sino en el procedimiento de cuantización. Paretrix parte de tres bases estándar (Q8_0, Q6_K-imx e IQ4_XS-imx), mueve cada clase de tensor de forma aislada a cada tipo de cuantización y mide el efecto contra los logits de referencia en BF16. Con esas celdas de medida, una mochila exacta planifica cada nivel y un duelo en el régimen de veredicto decide si el plan sustituye al campeón vigente. El autor afirma que lo que un modelo mide lo hereda el siguiente modelo de su familia. Frente a la cuantización uniforme, que aplica una sola familia de bitwidth a toda la red, Paretrix reparte el presupuesto según el coste medido de cada clase de tensor.
+La innovación técnica de esta publicación no está en el modelo base sino en el método de cuantización. Paretrix parte de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure), mueve cada clase de tensor individualmente a cada tipo disponible y mide la divergencia frente a los logits BF16; con esas celdas resuelve una mochila exacta para planificar cada escalón y decide mediante un duelo en el régimen de veredicto (contexto 4096×8) si el plan sustituye al campeón. El autor afirma 25 dominaciones estrictas de Pareto y que lo medido en un modelo de la familia se hereda en el siguiente. La cuantización se generó con llama.cpp (build 12420) y gguf-py, e incluye una variante con matriz de importancia (imatrix).
 
 ## Capacidades
 
-- Generación de texto y razonamiento de decisión: el modelo está diseñado para producir veredictos tipados (clasificación, extracción, calibración) más que para generación abierta extensa.
-- Procesamiento multimodal de imagen y texto (pipeline image-text-to-text): puede responder preguntas sí/no sobre imágenes, como evidencia el benchmark JevOCRBench.
-- Clasificación y extracción de información: etiquetado de decisiones tipadas, según JevBench (231 decisiones tipadas).
-- Calibración de confianza: las métricas "decisive" y "opt KL" sugieren capacidad de emitir decisiones con confianza calibrada.
-- Multilingüismo: 16 idiomas declarados, incluidos español, inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso y polaco.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo se etiqueta explícitamente como "system-one", lo que sugiere ausencia de razonamiento multi-paso deliberativo.
-- Capacidades especiales: visión (image-text-to-text), cuantización híbrida por clase de tensor y compatibilidad con llama.cpp.
+- Generación de texto y razonamiento de decisión: el modelo está diseñado para emitir decisiones tipadas (clasificación, extracción, veredictos) con distribuciones de opciones calibradas.
+- Clasificación y extracción de información: tareas de etiquetado y extracción estructurada evaluadas en JevBench (231 decisiones tipadas).
+- Visión imagen-texto: responde preguntas sí/no sobre imágenes (JevOCRBench, 300 filas), con proyector de visión cuantizado incluido.
+- Calibración de probabilidades: el autor reporta métricas de Brier, AUROC y KL entre distribuciones de opciones, lo que indica que el modelo produce puntuaciones utilizables como probabilidades.
+- Multilingüe: 16 idiomas declarados, entre ellos español, inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso y polaco.
+- Contexto largo: ventana de 128.000 tokens, con lectura del prompt completo en un solo lote si se configuran `-b` y `-ub` al menos a ese tamaño.
+- Integración con llama.cpp: pesos GGUF listos para llama.cpp y ecosistema compatible (Ollama, etc.), con etiqueta endpoints_compatible.
+- No se documenta en la información disponible soporte explícito de tool calling, function calling ni razonamiento multi-paso con agentes; las etiquetas mencionan "agent workflows" solo como parte del conjunto de evaluación (las primeras 1.000 preguntas de cuatro flujos de agente).
 
 ## Casos de uso
 
-- Clasificación documental en producción: el modelo puede emitir veredictos tipados sobre documentos y ser desplegado con el nivel Mini-30pc (1.021 MiB), que mantiene el 95,7 % de coincidencia con BF16 en JevBench y una precisión del 77,9 %, superior a la referencia BF16 (76,6 %).
-- Verificación visual sí/no: con el nivel Nano-27pc (927 MiB) se obtiene una precisión del 71,0 % y un AUROC de 0,786 en JevOCRBench, adecuado para comprobaciones de presencia o ausencia de elementos en imágenes con presupuesto de memoria muy reducido.
-- Despliegue en el edge: el nivel Femto-21pc ocupa 738 MiB, lo que permite ejecutar el modelo en dispositivos con memoria limitada manteniendo una precisión del 75,8 % en JevBench y del 69,3 % en JevOCRBench.
-- Extracción de campos estructurados: al estar orientado a extracción y calibración, encaja en pipelines de extracción de datos donde se requiere una decisión por registro con confianza asociada, usando el nivel Quality-36pc (1.219 MiB) para preservar el 98,7 % de coincidencia con BF16.
-- Moderación o filtrado de contenido multimodal: la tarea de pregunta visual sí/no del JevOCRBench es directamente aplicable a la revisión automática de imágenes antes de su publicación, con el nivel Precision-42pc (1.406 MiB) y un AUROC de 0,792.
-- Servicio de bajada latencia: los tiempos p50 medidos se sitúan en torno a 46-49 ms en JevBench y 138-166 ms en JevOCRBench para todos los niveles, de modo que el nivel Compact-33pc (1.119 MiB) ofrece una latencia de 150 ms en visión con una precisión del 72,3 %, idéntica a la de BF16.
-- Evaluación comparativa de cuantizaciones: la colección sirve como banco de pruebas reproducible para medir el impacto de distintas estrategias de cuantización sobre un mismo modelo de decisión, comparando niveles Paretrix contra las bases estándar de llama.cpp.
+- Clasificación de documentos en producción: el modelo emite decisiones tipadas con distribuciones calibradas, lo que permite umbralizar por confianza; el escalón Compact-33pc (1116 MiB) retiene el 97,2% de respuestas idénticas al BF16 en decisiones tipadas, adecuado para pipelines de etiquetado a gran escala en CPU o GPU modesta.
+- Extracción de campos estructurados: con 128.000 tokens de contexto puede procesar contratos o informes completos y extraer entidades; el escalón Fidelity-48pc (1594 MiB) conserva el 98,2% de respuestas idénticas al BF16, lo que lo hace apto para extracción donde la fidelidad es crítica.
+- Verificación visual sí/no en el borde: el proyector de visión cuantizado (234 MiB) y el escalón Mini-30pc (1022 MiB) permiten desplegar inspección de imágenes (por ejemplo, control de calidad o detección de presencia de objetos) en dispositivos con poca VRAM, con AUROC de 0,805 en JevOCRBench.
+- Enrutamiento y triaje de tickets: al ser un modelo de decisión "system-one" de 1,73 B, puede clasificar consultas entrantes por categoría y urgencia con latencias de 43-50 ms p50 en una RTX 4060 de 8 GB, integrándose en un servicio de atención al cliente como primera capa.
+- Moderación de contenido y veredictos binarios: las métricas de calibración (Brier, AUROC, KL de opciones) permiten usar las probabilidades del modelo como señal de confianza en sistemas de moderación que requieran umbrales auditables.
+- Procesamiento multilingüe en el borde: con 16 idiomas y escalones desde 738 MiB (Femto-21pc), puede desplegarse en entornos con recursos limitados para clasificación y extracción en español, inglés, francés, alemán, etc., sin depender de la nube.
+- Evaluación de cuantizaciones en investigación: los 14 escalones con métricas de retención, KL y latencia publicadas sirven como banco de pruebas reproducible para estudiar el compromiso tamaño-fidelidad en modelos pequeños multimodales.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del autor y se miden contra la referencia BF16 del mismo modelo base.
+Los datos publicados por el autor miden fidelidad frente al BF16 de referencia, no rendimiento absoluto en benchmarks estándar (MMLU, HumanEval, GSM8K no aparecen). Se reproducen a continuación las columnas disponibles.
 
-JevBench (231 decisiones tipadas):
-
-| Modelo | MiB | acc | same | flips | decisive | opt KL | p50 ms |
+| Modelo | MiB | JevBench acc · same | typed acc · same | JevOCRBench acc · AUROC · same | decisive | opt KL | p50 ms |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| BF16 (referencia) | 3306 | 76,6 | ref | | | — | — |
-| Q8_0 (estándar) | 1761 | 76,6 | 99,6 | 1 | 100,0 | 0,0002 | 47 |
-| Fidelity-48pc | 1591 | 76,6 | 99,6 | 1 | 100,0 | 0,0003 | 47 |
-| Precision-42pc | 1406 | 76,6 | 99,6 | 1 | 100,0 | 0,0006 | 47 |
-| Q6_K-imx (estándar) | 1362 | 76,6 | 99,1 | 2 | 100,0 | 0,0006 | 47 |
-| Quality-36pc | 1219 | 76,2 | 98,7 | 3 | 100,0 | 0,0009 | 47 |
-| Q5_K_M-imx (estándar) | 1200 | 77,5 | 97,8 | 5 | 99,5 | 0,0022 | 47 |
-| Compact-33pc | 1119 | 77,1 | 97,0 | 7 | 100,0 | 0,0018 | 46 |
-| Mini-30pc | 1021 | 77,9 | 95,7 | 10 | 100,0 | 0,0033 | 47 |
-| IQ4_XS-imx (estándar) | 957 | 77,1 | 93,5 | 15 | 98,5 | 0,0096 | 43 |
-| Nano-27pc | 927 | 77,9 | 95,2 | 11 | 99,0 | 0,0057 | 46 |
-| Pico-24pc | 833 | 76,2 | 91,3 | 20 | 96,0 | 0,0172 | 47 |
-| IQ3_M-imx (estándar) | 829 | 77,1 | 93,9 | 14 | 97,0 | 0,0174 | 49 |
-| Femto-21pc | 738 | 75,8 | 92,6 | 17 | 95,5 | 0,0209 | 49 |
+| BF16 (referencia) | 3306 | 76,6 · ref | 60,1 · ref | 72,3 · 0,788 · ref | — | — | 66 |
+| Q8_0 (stock) | 1761 | 76,6 · 99,6 | 60,0 · 98,9 | 73,0 · 0,790 · 99,3 | 100,0 | 0,0002 | 44 |
+| Fidelity-48pc | 1594 | 76,6 · 99,6 | 60,9 · 98,2 | 73,0 · 0,790 · 98,7 | 100,0 | 0,0003 | 48 |
+| Precision-42pc | 1395 | 76,2 · 99,1 | 61,1 · 97,7 | 72,3 · 0,792 · 96,7 | 100,0 | 0,0006 | 47 |
+| Q6_K-imx (stock) | 1362 | 76,6 · 99,1 | 61,2 · 97,0 | 73,3 · 0,793 · 98,3 | 100,0 | 0,0009 | 49 |
+| Quality-36pc | 1209 | 77,1 · 99,6 | 60,3 · 96,7 | 72,3 · 0,796 · 96,7 | 100,0 | 0,0017 | 50 |
+| Q5_K_M-imx (stock) | 1200 | 77,5 · 97,8 | 60,4 · 96,1 | 72,7 · 0,798 · 97,7 | 99,5 | 0,0022 | 48 |
+| Compact-33pc | 1116 | 77,5 · 97,4 | 60,1 · 97,2 | 73,3 · 0,793 · 98,3 | 99,8 | 0,0019 | 46 |
+| Mini-30pc | 1022 | 77,9 · 95,7 | 59,5 · 94,0 | 72,3 · 0,805 · 93,3 | 100,0 | 0,0046 | 46 |
+| IQ4_XS-imx (stock) | 957 | 77,1 · 93,5 | 61,3 · 90,1 | 71,0 · 0,780 · 92,0 | 98,5 | 0,0099 | 43 |
+| Nano-27pc | 927 | 77,9 · 94,4 | 60,3 · 91,2 | 71,0 · 0,785 · 93,3 | 98,0 | 0,0080 | 46 |
+| Pico-24pc | 833 | 77,9 · 93,5 | 61,3 · 91,1 | 69,0 · 0,766 · 92,0 | 97,5 | 0,0120 | 46 |
+| IQ3_M-imx (stock) | 829 | 77,1 · 93,9 | 60,3 · 85,1 | 67,3 · 0,742 · 85,0 | 96,9 | 0,0265 | 47 |
+| Femto-21pc | 738 | 76,6 · 91,8 | 62,5 · 86,4 | 69,0 · 0,760 · 84,7 | 96,0 | 0,0252 | 48 |
 
-JevOCRBench (300 filas, pregunta visual sí/no):
-
-| Modelo | MiB | acc | AUROC | same | flips | decisive | opt KL | p50 ms |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| BF16 (referencia) | 3306 | 72,3 | 0,788 | ref | | | — | — |
-| Q8_0 (estándar) | 1761 | 73,0 | 0,790 | 99,3 | 2 | 100,0 | 0,0001 | 151 |
-| Fidelity-48pc | 1591 | 72,3 | 0,792 | 98,7 | 4 | 100,0 | 0,0001 | 154 |
-| Precision-42pc | 1406 | 73,0 | 0,792 | 96,0 | 12 | 100,0 | 0,0004 | 159 |
-| Q6_K-imx (estándar) | 1362 | 73,3 | 0,793 | 98,3 | 5 | 100,0 | 0,0003 | 166 |
-| Quality-36pc | 1219 | 73,0 | 0,789 | 97,3 | 8 | 100,0 | 0,0004 | 152 |
-| Q5_K_M-imx (estándar) | 1200 | 72,7 | 0,798 | 97,7 | 7 | 100,0 | 0,0005 | 152 |
-| Compact-33pc | 1119 | 72,3 | 0,795 | 97,3 | 8 | 100,0 | 0,0008 | 150 |
-| Mini-30pc | 1021 | 72,3 | 0,805 | 93,3 | 20 | 100,0 | 0,0021 | 157 |
-| IQ4_XS-imx (estándar) | 957 | 71,0 | 0,780 | 92,0 | 24 | 99,4 | 0,0034 | 138 |
-| Nano-27pc | 927 | 71,0 | 0,786 | 93,3 | 20 | 100,0 | 0,0033 | 143 |
-| Pico-24pc | 833 | 69,0 | 0,772 | 89,3 | 32 | 98,7 | 0,0064 | 155 |
-| IQ3_M-imx (estándar) | 829 | 67,3 | 0,742 | 85,0 | 45 | 97,4 | 0,0097 | 157 |
-| Femto-21pc | 738 | 69,3 | 0,767 | 85,7 | 43 | 96,1 | 0,0113 | 155 |
-
-No se han publicado en la información disponible resultados de benchmarks convencionales como MMLU, HumanEval o GSM8K.
+Conjuntos: JevBench (231 decisiones tipadas), typed-decisions, primeras 1.000 preguntas de cuatro flujos de agente, y JevOCRBench (300 filas, pregunta visual sí/no). "same" = porcentaje de respuestas idénticas al BF16; "decisive" = porcentaje mínimo de respuestas decisivas conservadas; "opt KL" = máxima KL media entre distribuciones de opciones; "p50" = latencia mediana en RTX 4060 8 GB. El autor define dos niveles de garantía: ⭐⭐ authentic (98,5% de respuestas idénticas, KL medio ≤ 0,003) y ⭐ robust (97% de respuestas, precisión dentro de 1,5 puntos, AUROC dentro de 0,015).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 738 MiB (Femto-21pc) y 1.761 MiB (Q8_0) para los pesos cuantizados; la referencia BF16 ocupa 3.306 MiB. Hay que sumar la memoria del contexto y del procesador de visión.
-- GPU recomendadas: no se especifican en la información disponible; por el tamaño de los pesos, cualquier GPU con al menos 2-4 GB de memoria libre puede alojar los niveles más pequeños.
-- Cabe en GPU de consumo: sí, los niveles Pico-24pc (833 MiB), Nano-27pc (927 MiB), Mini-30pc (1.021 MiB) y Compact-33pc (1.119 MiB) caben holgadamente en GPUs de consumo con 4 GB o más; los niveles mayores también caben en GPUs de 8 GB.
-- Opciones de despliegue: llama.cpp y transformers (custom_code), además de los formatos GGUF compatibles con el ecosistema llama.cpp; el pipeline es image-text-to-text.
-- Latencia y throughput estimados: p50 de 43-49 ms en JevBench y 138-166 ms en JevOCRBench según el nivel, medidos por el autor. El throughput no se proporciona.
+- VRAM estimada: entre 738 MiB (Femto-21pc) y 3306 MiB (BF16) solo para pesos; añadir el proyector de visión (234 MiB cuantizado) y el espacio de caché KV para el contexto configurado.
+- GPU recomendadas: cualquier GPU consumer con 4-8 GB de VRAM es suficiente para los escalones pequeños; el autor mide latencias en una RTX 4060 de 8 GB. Para contexto completo de 128.000 tokens se requiere más memoria para la caché KV y, previsiblemente, GPU de datacenter (A100, H100) o configuraciones con offload.
+- Cabe en GPU consumer: sí, todos los escalones caben en GPUs de 4 GB o más; los escalones de 738-1022 MiB caben incluso en GPUs integradas o en CPU.
+- Opciones de despliegue: llama.cpp (build 12420 citado), gguf-py, y por compatibilidad de formato, Ollama y otros frontends GGUF. El repo está etiquetado como endpoints_compatible.
+- Latencia y throughput: p50 de 43-50 ms por petición de JevBench (una pregunta, dos slots) en RTX 4060 8 GB para todos los escalones; el BF16 tarda 66 ms. No se publica throughput en tokens por segundo.
+- Para aprovechar el contexto completo hay que configurar `-b` y `-ub` al menos al número de tokens del prompt, según indica el autor.
 
 ## Comparativa con modelos similares
 
-La comparación más directa posible con los datos disponibles es entre los propios niveles de cuantización de esta colección y el modelo base en BF16, dado que no se aportan datos de otros modelos comparables.
+La información proporcionada no incluye modelos comparables de terceros. La comparación más directa disponible es interna, entre el modelo base y sus propias cuantizaciones.
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Precisión JevBench | Precisión JevOCRBench |
-|---|---|---|---|---|---|---|
-| LiquidAI/d1-2B (BF16) | 2B | no disponible | lfm1.0 | Hugging Face (LiquidAI) | 76,6 | 72,3 |
-| d1-2B-Paretrix Mini-30pc | 2B | no disponible | lfm1.0 | Hugging Face (Soulfate24) | 77,9 | 72,3 |
-| d1-2B-Paretrix Quality-36pc | 2B | no disponible | lfm1.0 | Hugging Face (Soulfate24) | 76,2 | 73,0 |
-| d1-2B Q8_0 (estándar) | 2B | no disponible | lfm1.0 | llama.cpp estándar | 76,6 | 73,0 |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| LiquidAI/d1-2B (BF16) | 1,73 B | 128.000 | lfm1.0 | safetensors | Referencia de calidad; 3306 MiB |
+| d1-2B-Paretrix Fidelity-48pc | 1,73 B | 128.000 | lfm1.0 | GGUF | 1594 MiB, 99,6% respuestas idénticas |
+| d1-2B-Paretrix Compact-33pc | 1,73 B | 128.000 | lfm1.0 | GGUF | 1116 MiB, 97,4% respuestas idénticas |
+| d1-2B-Paretrix Femto-21pc | 1,73 B | 128.000 | lfm1.0 | GGUF | 738 MiB, 91,8% respuestas idénticas |
 
-No se dispone de datos de modelos alternativos de la misma categoría (modelos de decisión multimodales de 2B) en la información proporcionada.
+Comparativa con otros modelos pequeños multimodales (Qwen2-VL-2B, SmolVLM, etc.): no disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al ser un modelo de decisión, los sesgos del dataset de entrenamiento pueden trasladarse directamente a los veredictos.
-- Riesgo de alucinación: el modelo está orientado a decisiones tipadas y calibración, pero no se aportan datos sobre su fiabilidad fuera de los benchmarks del autor; las métricas "decisive" por debajo del 100 % en los niveles agresivos (Pico-24pc 96,0 %, Femto-21pc 95,5 % en JevBench) indican pérdida de determinación.
-- Limitaciones de contexto o idioma: la longitud de contexto no está disponible; los 16 idiomas declarados no implican calidad homogénea y no se aportan evaluaciones por idioma.
-- Restricciones de licencia: la licencia es LFM1.0 (license: other), no una licencia permisiva estándar; es necesario revisar los términos antes de cualquier uso comercial.
-- Caveats para producción: los benchmarks provienen del propio autor de la cuantización y no de una evaluación independiente; las cifras de precisión no deben extrapolarse a dominios distintos de JevBench y JevOCRBench. Los niveles más comprimidos (Pico-24pc, Femto-21pc) degradan la precisión y el número de decisiones deterministas, por lo que conviene validar en el dominio objetivo antes de desplegarlos.
+- Licencia lfm1.0: es una licencia propia de Liquid AI marcada como "other"; antes de uso comercial hay que revisar el archivo LICENSE del repo y los términos de Liquid AI, que pueden imponer restricciones adicionales.
+- El modelo está especializado en decisiones tipadas y clasificación; no es un modelo generativo de propósito general y su rendimiento en tareas abiertas de texto puede ser limitado.
+- Riesgo de alucinación: no se documenta ninguna evaluación de veracidad en generación libre; las métricas publicadas miden calibración y fidelidad frente al BF16, no corrección factual.
+- Las métricas de benchmarks son del autor del repo de cuantización (Soulfate24), no de Liquid AI, y se basan en conjuntos propios (JevBench, JevOCRBench) sin validación externa conocida.
+- Los escalones por debajo de Compact-33pc pierden fidelidad de forma apreciable: Femto-21pc retiene solo el 91,8% de respuestas idénticas en JevBench y el 84,7% en JevOCRBench, con KL de opciones de 0,0252; no son adecuados para producción sensible a la calibración.
+- El contexto de 128.000 tokens requiere configurar correctamente `-b` y `-ub` en llama.cpp; con valores por defecto el prompt no se lee en un solo lote y el comportamiento puede degradarse.
+- No se documenta soporte de tool calling ni de agentes multi-paso; las etiquetas de "agent workflows" se refieren al conjunto de evaluación, no a una capacidad del modelo.
+- El repo ocupa 18,8 GB porque incluye los 14 escalones; descargar el repo completo no es necesario si solo se usa una variante.
+- No hay información sobre sesgos demográficos o culturales del modelo base ni sobre su comportamiento en los 16 idiomas declarados más allá del inglés.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Soulfate24/d1-2B-Paretrix-GGUF
+- Repo Hugging Face: https://huggingface.co/Soulfate24/d1-2B-Paretrix-GGUF
 - Modelo base: https://huggingface.co/LiquidAI/d1-2B
 - Suite de cuantización Paretrix: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Benchmarks de la suite (ancla citada en la model card): https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite#-benchmarks
+- Resumen de dominaciones Pareto (ancla citada): https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite#summary--strict-pareto-dominations

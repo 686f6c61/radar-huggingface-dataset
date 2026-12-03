@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "galilai-group/platonic-decoder-vqa",
+  "slug": "galilai-group-platonic-decoder-vqa",
+  "author": "galilai-group",
+  "url": "https://huggingface.co/galilai-group/platonic-decoder-vqa",
+  "created_at": "2026-11-28T21:31:40.000Z",
+  "updated_at": "2026-12-01T12:09:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "visual-question-answering",
+    "vqav2",
+    "coco",
+    "platonic-representation",
+    "jepa",
+    "text-generation",
+    "en",
+    "arxiv:2611.41696",
+    "base_model:Qwen/Qwen3-8B-Base",
+    "base_model:finetune:Qwen/Qwen3-8B-Base",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 171,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 17076794722,
+  "storage_human": "17.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

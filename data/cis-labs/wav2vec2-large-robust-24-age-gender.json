@@ -1,0 +1,195 @@
+{
+  "schema": 2,
+  "id": "Cis-Labs/wav2vec2-large-robust-24-age-gender",
+  "slug": "cis-labs-wav2vec2-large-robust-24-age-gender",
+  "author": "Cis-Labs",
+  "url": "https://huggingface.co/Cis-Labs/wav2vec2-large-robust-24-age-gender",
+  "created_at": "2026-11-30T16:59:08.000Z",
+  "updated_at": "2026-12-01T20:07:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-classification",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ca",
+    "de",
+    "es",
+    "fr",
+    "ja"
+  ],
+  "tags": [
+    "transformers",
+    "pytorch",
+    "safetensors",
+    "wav2vec2",
+    "audio",
+    "speech",
+    "age-estimation",
+    "gender-classification",
+    "speaker-age",
+    "speaker-gender",
+    "audeering-compatible",
+    "voice-detect",
+    "audio-classification",
+    "en",
+    "ca",
+    "de",
+    "es",
+    "fr",
+    "ja",
+    "dataset:kth-tmh/vctk",
+    "dataset:mispeech/speechocean762",
+    "dataset:mythicinfinity/libritts_r",
+    "arxiv:2306.16962",
+    "base_model:facebook/wav2vec2-large-robust",
+    "base_model:finetune:facebook/wav2vec2-large-robust",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 63,
+  "trending_score": 0,
+  "parameters": 317542020,
+  "parameters_human": "317.5M",
+  "storage_bytes": 2540533011,
+  "storage_human": "2.5 GB",
+  "context_length": null,
+  "base_model": "facebook/wav2vec2-large-robust",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "Held-out speakers, all sources",
+      "metric": "Age MAE (years)",
+      "value": 6.95
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "Held-out speakers, all sources",
+      "metric": "Age decade accuracy",
+      "value": 0.4377
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "Held-out speakers, all sources",
+      "metric": "Gender UAR (macro recall)",
+      "value": 0.958
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "Held-out speakers, all sources",
+      "metric": "Adult female/male accuracy",
+      "value": 0.9773
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "Held-out speakers, all sources",
+      "metric": "Child recall",
+      "value": 0.925
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "Common Voice 27.0 (scripted speech) (cv-corpus-27.0-2026-09-11), held-out speakers",
+      "metric": "Age MAE (years)",
+      "value": 7
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "Common Voice 27.0 (scripted speech) (cv-corpus-27.0-2026-09-11), held-out speakers",
+      "metric": "Age decade accuracy",
+      "value": 0.4358
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "Common Voice 27.0 (scripted speech) (cv-corpus-27.0-2026-09-11), held-out speakers",
+      "metric": "Gender UAR (macro recall)",
+      "value": 0.9772
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "Common Voice 27.0 (scripted speech) (cv-corpus-27.0-2026-09-11), held-out speakers",
+      "metric": "Adult female/male accuracy",
+      "value": 0.9782
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "VCTK 0.92, held-out speakers",
+      "metric": "Age MAE (years)",
+      "value": 5.19
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "VCTK 0.92, held-out speakers",
+      "metric": "Age decade accuracy",
+      "value": 0.4896
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "VCTK 0.92, held-out speakers",
+      "metric": "Gender UAR (macro recall)",
+      "value": 0.9904
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "VCTK 0.92, held-out speakers",
+      "metric": "Adult female/male accuracy",
+      "value": 0.9896
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "speechocean762, held-out speakers",
+      "metric": "Age MAE (years)",
+      "value": 4.56
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "speechocean762, held-out speakers",
+      "metric": "Age decade accuracy",
+      "value": 0.5479
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "speechocean762, held-out speakers",
+      "metric": "Gender UAR (macro recall)",
+      "value": 0.7493
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "speechocean762, held-out speakers",
+      "metric": "Adult female/male accuracy",
+      "value": 0.9214
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "speechocean762, held-out speakers",
+      "metric": "Child recall",
+      "value": 0.925
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "LibriTTS-R, held-out speakers",
+      "metric": "Gender UAR (macro recall)",
+      "value": 0.9656
+    },
+    {
+      "task": "Speaker age and gender estimation",
+      "dataset": "LibriTTS-R, held-out speakers",
+      "metric": "Adult female/male accuracy",
+      "value": 0.9627
+    }
+  ],
+  "sources": []
+}

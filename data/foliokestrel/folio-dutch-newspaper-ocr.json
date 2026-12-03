@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "foliokestrel/folio-dutch-newspaper-ocr",
+  "slug": "foliokestrel-folio-dutch-newspaper-ocr",
+  "author": "foliokestrel",
+  "url": "https://huggingface.co/foliokestrel/folio-dutch-newspaper-ocr",
+  "created_at": "2026-12-01T13:30:45.000Z",
+  "updated_at": "2026-12-03T11:40:41.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": null,
+  "languages": [
+    "nl"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "ocr",
+    "historical-newspapers",
+    "onnxruntime",
+    "image-to-text",
+    "nl",
+    "dataset:foliokestrel/kb-impact-dutch-newspaper-ocr-lines",
+    "base_model:foliokestrel/folio-swedish-newspaper-ocr",
+    "base_model:quantized:foliokestrel/folio-swedish-newspaper-ocr",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 178,
+  "trending_score": 0,
+  "parameters": 1315513,
+  "parameters_human": "1.3M",
+  "storage_bytes": 393653566,
+  "storage_human": "394 MB",
+  "context_length": null,
+  "base_model": "foliokestrel/folio-swedish-newspaper-ocr",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

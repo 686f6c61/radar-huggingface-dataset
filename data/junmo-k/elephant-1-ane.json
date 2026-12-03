@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "safetensors",
     "qwen3_5",
     "apple-silicon",
@@ -20,12 +21,12 @@
     "decision-model",
     "multimodal",
     "base_model:baselabs/elephant-1",
-    "base_model:finetune:baselabs/elephant-1",
+    "base_model:quantized:baselabs/elephant-1",
     "license:mit",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 21,
+  "downloads_30d": 736,
   "trending_score": 0,
   "parameters": 1020821504,
   "parameters_human": "1.02B",

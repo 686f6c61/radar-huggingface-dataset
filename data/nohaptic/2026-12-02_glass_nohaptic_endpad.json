@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "NOHAPTIC/2026-12-02_glass_nohaptic_endpad",
+  "slug": "nohaptic-2026-12-02_glass_nohaptic_endpad",
+  "author": "NOHAPTIC",
+  "url": "https://huggingface.co/NOHAPTIC/2026-12-02_glass_nohaptic_endpad",
+  "created_at": "2026-12-03T16:22:41.000Z",
+  "updated_at": "2026-12-03T16:25:52.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8392784481,
+  "storage_human": "8.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Agile Methodology - GeeksforGeeks",
+      "url": "https://www.geeksforgeeks.org/software-testing/what-is-agile-methodology/",
+      "snippet": "Sep 15, 2026 · Agile is an approach to software development that emphasizes iterative development, incremental delivery, customer …"
+    },
+    {
+      "title": "Agile Methodology: The Complete Guide for 2026 - Institute of Project ...",
+      "url": "https://instituteprojectmanagement.com/blog/agile-methodology/",
+      "snippet": "Discover what Agile methodology is, how it works, its core values and frameworks, and how to apply it professionally across …"
+    },
+    {
+      "title": "Méthode agile : définition, manifeste et toutes les méthodes",
+      "url": "https://chef-de-projet.fr/methodologie-agile/",
+      "snippet": "Nov 9, 2026 · La méthode agile expliquée : le Manifeste, ses 4 valeurs et 12 principes, puis toutes les méthodes, de Scrum à SAFe, …"
+    }
+  ]
+}

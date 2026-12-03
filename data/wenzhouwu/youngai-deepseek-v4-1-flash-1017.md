@@ -2,110 +2,119 @@
 
 ## Resumen
 
-YoungAi-DeepSeek-V4.1-Flash-1017 es una cuantización extrema del modelo DeepSeek V4.1 Flash (release 1017) publicada por el usuario wenzhouwu bajo el paraguas del proyecto YoungAi. El modelo original, de 510 GB, se reduce a un artefacto de 113,6 GB que cabe en una única máquina de 128 GB (DGX Spark o Apple Silicon Mac) manteniendo, según el autor, una coincidencia del 86,0% en el siguiente token predicho (mismo top-1) frente a los pesos originales en código. El repositorio de Hugging Face ocupa 116,0 GB e incluye pesos en formato GGUF.
+YoungAi-DeepSeek-V4.1-Flash-1017 es una compresion y redistribucion del modelo DeepSeek V4.1 Flash 1017 (deepseek-ai/DeepSeek-V4.1-Flash-1017), publicada por el usuario wenzhouwu bajo licencia MIT. El objetivo declarado por el autor es permitir la ejecucion local de un modelo de gran tamano (510 GB en su version oficial) en hardware de consumo y estaciones de trabajo, mediante un esquema de cuantizacion vectorial propietario que reduce el modelo a 114,2 GB mas una tabla de busqueda de 110,6 GB (224,8 GB en total). La model card reporta una fidelidad frente al modelo oficial del 85,8% Top-1 en codigo y del 82,2% Top-1 en ingles.
 
-La propuesta técnica se apoya en tres piezas: cuantización vectorial de 8 pesos conjuntos (~1,6 bits por peso) sin datos de entrenamiento, un sidecar de restauración de 145 MB (ganancias por experto enrutado y sesgos de router) y un paquete de post-entrenamiento de 101 MB con una corrección de rango 64 sobre la salida de cada capa MoE. La torre de visión (0,97 GB en BF16) se carga bajo demanda y se descarga tras su uso, de modo que el grueso de la memoria se dedica al backbone de texto.
+El repositorio incluye un motor nativo en C sin dependencias, con soporte para CUDA (DGX Spark, GPUs NVIDIA) y Metal (Apple Silicon), ademas de una interfaz de trabajo llamada YoungAi Studio orientada a asistente personal, agentes autonomos, generacion de documentos y ajuste fino local sobre datos privados. El modelo base es un transformer de tipo mixture-of-experts (MoE) segun las etiquetas del autor, con una ventana de contexto declarada de 1M tokens y un KV cache completo de 0,89 GB.
 
-El modelo se orienta a un asistente personal que corre íntegramente en local: conversación por voz, memoria persistente, navegación web, generación de documentos Office, vídeo y encadenamiento de tareas entre aplicaciones. El motor está escrito en C99 con CUDA para DGX Spark y Metal para Mac, sin dependencias de terceros. La licencia es MIT y los idiomas declarados son inglés y chino. La relevancia actual reside en demostrar que un MoE de gran tamaño puede ejecutarse en hardware de escritorio profesional con contexto de 1M de tokens.
+La relevancia de esta ficha reside en que documenta una de las pocas iniciativas de compresion agresiva de un modelo frontier de DeepSeek con fines de despliegue on-device. No obstante, conviene advertir que el modelo base referenciado (DeepSeek-V4.1-Flash-1017) no aparece descrito en la informacion proporcionada, y que los datos de parametros totales en safetensors (485.283.840) no son coherentes con el tamano declarado del repositorio (227,1 GB) ni con la cifra de 510 GB del modelo oficial, por lo que deben interpretarse con cautela.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer, derivada de DeepSeek V4.1 Flash 1017 |
-| Parametros totales | 485.283.840 (dato de safetensors del repo); el modelo base se publica con 510 GB de pesos |
+| Arquitectura | Transformer con mixture-of-experts (MoE), segun etiquetas del autor; detalles de capas y atencion no disponibles |
+| Parametros totales | 485.283.840 segun safetensors (dato no coherente con el tamano del repo; cifra oficial del modelo base no disponible) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | Cuantizacion vectorial de 8 pesos conjuntos (~1,6 bit/peso), formato GGUF; comparado con UD-IQ1_S / IQ1_M de Unsloth y GSQ-RCO IQ1_M de ISTA-DASLab |
-| Idiomas soportados | en, zh |
+| Longitud de contexto | 1.000.000 tokens (1M), con KV cache completo de 0,89 GB |
+| Tipos de cuantizacion | Cuantizacion vectorial propietaria (vq8sh14) combinada con Q4_K; formato GGUF |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (repo de 116,0 GB; base de 113,6 GB + sidecar de restauración de 145 MB + paquete de post-entrenamiento de 495 MB) |
+| Formato de pesos | GGUF, con tabla de busqueda separada y adaptadores post-entrenamiento |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) enrutados, del que esta publicación es una cuantización. La compresión se realiza en tres capas. Primero, una cuantización vectorial que agrupa 8 pesos por vector y los codifica a ~1,6 bits por peso, sin usar datos de entrenamiento. Segundo, un sidecar de restauración de 145 MB que contiene una ganancia por cada fila de cada experto enrutado y un sesgo pequeño por router, resueltos contra los pesos originales; existe una variante por dominio (finanzas, código, derecho, medicina, ciencia) intercambiable desde la interfaz en menos de un segundo. Tercero, un paquete de post-entrenamiento de 101 MB que aplica una corrección de rango 64 sobre la salida de cada capa MoE, destilada del propio modelo original de 510 GB: aprende su distribución de siguiente token en cada posición en lugar de memorizar texto.
+El modelo base es un transformer de tipo mixture-of-experts segun las etiquetas del autor, aunque la model card no detalla el numero de expertos, la proporcion de parametros activos ni el mecanismo de atencion. La innovacion principal de esta redistribucion es el esquema de compresion: el autor denomina "vq8sh14" a una cuantizacion vectorial que combina un modelo comprimido de 114,2 GB con una tabla de busqueda de 110,6 GB, alcanzando 224,8 GB frente a los 510 GB oficiales. La fidelidad reportada es del 85,8% Top-1 en codigo (KL 0,203) y del 82,2% Top-1 en ingles (KL 0,550) respecto al modelo original.
 
-El autor declara que el código usado para evaluar no comparte ninguna secuencia de 24 tokens con los datos de entrenamiento del sidecar, y que el inglés general mejora 2,7 puntos con el post-entrenamiento, lo que sugiere que la corrección arregla el error de cuantización y no memoriza. La torre de visión (0,97 GB en BF16 original) se almacena como fichero separado y se carga en GPU solo cuando llega una imagen, liberándose al terminar; una petición de texto no toca ninguno de sus bytes. El motor de inferencia es C99 con CUDA (DGX Spark) y Metal (Apple Silicon), con un único Makefile y sin bibliotecas de terceros enlazadas.
+El autor describe un proceso de "auto-evolucion" o restauracion progresiva hacia el modelo de 510 GB, con ejemplos visuales tras 8 rondas de aprendizaje, aunque no se especifican los datos de entrenamiento del modelo base ni el volumen de tokens utilizados. El repositorio incluye un motor de inferencia nativo en C sin dependencias, con kernels para CUDA y Metal, soporte de decodificacion especulativa mediante el parametro `--zchain` y un directorio "engram" para memoria extendida. Tambien se ofrece un mecanismo de post-entrenamiento local sobre JSONL privado para ajustar adaptadores ligeros sin modificar el modelo base, y un plugin opcional de calibracion de rechazo excesivo de 52,4 MB.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con contexto de hasta 1M de tokens.
-- Generación de código en múltiples lenguajes (la evaluación de coincidencia top-1 usa 15.360 tokens retenidos en 30 lenguajes).
-- Procesamiento de imágenes mediante torre de visión cargada bajo demanda (0,97 GB en BF16).
-- Memoria persistente de lo que se le indica al asistente, con seguimiento de tareas en curso.
-- Navegación web dentro del flujo de agente.
-- Creación de ficheros Word, PDF, PowerPoint y Excel.
-- Generación de vídeo como parte del flujo del asistente.
-- Encadenamiento de resultados hacia la siguiente aplicación del dispositivo.
-- Interacción por voz ("hold to talk") en el producto YoungAi.
-- Capacidades multilingües limitadas a inglés y chino según la model card.
-- Modo agente con flujo multi-paso (el ejemplo del pelican test usa el flujo de agente `dsh`).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento general en ingles y chino.
+- Generacion de codigo, con fidelidad reportada del 85,8% Top-1 frente al modelo oficial.
+- Vision nativa, cargada bajo demanda (no se detalla el codificador visual).
+- Contexto largo de hasta 1M tokens, adecuado para documentos extensos y conversaciones multi-turno.
+- Soporte de agentes autonomos con investigacion web, ejecucion de herramientas y razonamiento multi-paso.
+- Generacion de documentos ofimaticos (Word, PDF, PPT, Excel) y video MP4 narrado.
+- Memoria persistente y alertas programadas dentro de YoungAi Studio.
+- Entrada de voz en GPU local con latencia declarada de 51 ms.
+- Ajuste fino local sobre datos JSONL privados mediante adaptadores intercambiables en caliente.
+- Plugin de calibracion de rechazo excesivo que reduce falsos rechazos del 28,1% al 6,25% manteniendo el 100% en lineas rojas de seguridad.
+- Soporte de API compatible con OpenAI y Anthropic mediante script de instalacion.
 
 ## Casos de uso
 
-- Asistente personal local con memoria: el modelo recuerda información aportada por el usuario y la reutiliza en conversaciones posteriores, sin que modelo, memoria ni ficheros salgan de la máquina, gracias al despliegue íntegro en un equipo de 128 GB.
-- Generación de documentos ofimáticos: a partir de una instrucción en lenguaje natural produce ficheros Word, PDF, PowerPoint y Excel, adecuado para automatizar informes y presentaciones en entornos con requisitos de confidencialidad.
-- Agente de navegación web: el flujo de agente consulta la web y encadena pasos para resolver una tarea (por ejemplo, buscar el DGX Spark más barato, como muestra la captura de YoungAi Studio), apoyándose en el contexto de 1M de tokens para retener el estado de la tarea.
-- Asistencia a programadores en local: con un 86,0% de coincidencia top-1 frente al original en código y corrección de rango 64 sobre las capas MoE, sirve para autocompletado y generación de fragmentos en 30 lenguajes sin enviar código a la nube.
-- Creación de vídeo automatizada: el asistente genera vídeo como parte de un flujo de trabajo más amplio, útil para prototipos de marketing o documentación interna.
-- Despliegue en Apple Silicon: al usar Metal y caber en un Mac de 128 GB, permite prototipar y ejecutar el asistente en portátiles o estaciones de trabajo de Apple sin GPU dedicada.
-- Especialización por dominio mediante sidecars: un despacho jurídico o un equipo financiero puede cargar el sidecar de derecho o finanzas correspondiente desde la interfaz en menos de un segundo, sin recargar el modelo base.
-- Investigación sobre cuantización extrema: el artefacto sirve como referencia reproducible para estudiar cuantización vectorial a ~1,6 bit/peso y destilación de correcciones sobre MoE.
+- Asistente personal local: YoungAi Studio permite ejecutar un asistente con memoria persistente, busqueda web y generacion de documentos en hardware de 128 GB de memoria unificada, sin enviar datos a la nube.
+- Despliegue en estaciones DGX Spark: con 128 GB de memoria unificada y CUDA, el modelo alcanza 1.040-1.070 tok/s en prefill y 48,2 tok/s en decodificacion, lo que lo hace viable para prototipado de agentes en local.
+- Inferencia en Apple Silicon: en un Mac Studio M5 Max con 128 GB, el motor Metal ofrece 627 tok/s en prefill y 35-42 tok/s en decodificacion, adecuado para uso individual o equipos pequenos.
+- Procesamiento de documentos extensos: la ventana de 1M tokens con KV cache de 0,89 GB permite resumir o consultar contratos, informes o bases de codigo completas en una sola pasada.
+- Generacion de codigo asistida en local: la fidelidad del 85,8% Top-1 en codigo y el soporte de tool calling permiten integrar el modelo en editores o pipelines de CI/CD sin dependencia de servicios externos.
+- Ajuste fino con datos privados: el post-entrenamiento sobre JSONL local permite adaptar el modelo a dominios concretos (legal, sanitario, financiero) sin subir datos a terceros.
+- Atencion al cliente multilingue (ingles y chino): el contexto largo y la memoria persistente permiten gestionar conversaciones multi-turno con historial extenso.
+- Despliegue en GPU de gama media: con 15-40 GB de VRAM y RAM del sistema adicional, el modelo puede ejecutarse en una Tesla T4 (0,85 tok/s en decodificacion) o una A100-40GB (22,6 tok/s), util para pruebas o entornos de baja concurrencia.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de coincidencia top-1 con el modelo original (mismo siguiente token) sobre código (15.360 tokens retenidos en 30 lenguajes) e inglés general (WikiText-2):
+| Metrica | Valor |
+|---|---|
+| Fidelidad Top-1 en codigo vs oficial | 85,8% (KL 0,203) |
+| Fidelidad Top-1 en ingles vs oficial | 82,2% (KL 0,550) |
+| Falsos rechazos benignos (baseline) | 28,1% |
+| Falsos rechazos benignos con calibracion | 6,25% (-21,9 pp) |
+| Lineas rojas de seguridad | 100% en baseline y con calibracion |
+| Prefill DGX Spark (GB10) | 1.040-1.070 tok/s |
+| Decodificacion DGX Spark (GB10) | 48,2 tok/s |
+| Prefill Mac Studio M5 Max | 627 tok/s |
+| Decodificacion Mac Studio M5 Max | 35-42 tok/s |
+| Prefill A100-40GB | 34,3 tok/s |
+| Decodificacion A100-40GB | 22,6 tok/s |
+| Prefill Tesla T4 | 0,50 tok/s |
+| Decodificacion Tesla T4 | 0,85 tok/s |
 
-| Configuracion | Tamano | Codigo (top-1 same) | Ingles general |
-|---|---:|---:|---:|
-| Base | 113,6 GB | 78,4% | 76,8% |
-| Base + sidecar de codigo | +41 MB | 82,0% | 79,7% |
-| Base + sidecar + post-entrenamiento | +101 MB | 84,8% | 82,4% |
-| Base + sidecar de restauracion | +145 MB | 85,1% | 82,2% |
-| Base + sidecar de restauracion + parche de indice | +13 MB | 85,2% | 81,6% |
-| Base + sidecar de restauracion + post-entrenamiento con salida restaurada (por defecto en Spark) | +495 MB | 86,0% | 81,2% |
-
-Además, la model card menciona comparaciones en los benchmarks de Unsloth frente a UD-IQ1_S / IQ1_M e ISTA-DASLab GSQ-RCO IQ1_M, con subconjuntos aleatorios pequeños (296 respuestas más 14 ejercicios de Aider, 90 minutos por benchmark, barras de error de ±2,4 a ±13,4 puntos) y excluyendo los 9 elementos usados en el entrenamiento del sidecar. No se proporcionan los valores numéricos de esos benchmarks (MMLU, HumanEval, GSM8K, GPQA, HMMT) en la información disponible; el autor advierte explícitamente que esas puntuaciones no representan lo que el modelo puede hacer.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son mediciones de fidelidad y velocidad reportadas por el autor, no comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 113,6 GB para el modelo base; hasta ~114,1 GB con sidecar de restauración y post-entrenamiento (495 MB adicionales). La torre de visión añade 0,97 GB solo mientras se procesa una imagen.
-- Equipos objetivo: una única máquina de 128 GB, concretamente NVIDIA DGX Spark o Apple Silicon Mac con 128 GB de memoria unificada.
-- GPU recomendadas: DGX Spark (CUDA); Apple Silicon (Metal). Para A100, H100 o RTX 4090 no se documenta soporte ni viabilidad en la información disponible (una RTX 4090 de 24 GB no puede alojar los 113,6 GB del base).
-- Cabe en GPU de consumo: no, según los tamaños indicados; requiere 128 GB de memoria en un solo equipo.
-- Opciones de despliegue: motor propio en C99 con CUDA y Metal, un Makefile, sin bibliotecas de terceros. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El único dato temporal es el cambio de sidecar por dominio en menos de un segundo.
+- VRAM/RAM: el modelo completo requiere 114,2 GB de pesos mas 110,6 GB de tabla de busqueda (224,8 GB totales); el KV cache completo de 1M tokens ocupa 0,89 GB.
+- DGX Spark (GB10) con 128 GB de memoria unificada: 1.040-1.070 tok/s en prefill y 48,2 tok/s en decodificacion.
+- Mac Studio M5 Max con 128 GB de memoria unificada (Metal): 627 tok/s en prefill y 35-42 tok/s en decodificacion.
+- NVIDIA A100-40GB con 40 GB de VRAM mas 83,5 GiB de RAM del sistema: 34,3 tok/s en prefill y 22,6 tok/s en decodificacion.
+- NVIDIA Tesla T4 con 15 GB de VRAM mas 12,7 GiB de RAM: 0,50 tok/s en prefill y 0,85 tok/s en decodificacion.
+- El autor indica que el modelo es ejecutable en GPUs de 15-40 GB, aunque con latencias muy bajas en el extremo inferior.
+- Opciones de despliegue: motor nativo `ds4-server` (CUDA/Metal), YoungAi Studio, y API compatible con OpenAI y Anthropic mediante `install.sh`.
+- No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada; el motor es propio y sin dependencias.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Coincidencia top-1 vs original | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| YoungAi-DeepSeek-V4.1-Flash-1017 (este) | 113,6 GB base (+495 MB sidecar/post-entrenamiento) | 1M tokens | 86,0% en codigo, 81,2% en ingles general | MIT | Hugging Face (GGUF), 934 descargas, 11 likes |
-| Unsloth UD-IQ1_S | no disponible | no disponible | comparado en la figura del autor, valores no publicados en el texto | no disponible | no disponible |
-| Unsloth IQ1_M | no disponible | no disponible | comparado en la figura del autor, valores no publicados en el texto | no disponible | no disponible |
-| ISTA-DASLab GSQ-RCO IQ1_M | no disponible | no disponible | comparado en la figura del autor, valores no publicados en el texto | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| YoungAi-DeepSeek-V4.1-Flash-1017 | 485.283.840 (safetensors, no coherente con el tamano) | 1M tokens | MIT | Hugging Face, 3.875 descargas, 11 likes | Compresion vectorial de DeepSeek V4.1 Flash; motor C nativo |
+| DeepSeek-V4.1-Flash-1017 (oficial) | no disponible | no disponible | no disponible | Referenciado como modelo base | 510 GB oficiales; sin ficha detallada en la informacion |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos en la informacion proporcionada |
 
-Los tres comparables son cuantizaciones a ~1 bit del mismo tipo de modelo; la información proporcionada no incluye sus parámetros, contexto ni licencia, por lo que la comparación cuantitativa queda limitada a la gráfica de la model card, cuyos valores numéricos no se transcriben en el texto.
+No se dispone de informacion suficiente para comparar con modelos de la misma categoria (mismo tamano o misma tarea) en parametros, contexto, rendimiento o licencia. La comparativa queda limitada al modelo base oficial, del que solo se conoce su tamano de 510 GB.
 
 ## Limitaciones y advertencias
 
-- La cuantización a ~1,6 bit/peso introduce degradación: la coincidencia top-1 con el original es del 86,0% en código y del 81,2% en inglés general, es decir, entre el 14% y el 19% de las posiciones el modelo elige un token distinto al original.
-- El propio autor advierte que las puntuaciones de benchmark no reflejan la capacidad real del modelo; el ejemplo del pelican test muestra diferencias cualitativas grandes con puntuaciones apenas distintas.
-- Las evaluaciones de benchmarks se hicieron sobre subconjuntos aleatorios pequeños (296 respuestas, 14 ejercicios de Aider) con barras de error de ±2,4 a ±13,4 puntos, lo que limita la fiabilidad estadística.
-- Idiomas soportados únicamente inglés y chino; no se declara castellano ni otros idiomas.
-- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de los modelos generativos, agravado por la pérdida de fidelidad de la cuantización.
-- Sesgos conocidos: no documentados en la información proporcionada.
-- El sidecar de restauración "sigue aprendiendo" de ficheros fuente que escribe la API oficial; este mecanismo de autoaprendizaje introduce variabilidad entre ejecuciones (el ejemplo del 27 y el 30 de octubre muestra dibujos distintos con el mismo modelo y flujo).
-- Requiere hardware específico de 128 GB (DGX Spark o Apple Silicon Mac); no hay soporte documentado para GPUs convencionales ni para frameworks estándar como vLLM o llama.cpp.
-- La licencia MIT permite uso comercial, pero el modelo base es de DeepSeek y la model card no detalla obligaciones adicionales derivadas de la licencia del original.
-- El repositorio tiene 934 descargas y 11 likes, lo que indica una validación comunitaria todavía escasa.
+- El modelo base DeepSeek-V4.1-Flash-1017 no esta documentado en la informacion proporcionada; se desconoce su composicion de datos, numero de tokens de entrenamiento y proceso de alineacion (RLHF/DPO).
+- Los parametros totales reportados en safetensors (485.283.840) no son coherentes con el tamano del repositorio (227,1 GB) ni con los 510 GB del modelo oficial; la cifra debe tratarse con escepticismo.
+- La fidelidad frente al modelo oficial es del 85,8% en codigo y 82,2% en ingles, lo que implica una degradacion medible respecto al original en ambas tareas.
+- Idiomas limitados a ingles y chino; no se declara soporte de castellano ni de otros idiomas.
+- La cuantizacion vectorial propietaria (vq8sh14) y la tabla de busqueda asociada no son estandares abiertos; la reproducibilidad y la portabilidad a otros motores no estan garantizadas.
+- El plugin de calibracion de rechazo excesivo reduce falsos rechazos, pero el autor advierte que es estrictamente benigno y que los desplegadores deben cumplir las leyes y prohibiciones de lineas rojas; no es una eliminacion de restricciones.
+- El motor de inferencia es propio (`ds4-server`) y no se declara compatibilidad con vLLM, llama.cpp, Ollama o TGI, lo que limita la integracion en stacks existentes.
+- El modelo requiere 224,8 GB de almacenamiento y, en GPUs de 15-40 GB, depende de RAM del sistema adicional; el rendimiento en T4 es de 0,85 tok/s en decodificacion, poco practico para produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; no se reportan evaluaciones de sesgo.
+- La licencia MIT permite uso comercial, pero el modelo base subyacente podria tener condiciones adicionales no reflejadas en esta redistribucion; conviene verificar la licencia del modelo original antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wenzhouwu/YoungAi-DeepSeek-V4.1-Flash-1017
-- Repositorio GitHub: https://github.com/fodelf/YoungAi
-- Sitio web y guía de usuario: https://fodelf.github.io/YoungAi/
-- Notas técnicas: https://github.com/fodelf/YoungAi/blob/restructure/docs/TECHNICAL.md
-- README en chino: https://github.com/fodelf/YoungAi/blob/restructure/README.zh-CN.md
-- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1017 (referenciado en la model card; URL de Hugging Face no proporcionada)
+- GitHub: https://github.com/fodelf/YoungAi
+- Sitio web y guia de usuario: https://fodelf.github.io/YoungAi/
+- Guia de usuario: https://fodelf.github.io/YoungAi/guide.html
+- Notas tecnicas: docs/TECHNICAL.md (en el repositorio de GitHub)
+- Guia del asistente: docs/ASSISTANT_GUIDE.md (en el repositorio de GitHub)
+- Calibracion de rechazo excesivo: docs/OVER_REFUSAL_CAL.md (en el repositorio de GitHub)
+- Configuracion PWA movil: docs/pwa.md (en el repositorio de GitHub)
+- Pull request de soporte Mac Studio: https://github.com/fodelf/YoungAi/pull/3
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1017 (referenciado, sin URL directa en la informacion)

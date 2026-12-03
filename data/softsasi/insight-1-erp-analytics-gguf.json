@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "Softsasi/Insight-1-ERP-Analytics-GGUF",
+  "slug": "softsasi-insight-1-erp-analytics-gguf",
+  "author": "Softsasi",
+  "url": "https://huggingface.co/Softsasi/Insight-1-ERP-Analytics-GGUF",
+  "created_at": "2026-11-29T01:57:39.000Z",
+  "updated_at": "2026-12-02T00:04:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "bn"
+  ],
+  "tags": [
+    "gguf",
+    "qwen3",
+    "llama.cpp",
+    "ollama",
+    "unsloth",
+    "erp",
+    "business-analytics",
+    "finance",
+    "text-to-sql",
+    "structured-output",
+    "bengali",
+    "conversational",
+    "softsasi",
+    "bangladesh",
+    "open-weight",
+    "text-generation",
+    "en",
+    "bn",
+    "dataset:Softsasi/Insight-1-ERP-Analytics-Dataset",
+    "base_model:Softsasi/Insight-1-ERP-Analytics",
+    "base_model:quantized:Softsasi/Insight-1-ERP-Analytics",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 665,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 2497280384,
+  "storage_human": "2.5 GB",
+  "context_length": 262144,
+  "base_model": "Softsasi/Insight-1-ERP-Analytics, unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Bilingual ERP BI & Text-to-SQL",
+      "dataset": "Insight-1-ERP-Analytics-Dataset",
+      "metric": "Validation Loss (Step 60)",
+      "value": 0.04627
+    }
+  ],
+  "sources": []
+}

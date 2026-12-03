@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "voxnexusai/VoxNexus-ASR-en-24M-v1",
+  "slug": "voxnexusai-voxnexus-asr-en-24m-v1",
+  "author": "voxnexusai",
+  "url": "https://huggingface.co/voxnexusai/VoxNexus-ASR-en-24M-v1",
+  "created_at": "2026-11-27T02:36:29.000Z",
+  "updated_at": "2026-12-03T09:06:51.000Z",
+  "license": "voxnexus-asr-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "mnn",
+    "sherpa-onnx",
+    "zipformer",
+    "streaming",
+    "automatic-speech-recognition",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 270641328,
+  "storage_human": "271 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

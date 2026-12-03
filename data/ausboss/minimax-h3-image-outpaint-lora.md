@@ -2,102 +2,105 @@
 
 ## Resumen
 
-MiniMax-H3-Image-Outpaint-LoRA es un adaptador LoRA de rango 16 desarrollado por ausboss para el modelo de imagen MiniMaxAI/MiniMax-H3-Image. Su funcion es el outpainting (o uncrop): extender una imagen existente por cualquier lado rellenando de forma coherente las zonas nuevas, asi como repintar las esquinas grises que aparecen al rotar una fotografia. El adaptador se entrena sobre un unico formato de prompt y se distribuye con un workflow de ComfyUI listo para usar.
+MiniMax-H3-Image-Outpaint-LoRA es un adaptador LoRA de rango 16 desarrollado por ausboss que se aplica sobre el modelo base MiniMaxAI/MiniMax-H3-Image para habilitar tareas de outpainting y uncrop. El problema que resuelve es concreto: el modelo base, cuando recibe un lienzo ampliado con relleno gris, tiende a redibujar la imagen completa, encogiéndola o desplazándola en lugar de mantenerla fija y extender la escena. Este LoRA condiciona al modelo para que respete la posición y los píxeles originales, rellenando únicamente las zonas grises con una continuación coherente de la escena.
 
-El problema que resuelve es concreto: sin el LoRA, MiniMax H3 Image tiende a redibujar el lienzo completo, encogiendo o desplazando la imagen original en lugar de extenderla. Segun las mediciones del autor, sobre 16 fotos no vistas en entrenamiento, el modelo base movia la imagen mas de 2 px en 6 casos; con el LoRA, en 0 de 16. El repositorio ocupa 0,3 GB y contiene los pesos del adaptador (155 MB), una version alternativa en el paso 2.000 y el workflow de ComfyUI.
+El adaptador se distribuye como un fichero safetensors de 155 MB (el repositorio completo ocupa 0,3 GB), con licencia MiniMax-H3-Image-Community-License-Agreement y pipeline declarado como image-to-image. Está pensado para su uso en ComfyUI con los nodos AusBoss 2.21.2 o superiores y los ficheros INT8 del modelo base publicados por Comfy-Org. El autor recomienda usarlo a fuerza 1.0, sobre lienzos de aproximadamente 4 MP (lado corto de 2048 px o menos) y con un prompt de forma fija.
 
-Es relevante para desarrolladores que construyen pipelines de edicion de imagen con ComfyUI, ya que convierte una tarea fragil (outpainting con preservacion de pixeles) en un flujo reproducible con prompt fijo, parametros de muestreo concretos y un nodo de paste-back que devuelve los pixeles originales encima del resultado.
+Su relevancia práctica radica en que convierte una operación poco fiable (extender una imagen sin que se deforme) en una operación con alta tasa de acierto: según las mediciones del autor, sobre 16 fotos no vistas en entrenamiento el modelo base desplazó la imagen más de 2 px en 6 casos, mientras que con el LoRA fueron 0 de 16. No es un modelo generativo autónomo, sino un adaptador especializado que requiere el modelo base y un entorno de inferencia concreto.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre MiniMax H3 Image; rank 16 |
-| Parametros totales | no disponible (el adaptador pesa 155 MB en safetensors) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base MiniMaxAI/MiniMax-H3-Image |
+| Parámetros totales | no disponible (el adaptador pesa 155 MB en safetensors, rango 16) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | el workflow de referencia usa `minimax_h3_image_pruned_int8_convrot` (INT8) para el modelo base; el LoRA se distribuye en safetensors sin cuantizar |
+| Tipos de cuantización | el LoRA se distribuye en safetensors; el modelo base se usa en INT8 (`minimax_h3_image_pruned_int8_convrot`) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-image-community-license-agreement (heredada del modelo base) |
+| Licencia | minimax-h3-image-community-license-agreement (other) |
 | Formato de pesos | safetensors (`minimax-h3-image-outpaint.safetensors`, `minimax-h3-image-outpaint-2000.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rank 16 entrenado con ai-toolkit sobre MiniMaxAI/MiniMax-H3-Image, segun las etiquetas del repositorio. El autor reporta un entrenamiento de 2.000 pasos, del cual distribuye el checkpoint del paso 1.500 como version principal y el del 2.000 como alternativa. No se detalla en la informacion disponible la composicion del dataset de entrenamiento, el numero de imagenes, el numero de tokens ni si hubo etapas de RLHF o DPO; al tratarse de un adaptador de difusion, esos conceptos no aplican de la misma forma que en un LLM.
+El adaptador es un LoRA de rango 16 entrenado con ai-toolkit sobre el modelo MiniMax H3 Image. El entrenamiento se detuvo en el paso 1500 de un total de 2000 pasos para la versión principal; el autor publica además el checkpoint del paso 2000, que presenta las costuras más limpias de las tres variantes probadas, aunque en una imagen de prueba desplazó y repintó la imagen original. Se carga únicamente sobre la parte de modelo (model only) en ComfyUI, no sobre el VAE ni sobre el codificador de texto.
 
-La innovacion tecnica principal no esta en la arquitectura del adaptador sino en el procedimiento de uso: se rellena el lienzo con gris plano `#808080`, se entrega como Picture 1 al modelo base y el LoRA aprende a rellenar solo esas zonas grises manteniendo la imagen original en su sitio. El autor documenta que el LoRA funciona mejor a fuerza 1.0 y a unos 4 MP (lado corto de 2048 px o menos); por encima de ese tamano el modelo base encoge su copia de la imagen y vuelve a producirse deriva. El workflow incluye un nodo Stitch Inpaint que vuelve a pegar los pixeles originales encima, de modo que la preservacion exacta no depende solo del LoRA.
+El LoRA se entrenó con una única forma de prompt, que debe colocarse al principio y seguida de una descripción de la escena: `Outpaint <Picture 1>: replace the solid gray areas with a seamless continuation of the scene, keeping the existing picture unchanged. Scene: <descripción>`. El autor advierte que cualquier elemento nombrado en la descripción que no esté presente en la imagen tiende a ser pintado en la zona de relleno, lo que puede aprovecharse de forma deliberada. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO, dado que se trata de un adaptador y no de un modelo base.
+
+La innovación técnica principal no está en la arquitectura, sino en el efecto: el LoRA aumenta la probabilidad de que el modelo base mantenga la imagen original en su posición exacta sobre el lienzo, en lugar de redibujarla. El flujo de trabajo asociado incluye además un paso de pegado de los píxeles originales por encima del resultado (nodo Stitch Inpaint), de modo que incluso en caso de fallo del LoRA la imagen original queda restaurada.
 
 ## Capacidades
 
-- Outpainting por cualquier lado: extension del lienzo a izquierda, derecha, arriba o abajo rellenando el gris con continuacion coherente de la escena.
-- Uncrop de imagenes rotadas: repintado de las esquinas grises que quedan al enderezar una foto girada.
-- Preservacion de la imagen original: el entrenamiento reduce la tendencia del modelo base a encoger o desplazar la imagen (0 de 16 casos con desplazamiento superior a 2 px en la evaluacion del autor).
-- Control por prompt fijo: el adaptador responde a una plantilla concreta (`Outpaint <Picture 1>: replace the solid gray areas... Scene: <descripcion>`), y los elementos nombrados en la descripcion tienden a aparecer en la zona rellenada.
-- Integracion con ComfyUI: workflow JSON incluido, nodos AusBoss 2.21.2 o superior y modelos base de Comfy-Org.
-- No se documentan capacidades de tool calling, agentes, vision general, audio ni modo thinking; es un adaptador de imagen, no un modelo de lenguaje.
+- Outpainting en cualquier lado de la imagen: extensión por izquierda, derecha, arriba y abajo rellenando zonas de gris plano `#808080`.
+- Uncrop de imágenes recortadas: reconstrucción de las zonas faltantes de una fotografía a partir de los píxeles conservados.
+- Relleno de esquinas en imágenes rotadas: permite enderezar una imagen girada y pintar las esquinas grises resultantes.
+- Continuidad de escena: el modelo rellena con coherencia de iluminación, perspectiva, materiales y estilo respecto a la imagen original.
+- Control de contenido del relleno mediante prompt: los elementos nombrados en la descripción de la escena tienden a aparecer en la zona extendida.
+- Integración con ComfyUI: flujo de trabajo listo para usar con nodos AusBoss, sampler LCM de 6 pasos y CFG 1.
+- No dispone de tool calling, function calling, capacidades de agente, razonamiento multi-paso ni procesamiento de audio según la información disponible.
 
 ## Casos de uso
 
-- Extension de fotografias para formatos de impresion o redes sociales: se parte de una foto con una relacion de aspecto dada, se rellena con gris hasta el formato objetivo y el LoRA pinta la continuacion de la escena (garaje, hangar, bosque en los ejemplos del autor) para obtener un lienzo mas ancho o mas alto sin recortar el encuadre original.
-- Enderezado de fotos torcidas: se rota la imagen con el nodo Image Crop + Rotate + Pad, quedan esquinas grises y el LoRA las rellena con mas escena; util para catalogos de producto o archivos fotograficos con horizontes inclinados.
-- Preparacion de assets para juegos o entornos virtuales: ampliar texturas o key art de un formato cuadrado a panoramico manteniendo el sujeto en su posicion, con el paste-back garantizando que los pixeles originales no se alteran.
-- Restauracion de material con bordes perdidos: fotos escaneadas con margenes recortados o danados se pueden padear y extender, aunque el autor advierte que el LoRA "aumenta mucho las probabilidades, no hace imposible un fallo".
-- Produccion de variaciones de encuadre en un pipeline de ComfyUI: con 6 pasos, LCM y CFG 1 el autor reporta 11-13 segundos por imagen en una RTX 3090 una vez cargado el modelo, lo que permite generar varias extensiones por minuto en lote.
-- Integracion en herramientas de edicion asistida: el workflow JSON y los nodos AusBoss permiten encapsular el flujo (pad, condicionamiento, muestreo, VAE decode, stitch) como plantilla reutilizable para usuarios no tecnicos dentro de ComfyUI.
-- Generacion de composiciones con elementos intencionados: como lo nombrado en el prompt tiende a pintarse en la zona nueva, se puede pedir explicitamente un objeto (el autor cita un pajaro) para que aparezca en la extension.
+- Extensión de fotografías para formatos de relación de aspecto distintos: se rellena el lienzo con gris hasta la proporción deseada (por ejemplo, panorámica o vertical para redes sociales) y el LoRA pinta la continuación de la escena sin deformar el encuadre original.
+- Enderezado de imágenes torcidas: se rota la fotografía con el nodo de padding, se rellena el gris de las esquinas y el LoRA reconstruye el fondo que falta, útil para corregir horizontes inclinados en fotografía de paisaje o arquitectura.
+- Restauración de recortes: cuando se dispone de un recorte de una imagen mayor, el LoRA reconstruye las zonas perdidas con coherencia de escena, aplicable a archivos fotográficos o material de archivo.
+- Ampliación de fondos para composición gráfica: se extiende el fondo de un render o de una ilustración para dejar espacio a texto o elementos de diseño, manteniendo la estética original.
+- Producción de material para vídeo o animación: al trabajar a unos 4 MP y 6 pasos con LCM, el autor reporta entre 11 y 13 segundos por imagen en una RTX 3090, lo que permite generar variantes de encuadre de forma iterativa.
+- Preparación de imágenes para upscaling: el flujo recomendado consiste en hacer outpainting a 4 MP y aplicar después un upscale 2x opcional incluido en el workflow, adecuado para impresión o pantallas de alta densidad.
+- Creación de escenarios ampliados en ilustración digital: se puede indicar en el prompt un elemento concreto (por ejemplo, un ave) para que aparezca en la zona extendida, lo que permite dirigir el contenido del relleno de forma intencionada.
 
 ## Benchmarks y rendimiento
 
-El autor publica una evaluacion propia sobre 16 fotos no vistas en entrenamiento, paddeadas y rotadas a unos 4 MP, con muestreo de 6 pasos, LCM, CFG 1 y semilla 42. Las cifras son la salida cruda del sampler, antes del paste-back. La tabla del model card aparece truncada en la ultima fila (paso 2.000), por lo que ese dato no se recoge.
+El autor publica una evaluación propia sobre 16 fotos no incluidas en el entrenamiento, recortadas de fotografías completas para conocer la continuación real, ampliadas y rotadas a unos 4 MP. Los resultados se miden sobre la salida cruda del sampler:
 
-| Configuracion | PSNR del area conservada | Desplazamiento > 2 px | Error de relleno | Costura | Gris restante |
-|---|---|---|---|---|---|
-| H3 Image solo | 23,3 dB | 6 de 16 | 32,5 | 6,0 | 5 de 16 |
-| Paso 1.000 | 30,5 dB | 0 de 16 | 19,2 | 3,0 | 1 de 16 |
-| Paso 1.500 (archivo principal) | 30,9 dB | 0 de 16 | 19,3 | 3,4 | 1 de 16 |
-| Paso 2.000 | no disponible (truncado en la model card) | no disponible | no disponible | no disponible | no disponible |
+| Conjunto de prueba | Sin LoRA (desplazamiento > 2 px) | Con LoRA (desplazamiento > 2 px) |
+|---|---|---|
+| 16 fotos no vistas en entrenamiento | 6 de 16 | 0 de 16 |
+| 12 renders propios del autor | 4 de 12 | 0 de 12 |
 
-Ademas, el autor reporta sobre 12 renders propios: 4 de 12 con desplazamiento sin el LoRA frente a 0 de 12 con el LoRA. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, lo cual es esperable al tratarse de un adaptador de difusion de imagen.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, lo que es esperable al tratarse de un adaptador de imagen y no de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; depende del modelo base MiniMax H3 Image. El autor cita la variante `minimax_h3_image_pruned_int8_convrot` (INT8) junto con el text encoder `qwen3vl_32b_minimax_h3_int8_convrot` y el VAE `minimax_h3_image_vae_fp16`, lo que sugiere que el consumo dominante es el del modelo base y el encoder de texto, no el LoRA (155 MB).
-- GPU recomendadas: el autor valida el flujo en una RTX 3090 con tiempos de 11-13 segundos por imagen una vez cargado el modelo. No se documentan pruebas en A100, H100 ni en GPUs consumer de gama inferior.
-- Cabe en GPU consumer: si, segun la unica referencia publicada (RTX 3090 con el modelo base en INT8). No hay datos para GPUs con menos VRAM.
-- Opciones de despliegue: ComfyUI con los nodos AusBoss 2.21.2 o superior y los modelos de Comfy-Org/MiniMax-H3-Image y Comfy-Org/MiniMax-H3. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un adaptador de difusion de imagen).
-- Latencia y throughput: 11-13 s por imagen en RTX 3090 con 6 pasos, LCM y CFG 1, una vez cargado el modelo, segun el autor. No hay datos de throughput en lote ni de otras GPUs.
+- VRAM estimada para inferencia: no disponible de forma explícita; depende del modelo base MiniMax H3 Image en INT8, no solo del LoRA de 155 MB.
+- GPU recomendadas: el autor reporta tiempos de 11 a 13 segundos por imagen en una RTX 3090 una vez cargado el modelo, con 6 pasos, LCM y CFG 1.
+- Cabe en GPU de consumo: sí, al menos en RTX 3090 según las pruebas del autor; no se especifican requisitos para GPUs de gama inferior.
+- Opciones de despliegue: ComfyUI con los nodos AusBoss 2.21.2 o superiores y los ficheros `minimax_h3_image_pruned_int8_convrot`, `qwen3vl_32b_minimax_h3_int8_convrot` y `minimax_h3_image_vae_fp16` de Comfy-Org.
+- Resolución de trabajo recomendada: aproximadamente 4 MP con lado corto de 2048 px o menos; por encima de ese tamaño el modelo base encoge su copia de la imagen y vuelve a producirse deriva.
+- Latencia y throughput: 11 a 13 segundos por imagen en RTX 3090 con la configuración indicada; no se dispone de datos para otras GPU.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de otros adaptadores LoRA de outpainting para MiniMax H3 Image en la informacion proporcionada. La comparacion mas directa disponible es contra el propio modelo base sin adaptador, usando las mediciones del autor:
+No se dispone en la información proporcionada de datos sobre otros LoRA de outpainting para MiniMax H3 Image ni de comparativas con adaptadores equivalentes para otros modelos base. La comparación más directa disponible es contra el propio modelo base sin el adaptador:
 
-| Modelo | Parametros | Contexto | PSNR area conservada | Desplazamiento > 2 px | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| MiniMax H3 Image (base) | no disponible | no disponible | 23,3 dB | 6 de 16 | minimax-h3-image-community-license-agreement | Hugging Face (MiniMaxAI, Comfy-Org) |
-| Outpaint LoRA paso 1.500 | LoRA rank 16, 155 MB | no disponible | 30,9 dB | 0 de 16 | minimax-h3-image-community-license-agreement | Hugging Face (ausboss) |
-| Outpaint LoRA paso 2.000 | LoRA rank 16 | no disponible | no disponible | no disponible | minimax-h3-image-community-license-agreement | Hugging Face (ausboss) |
-
-No se conocen alternativas de terceros comparables en la informacion disponible.
+| Modelo | Tipo | Deriva de la imagen (16 fotos) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| MiniMax-H3-Image-Outpaint-LoRA | LoRA rango 16 sobre H3 Image | 0 de 16 con desplazamiento > 2 px | MiniMax-H3-Image-Community-License-Agreement | Hugging Face, Civitai |
+| MiniMaxAI/MiniMax-H3-Image (sin LoRA) | Modelo base image-to-image | 6 de 16 con desplazamiento > 2 px | MiniMax-H3-Image-Community-License-Agreement | Hugging Face, Comfy-Org |
 
 ## Limitaciones y advertencias
 
-- No garantiza la preservacion perfecta: el autor indica que "aumenta mucho las probabilidades, no hace imposible un fallo"; el workflow mitiga el riesgo pegando los pixeles originales encima del resultado.
-- Limite de resolucion: por encima de unos 4 MP (lado corto superior a 2048 px) el modelo base encoge su copia de la imagen y vuelve la deriva. El autor recomienda hacer outpainting a 4 MP y escalar despues.
-- Dependencia del prompt: el LoRA se entreno con una unica plantilla; desviarse de ella o describir elementos que no estan en la imagen puede introducirlos en la zona rellenada (el autor cita el caso de un pajaro nombrado en el prompt que aparece en todas las versiones, tambien con el modelo base).
-- El checkpoint del paso 2.000, aunque da las costuras mas limpias segun el autor, en una imagen de prueba movio y repinto la imagen; el paso 1.500 es el archivo recomendado.
-- Licencia: hereda la minimax-h3-image-community-license-agreement del modelo base; es necesario revisar sus terminos para uso comercial, ya que no es una licencia permisiva generica.
-- Idiomas: no hay informacion sobre el soporte multilingue del prompt; no disponible.
-- Sesgos y alucinacion visual: no se documentan sesgos especificos del adaptador; al ser un relleno generativo, el contenido inventado en las zonas nuevas puede no corresponder con la escena real (por ejemplo, arquitectura o vegetacion plausibles pero inexistentes).
-- Dependencia de ecosistema: requiere ComfyUI y los nodos AusBoss 2.21.2 o superior, ademas de los ficheros del modelo base en INT8; no es un adaptador portable a otros frameworks sin conversion.
-- Madurez: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en noviembre de 2026; la validacion publica es unicamente la del autor.
+- No es un modelo autónomo: requiere el modelo base MiniMax H3 Image y un entorno ComfyUI con nodos AusBoss 2.21.2 o superiores.
+- La efectividad decae por encima de unos 4 MP: el modelo base encoge su copia de la imagen y la deriva reaparece; el autor recomienda hacer outpainting a 4 MP y aplicar upscale después.
+- No elimina el fallo por completo: el autor indica que "aumenta mucho las probabilidades, pero no hace imposible un fallo"; el workflow mitiga el problema pegando la imagen original encima del resultado.
+- El checkpoint del paso 2000, aunque produce las costuras más limpias, desplazó y repintó la imagen en una de las pruebas, por lo que la versión principal recomendada es la del paso 1500.
+- Sensibilidad al prompt: los elementos nombrados en la descripción de la escena tienden a aparecer en el relleno, incluso si no están en la imagen original, lo que puede introducir contenido no deseado.
+- Licencia restrictiva: se rige por la MiniMax-H3-Image-Community-License-Agreement, cuyos términos para uso comercial deben consultarse en el enlace oficial antes de desplegarlo en producción.
+- Riesgo de alucinación visual: el relleno generado es una invención plausible de la escena, no una reconstrucción fiel de lo que había originalmente en las zonas recortadas.
+- No se dispone de información sobre sesgos demográficos, culturales o de otro tipo, ni sobre idiomas soportados en los prompts.
+- Sin datos publicados sobre requisitos de VRAM para GPUs distintas de la RTX 3090 ni sobre latencia en otros aceleradores.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ausboss/MiniMax-H3-Image-Outpaint-LoRA
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
 - Licencia del modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE
-- Workflow de ComfyUI incluido: `workflows/minimax-h3-image-rotate-outpaint.json` (dentro del repositorio)
+- Workflow de ComfyUI en el repositorio: `workflows/minimax-h3-image-rotate-outpaint.json`
+- Página del LoRA en Civitai: https://civitai.com/models/3064644
+- Página del workflow en Civitai: https://civitai.com/models/3064700
 - Nodos AusBoss para ComfyUI: https://github.com/ausboss/ComfyUI-AusBoss
-- Modelos en Comfy-Org: https://huggingface.co/Comfy-Org/MiniMax-H3-Image y https://huggingface.co/Comfy-Org/MiniMax-H3
-- Canal de YouTube del autor: https://www.youtube.com/@ausbossdev
+- Ficheros del modelo base en Comfy-Org: https://huggingface.co/Comfy-Org/MiniMax-H3-Image
+- Ficheros complementarios en Comfy-Org: https://huggingface.co/Comfy-Org/MiniMax-H3
+- Vídeo de demostración en YouTube: https://youtu.be/GTjyJNgIG6Q
+- Canal del autor en YouTube: https://www.youtube.com/@ausbossdev
 - Discord del autor: https://discord.gg/RwVxY9Fuaj

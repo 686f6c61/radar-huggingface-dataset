@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "foqunty/fitkoc-qwen-gguf",
+  "slug": "foqunty-fitkoc-qwen-gguf",
+  "author": "foqunty",
+  "url": "https://huggingface.co/foqunty/fitkoc-qwen-gguf",
+  "created_at": "2026-12-02T17:31:18.000Z",
+  "updated_at": "2026-12-03T13:01:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "qwen3",
+    "ollama",
+    "tool-calling",
+    "turkish",
+    "tr",
+    "base_model:foqunty/fitkoc-qwen-lora",
+    "base_model:quantized:foqunty/fitkoc-qwen-lora",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 266,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 7491841152,
+  "storage_human": "7.5 GB",
+  "context_length": 262144,
+  "base_model": "foqunty/fitkoc-qwen-lora",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

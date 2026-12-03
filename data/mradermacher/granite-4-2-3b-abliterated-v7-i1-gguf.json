@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/granite-4.2-3b-abliterated-v7-i1-GGUF",
+  "slug": "mradermacher-granite-4-2-3b-abliterated-v7-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/granite-4.2-3b-abliterated-v7-i1-GGUF",
+  "created_at": "2026-12-03T17:46:21.000Z",
+  "updated_at": "2026-12-03T17:46:35.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1887800,
+  "parameters_human": "1.9M",
+  "storage_bytes": 7631200,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

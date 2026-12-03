@@ -5,7 +5,7 @@
   "author": "fastforks",
   "url": "https://huggingface.co/fastforks/rfdetr-keypoint",
   "created_at": "2026-11-15T21:17:24.000Z",
-  "updated_at": "2026-11-15T21:21:45.000Z",
+  "updated_at": "2026-12-02T14:10:02.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "keypoint-detection",

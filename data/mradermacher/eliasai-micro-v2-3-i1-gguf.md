@@ -2,48 +2,48 @@
 
 ## Resumen
 
-EliasAI-Micro-v2.3-i1-GGUF es una cuantización en formato GGUF del modelo EliasAI-Micro-v2.3, publicado por el usuario mradermacher, conocido en la comunidad por generar versiones cuantizadas de modelos open source. El repositorio contiene únicamente los pesos cuantizados, no el modelo original, que reside en el repositorio ETME-TECH/EliasAI-Micro-v2.3. El modelo base se enmarca dentro de la categoría de modelos "Micro", lo que sugiere un tamaño muy reducido orientado a despliegues ligeros.
+EliasAI-Micro-v2.3-i1-GGUF es una colección de cuantizaciones GGUF del modelo ETME-TECH/EliasAI-Micro-v2.3, publicadas por mradermacher (nethype GmbH). El modelo base es un transformer de aproximadamente 1.006 millones de parámetros (1B), orientado a conversación y razonamiento en alemán, con la etiqueta `qwen3.5` en su model card, lo que sugiere que deriva de la familia Qwen. El repositorio ofrece cuantizaciones imatrix (i1) en un amplio rango de tipos, desde IQ1_S hasta Q6_K, con tamaños que van de 0,5 GB a 0,9 GB.
 
-La información disponible es extremadamente escasa: no se publican datos sobre arquitectura, longitud de contexto, idiomas, licencia ni rendimiento. El dato más concreto es el recuento de parámetros reportado en el repositorio de safetensors, 481.182, una cifra que no se corresponde con un modelo de lenguaje convencional y que probablemente refleja un artefacto de muy pequeño tamaño o un modelo experimental. El repositorio tiene un tamaño declarado de 0.0 GB y cero descargas en el momento de la consulta.
+El valor principal de este repositorio es práctico: permite ejecutar un modelo conversacional de 1B en hardware muy modesto mediante llama.cpp y derivados, con cuantizaciones de 4 bits que ocupan menos de 1 GB y que, según el autor del quant, ofrecen la mejor relación tamaño/velocidad/calidad (i1-Q4_K_M). Es relevante para despliegues en CPU, dispositivos de borde y entornos con VRAM limitada, así como para experimentación rápida con el modelo base sin necesidad de infraestructura GPU.
 
-Por tanto, esta ficha documenta lo que se puede verificar del repositorio y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado. Es relevante para desarrolladores que quieran evaluar despliegues en entornos con restricciones de memoria muy severas, pero debe tratarse con cautela por la falta de documentación técnica.
+La licencia Apache 2.0 del modelo base facilita el uso comercial, aunque la información publicada sobre el modelo base es escasa: no se detallan la longitud de contexto, la composición del dataset de entrenamiento ni resultados de benchmarks. Esta ficha se limita a los datos verificables en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 481.182 (según safetensors del repo) |
+| Arquitectura | Transformer (derivado de la familia Qwen, etiqueta `qwen3.5` en la model card) |
+| Parametros totales | 1.006.672.704 (dato real de safetensors del modelo base) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small-IQ4_NL), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones generadas a partir del modelo original en https://huggingface.co/ETME-TECH/EliasAI-Micro-v2.3) |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; también se ofrecen cuantizaciones estáticas en el repo hermano EliasAI-Micro-v2.3-GGUF |
+| Idiomas soportados | alemán (`de`), según la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con fichero imatrix incluido); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base EliasAI-Micro-v2.3 en los datos disponibles. El repositorio de cuantización no incluye detalles sobre el tipo de transformer, mecanismos de atención, número de capas ni dimensión de los embeddings. Tampoco se documenta el corpus de entrenamiento, el número de tokens procesados ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo base es un transformer de 1B parámetros. La model card lo etiqueta con `qwen3.5`, lo que apunta a una arquitectura derivada de Qwen, aunque no se especifican detalles de capas, dimensiones ocultas, mecanismo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO; la etiqueta `reasoning` sugiere algún tipo de entrenamiento orientado a razonamiento, pero no hay detalle técnico al respecto.
 
-Lo único verificable es el proceso de cuantización: los metadatos de la model card indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que las cuantizaciones se generaron a partir de pesos en formato Hugging Face mediante la herramienta de cuantización de llama.cpp. Se menciona el uso de cuantizaciones ponderadas con imatrix ("weighted/imatrix quants"), una técnica que calibra los factores de cuantización con una matriz de importancia para preservar mejor la calidad en cuantizaciones agresivas (Q2, IQ1, IQ2). No hay información sobre innovaciones arquitectónicas.
+El repositorio de mradermacher no modifica la arquitectura: aplica cuantización GGUF con imatrix (i1), generada a partir de los pesos en formato Hugging Face (`convert_type: hf`). El fichero imatrix se incluye en el repo (0,1 GB) para que terceros puedan generar sus propias cuantizaciones. Las cuantizaciones i1 se producen con la herramienta de cuantización de llama.cpp y están pensadas para su uso con llama.cpp y frontends compatibles (Ollama, LM Studio, etc.).
 
 ## Capacidades
 
-- No se documentan capacidades específicas en la información disponible.
-- No se confirma soporte de tool calling ni function calling.
-- No se confirma soporte de agentes ni razonamiento multi-paso.
-- No se confirman capacidades multilingües.
-- No se confirman modos especiales como thinking mode, visión o audio.
-- El único dato operativo es que el modelo puede ejecutarse en runtimes compatibles con GGUF (llama.cpp y derivados), lo que permite inferencia local en CPU y GPU.
+- Generación de texto conversacional multi-turno, con etiqueta `conversational` en la model card.
+- Razonamiento (etiqueta `reasoning`), aunque sin documentación sobre modo thinking explícito.
+- Capacidades multilingües limitadas: la model card declara únicamente alemán (`de`).
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags), lo que facilita su integración en servicios de inferencia.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni otras capacidades especiales en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en dispositivos con memoria extremadamente limitada: dado el reducido recuento de parámetros reportado, el modelo podría ejecutarse en microcontroladores o entornos embebidos mediante llama.cpp, aunque no hay evidencia publicada de que funcione correctamente.
-- Pruebas de concepto de pipelines de cuantización: útil para validar flujos de generación de GGUF con imatrix antes de aplicar el proceso a modelos de mayor tamaño.
-- Evaluación comparativa de cuantizaciones: las 24 variantes incluidas (desde IQ1_S hasta Q6_K) permiten estudiar el impacto de la compresión en la calidad de salida, siempre que se disponga de una tarea de referencia.
-- Inferencia en CPU para prototipos offline: al no requerir GPU, puede integrarse en scripts de automatización locales, aunque la calidad del modelo base es desconocida.
-- Investigación sobre modelos "Micro": sirve como objeto de estudio para analizar qué capacidades emergen (o no) en modelos de tamaño ultrarreducido.
-- Distribución de artefactos ligeros: el tamaño del repositorio (0.0 GB declarado) facilita su inclusión en contenedores o imágenes de demostración sin impacto en el almacenamiento.
+- Asistente conversacional en alemán en dispositivos de borde: con cuantizaciones i1-Q4_K_M (0,8 GB) el modelo cabe en Raspberry Pi, mini-PC o portátiles sin GPU, gestionando diálogos multi-turno en local.
+- Prototipado rápido de chatbots: el tamaño reducido permite iterar sobre prompts y flujos conversacionales en CPU antes de escalar a modelos mayores.
+- Despliegue en entornos con VRAM muy limitada: las cuantizaciones IQ2/IQ3 (0,5-0,7 GB) permiten ejecutar el modelo en GPUs de gama baja o compartir GPU con otros servicios.
+- Generación de texto en alemán para aplicaciones de escritorio: integrable vía llama.cpp u Ollama en herramientas ofimáticas o de correo para redacción asistida.
+- Filtrado y clasificación de texto en alemán: su tamaño permite procesar lotes grandes en CPU con latencia aceptable, por ejemplo para moderación o etiquetado.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye desde IQ1_S hasta Q6_K, lo que permite medir el impacto de la cuantización en calidad y velocidad sobre el mismo modelo base.
+- Base para fine-tuning ligero o experimentación: al ser Apache 2.0 y 1B parámetros, sirve como punto de partida para adaptaciones con LoRA en hardware consumer.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +51,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precisión; con 481.182 parámetros, incluso en Q6_K el peso sería inferior a 1 MB, por lo que cabría en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: no aplica; cualquier GPU con soporte de llama.cpp (por ejemplo, GTX 1050, RTX 3060, RTX 4090) podría ejecutarlo, pero no hay datos de rendimiento.
-- Cabe en GPU consumer: sí, por el tamaño reportado, aunque no hay confirmación de que el modelo funcione correctamente.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; no se confirma soporte en vLLM ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,5-0,9 GB según cuantización (IQ1_S ~0,5 GB; Q4_K_M ~0,8 GB; Q6_K ~0,9 GB), más overhead de contexto y KV cache.
+- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM es suficiente; el modelo no requiere A100, H100 ni RTX 4090. Una GTX 1650, RTX 3050 o iGPU moderna puede ejecutarlo.
+- Cabe en GPU consumer: sí, en prácticamente todas las GPU dedicadas de los últimos años, y también en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; los tags indican `endpoints_compatible` para servir vía API.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; dependerán del hardware y de la cuantización elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| EliasAI-Micro-v2.3-i1-GGUF | 481.182 (según safetensors) | no disponible | no disponible | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| EliasAI-Micro-v2.3 (este, vía i1-GGUF) | ~1,0B | no disponible | Apache 2.0 | GGUF (i1) | Especializado en alemán, etiqueta qwen3.5 |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32K (según documentación pública de Qwen) | Apache 2.0 | safetensors, GGUF | Multilingüe, más parámetros |
+| Llama 3.2 1B Instruct | 1,2B | 128K (según documentación pública de Meta) | Llama 3.2 Community License | safetensors, GGUF | Multilingüe, licencia con restricciones |
 
-No se dispone de información suficiente para establecer una comparativa fiable con otros modelos de la misma categoría.
+No se dispone de datos de benchmarks del modelo evaluado que permitan una comparación cuantitativa; la tabla se limita a parámetros, contexto y licencia de alternativas conocidas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación sobre arquitectura, entrenamiento y datos, lo que impide evaluar sesgos conocidos.
-- Riesgo de alucinación no cuantificado; sin benchmarks ni ejemplos, no se puede estimar la fiabilidad de las salidas.
-- Licencia no especificada: no se puede confirmar el uso comercial ni las restricciones de redistribución.
-- Idiomas soportados desconocidos; no se recomienda su uso en producción multilingüe.
-- El recuento de parámetros (481.182) es anómalo para un modelo de lenguaje y sugiere que podría tratarse de un artefacto experimental o de un modelo con un vocabulario mínimo; conviene verificar el repositorio original antes de cualquier uso.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de validación por parte de la comunidad.
-- Las cuantizaciones IQ1 e IQ2 son extremadamente agresivas y pueden degradar gravemente la calidad incluso en modelos grandes; en un modelo de este tamaño el efecto es impredecible.
-- No se garantiza la integridad de los pesos cuantizados; se recomienda validar la salida antes de integrarla en cualquier pipeline.
+- La model card declara únicamente alemán; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea deficiente.
+- No se documentan sesgos conocidos, pero al ser un modelo pequeño y con dataset no especificado, es esperable un riesgo elevado de alucinación y de errores factuales.
+- La longitud de contexto no está publicada; no debe asumirse una ventana amplia para tareas de contexto largo.
+- Las cuantizaciones de muy baja precisión (IQ1_S, IQ1_M, Q2_K_S) degradan notablemente la calidad; el propio autor las describe como "for the desperate" o "very low quality".
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base ETME-TECH/EliasAI-Micro-v2.3 antes de un uso comercial, ya que la información publicada sobre él es mínima.
+- No hay evidencia publicada de soporte de tool calling ni de modo de razonamiento explícito, pese a la etiqueta `reasoning`.
+- El repositorio tiene 0 likes y pocas señales de validación comunitaria; trátese como un modelo experimental.
 
 ## Enlaces
 
-- Repositorio de cuantización: https://huggingface.co/mradermacher/EliasAI-Micro-v2.3-i1-GGUF
-- Modelo original: https://huggingface.co/ETME-TECH/EliasAI-Micro-v2.3
-- Perfil del autor de la cuantización: https://huggingface.co/mradermacher
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/EliasAI-Micro-v2.3-i1-GGUF
+- Modelo base: https://huggingface.co/ETME-TECH/EliasAI-Micro-v2.3
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/EliasAI-Micro-v2.3-GGUF
+- Página de descargas del quantizador: https://hf.tst.eu/model#EliasAI-Micro-v2.3-i1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Comparativa de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

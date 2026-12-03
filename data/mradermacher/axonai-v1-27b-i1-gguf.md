@@ -2,90 +2,93 @@
 
 ## Resumen
 
-AxonAI-v1-27B-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base AxonAI-v1-27B, publicado por AxonDAO. El repositorio no contiene un modelo original, sino una redistribucion optimizada para inferencia local mediante llama.cpp y derivados, con cuantizaciones de tipo weighted/imatrix. El modelo base cuenta con 26.895.998.464 parametros (aproximadamente 27B), lo que lo situa en la gama de modelos densos de gran tamano aptos para hardware de gama alta.
+AxonAI-v1-27B-i1-GGUF es una colección de cuantizaciones GGUF, generadas con imatrix, del modelo AxonAI-v1-27B desarrollado por AxonDAO. El trabajo de cuantización lo firma mradermacher, un conocido publicador de versiones GGUF de modelos abiertos, que distribuye el modelo en 24 variantes de cuantización (desde IQ1_S hasta Q6_K) para facilitar su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta ficha radica en que permite evaluar rapidamente la disponibilidad de cuantizaciones para un modelo de 27B en formatos que van desde IQ1_S hasta Q6_K, cubriendo un rango amplio de compromisos entre calidad y consumo de memoria. Esto es especialmente util para desarrolladores que quieran desplegar el modelo en GPUs de consumo o en configuraciones multi-GPU sin reentrenar ni convertir pesos.
+El modelo subyacente es un transformer denso de aproximadamente 26.900 millones de parámetros (26.895.998.464 según los pesos en safetensors), afinado con LoRA sobre una base no especificada y orientado al dominio biomédico. La model card original declara únicamente el idioma inglés y la etiqueta "biomedical", sin detallar arquitectura base, ventana de contexto ni proceso de entrenamiento.
 
-No obstante, la informacion publica disponible es muy limitada: no se especifican licencia, idiomas, pipeline ni resultados de benchmarks. La model card se limita a metadatos de cuantizacion y a la referencia al modelo base, por lo que muchos apartados de esta ficha se marcan como "no disponible".
+La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo de 27B especializado en biomedicina en hardware de consumo: la variante Q4_K_M ocupa 16,8 GB y la Q5_K_M 19,4 GB, lo que permite inferencia en GPUs de 24 GB de VRAM o en configuraciones con offloading parcial a CPU. No obstante, la información pública sobre el modelo base es muy escasa y la licencia no está declarada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer denso, inferido por el numero de parametros y el formato GGUF) |
+| Arquitectura | Transformer denso (detalles de la arquitectura base no disponibles) |
 | Parametros totales | 26.895.998.464 (~26,9B) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, más fichero imatrix |
+| Idiomas soportados | Inglés (declarado en la model card) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Tamano del repositorio | 305,8 GB (incluye todas las variantes) |
+| Modelo base | AxonDAO/AxonAI-v1-27B |
+| Metodo de cuantizacion | Imatrix / weighted quants (quantize_version 2, output_tensor_quantised 1, convert_type hf) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base AxonAI-v1-27B en la documentacion proporcionada. Por el numero de parametros (26,9B) y el formato de publicacion (GGUF con cuantizaciones K-quant e I-quant), se trata de un transformer denso compatible con llama.cpp, pero no se especifica si emplea atencion lineal, decodificacion especulativa u otras innovaciones.
+La información disponible no detalla la arquitectura interna del modelo base AxonAI-v1-27B más allá de que se trata de un transformer de ~27B parámetros. La model card del repositorio GGUF únicamente indica que el modelo original fue afinado mediante LoRA (etiqueta "lora" y campo `base_model:adapter:AxonDAO/AxonAI-v1-27B`), lo que sugiere un ajuste fino sobre un modelo preentrenado no identificado en la documentación. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO.
 
-Tampoco se detallan los datos de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF/DPO o procesos de alineacion. La unica informacion tecnica disponible es la relativa al proceso de cuantizacion: se han generado cuantizaciones ponderadas con imatrix (importance matrix), lo que suele mejorar la calidad de los formatos de baja precision (IQ1, IQ2, IQ3) frente a cuantizaciones sin matriz de importancia. El repositorio ocupa 39,5 GB e incluye 24 variantes de cuantizacion.
+En cuanto al proceso de cuantización, mradermacher emplea cuantizaciones ponderadas con fichero imatrix (importancia matrix), generado a partir de datos de calibración, lo que mejora la calidad de las cuantizaciones de baja precisión respecto a las estáticas. El repositorio incluye además cuantizaciones estáticas en un repo separado (AxonAI-v1-27B-GGUF). Los metadatos indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, es decir, conversión desde pesos Hugging Face a GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" sugiere uso orientado a dialogo multi-turno, aunque no se detallan capacidades especificas.
-- Razonamiento y codigo: no disponible en la informacion proporcionada.
-- Matematicas: no disponible.
-- Vision: no disponible (no se referencia ningun proyector mmproj en la model card).
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, audio, etc.): no disponible.
+- Generación de texto conversacional en inglés, con etiqueta "conversational" en los metadatos.
+- Especialización declarada en dominio biomédico (etiqueta "biomedical"), orientada a terminología y contenido del ámbito de la salud.
+- Ajuste fino mediante LoRA sobre el modelo base, lo que puede aportar comportamiento específico del dominio sin reentrenar el modelo completo.
+- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que permite su despliegue en infraestructuras de inferencia compatibles.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo thinking.
+- Capacidades multilingües: solo se declara inglés; no hay evidencia de soporte de otros idiomas.
+- No se dispone de información sobre contexto largo ni sobre tareas de código o matemáticas.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones Q4_K_M e IQ4_XS, el modelo puede ejecutarse en GPUs de consumo con 24 GB de VRAM (RTX 3090/4090) usando llama.cpp u Ollama, permitiendo prototipado offline sin dependencia de APIs.
-- Servicios de chat autoalojados: las variantes Q5_K_M y Q6_K ofrecen mayor fidelidad para entornos conversacionales donde la calidad prima sobre la velocidad, integrables en backends compatibles con la API de OpenAI.
-- Experimentacion con cuantizaciones de baja precision: las variantes IQ1_S, IQ2_XXS e IQ3_XXS permiten evaluar el impacto de la compresion agresiva en un modelo de ~27B, util para investigacion sobre degradacion de calidad.
-- Inferencia en entornos con VRAM limitada: las cuantizaciones Q2_K_S e IQ2_M pueden caber en GPUs de 12-16 GB, habilitando pruebas en hardware modesto a costa de perdida de calidad.
-- Pipelines de evaluacion comparativa: al ofrecer 24 variantes del mismo modelo, es posible medir el efecto de la cuantizacion en tareas concretas (perplejidad, generacion) manteniendo el resto de variables constantes.
-- Integracion en herramientas de escritorio: mediante llama.cpp u Ollama, el modelo puede embeberse en aplicaciones locales tipo asistente sin conexion a internet.
+- Asistencia en documentación biomédica: el modelo puede redactar y resumir textos técnicos del ámbito sanitario en inglés, aprovechando su ajuste fino con etiqueta "biomedical" para manejar terminología especializada.
+- Despliegue en estaciones de trabajo con GPU de consumo: la variante i1-Q4_K_M (16,8 GB) permite ejecutar el modelo en una RTX 4090 (24 GB) o en una RTX 3090, facilitando prototipos locales sin infraestructura cloud.
+- Investigación y experimentación académica: al estar disponible en múltiples cuantizaciones (desde 7,8 GB hasta 22,2 GB), investigadores con distintos presupuestos de VRAM pueden evaluar el modelo en tareas de NLP biomédico.
+- Generación de borradores de informes clínicos en inglés: el ajuste LoRA sobre dominio biomédico puede ayudar a producir texto estructurado, siempre con revisión humana obligatoria por el riesgo de alucinación en contexto sanitario.
+- Chatbot especializado en inglés para consultas de divulgación sanitaria: con la variante Q5_K_M (19,4 GB) se puede servir un asistente conversacional en un servidor con una sola GPU de 24 GB mediante llama.cpp o vLLM.
+- Fine-tuning posterior y experimentación con LoRA: el modelo base en safetensors (26,9B parámetros) puede servir como punto de partida para nuevos ajustes en dominio biomédico, aunque el tamaño del repo (305,8 GB) complica su manejo.
+- Evaluación comparativa de cuantizaciones: el fichero imatrix incluido permite generar cuantizaciones propias y comparar la degradación de calidad entre niveles, útil para pipelines de optimización de despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y sin offloading):
-  - IQ1_S / IQ1_M: ~5-7 GB
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: ~7-10 GB
-  - Q2_K / Q2_K_S: ~9-11 GB
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: ~11-14 GB
-  - Q4_0 / Q4_1 / Q4_K_S / Q4_K_M / IQ4_XS / small-IQ4_NL: ~15-17 GB
-  - Q5_K_S / Q5_K_M: ~18-20 GB
-  - Q6_K: ~21-23 GB
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40/80 GB o H100 para Q6_K y despliegues con contexto largo; RTX 3090 para cuantizaciones Q4.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 para Q4 y Q5; en GPUs de 12-16 GB solo con cuantizaciones IQ2/IQ3 o con offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, vLLM (si soporta GGUF), y cualquier runtime compatible con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia según cuantización: i1-IQ1_S ~7,8 GB; i1-IQ2_M ~10,5 GB; i1-IQ3_M ~12,9 GB; i1-IQ4_XS ~15,4 GB; i1-Q4_K_M ~16,8 GB; i1-Q5_K_M ~19,4 GB; i1-Q6_K ~22,2 GB. Estas cifras corresponden al tamaño del fichero; la VRAM real necesaria es algo superior por el contexto KV cache y overhead.
+- GPU recomendadas: RTX 4090 (24 GB) o RTX 3090 (24 GB) para cuantizaciones Q4_K_M y Q5_K_M; A100 40/80 GB o H100 para cuantizaciones altas y mayor contexto; GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) solo para cuantizaciones IQ2/IQ3.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con Q4_K_M o Q5_K_M; en GPUs de 16 GB con IQ3_M o inferiores; en GPUs de 12 GB solo con IQ2 o IQ1, con calidad degradada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia. No se documenta soporte explícito de vLLM o TGI para GGUF en la información disponible.
+- Latencia y throughput: no disponibles. Como referencia cualitativa, las cuantizaciones Q4_0 y Q4_K_M se etiquetan como "fast" en la model card, mientras que IQ1 e IQ2 se describen como "for the desperate" o "mostly desperate", indicando compromisos de calidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| AxonAI-v1-27B-i1-GGUF | ~26,9B | no disponible | no disponible | GGUF | Hugging Face |
-| Modelos densos de ~27B en GGUF (p. ej. variantes de la familia Qwen o Mistral) | ~24-32B | variable | variable | GGUF | Hugging Face |
+No se dispone de información sobre benchmarks ni sobre modelos comparables en la documentación proporcionada. La model card no incluye comparaciones con otros modelos biomédicos ni con alternativas de tamaño similar. Se indica "no disponible" para esta sección.
 
-No se dispone de datos de rendimiento ni de contexto del modelo base, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas concretas. Cualquier comparacion se limitaria a parametros y formato.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AxonAI-v1-27B-i1-GGUF | ~26,9B | No disponible | No disponible | GGUF en Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar el repositorio del modelo base (AxonDAO/AxonAI-v1-27B) antes de usarlo en produccion.
-- Idiomas no declarados: no hay garantia de calidad multilingue ni de soporte del castellano.
-- Ausencia de benchmarks: no hay evidencia publica de rendimiento en tareas estandar.
-- Riesgo de alucinacion: inherente a los modelos generativos; sin datos de alineacion no se puede estimar su magnitud.
-- Las cuantizaciones de baja precision (IQ1, IQ2) pueden degradar notablemente la calidad y la coherencia; se recomienda validar antes de usar en produccion.
-- El repositorio es una redistribucion de cuantizaciones, no el modelo original; los problemas de licencia o sesgos deben atribuirse al modelo base.
-- Sin informacion sobre longitud de contexto: no se puede asumir una ventana grande para casos de uso con documentos largos.
+- La licencia no está declarada en la información disponible, lo que impide confirmar si se permite uso comercial; es imprescindible verificar la licencia del modelo base AxonDAO/AxonAI-v1-27B antes de cualquier despliegue en producción.
+- El modelo está especializado en dominio biomédico y declarado solo en inglés; no hay evidencia de soporte multilingüe ni de buen rendimiento fuera del dominio.
+- Riesgo de alucinación: en un modelo de 27B ajustado con LoRA sobre dominio sanitario, la generación de información médica incorrecta es un riesgo crítico; cualquier uso en salud requiere supervisión humana y validación profesional.
+- No se documentan sesgos conocidos, pero al no haber información sobre datos de entrenamiento no se puede evaluar su composición ni los sesgos asociados.
+- Las cuantizaciones de baja precisión (IQ1, IQ2, Q2_K) degradan notablemente la calidad; la propia model card las describe como "for the desperate" o "very low quality".
+- No se dispone de longitud de contexto documentada, lo que limita la planificación de aplicaciones que requieran ventanas largas.
+- El tamaño del repositorio (305,8 GB) y la ausencia de benchmarks dificultan la evaluación previa; se recomienda probar primero una cuantización intermedia (Q4_K_M) antes de descargar variantes mayores.
+- No hay información sobre tool calling, agentes ni razonamiento multi-paso, por lo que no debe asumirse su disponibilidad en pipelines de agentes.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/AxonAI-v1-27B-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/AxonAI-v1-27B-i1-GGUF
 - Modelo base: https://huggingface.co/AxonDAO/AxonAI-v1-27B
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/AxonAI-v1-27B-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#AxonAI-v1-27B-i1-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Análisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Gráfica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png

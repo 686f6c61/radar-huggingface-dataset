@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "SPIKEGPT/Qwen-Image-Edit-2511-Multiple-Angles-LoRA",
+  "slug": "spikegpt-qwen-image-edit-2511-multiple-angles-lora",
+  "author": "SPIKEGPT",
+  "url": "https://huggingface.co/SPIKEGPT/Qwen-Image-Edit-2511-Multiple-Angles-LoRA",
+  "created_at": "2026-12-03T19:16:25.000Z",
+  "updated_at": "2026-12-03T19:16:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "qwen",
+    "qwen-image-edit",
+    "qwen-image-edit-2511",
+    "lora",
+    "multi-angle",
+    "camera-angles",
+    "camera-control",
+    "image-editing",
+    "image-to-image",
+    "gaussian-splatting",
+    "fal",
+    "en",
+    "base_model:Qwen/Qwen-Image-Edit-2511",
+    "base_model:adapter:Qwen/Qwen-Image-Edit-2511",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 334421090,
+  "storage_human": "334 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen-Image-Edit-2511",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Wikipedia",
+      "url": "https://www.wikipedia.org/",
+      "snippet": "Wikipedia is a free online encyclopedia, created and edited by volunteers around the world and hosted by the Wikimedia Foundation."
+    },
+    {
+      "title": "Wikipedia, the free encyclopedia",
+      "url": "https://en.wikipedia.org/wiki/Main_Page",
+      "snippet": "Wikipedia is written by volunteer editors and hosted by the Wikimedia Foundation, a non-profit organization that also hosts a range of …Read more"
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "thomashallock/abacus-column-counter",
+  "slug": "thomashallock-abacus-column-counter",
+  "author": "thomashallock",
+  "url": "https://huggingface.co/thomashallock/abacus-column-counter",
+  "created_at": "2026-12-03T18:09:15.000Z",
+  "updated_at": "2026-12-03T18:09:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "keras",
+  "languages": [],
+  "tags": [
+    "keras",
+    "tfjs",
+    "tensorflowjs",
+    "synthetic-data",
+    "blender",
+    "abacus",
+    "soroban",
+    "browser",
+    "on-device",
+    "abaci-one",
+    "image-classification",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 47436552,
+  "storage_human": "47 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Column count (3-21) and slot positions of a straightened Studio abacus",
+      "dataset": "Studio abacus renders, held-back test set (seed 59003), full view, corners from abacus-frame-finder",
+      "metric": "Count right (confident)",
+      "value": 98.6
+    },
+    {
+      "task": "Column count (3-21) and slot positions of a straightened Studio abacus",
+      "dataset": "Studio abacus renders, held-back test set (seed 59003), full view, corners from abacus-frame-finder",
+      "metric": "Wrong and confident",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

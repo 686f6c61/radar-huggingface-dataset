@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "vanch007/RightNow-Duplex-v0-MLX",
+  "slug": "vanch007-rightnow-duplex-v0-mlx",
+  "author": "vanch007",
+  "url": "https://huggingface.co/vanch007/RightNow-Duplex-v0-MLX",
+  "created_at": "2026-12-01T08:15:37.000Z",
+  "updated_at": "2026-12-01T08:16:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "apple-silicon",
+    "full-duplex",
+    "speech",
+    "speech-to-speech",
+    "turn-taking",
+    "voice-agent",
+    "audio-to-audio",
+    "en",
+    "base_model:RightNowAI/duplex-v0",
+    "base_model:finetune:RightNowAI/duplex-v0",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 45,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 511099232,
+  "storage_human": "511 MB",
+  "context_length": null,
+  "base_model": "RightNowAI/duplex-v0",
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

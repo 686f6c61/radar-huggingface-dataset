@@ -1,0 +1,153 @@
+{
+  "schema": 2,
+  "id": "kavoye/zeroshot-choice-400m",
+  "slug": "kavoye-zeroshot-choice-400m",
+  "author": "kavoye",
+  "url": "https://huggingface.co/kavoye/zeroshot-choice-400m",
+  "created_at": "2026-11-30T19:53:24.000Z",
+  "updated_at": "2026-11-30T20:41:47.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "zero-shot-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "feature-extraction",
+    "zero-shot-classification",
+    "text-classification",
+    "multiple-choice",
+    "natural-language-inference",
+    "intent-classification",
+    "sentiment-analysis",
+    "topic-classification",
+    "ettin",
+    "custom_code",
+    "en",
+    "dataset:tasksource/tasksource-jev-typed-decisions",
+    "dataset:MoritzLaurer/synthetic_zeroshot_mixtral_v0.1",
+    "dataset:btzsc/btzsc",
+    "dataset:tasksource/procedural-typed-decisions",
+    "dataset:ZefanCai/Open-Jev",
+    "dataset:bitext/Bitext-customer-support-llm-chatbot-training-dataset",
+    "dataset:facebook/anli",
+    "dataset:Rowan/hellaswag",
+    "dataset:tasksource/bigbench",
+    "dataset:gfissore/arxiv-abstracts-2021",
+    "dataset:tals/vitaminc",
+    "dataset:google/civil_comments",
+    "dataset:BEE-spoke-data/consumer-finance-complaints",
+    "dataset:caiovicentino1/eikos-decisions",
+    "dataset:Tobi-Bueck/customer-support-tickets",
+    "base_model:cross-encoder/ettin-reranker-400m-v1",
+    "base_model:finetune:cross-encoder/ettin-reranker-400m-v1",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 62,
+  "trending_score": 0,
+  "parameters": 395832321,
+  "parameters_human": "395.8M",
+  "storage_bytes": 1583347532,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "cross-encoder/ettin-reranker-400m-v1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Climate disclosure (never seen in training)",
+      "metric": "Accuracy",
+      "value": 72
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Contract yes/no (never seen in training)",
+      "metric": "Accuracy",
+      "value": 87.7
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Fact-check need (never seen in training)",
+      "metric": "Accuracy",
+      "value": 75
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Medical abstract topic (never seen in training)",
+      "metric": "Accuracy",
+      "value": 63
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Science yes/no (never seen in training)",
+      "metric": "Accuracy",
+      "value": 85
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Argument stance (never seen in training)",
+      "metric": "Accuracy",
+      "value": 89.7
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Statute entailment (never seen in training)",
+      "metric": "Accuracy",
+      "value": 61.8
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Web page topic (never seen in training)",
+      "metric": "Accuracy",
+      "value": 79.3
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Business decisions (never seen in training)",
+      "metric": "Accuracy",
+      "value": 60.8
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Business records (never seen in training)",
+      "metric": "Accuracy",
+      "value": 50.3
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Long passages (never seen in training)",
+      "metric": "Accuracy",
+      "value": 61.7
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Long business threads (never seen in training)",
+      "metric": "Accuracy",
+      "value": 55.3
+    },
+    {
+      "task": "Zero-shot classification",
+      "dataset": "Long business records (never seen in training)",
+      "metric": "Accuracy",
+      "value": 47.3
+    }
+  ],
+  "sources": []
+}

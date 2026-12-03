@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "SOashi/parakeet-ultra-fastconformer-Q8_0.gguf",
+  "slug": "soashi-parakeet-ultra-fastconformer-q8_0-gguf",
+  "author": "SOashi",
+  "url": "https://huggingface.co/SOashi/parakeet-ultra-fastconformer-Q8_0.gguf",
+  "created_at": "2026-11-29T01:32:26.000Z",
+  "updated_at": "2026-11-29T01:46:28.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "base_model:dawsonvosburg/parakeet-ultra-gguf",
+    "base_model:quantized:dawsonvosburg/parakeet-ultra-gguf",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 53,
+  "trending_score": 0,
+  "parameters": 627011734,
+  "parameters_human": "627.0M",
+  "storage_bytes": 739451808,
+  "storage_human": "739 MB",
+  "context_length": null,
+  "base_model": "dawsonvosburg/parakeet-ultra-gguf",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

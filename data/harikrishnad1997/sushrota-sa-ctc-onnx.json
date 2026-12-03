@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "harikrishnad1997/sushrota-sa-ctc-onnx",
+  "slug": "harikrishnad1997-sushrota-sa-ctc-onnx",
+  "author": "harikrishnad1997",
+  "url": "https://huggingface.co/harikrishnad1997/sushrota-sa-ctc-onnx",
+  "created_at": "2026-12-03T18:46:49.000Z",
+  "updated_at": "2026-12-03T18:47:09.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "sa"
+  ],
+  "tags": [
+    "onnx",
+    "sanskrit",
+    "ctc",
+    "conformer",
+    "int8",
+    "on-device",
+    "automatic-speech-recognition",
+    "sa",
+    "base_model:prathoshap/sushrota-sanskrit-asr",
+    "base_model:quantized:prathoshap/sushrota-sanskrit-asr",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 137703810,
+  "storage_human": "138 MB",
+  "context_length": null,
+  "base_model": "prathoshap/sushrota-sanskrit-asr",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

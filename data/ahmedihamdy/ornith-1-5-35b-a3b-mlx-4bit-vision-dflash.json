@@ -5,7 +5,7 @@
   "author": "ahmedihamdy",
   "url": "https://huggingface.co/ahmedihamdy/Ornith-1.5-35B-A3B-MLX-4bit-vision-DFLASH",
   "created_at": "2026-11-21T11:23:22.000Z",
-  "updated_at": "2026-11-21T11:23:31.000Z",
+  "updated_at": "2026-12-02T18:44:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 49,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 35107180016,
   "parameters_human": "35.11B",

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ufzoo/dreamling-2",
+  "slug": "ufzoo-dreamling-2",
+  "author": "ufzoo",
+  "url": "https://huggingface.co/ufzoo/dreamling-2",
+  "created_at": "2026-11-29T02:09:43.000Z",
+  "updated_at": "2026-11-29T02:11:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama",
+    "text-generation",
+    "gpt",
+    "from-scratch",
+    "long-context",
+    "safetensors",
+    "conversational",
+    "en",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 425,
+  "trending_score": 0,
+  "parameters": 96475520,
+  "parameters_human": "96.5M",
+  "storage_bytes": 490776440,
+  "storage_human": "491 MB",
+  "context_length": 4096,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

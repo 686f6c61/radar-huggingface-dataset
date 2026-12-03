@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "prathamkode/particle-1.7",
+  "slug": "prathamkode-particle-1-7",
+  "author": "prathamkode",
+  "url": "https://huggingface.co/prathamkode/particle-1.7",
+  "created_at": "2026-11-28T13:01:14.000Z",
+  "updated_at": "2026-11-28T13:02:29.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "particle",
+    "conversational",
+    "en",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 200,
+  "trending_score": 0,
+  "parameters": 109529856,
+  "parameters_human": "109.5M",
+  "storage_bytes": 219071992,
+  "storage_human": "219 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

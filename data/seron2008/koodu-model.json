@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "seron2008/koodu-model",
+  "slug": "seron2008-koodu-model",
+  "author": "seron2008",
+  "url": "https://huggingface.co/seron2008/koodu-model",
+  "created_at": "2026-12-01T13:50:04.000Z",
+  "updated_at": "2026-12-01T14:17:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "ta",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "whatsapp",
+    "tanglish",
+    "ta",
+    "en",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+    "base_model:quantized:Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 350,
+  "trending_score": 0,
+  "parameters": 630167424,
+  "parameters_human": "630.2M",
+  "storage_bytes": 491400032,
+  "storage_human": "491 MB",
+  "context_length": 32768,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

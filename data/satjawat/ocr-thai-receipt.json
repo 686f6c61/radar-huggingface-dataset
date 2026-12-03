@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "satjawat/ocr-thai-receipt",
+  "slug": "satjawat-ocr-thai-receipt",
+  "author": "satjawat",
+  "url": "https://huggingface.co/satjawat/ocr-thai-receipt",
+  "created_at": "2026-12-01T18:26:32.000Z",
+  "updated_at": "2026-12-03T14:15:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": null,
+  "languages": [
+    "th",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "ocr",
+    "receipt",
+    "image-to-text",
+    "th",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 60,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 97380684,
+  "storage_human": "97 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

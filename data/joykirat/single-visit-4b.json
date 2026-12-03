@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "joykirat/Single-Visit-4B",
+  "slug": "joykirat-single-visit-4b",
+  "author": "joykirat",
+  "url": "https://huggingface.co/joykirat/Single-Visit-4B",
+  "created_at": "2026-12-02T17:09:04.000Z",
+  "updated_at": "2026-12-02T17:09:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "terminal-agent",
+    "reinforcement-learning",
+    "reward-hacking",
+    "tmin",
+    "text-generation",
+    "conversational",
+    "dataset:joykirat/TMin-ZPD-Pools",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 297,
+  "trending_score": 0,
+  "parameters": 5174964736,
+  "parameters_human": "5.17B",
+  "storage_bytes": 10362833990,
+  "storage_human": "10.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Crumpsall Tram Station - Visit Manchester",
+      "url": "https://www.visitmanchester.com/listing/crumpsall-tram-station/37028101/",
+      "snippet": "View Sustainable Travel Options Add to Trip Visit Website Station Road MANCHESTER, Lancashire M8 5BS 0161 205 2000"
+    }
+  ]
+}

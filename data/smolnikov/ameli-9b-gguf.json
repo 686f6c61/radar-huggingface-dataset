@@ -1,0 +1,124 @@
+{
+  "schema": 2,
+  "id": "smolnikov/Ameli-9B-GGUF",
+  "slug": "smolnikov-ameli-9b-gguf",
+  "author": "smolnikov",
+  "url": "https://huggingface.co/smolnikov/Ameli-9B-GGUF",
+  "created_at": "2026-11-28T11:57:31.000Z",
+  "updated_at": "2026-11-30T11:46:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "agent",
+    "tool-use",
+    "russian",
+    "multimodal",
+    "mtp",
+    "llama-cpp",
+    "ameli",
+    "ru",
+    "en",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 281,
+  "trending_score": 0,
+  "parameters": 9197093888,
+  "parameters_human": "9.20B",
+  "storage_bytes": 16905789216,
+  "storage_human": "16.9 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt Strict (%)",
+      "value": 71.72
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Inst Strict (%)",
+      "value": 76.38
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+",
+      "metric": "HumanEval pass@1 (%)",
+      "value": 91.5
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+",
+      "metric": "HumanEval+ pass@1 (%)",
+      "value": 89
+    },
+    {
+      "task": null,
+      "dataset": "MBPP+",
+      "metric": "MBPP pass@1 (%)",
+      "value": 88.6
+    },
+    {
+      "task": null,
+      "dataset": "MBPP+",
+      "metric": "MBPP+ pass@1 (%)",
+      "value": 73.8
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy (%)",
+      "value": 93.33
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "Accuracy (%)",
+      "value": 71.2
+    },
+    {
+      "task": null,
+      "dataset": "MGSM (ru)",
+      "metric": "Accuracy (%)",
+      "value": 80
+    },
+    {
+      "task": null,
+      "dataset": "BFCL v3 Non-Live",
+      "metric": "Non-Live Macro AST (%)",
+      "value": 67.32
+    },
+    {
+      "task": null,
+      "dataset": "BFCL v3 Non-Live",
+      "metric": "Non-Live Micro AST (%)",
+      "value": 71.61
+    }
+  ],
+  "sources": []
+}

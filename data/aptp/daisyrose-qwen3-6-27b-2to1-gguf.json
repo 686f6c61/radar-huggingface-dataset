@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "aptp/DaisyRose-Qwen3.6-27B-2to1-GGUF",
+  "slug": "aptp-daisyrose-qwen3-6-27b-2to1-gguf",
+  "author": "aptp",
+  "url": "https://huggingface.co/aptp/DaisyRose-Qwen3.6-27B-2to1-GGUF",
+  "created_at": "2026-11-28T11:37:54.000Z",
+  "updated_at": "2026-11-30T08:27:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "merge",
+    "qwen3.8",
+    "daisyrose",
+    "text-generation",
+    "base_model:aptp/DaisyRose-Qwen3.6-27B-2to1",
+    "base_model:quantized:aptp/DaisyRose-Qwen3.6-27B-2to1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 2966,
+  "trending_score": 0,
+  "parameters": 27320697856,
+  "parameters_human": "27.32B",
+  "storage_bytes": 129402608512,
+  "storage_human": "129.4 GB",
+  "context_length": 262144,
+  "base_model": "aptp/DaisyRose-Qwen3.6-27B-2to1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Travaux publics | Déconstruction Terrassement Assainissement",
+      "url": "https://www.aptp-pincon.fr/",
+      "snippet": "Créée en 2010 AP-TP est votre entreprise de travaux publics en Mayenne (53). Nous réalisons vos chantiers de terrassement, …Read more"
+    },
+    {
+      "title": "APTP",
+      "url": "https://www.aptp.online/",
+      "snippet": "APTP propose une gamme complète de services spécialisés, conçus pour répondre aux exigences les plus complexes de vos …Read more"
+    },
+    {
+      "title": "APTP : Terrassement - Assainissement - Aménagement Extérieur",
+      "url": "https://sarl-aptp.fr/",
+      "snippet": "Le Vaulambert 22130 Corseul 06 99 48 49 88 Informations Gestion des cookies Politique de confidentialité Mentions légales © 2024 …Read more"
+    },
+    {
+      "title": "La Société Générale finalise le transfert à Accenture de ses back ...",
+      "url": "https://www.agefi.fr/news/banque-assurance/la-societe-generale-finalise-le-transfert-a-accenture-de-ses-back-offices-titres",
+      "snippet": "Oct 15, 2013 · APTP, la plate-forme promue par Accenture et détenue à 100% par le prestataire, a officiellement démarré ses …Read more"
+    }
+  ]
+}

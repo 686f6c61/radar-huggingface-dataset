@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "budijuarto/airi-cloud-chat-qwen2-5-0-5b-onnx",
+  "slug": "budijuarto-airi-cloud-chat-qwen2-5-0-5b-onnx",
+  "author": "budijuarto",
+  "url": "https://huggingface.co/budijuarto/airi-cloud-chat-qwen2-5-0-5b-onnx",
+  "created_at": "2026-12-02T04:44:04.000Z",
+  "updated_at": "2026-12-02T04:46:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers.js",
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "qwen2",
+    "text-generation",
+    "education",
+    "airi",
+    "conversational",
+    "id",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 181,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 643511166,
+  "storage_human": "644 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

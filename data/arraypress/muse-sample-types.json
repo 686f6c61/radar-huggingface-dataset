@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "audio-classification",
     "music",
     "samples",
@@ -21,12 +22,12 @@
     "apple-silicon",
     "on-device",
     "base_model:laion/clap-htsat-unfused",
-    "base_model:finetune:laion/clap-htsat-unfused",
+    "base_model:quantized:laion/clap-htsat-unfused",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 9,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

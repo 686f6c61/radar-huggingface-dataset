@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "twistqj/Supra2-Medium-Instruct-GGUF",
+  "slug": "twistqj-supra2-medium-instruct-gguf",
+  "author": "twistqj",
+  "url": "https://huggingface.co/twistqj/Supra2-Medium-Instruct-GGUF",
+  "created_at": "2026-11-28T21:00:49.000Z",
+  "updated_at": "2026-11-29T00:13:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "en",
+    "base_model:SupraLabs/Supra2-Medium-Instruct",
+    "base_model:quantized:SupraLabs/Supra2-Medium-Instruct",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 412,
+  "trending_score": 0,
+  "parameters": 25383296,
+  "parameters_human": "25.4M",
+  "storage_bytes": 161933792,
+  "storage_human": "162 MB",
+  "context_length": 1024,
+  "base_model": "SupraLabs/Supra2-Medium-Instruct",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

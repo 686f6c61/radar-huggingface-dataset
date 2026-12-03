@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "Tbi-development/tbi-ukiyoe-z-image-lora",
+  "slug": "tbi-development-tbi-ukiyoe-z-image-lora",
+  "author": "Tbi-development",
+  "url": "https://huggingface.co/Tbi-development/tbi-ukiyoe-z-image-lora",
+  "created_at": "2026-11-30T15:07:13.000Z",
+  "updated_at": "2026-12-03T11:01:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "text-to-image",
+    "image-generation",
+    "lora",
+    "z-image",
+    "template:sd-lora",
+    "style",
+    "art",
+    "illustration",
+    "ukiyo-e",
+    "woodblock-print",
+    "japanese-art",
+    "printmaking",
+    "historical-art",
+    "cultural-heritage",
+    "public-domain-data",
+    "base_model:Tongyi-MAI/Z-Image",
+    "base_model:adapter:Tongyi-MAI/Z-Image",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 20,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 87292894,
+  "storage_human": "87 MB",
+  "context_length": null,
+  "base_model": "Tongyi-MAI/Z-Image",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Japanese woodblock print style text-to-image",
+      "dataset": "TBI ukiyo-e style test (12 prompts x 2 seeds)",
+      "metric": "Style match to real prints (CLIP ViT-L/14 cosine)",
+      "value": 0.814
+    },
+    {
+      "task": "Japanese woodblock print style text-to-image",
+      "dataset": "TBI ukiyo-e style test (12 prompts x 2 seeds)",
+      "metric": "Prompt match (CLIP score, ViT-L/14)",
+      "value": 29.19
+    }
+  ],
+  "sources": []
+}

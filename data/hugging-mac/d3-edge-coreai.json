@@ -15,8 +15,8 @@
     "en"
   ],
   "tags": [
-    "qwen3_5",
     "coreai",
+    "qwen3_5",
     "apple-silicon",
     "aimodel",
     "decision-model",
@@ -28,12 +28,12 @@
     "zh",
     "en",
     "base_model:vllm-sr/d3-edge",
-    "base_model:finetune:vllm-sr/d3-edge",
+    "base_model:quantized:vllm-sr/d3-edge",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 87,
+  "downloads_30d": 114,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

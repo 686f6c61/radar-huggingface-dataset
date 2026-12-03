@@ -2,86 +2,92 @@
 
 ## Resumen
 
-MiniMax H3 int8 (checkpoint `yichengup/minimax_h3-tyc-zs05-ltxqnorm-int8-convrot`) es una variante afinada y cuantizada a int8 del modelo oficial MiniMax H3, un modelo de generación de vídeo a partir de imagen (image-to-video) con soporte de audio. Lo publica el usuario `yichengup` como un único fichero safetensors de 20,97 GB pensado para cargarse directamente en ComfyUI mediante el nodo `Load Diffusion Model` (ComfyUI 0.32 o superior). No se trata del modelo original de MiniMaxAI, sino de un derivado de la release oficial podada; según la model card, no hubo entrenamiento, solo ajuste y cuantización.
+MiniMax H3 es un modelo de generación de vídeo a partir de imagen (image-to-video) con salida conjunta de audio y vídeo, desarrollado por MiniMaxAI. Esta ficha concreta, publicada por el usuario yichengup, no es el checkpoint oficial, sino una cuantización int8 en un único archivo safetensors (20,97 GB) pensada para ejecutarse en ComfyUI 0.32 o superior mediante el nodo `Load Diffusion Model`. El autor (Yicheng) indica que parte del release oficial podado de H3, lo ha ajustado y cuantizado, y que no ha reentrenado los pesos.
 
-El modelo resuelve el problema de ejecutar MiniMax H3 en flujos de trabajo locales de ComfyUI con un peso reducido y un único fichero, manteniendo los codificadores de texto y los VAE estándar de H3. Su interés actual radica en que permite generar clips de vídeo con audio desde una imagen de referencia sin depender de infraestructura propietaria, a costa de una licencia comunitaria restrictiva y de una calidad de movimiento que el propio autor describe como agresiva y propensa a artefactos en acciones rápidas.
+La relevancia de esta variante es práctica: reduce el peso del checkpoint oficial a un solo archivo de ~21 GB y lo integra en el flujo de ComfyUI, con un workflow preconstruido publicado en RunningHub. El modelo está afinado para que la acción rápida tenga más energía (golpes, carreras, gestos bruscos) y para que el movimiento cotidiano y los detalles finos (pelo, tela, follaje) sigan moviéndose de forma natural entre keyframes.
 
-La información disponible no detalla la arquitectura interna, el número de parámetros, la longitud de contexto ni los datos de entrenamiento del modelo base, por lo que esos apartados se marcan como no disponibles.
+La información pública disponible es escasa: la model card no detalla arquitectura, número de parámetros, longitud de contexto, idiomas ni datos de entrenamiento. La licencia es la MiniMax H3 Community License, que restringe ciertos usos (por ejemplo, generar la imagen de personas reales sin consentimiento).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base MiniMax H3, difusión para image-to-video con audio) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base MiniMax H3; no se detalla en la información proporcionada) |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (tensorwise + convrot) |
+| Tipos de cuantización | int8 (tensorwise + convrot) |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license (MiniMax H3 Community License Agreement) |
-| Formato de pesos | safetensors, fichero único (20,97 GB) |
+| Licencia | MiniMax H3 Community License Agreement (license: other) |
+| Formato de pesos | safetensors, archivo único (20,97 GB) |
+| Modelo base | MiniMaxAI/MiniMax-H3 (finetune) |
+| Pipeline | image-to-video (con audio) |
+| Cargador | `Load Diffusion Model` (ComfyUI 0.32+) |
+| Tamaño del repo | 21,0 GB |
+| Text encoder y VAE | los estándar de H3 (sin componentes personalizados) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base MiniMax H3 (tipo de backbone, mecanismo de atención, número de parámetros o resolución de vídeo soportada). La model card indica únicamente que este checkpoint es una variante afinada de la release oficial podada de MiniMax H3, sin entrenamiento adicional, y que los pesos incorporan modificaciones respecto a la versión oficial, documentadas en el fichero `NOTICE`.
+No se dispone de información sobre la arquitectura interna del modelo base (tipo de transformer, mecanismo de atención, componentes de audio) en la documentación proporcionada. La model card solo indica que se trata de una variante del release oficial podado de MiniMax H3, ajustada y cuantizada por Yicheng, y que los pesos no se han reentrenado. Los archivos incluyen un `NOTICE` que registra que los pesos fueron modificados respecto al release oficial.
 
-La innovación técnica documentada se limita al proceso de cuantización: int8 con esquema tensorwise y una transformación denominada convrot, empaquetada en un único fichero safetensors para su carga directa en ComfyUI. Los codificadores de texto y los VAE son los estándar de H3 y no requieren componentes personalizados. No hay datos sobre volumen de tokens, composición del dataset, RLHF/DPO ni técnicas de decodificación.
+La cuantización aplicada es int8 con esquema tensorwise más convrot, empaquetada en un único safetensors. El text encoder y los VAE son los estándar de H3, por lo que no se requiere ningún componente adicional para cargarlo en ComfyUI. No hay datos públicos sobre volumen de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de vídeo a partir de una imagen de entrada (image-to-video).
-- Generación conjunta de vídeo y audio (etiqueta audio-video).
-- Movimiento rápido con mayor contundencia que el checkpoint original: carreras, golpes y giros bruscos.
-- Movimiento cotidiano natural: caminar, girar y gestos pequeños mantienen un ritmo pausado.
-- Preservación de movimiento fino en elementos pequeños: pelo, tela, follaje y detalles similares.
-- Integración nativa en ComfyUI mediante el nodo `Load Diffusion Model`.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo.
+- Generación de vídeo a partir de una imagen de entrada (image-to-video) con salida de audio y vídeo.
+- Ejecución de acción rápida con mayor energía: carreras, golpes y gestos bruscos ganan peso visual frente al checkpoint estándar.
+- Movimiento cotidiano natural: caminar, girar y gestos pequeños mantienen un ritmo pausado sin rigidez.
+- Preservación de movimiento en detalles finos: pelo, tela y follaje siguen animándose entre poses clave.
+- Integración directa en ComfyUI mediante el nodo `Load Diffusion Model` (versión 0.32 o superior).
+- Workflow preconstruido (`minimax h3 ref · fighting`) disponible en RunningHub, en sitio internacional y en China.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multilingüismo textual en la información disponible.
 
 ## Casos de uso
 
-- Prototipado rápido de clips animados en ComfyUI: cargar una imagen fija y generar un clip corto con el nodo `Load Diffusion Model`, aprovechando el fichero único de 20,97 GB para evitar configuraciones de múltiples componentes.
-- Animación de retratos y personajes con movimiento sutil: el modelo mantiene vivo el movimiento de pelo y ropa, útil para avatares o presentaciones con imagen de referencia.
-- Generación de vídeo con audio para piezas cortas de redes sociales: la etiqueta audio-video indica salida conjunta de imagen en movimiento y sonido en tomas breves.
-- Previsualización de storyboards: convertir ilustraciones o fotogramas clave en animaciones de referencia antes de una producción mayor, limitando la duración para evitar artefactos.
-- Efectos de acción en tomas cortas: el autor señala que las acciones rápidas ganan fuerza, por lo que encaja en clips de impacto, golpes o carreras de pocos segundos con cámara moderada.
-- Experimentación e investigación en difusión de vídeo: al ser un derivado cuantizado y abierto en pesos, sirve para estudiar el efecto de int8 y del ajuste sobre la calidad de movimiento frente al modelo oficial.
-- Integración en pipelines locales de generación de contenido: al ejecutarse dentro de ComfyUI, puede encadenarse con otros nodos de preprocesado de imagen y postprocesado de vídeo.
+- Previsualización de animáticas con audio: a partir de un fotograma clave se genera un clip corto con sonido para validar ritmo y puesta en escena antes de producir la animación final en un motor 3D.
+- Prototipado de secuencias de acción para videojuegos: el sesgo hacia movimiento explosivo permite generar referencias rápidas de golpes y carreras que el equipo de animación usa como guía de timing.
+- Creación de contenido para redes sociales: clips breves image-to-video con audio integrado, generados en ComfyUI con un único checkpoint de ~21 GB que cabe en GPUs de gama alta de consumo.
+- Storyboards animados para publicidad: se parte de un frame de estilo aprobado y se animan movimientos moderados de cámara y sujeto, manteniendo el look del keyframe original.
+- Pruebas de concepto de VFX: simulación de elementos finos en movimiento (pelo, ropa, vegetación) para evaluar la viabilidad de un plano antes de invertir en simulación física.
+- Docencia y demostraciones de IA generativa: el workflow publicado en RunningHub permite ejecutar el modelo en la nube sin montar infraestructura local, útil para talleres y clases.
+- Iteración de dirección de arte: comparar el checkpoint estándar con esta variante afinada para decidir qué grado de "punch" en el movimiento encaja con el proyecto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; el fichero pesa 20,97 GB en int8, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos, más la memoria adicional para activaciones y VAE.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, se requiere una GPU con 24 GB o más de VRAM para el checkpoint en sí.
-- ¿Cabe en GPU de consumo? No se confirma; con 20,97 GB de pesos, solo GPU de consumo con 24 GB o más (por ejemplo, RTX 4090) podrían albergarlo, sujeto a la memoria extra necesaria.
-- Opciones de despliegue: ComfyUI 0.32 o superior mediante `Load Diffusion Model`; no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión de vídeo).
+- VRAM estimada para inferencia: no disponible de forma oficial; el checkpoint pesa 20,97 GB en int8, por lo que se necesita al menos esa cantidad de memoria para cargar los pesos, más la memoria del text encoder, los VAE y las activaciones durante la generación.
+- GPU recomendadas: no especificadas por el autor. Por el tamaño del checkpoint, encajan GPUs con 24 GB o más de VRAM (RTX 4090, A100, H100); en GPUs de 16 GB o menos es probable que no quepa sin técnicas adicionales de offloading, que no se documentan.
+- ¿Cabe en GPU de consumo? Con 24 GB de VRAM (RTX 4090) es el escenario más plausible según el tamaño del archivo, aunque el autor no lo confirma.
+- Opciones de despliegue: ComfyUI 0.32+ con el nodo `Load Diffusion Model`; también ejecutable en la nube mediante el workflow de RunningHub publicado por el autor.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMax H3 int8 (este checkpoint) | no disponible | no disponible | safetensors int8, 20,97 GB | minimax-h3-community-license | Hugging Face, ComfyUI |
-| MiniMaxAI/MiniMax-H3 (oficial) | no disponible | no disponible | no disponible | minimax-h3-community-license | Hugging Face |
-| Otros modelos image-to-video | no disponible | no disponible | no disponible | no disponible | no disponible |
+| minimax_h3-tyc-zs05-ltxqnorm-int8-convrot (esta ficha) | no disponible | no disponible | safetensors int8, 20,97 GB | MiniMax H3 Community License | Hugging Face, RunningHub |
+| MiniMaxAI/MiniMax-H3 (oficial) | no disponible | no disponible | no disponible en la información | MiniMax H3 Community License | Hugging Face |
+| Otras variantes de MiniMax H3 | no disponible | no disponible | no disponible | MiniMax H3 Community License | no disponible |
 
-No se dispone de datos suficientes sobre alternativas comparables en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- El propio autor advierte de que el movimiento agresivo provoca desgarros, mezclas y deriva en acciones rápidas, y que los objetos cercanos a un sujeto en movimiento pueden arrastrarse con él.
-- Recomendación del autor: usar tomas cortas y movimientos de cámara moderados.
-- Los pesos incluyen modificaciones respecto a la release oficial; el fichero `NOTICE` documenta los cambios.
-- Licencia comunitaria MiniMax H3: prohíbe generar imágenes de personas reales sin consentimiento, contenido ilegal y cualquier uso vetado por la licencia upstream; conviene revisar `LICENSE` y `NOTICE` antes de un uso comercial.
-- No hay información sobre sesgos, riesgo de alucinación visual, idiomas soportados ni límites de contexto.
-- Al ser un derivado afinado sin entrenamiento, su comportamiento puede diferir del modelo oficial en calidad y estabilidad.
-- No se documentan requisitos exactos de VRAM ni rendimiento medido, lo que dificulta planificar despliegues en producción.
+- El sesgo hacia movimiento agresivo puede provocar tearing, mezclas o deriva en acciones rápidas, y arrastrar objetos cercanos al sujeto en movimiento. Funciona mejor en planos cortos y movimientos de cámara moderados.
+- Es un finetune no reentrenado: los pesos difieren del release oficial y el archivo `NOTICE` documenta esas modificaciones; los resultados no serán idénticos a los del modelo base.
+- Licencia MiniMax H3 Community License: prohíbe generar la imagen de personas reales sin consentimiento, contenido ilegal y cualquier uso vetado por la licencia upstream. Es imprescindible revisar `LICENSE` y `NOTICE` antes de un uso comercial.
+- No hay información pública sobre sesgos demográficos, riesgo de alucinación visual o limitaciones idiomáticas del modelo base.
+- La cuantización int8 puede introducir pérdida de calidad frente al checkpoint oficial en precisión completa; el autor no publica métricas de esa degradación.
+- Requiere ComfyUI 0.32 o superior; versiones anteriores no cargarán el archivo con el nodo indicado.
+- No se documentan límites de duración de clip, resolución de salida ni requisitos exactos de VRAM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/yichengup/minimax_h3-tyc-zs05-ltxqnorm-int8-convrot
-- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia MiniMax H3 Community License: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- ComfyUI: no disponible en la información proporcionada.
+- Modelo en Hugging Face: https://huggingface.co/yichengup/minimax_h3-tyc-zs05-ltxqnorm-int8-convrot
+- Modelo base oficial: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Licencia (referencia upstream): https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Workflow en RunningHub (sitio internacional): https://www.runninghub.ai/post/2124859013204983810/?inviteCode=rh-v1091
+- Workflow en RunningHub (sitio China): https://www.runninghub.cn/post/2124852615547801601/?inviteCode=cn-v1079

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "Kondalini78/aik-gemma",
+  "slug": "kondalini78-aik-gemma",
+  "author": "Kondalini78",
+  "url": "https://huggingface.co/Kondalini78/aik-gemma",
+  "created_at": "2026-12-01T12:22:58.000Z",
+  "updated_at": "2026-12-01T12:27:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "bg"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "tool-calling",
+    "aik",
+    "en",
+    "bg",
+    "base_model:google/gemma-4-E4B-it",
+    "base_model:adapter:google/gemma-4-E4B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 96,
+  "trending_score": 0,
+  "parameters": 34881536,
+  "parameters_human": "34.9M",
+  "storage_bytes": 69799040,
+  "storage_human": "70 MB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E4B-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

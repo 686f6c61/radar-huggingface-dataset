@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "depth-atlas/depth-atlas-models",
+  "slug": "depth-atlas-depth-atlas-models",
+  "author": "depth-atlas",
+  "url": "https://huggingface.co/depth-atlas/depth-atlas-models",
+  "created_at": "2026-12-03T15:54:24.000Z",
+  "updated_at": "2026-12-03T15:55:47.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "onnxruntime-web",
+    "image-segmentation",
+    "edge-detection",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 213567088,
+  "storage_human": "214 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "depth - English-French Dictionary WordReference.com",
+      "url": "https://www.wordreference.com/enfr/depth",
+      "snippet": "Dans les listes : Top 2000 English words, Fishing, Wine, Suite... Synonymes : deepness, profundity, lowness, distance, abyss, …"
+    },
+    {
+      "title": "depth - Traduction française – Linguee",
+      "url": "https://www.linguee.fr/anglais-francais/traduction/depth.html",
+      "snippet": "De très nombreux exemples de phrases traduites contenant \"depth\" – Dictionnaire français-anglais et moteur de recherche de …"
+    },
+    {
+      "title": "Traduction DEPTH en français | Dictionnaire anglais-français | Reverso",
+      "url": "https://dictionnaire.reverso.net/anglais-francais/depth",
+      "snippet": "Traduction de \"depth\" en français : profondeur. Nom, signification, prononciation, expressions idiomatiques en anglais, synonymes et …"
+    },
+    {
+      "title": "DEPTH | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/depth",
+      "snippet": "DEPTH definition: 1. the distance down either from the top of something to the bottom, or to a distance below the top…. Learn more."
+    },
+    {
+      "title": "Depth on Steam",
+      "url": "https://store.steampowered.com/app/274940/Depth/",
+      "snippet": "Play as a shark or a diver in a dark aquatic world and overcome your enemies by employing cunning, teamwork, and stealth. Depth …"
+    }
+  ]
+}

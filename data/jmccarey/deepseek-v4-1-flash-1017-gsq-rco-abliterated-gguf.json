@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "jmccarey/DeepSeek-V4.1-Flash-1017-GSQ-RCO-abliterated-GGUF",
+  "slug": "jmccarey-deepseek-v4-1-flash-1017-gsq-rco-abliterated-gguf",
+  "author": "jmccarey",
+  "url": "https://huggingface.co/jmccarey/DeepSeek-V4.1-Flash-1017-GSQ-RCO-abliterated-GGUF",
+  "created_at": "2026-12-01T01:18:57.000Z",
+  "updated_at": "2026-12-01T01:26:39.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "base_model:quantized:deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 225,
+  "trending_score": 0,
+  "parameters": 196613849600,
+  "parameters_human": "196.61B",
+  "storage_bytes": 265821189184,
+  "storage_human": "265.8 GB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -16,9 +16,11 @@
     "onnx",
     "safetensors",
     "gguf",
-    "region:us"
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
   ],
-  "likes": 2,
+  "likes": 1,
   "downloads_30d": 251,
   "trending_score": 0,
   "parameters": 8953803264,
@@ -33,7 +35,7 @@
     "onnx",
     "safetensors"
   ],
-  "is_conversational": false,
+  "is_conversational": true,
   "gated": false,
   "disabled": false,
   "removed": false,

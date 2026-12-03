@@ -2,90 +2,88 @@
 
 ## Resumen
 
-`pruna-test/test-save-tiny-random-llama4-smashed` es un artefacto de prueba publicado por el equipo de Pruna AI, no un modelo destinado a uso real. Se trata de una version "tiny" y aleatoria de la arquitectura Llama 4 (identificador de arquitectura `llama4_text`) que ha pasado por el pipeline de optimizacion de la libreria Pruna, que la organizacion emplea para validar el guardado y la recarga de modelos comprimidos. El nombre del repositorio ("test-save-...") y el prefijo del autor ("pruna-test") confirman su naturaleza de fixture de integracion continua.
+`pruna-test/test-save-tiny-random-llama4-smashed` es un artefacto de prueba publicado por el equipo de Pruna AI bajo el namespace `pruna-test`. No es un modelo entrenado para uso real: se trata de un modelo aleatorio de tipo "tiny" derivado de la arquitectura Llama 4 (etiqueta `llama4_text`), empaquetado con la librería Pruna para verificar el flujo de guardado y carga de modelos optimizados. Su tamaño es de apenas 6.519.792 parámetros, lo que lo sitúa en el orden de un modelo de juguete destinado a tests de integración.
 
-El modelo tiene 6.519.792 parametros totales segun los pesos en safetensors, un tamano irrisorio que lo situa muy por debajo de cualquier LLM utilizable. Los pesos son aleatorios: no ha habido entrenamiento supervisado, ajuste fino ni alineacion, por lo que su salida es ruido estadistico sin valor semantico. Su interes es exclusivamente tecnico: sirve para comprobar que el formato de guardado de Pruna preserva la configuracion de compresion (`smash_config.json`) y que la carga mediante `PrunaModel.from_pretrained` reconstruye correctamente el grafo.
+El interés del repositorio es exclusivamente técnico y de infraestructura: sirve como ejemplo reproducible de cómo Pruna serializa un modelo junto con su configuración de compresión (`smash_config.json`). Dicha configuración, en este caso, tiene todas las técnicas de optimización desactivadas (AWQ, GPTQ, HQQ, torch.compile, cuantización int8, etc.), lo que confirma que el artefacto no incorpora ninguna compresión efectiva.
 
-Es relevante ahora unicamente como referencia para desarrolladores que integran Pruna en sus pipelines y necesitan un caso de prueba ligero que se ejecute en CPU. No debe confundirse con los modelos Llama 4 reales de Meta: comparte el identificador de arquitectura, pero no los pesos, el entrenamiento ni las capacidades.
+Por tanto, esta ficha debe leerse como documentación de un fixture de pruebas y no como la de un modelo desplegable. Cualquier evaluación de capacidades, benchmarks o calidad de generación carece de sentido aquí, ya que los pesos son aleatorios y el modelo no ha sido entrenado con datos reales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Llama 4, variante `llama4_text`) |
+| Arquitectura | Llama 4 (variante texto, `llama4_text`); modelo "tiny" de prueba |
 | Parametros totales | 6.519.792 |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el `smash_config.json` muestra todas las tecnicas de compresion desactivadas: `awq`, `gptq`, `hqq`, `quanto`, `llm_int8` y `torchao` en `false`) |
+| Tipos de cuantizacion | no disponible (el `smash_config.json` muestra todas las técnicas de cuantización desactivadas) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors (carga via `transformers`; compatible con `PrunaModel`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura corresponde a la implementacion `llama4_text` de la libreria `transformers`, es decir, un transformer decoder-only con atencion causal. Al tratarse de la variante "tiny-random" del repositorio de pruebas internas de Hugging Face (`hf-internal-testing/tiny-random-llama4`), el modelo conserva la topologia de Llama 4 pero con dimensiones reducidas al minimo para que los tests se ejecuten en pocos segundos y sin GPU.
+El modelo se etiqueta como `llama4_text`, lo que indica que sigue la arquitectura de la familia Llama 4 en su variante de texto, pero en una escala reducida ("tiny") pensada para pruebas. No se dispone de información sobre número de capas, dimensión oculta, cabezas de atención ni configuración de atención (por ejemplo, si emplea atención lineal o decodificación especulativa), más allá de lo que pueda inferirse de la arquitectura base Llama 4.
 
-No hay entrenamiento. Los pesos se inicializan aleatoriamente y no se ha aplicado preentrenamiento, instruccion, RLHF ni DPO. El `smash_config.json` confirma que el pipeline de Pruna se ejecuto con todas las optimizaciones desactivadas (`awq`, `gptq`, `half`, `torch_compile`, `torch_structured`, `kvpress`, `sage_attn`, etc. en `false`), con `batch_size: 1`, `device: "cpu"` y `load_fns: ["transformers"]`. Es decir, el artefacto valida el ciclo completo de guardado y recarga sin aplicar ninguna transformacion efectiva sobre los pesos.
+No hay evidencia de entrenamiento con datos reales: el sufijo `tiny-random` del identificador y el origen del repositorio (`pruna-test`) apuntan a pesos inicializados aleatoriamente. No se documenta número de tokens de entrenamiento, composición del dataset, ni fases de RLHF o DPO. La única "innovación" técnica asociada es el propio pipeline de Pruna: el modelo se guarda con un `smash_config.json` que describe qué optimizaciones se aplicaron; en este caso, ninguna.
 
 ## Capacidades
 
-- Generacion de texto: tecnicamente produce tokens mediante `generate()`, pero la salida es incoherente por los pesos aleatorios.
-- Razonamiento, codigo y matematicas: no disponible; el modelo no ha sido entrenado para ninguna tarea.
-- Tool calling / function calling: no soportado de forma funcional.
-- Agentes y razonamiento multi-paso: no soportado.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Uso como fixture de pruebas: valida la serializacion de Pruna, la carga con `PrunaModel.from_pretrained` y la compatibilidad con `transformers`.
+- Generación de texto: únicamente a nivel de interfaz, mediante `transformers` o `PrunaModel`. Al ser pesos aleatorios, la salida no es coherente.
+- Carga optimizada con Pruna: permite verificar el ciclo `PrunaModel.from_pretrained(...)` y la aplicación de configuraciones de compresión.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere que puede desplegarse en infraestructura de Hugging Face Endpoints para pruebas de integración.
+- Tool calling / function calling: no disponible.
+- Razonamiento multi-paso o agentes: no disponible.
+- Capacidades multilingües: no disponible.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Test de integracion de Pruna en CI: verificar que `PrunaModel.from_pretrained("pruna-test/test-save-tiny-random-llama4-smashed")` carga sin errores y que el `smash_config.json` se preserva tras el guardado.
-- Validacion de pipelines de compresion: ejecutar el flujo de Pruna con todas las optimizaciones desactivadas para comprobar que el guardado no altera los pesos ni el grafo.
-- Pruebas de humo en entornos sin GPU: al ocupar practicamente 0 GB y ejecutarse en CPU (`device: "cpu"` en la configuracion), sirve para validar instalaciones de `transformers` y `pruna` en contenedores ligeros.
-- Desarrollo de herramientas de inspeccion de safetensors: un checkpoint de 6,5 M de parametros es comodo para depurar utilidades de lectura de pesos, sharding o conversion de formato.
-- Benchmarking de overhead de carga: medir el coste de `from_pretrained` y de la reconstruccion del modelo en Pruna sin que el tamano de los pesos domine la medicion.
-- Docencia y ejemplos de API: ilustrar el uso basico de `PrunaModel` en tutoriales sin necesidad de descargar checkpoints de decenas de GB.
+- Test de integración de Pruna: validar que el flujo de guardado y recarga de un modelo comprimido funciona de extremo a extremo en CI, usando un modelo de 6,5 M de parámetros que se ejecuta en CPU en milisegundos.
+- Pruebas de regresión del serializador: comprobar que `smash_config.json` se genera, se lee y se reaplica correctamente tras cambios en la librería.
+- Desarrollo de pipelines de despliegue: ensayar el empaquetado y la carga en Hugging Face Endpoints sin coste de GPU ni tiempos de descarga elevados.
+- Validación de compatibilidad con `transformers`: verificar que la clase `llama4_text` carga correctamente pesos safetensors de un modelo diminuto.
+- Docencia y demos de optimización: mostrar el esquema de configuración de Pruna sin necesidad de descargar un modelo de gran tamaño.
+- Pruebas de humo en entornos con recursos limitados: ejecutar inferencias en CPU (`device: "cpu"` en la configuración) para validar instalaciones y dependencias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El modelo no ha sido entrenado y sus pesos son aleatorios, por lo que cualquier evaluacion en MMLU, HumanEval, GSM8K u otros conjuntos carece de significado.
+No se han publicado resultados de benchmarks en la información disponible. Al tratarse de un modelo de pesos aleatorios, cualquier métrica de calidad (MMLU, HumanEval, GSM8K) sería irrelevante.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 0,1 GB en fp32 (6,5 M de parametros equivalen a unos 26 MB de pesos); en la practica cabe en cualquier GPU consumer e incluso en CPU.
-- GPU recomendadas: ninguna en particular; el artefacto se ejecuta en CPU segun su configuracion (`device: "cpu"`).
-- GPU consumer compatibles: cualquiera (GTX 1050, RTX 3060, RTX 4090, etc.), aunque no es necesario.
-- Opciones de despliegue: `transformers` (carga estandar) y `pruna` (`PrunaModel.from_pretrained`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; al ser un modelo de prueba, no se han publicado mediciones.
+- VRAM estimada: inferior a 1 GB en fp32 (6,5 M de parámetros); cabe holgadamente en cualquier GPU consumer e incluso en CPU.
+- GPU recomendadas: no se requiere GPU; la configuración del modelo especifica `device: "cpu"`.
+- GPU consumer: cabe en cualquier tarjeta, incluidas iGPU y sistemas embebidos.
+- Opciones de despliegue: `transformers` y `PrunaModel` (carga vía `load_fns: ["transformers"]`). No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; al ser un modelo diminuto en CPU, la latencia esperada es de milisegundos, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Entrenamiento | Licencia | Proposito |
-|---|---|---|---|---|---|
-| `pruna-test/test-save-tiny-random-llama4-smashed` | 6,5 M | no disponible | ninguno (pesos aleatorios) | no disponible | Fixture de pruebas de Pruna |
-| `hf-internal-testing/tiny-random-llama4` | del orden de millones (variante tiny) | no disponible | ninguno (pesos aleatorios) | no disponible | Fixture de pruebas de `transformers` |
-| Llama 4 (modelos oficiales de Meta) | no disponible en esta ficha | no disponible | preentrenamiento + alineacion | licencia Llama | Uso general en produccion |
+| Modelo | Parámetros | Contexto | Licencia | Propósito |
+|---|---|---|---|---|
+| `pruna-test/test-save-tiny-random-llama4-smashed` | 6,5 M | no disponible | no disponible | Fixture de pruebas de Pruna |
+| `hf-internal-testing/tiny-random-llama4` | no disponible en la información | no disponible | no disponible | Modelo base de pruebas de Hugging Face del que deriva |
+| Modelos Llama 4 reales (p. ej. Scout, Maverick) | cientos de miles de millones | no disponible en la información | licencia comunitaria Llama | Modelos de producción |
 
-La comparativa con modelos de produccion no es significativa: este artefacto no compite en ninguna categoria funcional.
+La comparación con modelos de producción no es significativa: este artefacto solo es comparable con otros modelos "tiny-random" usados en tests de CI.
 
 ## Limitaciones y advertencias
 
-- Pesos aleatorios: la salida es incoherente y no debe interpretarse como texto generado por un LLM.
-- Sin entrenamiento ni alineacion: no hay mitigacion de sesgos, toxicidad ni alucinaciones porque no existe comportamiento aprendido.
-- Licencia no disponible: no se puede asumir permiso de uso comercial; al ser un artefacto de prueba, se recomienda no redistribuirlo como modelo funcional.
-- Idiomas no declarados: no hay garantia de soporte linguistico alguno.
-- Contexto no documentado: se desconoce la ventana maxima efectiva de la variante tiny.
-- Nombre enganoso: comparte identificador de arquitectura con Llama 4, pero no es un modelo Llama 4 real ni debe presentarse como tal.
-- Uso previsto restringido: solo para pruebas de integracion, desarrollo de tooling y docencia; no para produccion.
+- Pesos aleatorios: el modelo no genera texto coherente ni responde a instrucciones; no debe usarse en producción ni en demos de cara al público.
+- Sin licencia declarada: no hay términos de uso, lo que impide determinar si el uso comercial está permitido.
+- Sin idiomas declarados: no se puede asumir soporte multilingüe.
+- Configuración de compresión vacía: todas las optimizaciones de Pruna están desactivadas, por lo que no sirve para medir ganancias de rendimiento reales.
+- Riesgo de confusión: el nombre incluye "llama4", lo que puede llevar a error si se busca un modelo Llama 4 funcional.
+- Sin garantías de mantenimiento: al estar en un namespace de pruebas (`pruna-test`), el repositorio puede cambiar o eliminarse sin aviso.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/pruna-test/test-save-tiny-random-llama4-smashed)
-- [Repositorio de Pruna en GitHub](https://github.com/PrunaAI/pruna)
-- [Documentacion de Pruna](https://docs.pruna.ai/en/stable/)
-- [Modelo base de referencia: hf-internal-testing/tiny-random-llama4](https://huggingface.co/hf-internal-testing/tiny-random-llama4)
-- [Twitter de Pruna AI](https://twitter.com/PrunaAI)
-- [GitHub de Pruna AI](https://github.com/PrunaAI)
-- [LinkedIn de Pruna AI](https://www.linkedin.com/company/93832878/)
-- [Discord de Pruna AI](https://discord.gg/JFQmtFKCjd)
-- [Reddit de Pruna AI](https://www.reddit.com/r/PrunaAI/)
+- Modelo en Hugging Face: https://huggingface.co/pruna-test/test-save-tiny-random-llama4-smashed
+- Modelo base de pruebas: https://huggingface.co/hf-internal-testing/tiny-random-llama4
+- Repositorio de Pruna: https://github.com/PrunaAI/pruna
+- Documentación de Pruna: https://docs.pruna.ai/en/stable/
+- Twitter de Pruna AI: https://twitter.com/PrunaAI
+- LinkedIn de Pruna AI: https://www.linkedin.com/company/93832878/
+- Discord de Pruna AI: https://discord.gg/JFQmtFKCjd
+- Reddit de Pruna AI: https://www.reddit.com/r/PrunaAI/

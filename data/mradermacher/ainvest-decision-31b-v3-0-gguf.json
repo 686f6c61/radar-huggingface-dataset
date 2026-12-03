@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Ainvest-Decision-31b-v3.0-GGUF",
+  "slug": "mradermacher-ainvest-decision-31b-v3-0-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Ainvest-Decision-31b-v3.0-GGUF",
+  "created_at": "2026-11-30T08:15:04.000Z",
+  "updated_at": "2026-11-30T08:37:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "decision-model",
+    "decision-index",
+    "read-twice",
+    "bf16",
+    "en",
+    "base_model:Ainvest-World/Ainvest-Decision-31b-v3.0",
+    "base_model:quantized:Ainvest-World/Ainvest-Decision-31b-v3.0",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 1893,
+  "trending_score": 0,
+  "parameters": 30697345596,
+  "parameters_human": "30.70B",
+  "storage_bytes": 211900029344,
+  "storage_human": "211.9 GB",
+  "context_length": 262144,
+  "base_model": "Ainvest-World/Ainvest-Decision-31b-v3.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

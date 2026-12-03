@@ -28,8 +28,8 @@
     "base_model:finetune:ByteDance/Ouro-1.4B-Thinking",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 181,
+  "likes": 1,
+  "downloads_30d": 197,
   "trending_score": 0,
   "parameters": 1434652673,
   "parameters_human": "1.43B",

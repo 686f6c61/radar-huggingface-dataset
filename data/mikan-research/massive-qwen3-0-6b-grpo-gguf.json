@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "mikan-research/massive-qwen3-0.6b-grpo-gguf",
+  "slug": "mikan-research-massive-qwen3-0-6b-grpo-gguf",
+  "author": "mikan-research",
+  "url": "https://huggingface.co/mikan-research/massive-qwen3-0.6b-grpo-gguf",
+  "created_at": "2026-12-01T10:03:19.000Z",
+  "updated_at": "2026-12-01T11:53:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "distillation",
+    "llama-cpp",
+    "semantic-parsing",
+    "slot-filling",
+    "massive",
+    "text-generation",
+    "dataset:AmazonScience/massive",
+    "dataset:mikan-research/massive-distill",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:finetune:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 405,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 396705376,
+  "storage_human": "397 MB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Semantic parsing (intent and slots)",
+      "dataset": "MASSIVE en-US",
+      "metric": "Exact frame match",
+      "value": 64.1
+    }
+  ],
+  "sources": []
+}

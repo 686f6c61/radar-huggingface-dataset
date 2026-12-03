@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "zelusmeetai/Gemma-SEA-LION-v5-E2B-Q4_0-GGUF",
+  "slug": "zelusmeetai-gemma-sea-lion-v5-e2b-q4_0-gguf",
+  "author": "zelusmeetai",
+  "url": "https://huggingface.co/zelusmeetai/Gemma-SEA-LION-v5-E2B-Q4_0-GGUF",
+  "created_at": "2026-11-26T01:29:17.000Z",
+  "updated_at": "2026-11-26T02:53:44.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "q4_0",
+    "llama.cpp",
+    "hexagon",
+    "on-device",
+    "sea-lion",
+    "gemma4",
+    "text-generation",
+    "base_model:aisingapore/Gemma-SEA-LION-v5-E2B",
+    "base_model:quantized:aisingapore/Gemma-SEA-LION-v5-E2B",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 262,
+  "trending_score": 0,
+  "parameters": 4647450147,
+  "parameters_human": "4.65B",
+  "storage_bytes": 2852121568,
+  "storage_human": "2.9 GB",
+  "context_length": 131072,
+  "base_model": "aisingapore/Gemma-SEA-LION-v5-E2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Helen Ong - Retired | LinkedIn",
+      "url": "https://www.linkedin.com/in/helen-ong-9b697721a",
+      "snippet": "View Helen Ong’s profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "Helen Ong - Executive Assistant to the Headmaster at The ... - LinkedIn",
+      "url": "https://www.linkedin.com/in/helenleilaong",
+      "snippet": "View Helen Ong’s profile on LinkedIn, a professional community of 1 billion members."
+    },
+    {
+      "title": "Helen Ong - -- | LinkedIn",
+      "url": "https://uk.linkedin.com/in/helen-ong-b2a3b7292",
+      "snippet": "View Helen Ong’s profile on LinkedIn, a professional community of 1 billion members."
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "JuyeongHwang/bufs-dorm-ko-en",
+  "slug": "juyeonghwang-bufs-dorm-ko-en",
+  "author": "JuyeongHwang",
+  "url": "https://huggingface.co/JuyeongHwang/bufs-dorm-ko-en",
+  "created_at": "2026-12-01T15:13:07.000Z",
+  "updated_at": "2026-12-02T10:19:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "ko",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "translation",
+    "korean",
+    "domain-adaptation",
+    "university",
+    "ko",
+    "en",
+    "base_model:Helsinki-NLP/opus-mt-ko-en",
+    "base_model:finetune:Helsinki-NLP/opus-mt-ko-en",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 47,
+  "trending_score": 0,
+  "parameters": 77484009,
+  "parameters_human": "77.5M",
+  "storage_bytes": 311620023,
+  "storage_human": "312 MB",
+  "context_length": null,
+  "base_model": "Helsinki-NLP/opus-mt-ko-en",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Korean to English translation",
+      "dataset": "BUFS Second Oeseong Hall administration corpus (held-out test, 127 pairs)",
+      "metric": "BLEU",
+      "value": 30.57
+    },
+    {
+      "task": "Korean to English translation",
+      "dataset": "BUFS Second Oeseong Hall administration corpus (held-out test, 127 pairs)",
+      "metric": "chrF",
+      "value": 54.05
+    }
+  ],
+  "sources": []
+}

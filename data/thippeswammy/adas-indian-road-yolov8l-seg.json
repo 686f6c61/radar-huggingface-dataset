@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "Thippeswammy/adas-indian-road-yolov8l-seg",
+  "slug": "thippeswammy-adas-indian-road-yolov8l-seg",
+  "author": "Thippeswammy",
+  "url": "https://huggingface.co/Thippeswammy/adas-indian-road-yolov8l-seg",
+  "created_at": "2026-11-29T17:29:52.000Z",
+  "updated_at": "2026-12-03T02:51:02.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "ultralytics",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "ultralytics",
+    "adas",
+    "road-segmentation",
+    "indian-roads",
+    "autonomous-driving",
+    "yolov8",
+    "yolov8-seg",
+    "instance-segmentation",
+    "computer-vision",
+    "superpixels",
+    "image-segmentation",
+    "en",
+    "dataset:Thippeswammy/adas-indian-road-dataset",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 17656339,
+  "storage_human": "18 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Road Instance Segmentation",
+      "dataset": "ADAS Indian Road Paired Video Dataset (53,611 SAM2-Annotated Frames)",
+      "metric": "Mean IoU (854x480 Test)",
+      "value": 0.8983
+    },
+    {
+      "task": "Road Instance Segmentation",
+      "dataset": "ADAS Indian Road Paired Video Dataset (53,611 SAM2-Annotated Frames)",
+      "metric": "Precision (854x480 Test)",
+      "value": 0.9692
+    },
+    {
+      "task": "Road Instance Segmentation",
+      "dataset": "ADAS Indian Road Paired Video Dataset (53,611 SAM2-Annotated Frames)",
+      "metric": "Recall (854x480 Test)",
+      "value": 0.9501
+    },
+    {
+      "task": "Road Instance Segmentation",
+      "dataset": "ADAS Indian Road Paired Video Dataset (53,611 SAM2-Annotated Frames)",
+      "metric": "Pixel Accuracy (854x480 Test)",
+      "value": 0.9521
+    },
+    {
+      "task": "Road Instance Segmentation",
+      "dataset": "ADAS Indian Road Paired Video Dataset (53,611 SAM2-Annotated Frames)",
+      "metric": "Mask mAP@50 (Val 640px, Epoch 63)",
+      "value": 0.8389
+    },
+    {
+      "task": "Road Instance Segmentation",
+      "dataset": "ADAS Indian Road Paired Video Dataset (53,611 SAM2-Annotated Frames)",
+      "metric": "Mask mAP@50-95 (Val 640px, Epoch 32)",
+      "value": 0.7221
+    }
+  ],
+  "sources": []
+}

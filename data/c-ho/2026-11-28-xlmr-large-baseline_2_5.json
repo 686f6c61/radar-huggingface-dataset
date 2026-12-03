@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "c-ho/2026-11-28-xlmr-large-baseline_2_5",
+  "slug": "c-ho-2026-11-28-xlmr-large-baseline_2_5",
+  "author": "c-ho",
+  "url": "https://huggingface.co/c-ho/2026-11-28-xlmr-large-baseline_2_5",
+  "created_at": "2026-11-28T12:52:44.000Z",
+  "updated_at": "2026-11-28T13:53:11.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "xlm-roberta",
+    "token-classification",
+    "generated_from_trainer",
+    "base_model:FacebookAI/xlm-roberta-large",
+    "base_model:finetune:FacebookAI/xlm-roberta-large",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 119,
+  "trending_score": 0,
+  "parameters": 558874657,
+  "parameters_human": "558.9M",
+  "storage_bytes": 33555364994,
+  "storage_human": "33.6 GB",
+  "context_length": null,
+  "base_model": "FacebookAI/xlm-roberta-large",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Pourquoi votre disque dur s'appelle C: sur Windows et ce que sont ...",
+      "url": "https://www.lacremedugaming.fr/rdv-de-la-creme/le-saviez-tu/pourquoi-votre-disque-dur-sappelle-c-sur-windows-et-ce-que-sont-devenues-les-lettres-a-et-b-235275.html",
+      "snippet": "Nov 20, 2026 · Sur chaque PC Windows, le lecteur C: trône en tête sans que l’on sache vraiment pourquoi A: et B: ont disparu. De …Read more"
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "jstarks/LFM3-1.7B-Weight-Space-Programming",
+  "slug": "jstarks-lfm3-1-7b-weight-space-programming",
+  "author": "jstarks",
+  "url": "https://huggingface.co/jstarks/LFM3-1.7B-Weight-Space-Programming",
+  "created_at": "2026-12-02T01:45:34.000Z",
+  "updated_at": "2026-12-02T01:46:34.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "lfm3",
+    "liquid-ai",
+    "weight-space-programming",
+    "wsp",
+    "lora",
+    "tool-calling",
+    "reasoning",
+    "base_model:LiquidAI/LFM3-1.7B",
+    "base_model:adapter:LiquidAI/LFM3-1.7B",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 207,
+  "trending_score": 0,
+  "parameters": 1728801600,
+  "parameters_human": "1.73B",
+  "storage_bytes": 1940317888,
+  "storage_human": "1.9 GB",
+  "context_length": 262144,
+  "base_model": "LiquidAI/LFM3-1.7B, LiquidAI/LFM3-1.7B-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Comment accéder à votre espace Tiime ? | Tiime Aide",
+      "url": "https://support.tiime.fr/fr/articles/757294-comment-acceder-a-votre-espace-tiime",
+      "snippet": "Jul 30, 2026 · Comment accéder à votre espace Tiime ? Guide pas à pas pour télécharger l'application mobile Tiime sur votre …Read more"
+    }
+  ]
+}

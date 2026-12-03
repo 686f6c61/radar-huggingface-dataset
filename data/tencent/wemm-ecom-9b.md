@@ -2,11 +2,11 @@
 
 ## Resumen
 
-WeMM-Ecom-9B es un modelo multimodal de tipo image-text-to-text desarrollado por WeChat Vision (Tencent), disenado especificamente para la comprension de contenido en el contexto del comercio electronico de WeChat. Forma parte de la familia WeMM-Ecom, que incluye variantes de 0,8B, 2B, 4B, 9B y 35B-A3B, y se construye como un fine-tuning del modelo base Qwen/Qwen3.5-9B. El modelo combina comprension fina de producto (atributos, moderacion, OCR, retrieval, grounding) con capacidades visuales y de razonamiento de proposito general.
+WeMM-Ecom-9B es un modelo multimodal denso de 9B parámetros desarrollado por WeChat Vision (Tencent) dentro de la familia WeMM-Ecom, orientada a la comprensión de contenido para comercio electrónico. Se construye como un fine-tuning del modelo base Qwen/Qwen3.5-9B y está especializado en entender productos, imágenes de catálogo, texto embebido en imágenes (OCR) y contenido de vídeo, manteniendo al mismo tiempo capacidades generales de visión-lenguaje.
 
-Con 9.409.813.744 parametros totales y una ventana de contexto de 262.144 tokens, WeMM-Ecom-9B se posiciona como una alternativa de tamano medio para tareas de vision-lenguaje en entornos de e-commerce. Segun la model card, supera a Qwen3.5-9B en 5,19 puntos y a Valley3-8B en 10,28 puntos en la media de benchmarks de e-commerce, y mantiene capacidades generales equiparables a modelos del mismo tamano.
+El modelo resuelve el problema de la comprensión multimodal específica de dominio en entornos de e-commerce: atributos de producto, moderación de contenido, recuperación visual, grounding de objetos y razonamiento sobre imágenes de producto. Frente a modelos generalistas del mismo tamaño, la model card reporta una mejora media de 5,19 puntos sobre Qwen3.5-9B y de 10,28 puntos sobre Valley3-8B en el conjunto de benchmarks de e-commerce.
 
-El modelo soporta entradas de texto, imagen, multiples imagenes y video, asi como un modo de pensamiento hibrido (thinking / instruct). Se distribuye bajo licencia Apache 2.0, lo que facilita su adopcion comercial, y ofrece formatos cuantizados BF16, FP8, GPTQ y GGUF para distintos escenarios de despliegue.
+Es relevante porque ofrece una ventana de contexto de 262.144 tokens, soporte de modo híbrido de razonamiento (instruct y thinking), entradas de texto, imagen, multi-imagen y vídeo, y despliegue flexible en BF16, FP8, GPTQ y GGUF bajo licencia Apache 2.0. Todo ello lo sitúa como una opción práctica para pipelines de producción en plataformas de comercio electrónico sin renunciar a capacidades generales de VLM.
 
 ## Especificaciones tecnicas
 
@@ -19,92 +19,94 @@ El modelo soporta entradas de texto, imagen, multiples imagenes y video, asi com
 | Tipos de cuantizacion | BF16, FP8, GPTQ, GGUF |
 | Idiomas soportados | Chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16); variantes FP8, GPTQ y GGUF disponibles |
+| Formato de pesos | Safetensors (BF16); variantes FP8, GPTQ y GGUF publicadas por separado |
 
 ## Arquitectura y entrenamiento
 
-WeMM-Ecom-9B es un modelo denso de 9B parametros construido sobre Qwen3.5-9B mediante fine-tuning multimodal. La arquitectura sigue el paradigma image-text-to-text: un codificador visual acoplado a un modelo de lenguaje transformer que procesa conjuntamente tokens de texto e imagen. El checkpoint principal se distribuye en BF16 Safetensors, con variantes cuantizadas en FP8, GPTQ y GGUF.
+WeMM-Ecom-9B es un modelo denso de 9B parámetros construido sobre Qwen/Qwen3.5-9B, al que se le incorpora la capacidad de procesar entradas multimodales (texto, imagen, multi-imagen y vídeo) mediante un pipeline `image-text-to-text`. El modelo soporta un modo híbrido de razonamiento que alterna entre respuestas directas (instruct) y cadenas de pensamiento explícitas (thinking), con ajustes de muestreo recomendados distintos para cada modo y tipo de tarea.
 
-El entrenamiento se orienta a dos objetivos simultaneos: por un lado, la comprension fina de contenido de e-commerce (atributos de producto, moderacion, OCR, retrieval, grounding, razonamiento y conocimiento de producto); por otro, el mantenimiento de capacidades generales de vision-lenguaje. La model card reporta evaluacion sobre 28 benchmarks de e-commerce en ocho escenarios y 64 benchmarks generales en ocho categorias. No se detalla en la informacion disponible el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El modelo soporta modo hibrido de pensamiento (thinking e instruct), lo que sugiere un entrenamiento orientado a razonamiento multi-paso ademas de respuesta directa.
+La model card no detalla el número exacto de tokens de entrenamiento ni la composición completa del dataset, aunque sí indica que la evaluación se realizó sobre 28 benchmarks de e-commerce agrupados en ocho escenarios (atributos de producto, moderación, OCR, retrieval, grounding, razonamiento, benchmarks públicos de e-commerce y conocimiento de producto) y 64 benchmarks generales en ocho categorías. No se especifica en la información disponible si se emplearon técnicas de RLHF o DPO durante el ajuste.
 
 ## Capacidades
 
-- Comprension de imagenes y texto combinados (image-text-to-text) con soporte de multiples imagenes y video.
-- Comprension fina de producto de e-commerce: atributos, moderacion de contenido, OCR, retrieval, grounding y razonamiento sobre productos.
-- Razonamiento multimodal de proposito general: VQA, comprension de documentos y graficos, razonamiento STEM, comprension espacial, grounding y conteo.
-- Modo de pensamiento hibrido: alternancia entre modo instruct (respuesta directa) y modo thinking (razonamiento extendido).
-- Capacidades multilingues limitadas a chino e ingles.
-- Conversacion multi-turno con ventana de contexto de 262.144 tokens.
-- Soporte de despliegue mediante Transformers y endpoints compatibles con la API de OpenAI.
-- No se especifica en la informacion disponible soporte explicito de tool calling o function calling.
+- Generación de texto y razonamiento multimodal sobre imágenes y vídeo.
+- Comprensión fina de productos de e-commerce: atributos, categorías, materiales y especificaciones.
+- OCR y comprensión de texto embebido en imágenes de producto.
+- Recuperación visual (retrieval) y grounding de objetos en imágenes.
+- Moderación de contenido visual y textual.
+- Razonamiento multi-paso con modo thinking híbrido.
+- Comprensión de documentos y gráficos, razonamiento STEM y tareas espaciales (capacidades generales).
+- Entrada de múltiples imágenes en una misma consulta.
+- Soporte de vídeo como entrada.
+- Capacidades multilingües limitadas a chino e inglés.
+- Compatibilidad con endpoints OpenAI (`endpoints_compatible` en los tags del repositorio).
 
 ## Casos de uso
 
-- Moderacion de contenido en marketplace: el modelo puede clasificar imagenes y texto de listados de producto para detectar contenido prohibido o de riesgo, apoyandose en sus benchmarks de moderacion y en el modo thinking para casos ambiguos.
-- Extraccion de atributos de producto: a partir de imagenes de producto y descripciones, el modelo genera fichas estructuradas con atributos (color, material, talla, categoria) gracias a sus capacidades de OCR y comprension fina.
-- Busqueda y retrieval multimodal: generacion de representaciones y descripciones enriquecidas de imagenes de producto para alimentar sistemas de busqueda visual y semantica dentro del catalogo.
-- Atencion al cliente automatizada: conversaciones multi-turno sobre productos con contexto largo (262.144 tokens), permitiendo adjuntar historial de compras, imagenes del producto y consultas previas en una sola ventana.
-- Verificacion de listados y control de calidad: comparacion entre imagen de producto y descripcion para detectar discrepancias (grounding y razonamiento), reduciendo reclamaciones y devoluciones.
-- Analisis de resenas con imagenes: procesamiento de resenas que incluyen fotos de clientes para extraer senales de calidad, defectos o problemas recurrentes mediante VQA y razonamiento.
-- Procesamiento de video de producto: analisis de videos demostrativos o unboxings para generar descripciones, resumenes o etiquetas automaticas.
-- Asistencia a vendedores: generacion de descripciones de producto y respuestas a preguntas frecuentes a partir de imagenes del articulo, con soporte de chino e ingles.
+- Catalogación automática de productos: el modelo puede extraer atributos (color, material, talla, categoría) a partir de imágenes de producto y texto asociado, aprovechando su especialización en benchmarks de atributos de producto.
+- Moderación de listados en marketplace: análisis de imágenes y descripciones para detectar contenido no permitido, apoyándose en los benchmarks de moderación incluidos en su suite de evaluación.
+- Búsqueda visual y retrieval: generación de representaciones y descripciones para motores de búsqueda por imagen en catálogos, usando las capacidades de grounding y retrieval evaluadas en el modelo.
+- Extracción de texto en imágenes (OCR) para fichas de producto, etiquetas y embalajes, con la ventaja de un contexto de 262.144 tokens que permite procesar lotes grandes de imágenes en una sola sesión.
+- Asistencia conversacional al comprador: conversaciones multi-turno con contexto largo sobre productos, comparativas y recomendaciones, en chino o inglés.
+- Análisis de vídeo de producto: comprensión de vídeos demostrativos o unboxings para generar descripciones, resúmenes o etiquetas automáticas.
+- Automatización de atención al cliente en e-commerce: integración vía endpoint compatible con OpenAI para desplegar el modelo en un servicio de chat con soporte de imágenes enviadas por el usuario.
+- Generación de contenido para fichas de producto: redacción de descripciones y respuestas a preguntas frecuentes a partir de imágenes y especificaciones.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados en 28 benchmarks de e-commerce (ocho escenarios) y 64 benchmarks generales (ocho categorias), con escala 0-100. Los resultados completos se presentan como imagenes en la model card y no se detallan cifras por benchmark en la informacion disponible. Los datos agregados publicados son:
+La model card reporta resultados agregados, pero los valores numéricos completos están en imágenes (`assets/ecommerce-benchmarks.png`, `assets/general-benchmarks.png`) no incluidas en la información proporcionada. Los datos textuales disponibles son:
 
-| Comparativa | Diferencia en media de benchmarks |
-|---|---|
-| E-commerce: WeMM-Ecom-9B vs Qwen3.5-9B | +5,19 puntos |
-| E-commerce: WeMM-Ecom-9B vs Valley3-8B | +10,28 puntos |
-| General: WeMM-Ecom-9B vs Qwen3.5-9B | +0,83 puntos |
-| General: WeMM-Ecom-9B vs Valley3-8B | +13,02 puntos |
+| Benchmark | WeMM-Ecom-9B vs. Qwen3.5-9B | WeMM-Ecom-9B vs. Valley3-8B |
+|---|---|---|
+| Media en benchmarks de e-commerce (28 benchmarks, 8 escenarios) | +5,19 puntos | +10,28 puntos |
+| Media en benchmarks generales (64 benchmarks, 8 categorías) | +0,83 puntos | +13,02 puntos |
 
-No se han publicado en la informacion disponible cifras desagregadas por benchmark (MMLU, HumanEval, GSM8K u otros) ni resultados absolutos por escenario.
+No se han publicado en la información disponible los valores absolutos por benchmark (MMLU, HumanEval, GSM8K u otros). La model card menciona que la familia WeMM-Ecom incluye un modelo 35B-A3B que supera a modelos abiertos de cientos de miles de millones de parámetros, pero no se aportan cifras concretas en el texto disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 18-19 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda 24 GB o mas para contextos cortos y 40-80 GB para contextos largos.
-- VRAM estimada en FP8: aproximadamente 9-10 GB para pesos; en GPTQ (4 bits) alrededor de 5-6 GB; en GGUF Q4 en torno a 5-6 GB, segun el nivel de cuantizacion.
-- GPU recomendadas: A100 40/80 GB o H100 para BF16 con contexto largo; RTX 4090 (24 GB) viable en BF16 con contexto moderado o en FP8; RTX 3090/4080 (16-24 GB) viables en cuantizaciones de 8 o 4 bits.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 y GPUs con 16 GB o mas usando FP8, GPTQ o GGUF.
-- Opciones de despliegue: Transformers (>=5.2.0), endpoints compatibles con la API de OpenAI, y variantes GGUF para llama.cpp/Ollama. No se confirma en la informacion disponible soporte explicito de vLLM o TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada en BF16: aproximadamente 18,8 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda al menos 24 GB para inferencia cómoda.
+- VRAM estimada en FP8: alrededor de 9-10 GB para pesos, viable en GPUs de 16 GB o superiores.
+- VRAM estimada en GPTQ (4 bits): aproximadamente 5-6 GB para pesos, apta para GPUs consumer de 8-12 GB.
+- VRAM estimada en GGUF (según cuantización): desde ~5 GB (Q4) hasta ~10 GB (Q8).
+- GPUs recomendadas: A100 40/80 GB, H100 para despliegues de alta concurrencia; RTX 4090 (24 GB) para BF16 en single-GPU; RTX 3090/4080 para FP8 o GPTQ.
+- Cabe en GPU consumer: sí, en RTX 4090 en BF16, y en GPUs de 8-12 GB con cuantización GPTQ o GGUF.
+- Opciones de despliegue: Transformers (>=5.2.0), endpoints compatibles con OpenAI, y variantes GGUF para llama.cpp/Ollama; la model card menciona opciones de serving compatibles con OpenAI pero no detalla vLLM o TGI explícitamente.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeMM-Ecom-9B | 9,41B (denso) | 262.144 tokens | Multimodal e-commerce + general | Apache 2.0 | Hugging Face (BF16, FP8, GPTQ, GGUF) |
-| Qwen3.5-9B | 9B (denso) | No disponible | Vision-lenguaje general | No disponible en la informacion | Hugging Face (modelo base) |
-| Valley3-8B | 8B (denso) | No disponible | Vision-lenguaje general | No disponible en la informacion | Hugging Face |
+| WeMM-Ecom-9B | 9,4B (denso) | 262.144 tokens | E-commerce multimodal + general | Apache 2.0 | Hugging Face, ModelScope |
+| Qwen3.5-9B (base) | 9B (denso) | No disponible en la información | Generalista multimodal | No disponible en la información | Hugging Face |
+| Valley3-8B | 8B (denso) | No disponible en la información | Generalista multimodal | No disponible en la información | No disponible en la información |
+| WeMM-Ecom-35B-A3B | 35B totales / 3B activos (MoE) | No disponible en la información | E-commerce multimodal + general | Apache 2.0 | Hugging Face, ModelScope |
 
-Segun la model card, WeMM-Ecom-9B supera a Qwen3.5-9B en 5,19 puntos (e-commerce) y 0,83 puntos (general), y a Valley3-8B en 10,28 y 13,02 puntos respectivamente. No se dispone de cifras absolutas por benchmark para establecer comparaciones mas detalladas.
+Según la model card, WeMM-Ecom-9B supera a Qwen3.5-9B y Valley3-8B tanto en benchmarks de e-commerce como en generales, con mejoras medias de +5,19 y +10,28 puntos (e-commerce) y +0,83 y +13,02 puntos (general), respectivamente. No se dispone de cifras absolutas por benchmark para una comparación más granular.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo chino e ingles; el rendimiento en castellano u otros idiomas no esta garantizado ni evaluado en la informacion disponible.
-- Dominio: el fine-tuning esta orientado a e-commerce de WeChat; el sesgo hacia ese dominio puede afectar al rendimiento en otros contextos.
-- Alucinacion: como todo modelo generativo multimodal, puede producir descripciones o atributos incorrectos, especialmente en imagenes de baja calidad u OCR ambiguo; se recomienda validacion en produccion.
-- Sesgos: no se documentan en la informacion disponible evaluaciones de sesgo; el entrenamiento sobre datos de una plataforma concreta puede introducir sesgos de catalogo y de mercado.
-- Contexto: aunque la ventana es de 262.144 tokens, el rendimiento real en contextos muy largos no esta cuantificado en la informacion disponible.
-- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar el archivo LICENSE del repositorio para confirmar terminos y atribuciones.
-- Despliegue: no se confirma soporte explicito de vLLM o TGI; verificar compatibilidad antes de integrar en pipelines de produccion.
-- Tool calling y agentes: no se documenta soporte explicito; no asumir su disponibilidad sin validacion.
+- Idiomas soportados limitados a chino e inglés; el rendimiento en castellano u otros idiomas no está documentado.
+- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en descripciones de producto o atributos no visibles en la imagen.
+- La especialización en e-commerce puede introducir sesgos hacia vocabulario, categorías y convenciones del mercado chino (WeChat E-Commerce).
+- No se documentan en la información disponible los datos de entrenamiento, por lo que no es posible evaluar sesgos de composición del dataset.
+- El modo thinking puede incrementar la latencia y el consumo de tokens; la model card recomienda ajustes de muestreo distintos por modo y tarea.
+- Aunque la licencia es Apache 2.0 (permite uso comercial), conviene revisar el archivo LICENSE del repositorio por si incluye condiciones adicionales.
+- El contexto de 262.144 tokens es amplio, pero el coste de memoria de la caché KV en BF16 puede ser elevado en despliegues con muchas imágenes o vídeos.
+- No se han publicado en la información disponible resultados de benchmarks absolutos por tarea, lo que dificulta la comparación fina con alternativas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tencent/WeMM-Ecom-9B
-- Informe tecnico (arXiv): https://arxiv.org/abs/2611.30662
-- Pagina del paper en Hugging Face: https://huggingface.co/papers/2611.30662
+- Colección WeMM-Ecom en Hugging Face: https://huggingface.co/collections/tencent/wemm-ecom
+- Colección en ModelScope: https://modelscope.cn/collections/WeChat-Vision/WeMM-Ecom
+- Informe técnico (arXiv): https://arxiv.org/abs/2611.30662
+- Paper en Hugging Face: https://huggingface.co/papers/2611.30662
 - Repositorio GitHub: https://github.com/Tencent/WeMM-Ecom
-- Coleccion WeMM-Ecom en Hugging Face: https://huggingface.co/collections/tencent/wemm-ecom
-- Variante 0.8B: https://huggingface.co/tencent/WeMM-Ecom-0.8B
-- Variante 2B: https://huggingface.co/tencent/WeMM-Ecom-2B
-- Variante 4B: https://huggingface.co/tencent/WeMM-Ecom-4B
-- Variante 35B-A3B: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B
-- Cuantizacion FP8: https://huggingface.co/tencent/WeMM-Ecom-9B-FP8
-- Cuantizacion GPTQ: https://huggingface.co/tencent/WeMM-Ecom-9B-GPTQ
-- Cuantizacion GGUF: https://huggingface.co/tencent/WeMM-Ecom-9B-GGUF
-- Licencia: https://huggingface.co/tencent/WeMM-Ecom-9B/blob/main/LICENSE
+- Variante FP8: https://huggingface.co/tencent/WeMM-Ecom-9B-FP8
+- Variante GPTQ: https://huggingface.co/tencent/WeMM-Ecom-9B-GPTQ
+- Variante GGUF: https://huggingface.co/tencent/WeMM-Ecom-9B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
+- Modelos de la familia: [0.8B](https://huggingface.co/tencent/WeMM-Ecom-0.8B), [2B](https://huggingface.co/tencent/WeMM-Ecom-2B), [4B](https://huggingface.co/tencent/WeMM-Ecom-4B), [35B-A3B](https://huggingface.co/tencent/WeMM-Ecom-35B-A3B)
+- Licencia: https://huggingface.co/tencent/WeMM-Ecom-9B/blob/main/LICENSE

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "KhanUmirzakoff/zehnova-uzbek-stt-gguf",
+  "slug": "khanumirzakoff-zehnova-uzbek-stt-gguf",
+  "author": "KhanUmirzakoff",
+  "url": "https://huggingface.co/KhanUmirzakoff/zehnova-uzbek-stt-gguf",
+  "created_at": "2026-12-02T21:57:09.000Z",
+  "updated_at": "2026-12-02T21:57:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "uz"
+  ],
+  "tags": [
+    "gguf",
+    "whisper",
+    "transcribe.cpp",
+    "uzbek",
+    "automatic-speech-recognition",
+    "uz",
+    "base_model:Jonibek21/Zehnova-Uzbek-STT",
+    "base_model:quantized:Jonibek21/Zehnova-Uzbek-STT",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 441,
+  "trending_score": 0,
+  "parameters": 763874400,
+  "parameters_human": "763.9M",
+  "storage_bytes": 831537856,
+  "storage_human": "832 MB",
+  "context_length": null,
+  "base_model": "Jonibek21/Zehnova-Uzbek-STT",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "LukasJagenstedt/multilingual-e5-large-instruct-sv-en-onnx",
+  "slug": "lukasjagenstedt-multilingual-e5-large-instruct-sv-en-onnx",
+  "author": "LukasJagenstedt",
+  "url": "https://huggingface.co/LukasJagenstedt/multilingual-e5-large-instruct-sv-en-onnx",
+  "created_at": "2026-12-01T20:27:57.000Z",
+  "updated_at": "2026-12-01T20:28:21.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers.js",
+  "languages": [
+    "sv",
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "xlm-roberta",
+    "feature-extraction",
+    "int8",
+    "int4",
+    "sv",
+    "en",
+    "base_model:intfloat/multilingual-e5-large-instruct",
+    "base_model:quantized:intfloat/multilingual-e5-large-instruct",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 37,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 639650028,
+  "storage_human": "640 MB",
+  "context_length": null,
+  "base_model": "intfloat/multilingual-e5-large-instruct",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

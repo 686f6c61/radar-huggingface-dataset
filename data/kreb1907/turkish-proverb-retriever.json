@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Kreb1907/turkish-proverb-retriever",
+  "slug": "kreb1907-turkish-proverb-retriever",
+  "author": "Kreb1907",
+  "url": "https://huggingface.co/Kreb1907/turkish-proverb-retriever",
+  "created_at": "2026-11-29T16:57:47.000Z",
+  "updated_at": "2026-11-29T17:06:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "onnx",
+    "safetensors",
+    "bert",
+    "feature-extraction",
+    "sentence-similarity",
+    "turkish",
+    "proverbs",
+    "idioms",
+    "figurative-language",
+    "semantic-search",
+    "transformers.js",
+    "tr",
+    "dataset:Kreb1907/turkish-proverb-situations",
+    "dataset:Kreb1907/turkish-proverbs-idioms",
+    "base_model:emrecan/bert-base-turkish-cased-mean-nli-stsb-tr",
+    "base_model:quantized:emrecan/bert-base-turkish-cased-mean-nli-stsb-tr",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 37,
+  "trending_score": 0,
+  "parameters": 110617344,
+  "parameters_human": "110.6M",
+  "storage_bytes": 993633266,
+  "storage_human": "994 MB",
+  "context_length": null,
+  "base_model": "emrecan/bert-base-turkish-cased-mean-nli-stsb-tr",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Situation → proverb retrieval",
+      "dataset": "turkish-proverb-situations (test)",
+      "metric": "Acc@1",
+      "value": 0.446
+    },
+    {
+      "task": "Situation → proverb retrieval",
+      "dataset": "turkish-proverb-situations (test)",
+      "metric": "Recall@5",
+      "value": 0.697
+    },
+    {
+      "task": "Situation → proverb retrieval",
+      "dataset": "turkish-proverb-situations (test)",
+      "metric": "MRR@10",
+      "value": 0.56
+    }
+  ],
+  "sources": []
+}

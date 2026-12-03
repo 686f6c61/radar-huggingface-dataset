@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "danyk20/antik-canary-sk-gguf",
+  "slug": "danyk20-antik-canary-sk-gguf",
+  "author": "danyk20",
+  "url": "https://huggingface.co/danyk20/antik-canary-sk-gguf",
+  "created_at": "2026-11-29T15:31:54.000Z",
+  "updated_at": "2026-11-29T15:32:18.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "sk"
+  ],
+  "tags": [
+    "gguf",
+    "speech-recognition",
+    "slovak",
+    "transcribe.cpp",
+    "sk",
+    "base_model:nvidia/canary-1b-v2",
+    "base_model:quantized:nvidia/canary-1b-v2",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1020,
+  "trending_score": 0,
+  "parameters": 980046848,
+  "parameters_human": "980.0M",
+  "storage_bytes": 3920657184,
+  "storage_human": "3.9 GB",
+  "context_length": null,
+  "base_model": "nvidia/canary-1b-v2",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

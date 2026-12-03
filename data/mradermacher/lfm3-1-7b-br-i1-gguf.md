@@ -2,93 +2,92 @@
 
 ## Resumen
 
-LFM3-1.7B-BR-i1-GGUF es una colección de cuantizaciones GGUF, generadas con imatrix (matriz de importancia), del modelo LFM3-1.7B-BR de fabriciocarraro. El modelo base es un ajuste fino orientado al portugués de Brasil del LFM3 de 1.7B parámetros de Liquid AI, una familia de modelos diseñada para despliegue en el borde (edge) con soporte de tool calling y razonamiento. Este repositorio no contiene los pesos originales en safetensors, sino versiones comprimidas en formato GGUF listas para su uso con llama.cpp y derivados como Ollama o LM Studio.
+LFM3-1.7B-BR-i1-GGUF es una colección de cuantizaciones GGUF (generadas con matrices de importancia, "imatrix") del modelo fabriciocarraro/LFM3-1.7B-BR, un ajuste fino del modelo LiquidAI LFM3 de 1.700 millones de parámetros orientado al portugués de Brasil. El trabajo de cuantización lo realiza mradermacher, un publicador habitual de versiones GGUF de modelos open source, y su objetivo es hacer que el modelo sea desplegable en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-El interés de esta ficha radica en que combina tres elementos: un modelo pequeño (1.7B) apto para hardware de consumo, una especialización lingüística en portugués brasileño y un conjunto amplio de cuantizaciones (desde IQ1_S hasta Q6_K) que permiten ajustar el equilibrio entre calidad y huella de memoria. El autor de las cuantizaciones, mradermacher, es un actor conocido en el ecosistema por publicar versiones imatrix de modelos populares.
+El modelo base pertenece a la familia LFM3 ("Liquid Foundation Model 3") de Liquid AI, diseñada para entornos de borde (edge) y con capacidades declaradas de tool calling y razonamiento. El ajuste fino de fabriciocarraro lo especializa para portugués brasileño, manteniendo el inglés como idioma secundario. Con 1.728.801.600 parámetros reales según los pesos en safetensors, es un modelo pequeño que prioriza eficiencia sobre capacidad bruta.
 
-La información disponible sobre el modelo base es limitada: la model card del repositorio de cuantizaciones no detalla arquitectura interna, datos de entrenamiento ni resultados de benchmarks. Los datos de parámetros totales reportados en los metadatos de safetensors (899.013) resultan inconsistentes con el nombre del modelo (1.7B) y probablemente reflejan un recuento parcial o erróneo, por lo que se indican como no fiables.
+La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo de 1,7B especializado en pt-BR en CPU o GPU modesta, con cuantizaciones que van desde ~0,6 GB (IQ1_S) hasta ~1,5 GB (Q6_K), lo que permite desplegarlo en portátiles, mini-PC y dispositivos de borde sin infraestructura dedicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia LFM3 de Liquid AI; detalles no publicados en la informacion disponible) |
-| Parametros totales | 1.7B segun el nombre del modelo; el recuento de safetensors reportado (899.013) es inconsistente y no fiable |
+| Arquitectura | Transformer (familia LFM3 de Liquid AI; detalles internos no disponibles) |
+| Parametros totales | 1.728.801.600 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S, ademas de un fichero imatrix |
-| Idiomas soportados | pt (portugues), en (ingles); especializado en portugues de Brasil (pt-BR) |
-| Licencia | lfm1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (cuantizaciones imatrix/weighted); el modelo base esta en safetensors |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (todas variantes i1 con imatrix) |
+| Idiomas soportados | pt (portugués, con foco en pt-BR), en (inglés) |
+| Licencia | lfm1.0 (Liquid Foundation Model License 1.0) |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en formato Hugging Face/safetensors |
+| Tamano del repo | 21,3 GB (incluye todas las cuantizaciones) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. Por la nomenclatura de la familia LFM3 de Liquid AI, se trata de un modelo transformer de 1.7B parametros orientado a despliegue en el borde, con capacidades declaradas de tool calling y razonamiento. El ajuste fino LFM3-1.7B-BR de fabriciocarraro especializa el modelo en portugues de Brasil.
+El modelo base es un ajuste fino de LFM3-1.7B de Liquid AI, una familia de modelos orientada a despliegue en borde. La model card del repositorio de cuantización no detalla la arquitectura interna (tipo de atención, número de capas, dimensión oculta) ni los datos de entrenamiento del ajuste fino. Los tags indican soporte de tool calling, razonamiento y código personalizado (`custom_code`), lo que sugiere que el modelo base incorpora plantillas o módulos específicos para function calling.
 
-Este repositorio concreto no entrena ningun modelo: aplica cuantizacion de precision reducida sobre los pesos del modelo base usando el formato GGUF de llama.cpp. Las cuantizaciones etiquetadas como "i1" emplean una matriz de importancia (imatrix) calculada sobre un corpus de calibracion, lo que en la practica mejora la fidelidad de las cuantizaciones de baja precision (especialmente las de la familia IQ) respecto a las cuantizaciones estaticas equivalentes. El repositorio incluye el propio fichero imatrix para que terceros puedan generar sus propias cuantizaciones. No se documentan en la model card los datos de entrenamiento del modelo base, el numero de tokens, ni si hubo RLHF o DPO.
+El proceso de cuantización aplicado por mradermacher utiliza matrices de importancia (imatrix) ponderadas, una técnica que estima la relevancia de cada peso para preservar la calidad en tasas de compresión agresivas. Se ofrecen tanto cuantizaciones estáticas (en el repositorio hermano LFM3-1.7B-BR-GGUF) como estas variantes i1 con imatrix, que según el autor suelen ofrecer mejor calidad que las estáticas de tamaño comparable. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en portugues de Brasil e ingles.
-- Razonamiento (tag "reasoning" en los metadatos del modelo base).
-- Tool calling / function calling (tag "tool-calling").
-- Orientado a despliegue en el borde (tag "edge"), es decir, inferencia en hardware limitado.
-- Capacidades multilingues limitadas a pt y en segun los metadatos.
-- No se documentan capacidades de vision, audio ni modos de pensamiento extendido en la informacion disponible.
+- Generación de texto conversacional en portugués brasileño e inglés.
+- Razonamiento (tag `reasoning` declarado por el autor del modelo base).
+- Tool calling / function calling (tag `tool-calling`).
+- Soporte de código personalizado (`custom_code`), lo que implica que requiere `trust_remote_code` o módulos específicos al cargar el modelo base en transformers.
+- Capacidades multilingües limitadas a pt y en según los metadatos.
+- Orientado a despliegue en borde (tag `edge`).
+- No se declaran capacidades de visión, audio ni modo "thinking" explícito en la información disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales en portugues de Brasil: el modelo esta especializado en pt-BR, por lo que resulta adecuado para chatbots de atencion al cliente dirigidos a ese mercado, desplegables en local sin depender de APIs externas.
-- Tool calling en automatizaciones: el tag "tool-calling" indica soporte para invocar funciones; se puede integrar en agentes que consulten APIs, bases de datos o servicios internos desde un servidor modesto.
-- Despliegue en el borde y dispositivos con poca memoria: las cuantizaciones IQ1_S e IQ2 permiten ejecutar el modelo en entornos con pocos gigabytes de RAM, util para prototipos en portatiles o mini-PC.
-- Generacion de texto asistida en aplicaciones de escritorio: con cuantizaciones Q4_K_M o Q5_K_M se obtiene un equilibrio razonable entre calidad y tamano para integrarse en herramientas ofimaticas o de correo en portugues.
-- Filtrado y clasificacion de contenido en pt-BR: tareas de etiquetado, resumen o moderacion de textos en portugues brasileño con latencia baja gracias al tamano reducido del modelo.
-- Entornos de investigacion y experimentacion: el fichero imatrix y la variedad de cuantizaciones permiten estudiar el impacto de la compresion en la calidad del modelo sin necesidad de GPUs de gama alta.
-- Educacion y demos offline: al caber en hardware de consumo, sirve para demostraciones de IA generativa en portugués sin conexion a internet.
+- Asistentes conversacionales en portugués brasileño para atención al cliente: el modelo puede gestionar diálogos multi-turno en pt-BR con un footprint de memoria inferior a 1,5 GB en cuantización Q4_K_M, adecuado para desplegar en servidores modestos o incluso en el dispositivo del usuario.
+- Automatización de tareas con tool calling en aplicaciones locales: gracias a su soporte de function calling, puede integrarse en agentes que invoquen APIs o funciones del sistema en entornos de escritorio o IoT, donde el tamaño reducido es crítico.
+- Procesamiento de texto en dispositivos de borde (edge computing): con cuantizaciones de 0,6-1,2 GB, cabe en mini-PC, Raspberry Pi de gama alta o portátiles sin GPU dedicada, permitiendo inferencia offline en portugués.
+- Generación de borradores y resúmenes en portugués: útil para redactar correos, resúmenes de documentos o respuestas en aplicaciones de productividad para usuarios brasileños, con latencia baja en CPU.
+- Prototipado rápido de aplicaciones de IA en portugués: investigadores y desarrolladores pueden probar pipelines completos con llama.cpp u Ollama sin necesidad de GPUs de datacenter, acelerando la iteración.
+- Filtrado y clasificación de texto en pt-BR: el modelo puede emplearse para tareas de moderación, etiquetado o extracción de información en flujos de datos en portugués, ejecutándose en paralelo en varias instancias por su bajo consumo de memoria.
+- Educación y experimentación: sirve como modelo de referencia para estudiar el comportamiento de la familia LFM3 en un idioma específico y comparar el efecto de distintas cuantizaciones imatrix en la calidad de salida.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun cuantizacion (valores aproximados para un modelo de 1.7B; el repositorio no publica tamanos por fichero mas alla del imatrix de 0.1 GB):
-  - IQ1_S / IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: en torno a 0.5-1.0 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: en torno a 0.8-1.2 GB.
-  - Q4_0 / Q4_1 / Q4_K_S / Q4_K_M / IQ4_XS / small-IQ4_NL: en torno a 1.0-1.3 GB.
-  - Q5_K_S / Q5_K_M: en torno a 1.2-1.5 GB.
-  - Q6_K: en torno a 1.4-1.7 GB.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM puede ejecutar las cuantizaciones de 4 bits; una RTX 3060, RTX 4060 o superior ofrece margen suficiente. Para las cuantizaciones mas grandes (Q6_K) se recomienda 6-8 GB de VRAM o ejecucion en CPU.
-- Cabe en GPU consumer: si, practicamente en todas las GPU modernas con 4 GB o mas de VRAM, e incluso en CPU con suficiente RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y cualquier runtime compatible con GGUF. El repositorio esta etiquetado como "endpoints_compatible".
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/RAM estimada para inferencia: aproximadamente 0,6-0,8 GB para cuantizaciones IQ1/IQ2; 1,0-1,2 GB para IQ3/Q4; 1,3-1,5 GB para Q5/Q6. Hay que añadir memoria para el contexto KV cache, que depende de la longitud de contexto configurada (no disponible).
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar las cuantizaciones más pequeñas; una RTX 3060/4060 o superior ofrece margen para contexto largo y mayor throughput. Para despliegue en servidor, A100/H100 no son necesarias dado el tamaño del modelo, pero permitirían alta concurrencia.
+- Cabe en GPU de consumo: sí, en cualquier GPU con 2 GB o más de VRAM (GTX 1650, RTX 3050, etc.), y también en CPU con suficiente RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (p. ej. llama-cpp-python). El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI en algunas plataformas.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Dado el tamaño de 1,7B, en CPU moderna se espera una generación de varios tokens por segundo, pero no se aportan cifras verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-BR-i1-GGUF (este) | 1.7B | no disponible | pt, en | lfm1.0 | GGUF (imatrix) |
-| LFM3-1.7B-BR-GGUF (cuantizaciones estaticas de mradermacher) | 1.7B | no disponible | pt, en | lfm1.0 | GGUF (estatico) |
-| fabriciocarraro/LFM3-1.7B-BR (modelo base) | 1.7B | no disponible | pt, en | lfm1.0 | safetensors |
+| LFM3-1.7B-BR (este, cuantizado) | 1,73B | no disponible | lfm1.0 | GGUF en HF | Especializado en pt-BR, tool calling |
+| LFM3-1.7B (base, Liquid AI) | 1,7B | no disponible | lfm1.0 | HF | Modelo original sin especialización pt-BR |
+| Qwen2.5-1.5B | 1,5B | 32K (típico en la familia) | Apache 2.0 | HF, GGUF | Multilingüe amplio; datos de contexto no verificados aquí |
+| Gemma 2 2B | 2B | 8K (típico) | Gemma license | HF, GGUF | Multilingüe; licencia con restricciones de uso |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a modelos de otros autores en la informacion proporcionada.
+Nota: los datos de contexto y licencia de los modelos comparativos son orientativos y no provienen de la información proporcionada en esta ficha; verifíquense en sus respectivas model cards. No se dispone de benchmarks comparativos publicados para este modelo.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, tasas de alucinacion ni evaluaciones de calidad; se recomienda validar el modelo en el dominio de uso antes de producción.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ2_XXS) degradan notablemente la calidad respecto a los pesos originales; para uso en producción se recomienda Q4_K_M o superior.
-- La especializacion en portugues de Brasil puede reducir el rendimiento en portugues europeo u otros idiomas distintos del pt y el en.
-- La licencia lfm1.0 (etiquetada como "other") puede imponer restricciones al uso comercial; es necesario revisar el fichero LICENSE del modelo base antes de desplegarlo en productos comerciales.
-- El recuento de parametros reportado en los metadatos (899.013) es inconsistente con el nombre del modelo; conviene verificar el modelo base antes de asumir su tamano real.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Al ser una cuantizacion de terceros, no existe garantia del autor original del modelo sobre la fidelidad de los pesos comprimidos.
+- Sesgos conocidos: no documentados en la información disponible; al ser un ajuste fino sobre datos de portugués brasileño, puede reflejar sesgos culturales y lingüísticos de ese corpus.
+- Riesgo de alucinación: inherente a los modelos de 1,7B; la capacidad de razonamiento y precisión factual es limitada en comparación con modelos de mayor tamaño.
+- Limitaciones de contexto e idioma: solo se declaran pt y en; el rendimiento fuera de portugués brasileño puede degradarse. La longitud de contexto no está especificada, lo que dificulta planificar casos de uso con documentos largos.
+- Restricciones de licencia: la licencia lfm1.0 (Liquid Foundation Model License) es "other" y puede imponer condiciones al uso comercial; es necesario revisar el archivo LICENSE del modelo base antes de desplegarlo en producción.
+- Caveats para producción: las cuantizaciones IQ1/IQ2 degradan notablemente la calidad (el propio autor las describe como "for the desperate"); para producción se recomienda Q4_K_M o superior. Además, el modelo base requiere `custom_code`, lo que implica confiar en código remoto al cargarlo en transformers.
+- El repositorio de cuantización no incluye información sobre el proceso de entrenamiento del ajuste fino, por lo que no se puede evaluar la calidad de los datos utilizados.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/LFM3-1.7B-BR-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones i1): https://huggingface.co/mradermacher/LFM3-1.7B-BR-i1-GGUF
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/LFM3-1.7B-BR-GGUF
 - Modelo base: https://huggingface.co/fabriciocarraro/LFM3-1.7B-BR
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/LFM3-1.7B-BR-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#LFM3-1.7B-BR-i1-GGUF
-- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Página de descargas del autor: https://hf.tst.eu/model#LFM3-1.7B-BR-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor de cuantizaciones: https://www.nethype.de/

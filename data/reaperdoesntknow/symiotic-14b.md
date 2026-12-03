@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Symiotic-14B es un ajuste fino experimental del modelo Qwen3-14B publicado por el usuario reaperdoesntknow bajo el paraguas de Convergent Intelligence LLC: Research Division. El autor lo presenta como un hibrido simbolico-transformer con memoria persistente, aunque el checkpoint real es un fine-tune sobre la arquitectura Qwen3-14B con pesos en safetensors que suman 14.768.307.200 parametros. La model card declara 17.800 millones de parametros y un "symbolic dim" de 8192, cifra que no coincide con el recuento real de pesos del repositorio.
+Symiotic-14B es un checkpoint experimental publicado por el usuario `reaperdoesntknow` (Convergent Intelligence LLC, Research Division) que parte del modelo base Qwen/Qwen3-14B y le añade una capa de módulos simbólicos con memoria persistente. La model card lo describe como un híbrido "symbolic-transformer" con 14.768.307.200 parámetros reales según los pesos safetensors, aunque el autor afirma en el texto 17.800 millones, cifra que no se corresponde con los tensores publicados. El modelo se presenta como un experimento de investigación, no como un modelo afinado para producción.
 
-El modelo se entrena sobre el dataset 0xZee/dataset-CoT-Advanced-Calculus-268 y esta orientado a generacion de texto en ingles, con enfasis declarado en razonamiento simbolico, generacion de pruebas matematicas y agentes conversacionales con memoria. La relevancia actual es limitada: se trata de un checkpoint de investigacion sin resultados de benchmarks publicados, con una licencia poco habitual (AFL-3.0) y un repositorio de 74,7 GB que incluye artefactos auxiliares como `memory.pt` (banco de 4096 vectores simbolicos en FP32) y tokens especiales adicionales.
+El modelo incorpora componentes adicionales sobre el backbone Qwen3-14B: un banco de memoria de 4096 estados simbólicos en FP32, un router de intención con compuerta de entropía y varios procesadores simbólicos (ThoughtDynamicsLNN, LiquidThoughtProcessor, CrystallineProcessor y HelicalDNAProcessor). El único dataset declarado es `0xZee/dataset-CoT-Advanced-Calculus-268`, un conjunto pequeño de chain-of-thought de cálculo avanzado, lo que sugiere un ajuste muy acotado y no un entrenamiento generalista.
 
-Conviene tratarlo como una propuesta de investigacion, no como un modelo listo para produccion. Las afirmaciones de la model card sobre modulos simbolicos (ThoughtDynamicsLNN, LiquidThoughtProcessor, CrystallineProcessor, HelicalDNAProcessor) describen intencion arquitectonica segun el propio autor, que reconoce explicitamente que no estan respaldadas por benchmarks.
+Su relevancia actual es limitada pero ilustrativa: explora la intersección entre transformers densos y módulos simbólicos con memoria externa, un área de investigación activa. Sin embargo, el propio autor reconoce en la model card que las capacidades descritas son "intención arquitectónica, no resultados medidos en benchmarks", lo que sitúa al modelo en la categoría de artefacto de investigación reproducible más que de herramienta lista para uso real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen3-14B (RoPE + FlashAttention) con modulos simbolicos adicionales declarados por el autor |
-| Parametros totales | 14.768.307.200 (segun safetensors); la model card declara 17,8 B, dato no verificado |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada de Qwen3-14B, no confirmada en el repo) |
-| Tipos de cuantizacion | no disponible (solo pesos en safetensors y model.bin en el repo) |
-| Idiomas soportados | en |
+| Arquitectura | Transformer denso (Qwen3-14B) + módulos simbólicos híbridos con memoria persistente |
+| Parametros totales | 14.768.307.200 (según safetensors); la model card declara 17,8B |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (heredada de Qwen3-14B, no confirmada en la información) |
+| Tipos de cuantizacion | No disponible (solo se publican pesos en safetensors y model.bin; no hay GGUF) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | AFL-3.0 (Academic Free License 3.0) |
-| Formato de pesos | safetensors, model.bin (PyTorch), memory.pt (banco de memoria simbolica) |
+| Formato de pesos | safetensors, model.bin (PyTorch), memory.pt (banco simbólico) |
 
 ## Arquitectura y entrenamiento
 
-El backbone es el transformer de Qwen3-14B, con embeddings rotatorios y atencion FlashAttention. Sobre esa base, el autor declara una capa de modulos simbolicos: ThoughtDynamicsLNN (atencion LSTM multi-cabeza), LiquidThoughtProcessor, CrystallineProcessor (GNN con convoluciones tipo DNAConv) y HelicalDNAProcessor (codificacion helicoidal lineal). Un router basado en clasificador de intencion y compuerta de entropia seleccionaria la ruta de procesamiento. El modelo incorpora ademas un banco de 4096 estados simbolicos en FP32 recuperados por entropia y similitud contextual, y un modo "Dream" de simulacion simbolica en segundo plano.
+El backbone es el transformer denso de Qwen3-14B con rotary embeddings y FlashAttention. Sobre él se superponen varios módulos simbólicos: ThoughtDynamicsLNN (atención LSTM multi-cabeza), LiquidThoughtProcessor, CrystallineProcessor basado en una GNN con convoluciones tipo DNAConv y HelicalDNAProcessor con codificación helicoidal lineal. La dimensión simbólica declarada es 8192 y el sistema de memoria mantiene 4096 estados vectoriales en FP32 que se recuperan mediante una combinación de entropía y similitud contextual. Un router basado en clasificador de intención y compuerta de entropía selecciona qué procesador simbólico se activa en cada paso.
 
-El entrenamiento se realizo sobre el dataset 0xZee/dataset-CoT-Advanced-Calculus-268, un conjunto de chain-of-thought de calculo avanzado. No se documentan en la informacion disponible el numero de tokens, la composicion completa del dataset, ni si hubo RLHF, DPO o SFT adicional. El tokenizador incluye tokens especiales propios (`<D_LIM>`, `<PROOF>`, `<BY_MEASURE>`, entre otros) que sugieren un formato de prompting especifico para tareas de demostracion matematica.
+El entrenamiento declarado se apoya en un único dataset de chain-of-thought de cálculo avanzado (`0xZee/dataset-CoT-Advanced-Calculus-268`), lo que indica un ajuste muy específico y de pequeño volumen. No se documentan número de tokens de entrenamiento, composición del corpus, ni fases de RLHF o DPO. La model card menciona un "Dream Mode" de simulación simbólica en segundo plano y una fundamentación matemática en "Discrepancy Calculus" (DISC), pero no aporta métricas de entrenamiento ni curvas de pérdida. En la práctica, se trata de un experimento de arquitectura más que de un modelo con un pipeline de entrenamiento reproducible descrito.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de cadena de pensamiento, heredados del backbone Qwen3-14B.
-- Generacion de pruebas y planificacion de teoremas simbolicos, segun el autor.
-- Razonamiento en dominios "difusos, discontinuos o no suaves" (declarado, sin validacion publica).
-- Memoria persistente mediante banco de 4096 estados simbolicos, con recuperacion por entropia y similitud contextual.
-- Soporte de tokens especiales para estructuracion de pruebas y medidas.
-- Conversacion multi-turno en ingles.
-- Tool calling / function calling: no disponible (no declarado).
-- Soporte de agentes multi-paso: declarado como caso de uso, sin evidencia publica.
-- Capacidades multilingues: solo ingles declarado.
-- Vision, audio o modo thinking explicito: no disponible.
+- Generación de texto en inglés sobre el backbone Qwen3-14B, con la calidad esperable del modelo base subyacente.
+- Memoria persistente de 4096 estados simbólicos con recuperación por entropía y similitud contextual, pensada para conversaciones multi-turno con continuidad.
+- Enrutado simbólico multi-etapa mediante clasificador de intención y compuerta de entropía.
+- Soporte de tokens especiales simbólicos (`<D_LIM>`, `<PROOF>`, `<BY_MEASURE>`, entre otros) para estructurar razonamiento matemático.
+- Generación de pruebas y planificación simbólica de teoremas, según la intención declarada por el autor.
+- Razonamiento en dominios "no suaves" o discontinuos, según la model card.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso en el sentido estándar.
+- No se documenta capacidad multimodal (visión, audio) ni modo "thinking" explícito.
+- Capacidades multilingües: solo inglés declarado.
 
 ## Casos de uso
 
-- Investigacion en arquitecturas hibridas simbolico-neurales: el checkpoint sirve como base para experimentar con bancos de memoria externos y routers de procesamiento, aunque requiere validacion propia.
-- Generacion asistida de demostraciones de calculo avanzado: el fine-tune sobre CoT de calculo puede emplearse para producir borradores de pruebas que un matematico revise, dado el formato de tokens especiales para pruebas.
-- Prototipos de tutoria matematica en ingles: la combinacion de CoT y tokens de medida permite estructurar explicaciones paso a paso, siempre con supervision humana.
-- Experimentos de memoria conversacional: el banco `memory.pt` permite probar tecnicas de recuperacion por entropia en dialogos largos, comparandolas con RAG convencional.
-- Reproduccion de resultados de la serie SymbioticAI: util para quien quiera replicar o auditar las afirmaciones del autor sobre cognicion simbolica.
-- Base para ablaciones academicas: permite comparar el fine-tune frente al Qwen3-14B original en tareas de matematicas y razonamiento, midiendo el efecto real del ajuste.
+- Investigación en arquitecturas híbridas simbólico-neuronales: el modelo sirve como banco de pruebas para estudiar cómo interactúan módulos simbólicos con un transformer denso y qué efecto tiene la memoria persistente en la coherencia multi-turno.
+- Experimentos de memoria a largo plazo en diálogo: los 4096 estados simbólicos en FP32 permiten probar mecanismos de consolidación y recuperación por entropía en conversaciones extendidas, comparando con el Qwen3-14B base sin memoria.
+- Generación de chain-of-thought matemático acotado: dado el dataset de cálculo avanzado usado en el ajuste, es adecuado para probar la calidad de razonamiento paso a paso en problemas de cálculo, siempre con validación humana.
+- Reproducción de resultados de la serie SymbioticAI: útil para investigadores que quieran replicar o auditar las afirmaciones del autor sobre "cognitive reasoning" y "symbolic evolution".
+- Estudio de enrutado por entropía: el router con compuerta de entropía se puede analizar de forma aislada para entender cómo distribuye el cómputo entre procesadores simbólicos.
+- Docencia y divulgación: como ejemplo didáctico de cómo se acopla un banco de memoria externa a un transformer preentrenado, con la salvedad de que no es un modelo de producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las capacidades descritas reflejan intencion arquitectonica y no resultados medidos.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las capacidades descritas reflejan "intención arquitectónica, no resultados medidos en benchmarks". No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones simbólicas propias.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/FP16: aproximadamente 30 GB solo para pesos, mas overhead de KV cache y del banco de memoria en FP32 (4096 vectores de 8192 dimensiones, unos 128 MB adicionales).
-- VRAM estimada en cuantizacion de 8 bits: alrededor de 16 GB; en 4 bits, alrededor de 9-10 GB (estimaciones teoricas, no verificadas para este checkpoint).
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para BF16; L40S o RTX 6000 Ada para fp16 con margen.
-- GPU de consumo: posible en RTX 4090 (24 GB) solo con cuantizacion agresiva; en RTX 3090 (24 GB) igualmente ajustado. No cabe en GPUs de 8-12 GB sin cuantizacion extrema.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag presente), vLLM y llama.cpp no estan confirmados para este checkpoint; los modulos simbolicos y `memory.pt` pueden requerir codigo personalizado no incluido en el repo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 28-30 GB solo para los pesos del transformer, más el banco de memoria (`memory.pt`, 4096 vectores en FP32) y los módulos simbólicos adicionales, que incrementan el consumo según el propio autor.
+- GPU recomendadas: A100 40GB, H100 80GB o L40S 48GB para ejecución completa en precisión nativa.
+- En GPU de consumo: no cabe en RTX 4090 (24 GB) en BF16; requeriría cuantización, que no está publicada en el repositorio (no hay GGUF).
+- Opciones de despliegue: transformers con PyTorch (única vía documentada); text-generation-inference aparece como tag, pero no hay confirmación de compatibilidad con los módulos simbólicos. No hay soporte documentado para vLLM, llama.cpp ni Ollama.
+- Latencia y throughput: no disponibles. El uso de FlashAttention y de módulos simbólicos adicionales se describe como incremento de VRAM durante la generación, sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado |
-|---|---|---|---|---|
-| Symiotic-14B | 14,77 B (declara 17,8 B) | no disponible | AFL-3.0 | Checkpoint de investigacion, sin benchmarks |
-| Qwen/Qwen3-14B | 14,8 B | 32 768 tokens (ampliable) | Apache-2.0 | Modelo base, ampliamente validado |
-| Symbiotic-8B (mismo autor) | ~8 B | no disponible | no disponible | Version menor de la misma serie |
-| Symbiotic-1B (mismo autor) | ~1 B | no disponible | no disponible | Version menor de la misma serie |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Symiotic-14B | 14,77B | No disponible | AFL-3.0 | Hugging Face, solo safetensors/bin | Híbrido simbólico experimental, sin benchmarks |
+| Qwen/Qwen3-14B (base) | 14,77B | Contexto documentado por Qwen (no confirmado aquí) | Apache 2.0 (según Qwen) | Hugging Face, múltiples formatos | Modelo denso estándar, ampliamente evaluado |
+| Symbiotic-8B (misma serie) | ~8B | No disponible | AFL-3.0 | Hugging Face | Variante menor de la misma familia simbólica |
+| Symbiotic-1B (misma serie) | ~1B | No disponible | AFL-3.0 | Hugging Face | Variante pequeña para pruebas en CPU |
 
-Frente al Qwen3-14B original, Symiotic-14B anade modulos simbolicos y memoria externa pero pierde la licencia permisiva Apache-2.0 y carece de evaluacion publica. Para produccion, el modelo base sigue siendo la opcion recomendada salvo que se busque especificamente experimentar con la propuesta simbolica.
+La comparación directa con Qwen3-14B es la más informativa: Symiotic-14B hereda el backbone pero añade módulos que no están evaluados y que incrementan los requisitos de memoria. Frente a las otras variantes de la serie SymbioticAI, la diferencia es de escala, no de metodología.
 
 ## Limitaciones y advertencias
 
-- Las capacidades simbolicas declaradas no estan respaldadas por benchmarks; el propio autor lo reconoce.
-- Discrepancia entre parametros declarados (17,8 B) y reales en safetensors (14,77 B), lo que sugiere que los modulos simbolicos podrian no estar incluidos en los pesos publicados o que la cifra es incorrecta.
-- El modelo no esta instruction-tuned para QA general, segun la model card.
-- La memoria persistente requiere curacion y seed manual para ser util.
-- Solo soporta ingles declarado; sin capacidades multilingues verificadas.
-- Riesgo de alucinacion elevado en tareas matematicas y de prueba sin validacion formal.
-- Licencia AFL-3.0: permisiva con el codigo pero con obligaciones de atribucion y clausulas de licencia reciproca; revisar compatibilidad antes de uso comercial.
-- FlashAttention y modulos simbolicos incrementan el uso de VRAM durante la generacion.
-- El repo incluye `model.bin` y `model.safetensors` duplicados (74,7 GB), lo que complica el despliegue y el almacenamiento.
-- No hay evidencia de soporte en vLLM, llama.cpp u Ollama; la integracion puede requerir codigo a medida.
-- La documentacion mezcla teoria matematica (Discrepancy Calculus) con afirmaciones de arquitectura sin validacion empirica; tratar con escepticismo.
+- El autor reconoce que las capacidades simbólicas no están respaldadas por benchmarks; se describen como intención de diseño.
+- El modelo no está ajustado por instrucciones para QA general, según la propia model card.
+- Discrepancia entre parámetros declarados (17,8B en el texto) y reales (14,77B en safetensors): conviene tratar las cifras del autor con cautela.
+- La memoria persistente requiere curación y sembrado manual para ser útil, lo que limita su uso automatizado.
+- Solo soporta inglés; no hay capacidades multilingües declaradas.
+- Riesgo de alucinación heredado del backbone Qwen3-14B, sin mitigaciones documentadas específicas.
+- Licencia AFL-3.0: permisiva para uso académico y comercial, pero conviene revisar las cláusulas de atribución y las obligaciones de la AFL antes de integrarla en producto.
+- El repositorio incluye `model.bin` y `model.safetensors` (74,7 GB en total), lo que duplica el almacenamiento necesario.
+- No hay formato GGUF ni cuantizaciones publicadas, lo que impide su uso en hardware de consumo sin trabajo adicional de conversión.
+- La fundamentación teórica en "Discrepancy Calculus" no está validada de forma independiente en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Symiotic-14B
-- Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Dataset de entrenamiento: https://huggingface.co/datasets/0xZee/dataset-CoT-Advanced-Calculus-268
+- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Symbiotic-14B
+- Perfil del autor: https://huggingface.co/reaperdoesntknow
+- Colección SymbioticAI: https://huggingface.co/collections/reaperdoesntknow/symbioticai-a-collection-of-symbolic-transformers-for-th-681a7f98b5e2397d10192c9a
 - Symbiotic-1B: https://huggingface.co/reaperdoesntknow/Symbiotic-1B
 - Symbiotic-8B: https://huggingface.co/reaperdoesntknow/Symbiotic-8B
 - Symbiotic-Beta: https://huggingface.co/reaperdoesntknow/Symbiotic-Beta
-- Coleccion SymbioticAI: https://huggingface.co/collections/reaperdoesntknow/symbioticai-a-collection-of-symbolic-transformers-for-th-681a7f98b5e2397d10192c9a
-- Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Metodologia "Structure Over Scale": https://doi.org/10.57967/hf/8165
+- Modelo base Qwen3-14B: https://huggingface.co/Qwen/Qwen3-14B
+- Dataset de ajuste: https://huggingface.co/datasets/0xZee/dataset-CoT-Advanced-Calculus-268
+- Metodología "Structure Over Scale" (DOI): https://doi.org/10.57967/hf/8165

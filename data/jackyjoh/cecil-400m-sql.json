@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "JackyJoh/Cecil-400M-SQL",
+  "slug": "jackyjoh-cecil-400m-sql",
+  "author": "JackyJoh",
+  "url": "https://huggingface.co/JackyJoh/Cecil-400M-SQL",
+  "created_at": "2026-12-01T01:25:25.000Z",
+  "updated_at": "2026-12-01T01:40:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "sql",
+    "text-to-sql",
+    "code-completion",
+    "llama.cpp",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 111,
+  "trending_score": 0,
+  "parameters": 401150400,
+  "parameters_human": "401.2M",
+  "storage_bytes": 804229312,
+  "storage_human": "804 MB",
+  "context_length": 2048,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

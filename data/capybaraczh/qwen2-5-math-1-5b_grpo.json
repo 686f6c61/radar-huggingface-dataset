@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "capybaraczh/Qwen2.5-Math-1.5B_GRPO",
+  "slug": "capybaraczh-qwen2-5-math-1-5b_grpo",
+  "author": "capybaraczh",
+  "url": "https://huggingface.co/capybaraczh/Qwen2.5-Math-1.5B_GRPO",
+  "created_at": "2026-11-29T09:37:45.000Z",
+  "updated_at": "2026-11-29T11:09:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "arxiv:2609.36552",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 35,
+  "trending_score": 0,
+  "parameters": 1777088000,
+  "parameters_human": "1.78B",
+  "storage_bytes": 3565636648,
+  "storage_human": "3.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

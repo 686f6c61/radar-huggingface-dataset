@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "iapp/OpenThai2.0-NLP-Core-Lite",
+  "slug": "iapp-openthai2-0-nlp-core-lite",
+  "author": "iapp",
+  "url": "https://huggingface.co/iapp/OpenThai2.0-NLP-Core-Lite",
+  "created_at": "2026-11-26T04:49:40.000Z",
+  "updated_at": "2026-12-03T01:24:02.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "th"
+  ],
+  "tags": [
+    "onnx",
+    "thai",
+    "word-segmentation",
+    "sentence-segmentation",
+    "part-of-speech-tagging",
+    "dependency-parsing",
+    "constituency-parsing",
+    "named-entity-recognition",
+    "cpu",
+    "token-classification",
+    "th",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "dataset:wikimedia/wikipedia",
+    "dataset:pythainlp/wisesight_sentiment",
+    "dataset:pythainlp/wisesight1000",
+    "dataset:typhoon-ai/khammoon-data",
+    "dataset:airesearch/scb_mt_enth_2020",
+    "dataset:pythainlp/blognone_news",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 54413322,
+  "storage_human": "54 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "IAPP",
+      "url": "https://iapp.org/",
+      "snippet": "The IAPP is a policy neutral, not-for-profit association founded in 2000 with a mission to define, promote and improve the professions …Read more"
+    },
+    {
+      "title": "MyIAPP",
+      "url": "https://myiapp.org/",
+      "snippet": "Manage your IAPP account"
+    },
+    {
+      "title": "Certification | IAPP",
+      "url": "https://iapp.org/certify",
+      "snippet": "The IAPP offers six distinct CIPP designation concentrations, demonstrating mastery in privacy laws, regulations and frameworks for …Read more"
+    },
+    {
+      "title": "International Association of Privacy Professionals - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/International_Association_of_Privacy_Professionals",
+      "snippet": "The IAPP offers a full suite of educational and professional development services, including privacy training, certification programs, …Read more"
+    },
+    {
+      "title": "Amyline — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Amyline",
+      "snippet": "Les dépôts amyloïdes dérivant du polypeptide amyloïde des îlots (IAPP ou amyline) se trouvent couramment dans les îlots …Read more"
+    }
+  ]
+}

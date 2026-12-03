@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "glitch401/gemma-4-E4B-terse",
+  "slug": "glitch401-gemma-4-e4b-terse",
+  "author": "glitch401",
+  "url": "https://huggingface.co/glitch401/gemma-4-E4B-terse",
+  "created_at": "2026-11-30T00:32:46.000Z",
+  "updated_at": "2026-12-03T13:59:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "weight-space-programming",
+    "interpretability",
+    "weight-editing",
+    "lora",
+    "gemma4",
+    "math",
+    "text-generation",
+    "base_model:google/gemma-4-E4B-it",
+    "base_model:adapter:google/gemma-4-E4B-it",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 89,
+  "trending_score": 0,
+  "parameters": 102400,
+  "parameters_human": "102400",
+  "storage_bytes": 819816,
+  "storage_human": "819816 B",
+  "context_length": null,
+  "base_model": "google/gemma-4-E4B-it",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GSM8K (zero-shot CoT)",
+      "metric": "exact_match (base + adapter, lm-eval gsm8k_cot_zeroshot)",
+      "value": 76.88
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K (zero-shot CoT)",
+      "metric": "exact_match (unedited base, same setup)",
+      "value": 75.89
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (5-shot CoT)",
+      "metric": "exact_match (base + adapter, lm-eval mmlu_pro)",
+      "value": 67.5
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (5-shot CoT)",
+      "metric": "exact_match (unedited base, same setup)",
+      "value": 66.95
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "prompt_level_strict_acc (base + adapter, lm-eval ifeval)",
+      "value": 86.14
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "prompt_level_strict_acc (unedited base, same setup)",
+      "value": 87.06
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "exact_match (base + adapter, lm-eval arc_challenge_chat)",
+      "value": 84.22
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge",
+      "metric": "exact_match (unedited base, same setup)",
+      "value": 85.84
+    }
+  ],
+  "sources": []
+}

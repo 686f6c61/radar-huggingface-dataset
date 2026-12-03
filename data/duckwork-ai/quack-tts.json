@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "duckwork-ai/quack-tts",
+  "slug": "duckwork-ai-quack-tts",
+  "author": "duckwork-ai",
+  "url": "https://huggingface.co/duckwork-ai/quack-tts",
+  "created_at": "2026-11-28T16:19:30.000Z",
+  "updated_at": "2026-12-02T01:26:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "mlx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "text-to-speech",
+    "swift",
+    "tts",
+    "on-device",
+    "matcha-tts",
+    "flow-matching",
+    "vocos",
+    "en",
+    "dataset:mythicinfinity/libritts_r",
+    "dataset:MikhailT/hifi-tts",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 48,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 35828154,
+  "storage_human": "36 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "mlx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

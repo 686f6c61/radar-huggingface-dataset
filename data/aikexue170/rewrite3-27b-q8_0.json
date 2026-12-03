@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "beileng/rewrite3-27b-q8_0",
+  "renamed_at": "2026-12-03T14:11:16.446Z",
   "benchmarks": [],
   "sources": []
 }

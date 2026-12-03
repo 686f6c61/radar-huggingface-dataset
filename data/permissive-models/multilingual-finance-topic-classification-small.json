@@ -1,0 +1,169 @@
+{
+  "schema": 2,
+  "id": "permissive-models/multilingual-finance-topic-classification-small",
+  "slug": "permissive-models-multilingual-finance-topic-classification-small",
+  "author": "permissive-models",
+  "url": "https://huggingface.co/permissive-models/multilingual-finance-topic-classification-small",
+  "created_at": "2026-11-29T09:31:31.000Z",
+  "updated_at": "2026-11-29T18:45:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "ja"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "finance",
+    "financial-news",
+    "topic-classification",
+    "multilingual",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "ja",
+    "base_model:jhu-clsp/mmBERT-small",
+    "base_model:finetune:jhu-clsp/mmBERT-small",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 44,
+  "trending_score": 0,
+  "parameters": 140645386,
+  "parameters_human": "140.6M",
+  "storage_bytes": 1160147082,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-small",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree, all seven languages (held-out documents; same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.8851
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree, all seven languages (held-out documents; same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.8286
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (de), same source as the training data",
+      "metric": "Accuracy",
+      "value": 0.8856
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (de), same source as the training data",
+      "metric": "Macro F1",
+      "value": 0.8278
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (en), same source as the training data",
+      "metric": "Accuracy",
+      "value": 0.9171
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (en), same source as the training data",
+      "metric": "Macro F1",
+      "value": 0.8112
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (es), same source as the training data",
+      "metric": "Accuracy",
+      "value": 0.8536
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (es), same source as the training data",
+      "metric": "Macro F1",
+      "value": 0.7521
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (fr), same source as the training data",
+      "metric": "Accuracy",
+      "value": 0.8876
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (fr), same source as the training data",
+      "metric": "Macro F1",
+      "value": 0.8339
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (it), same source as the training data",
+      "metric": "Accuracy",
+      "value": 0.9062
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (it), same source as the training data",
+      "metric": "Macro F1",
+      "value": 0.7894
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (nl), same source as the training data",
+      "metric": "Accuracy",
+      "value": 0.8769
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (nl), same source as the training data",
+      "metric": "Macro F1",
+      "value": 0.8095
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (pt), same source as the training data",
+      "metric": "Accuracy",
+      "value": 0.8184
+    },
+    {
+      "task": "Finance topic classification",
+      "dataset": "Company announcements, labels on which two open-weight models agree (pt), same source as the training data",
+      "metric": "Macro F1",
+      "value": 0.7909
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "Cocktail-AI/Cocktail-C1-XS-Solid",
+  "slug": "cocktail-ai-cocktail-c1-xs-solid",
+  "author": "Cocktail-AI",
+  "url": "https://huggingface.co/Cocktail-AI/Cocktail-C1-XS-Solid",
+  "created_at": "2026-11-28T05:04:34.000Z",
+  "updated_at": "2026-11-28T05:11:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "sensenova_loop",
+    "agentic",
+    "coding",
+    "rl",
+    "behavior-tuned",
+    "custom_code",
+    "base_model:sensenova/SenseNova-Loop-9B",
+    "base_model:quantized:sensenova/SenseNova-Loop-9B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 404,
+  "trending_score": 0,
+  "parameters": 9656254576,
+  "parameters_human": "9.66B",
+  "storage_bytes": 34957130124,
+  "storage_human": "35.0 GB",
+  "context_length": 524288,
+  "base_model": "sensenova/SenseNova-Loop-9B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "1001cocktails - Recettes de cocktails et boissons",
+      "url": "https://www.1001cocktails.com/",
+      "snippet": "De la préparation à l’accompagnement, découvrez les conseils et astuces pour apprécier pleinement les arômes et les saveurs d’un …Read more"
+    },
+    {
+      "title": "Cocktail : 570 recettes de cocktails faciles, classiques et sans alcool",
+      "url": "https://www.cocktail.fr/",
+      "snippet": "1 day ago · Un cocktail, c’est un mélange : un ou plusieurs alcools, quelque chose qui adoucit (sucre, sirop, liqueur), souvent un …Read more"
+    },
+    {
+      "title": "Recettes de cocktails : avec ou sans alcool",
+      "url": "https://www.cocktail.fr/recettes/",
+      "snippet": "17 hours ago · Cocktail à la liqueur Cocktail Vodka Cocktail Rhum Cocktails sans alcool Cocktail Gin Cocktail Classique Cocktail à la …Read more"
+    },
+    {
+      "title": "Cocktails Classiques : La Liste Complète",
+      "url": "https://www.cocktailmag.fr/magazine/cocktails-classiques",
+      "snippet": "Liste complète des 100 cocktails classiques, historiques et modernes, devenus les plus populaires et connus au monde par Cocktail …Read more"
+    },
+    {
+      "title": "20 cocktails faciles à préparer pour impressionner à l'apéro au mois d ...",
+      "url": "https://www.cuisineaz.com/diaporamas/20-cocktails-faciles-a-preparer-pour-impressionner-5697/interne/1.aspx",
+      "snippet": "Aug 3, 2025 · Rien de tel qu’un cocktail maison pour transformer une soirée ordinaire en un moment inoubliable. Trouver le bon …Read more"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "Zzc66/sc-combo",
+  "slug": "zzc66-sc-combo",
+  "author": "Zzc66",
+  "url": "https://huggingface.co/Zzc66/sc-combo",
+  "created_at": "2026-11-28T16:57:55.000Z",
+  "updated_at": "2026-11-28T22:50:58.000Z",
+  "license": "mixed",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 69,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 8693531194,
+  "storage_human": "8.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

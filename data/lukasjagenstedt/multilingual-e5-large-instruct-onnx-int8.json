@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "LukasJagenstedt/multilingual-e5-large-instruct-onnx-int8",
+  "slug": "lukasjagenstedt-multilingual-e5-large-instruct-onnx-int8",
+  "author": "LukasJagenstedt",
+  "url": "https://huggingface.co/LukasJagenstedt/multilingual-e5-large-instruct-onnx-int8",
+  "created_at": "2026-12-01T16:15:17.000Z",
+  "updated_at": "2026-12-01T16:26:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "transformers.js",
+  "languages": [],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "xlm-roberta",
+    "feature-extraction",
+    "int8",
+    "base_model:intfloat/multilingual-e5-large-instruct",
+    "base_model:quantized:intfloat/multilingual-e5-large-instruct",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 21,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 577998579,
+  "storage_human": "578 MB",
+  "context_length": null,
+  "base_model": "intfloat/multilingual-e5-large-instruct",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Vena 365 - pages.store.office.com",
+      "url": "https://pages.store.office.com/addinsinstallpage.aspx?assetid=WA200002235&isWac=False&rs=en-US&ui=en-US&ad=US",
+      "snippet": "How to start add-ins directly within Office Online You can launch any add-in within Office Online. Click here for step by step instructions"
+    },
+    {
+      "title": "Mini Calendar and Date Picker - store.office.com",
+      "url": "https://store.office.com/addinsinstallpage.aspx?rs=en-001&assetid=WA102957665",
+      "snippet": "How to start add-ins directly within Office Online You can launch any add-in within Office Online. Click here for step by step instructions"
+    }
+  ]
+}

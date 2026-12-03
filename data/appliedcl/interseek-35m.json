@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 104,
+  "downloads_30d": 108,
   "trending_score": 0,
   "parameters": 33518687,
   "parameters_human": "33.5M",
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "appliedCL/interseek-35m-3",
+  "renamed_at": "2026-12-03T14:49:19.660Z",
   "benchmarks": [
     {
       "task": "Protein interaction prediction",

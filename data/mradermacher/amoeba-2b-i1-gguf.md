@@ -2,88 +2,89 @@
 
 ## Resumen
 
-Amoeba-2B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Amoeba-2B, publicada por el usuario mradermacher bajo el prefijo de nomenclatura "i1", que en su convencion habitual identifica cuantizaciones generadas con pesos ponderados e importance matrix (imatrix). El modelo base referenciado es leexamp/Amoeba-2B, un modelo de aproximadamente 2.000 millones de parametros segun su denominacion, aunque el unico dato estructural verificable en el repositorio es el recuento de parametros en safetensors (1.552.110), una cifra anomala que probablemente corresponde a un tensor individual o a un conteo parcial y no al total del modelo.
+Amoeba-2B-i1-GGUF es una colección de cuantizaciones GGUF del modelo base Amoeba-2B, publicada por el usuario mradermacher, especializado en la generación de cuantizaciones con imatrix para la comunidad de llama.cpp. El modelo original, Amoeba-2B, lo desarrolla leexamp y está etiquetado como un modelo pequeño orientado a decodificación especulativa (speculative decoding) y como small language model (SLM). Esta ficha describe la versión cuantizada, que es la que se distribuye en este repositorio.
 
-El interes practico de este repositorio no reside en el modelo en si, sino en la disponibilidad de un abanico muy amplio de niveles de cuantizacion (desde IQ1_S hasta Q6_K, pasando por Q2_K, Q3_K, Q4_K, Q5_K, IQ2, IQ3 e IQ4), lo que permite ejecutar el modelo en hardware muy modesto mediante llama.cpp y derivados. La model card es practicamente inexistente: solo contiene metadatos tecnicos del proceso de cuantizacion y el enlace al modelo original.
+El modelo base cuenta con 2.516.756.480 parámetros (aproximadamente 2,5 mil millones) según los pesos en safetensors, y se distribuye bajo licencia Apache 2.0. La relevancia de este repositorio radica en que ofrece el modelo en formatos GGUF optimizados con imatrix (tabla de importancia), lo que permite ejecutarlo en hardware de consumo con pérdidas de calidad controladas, algo especialmente útil para un modelo pensado como draft model en pipelines de decodificación especulativa.
 
-La relevancia es limitada y condicionada: al no haber model card sustantiva, licencia declarada, idiomas ni benchmarks, cualquier evaluacion seria debe hacerse contra el repositorio original leexamp/Amoeba-2B. Este repositorio debe tratarse como un artefacto de distribucion de pesos, no como una ficha de modelo completa.
+La model card del repositorio no documenta la arquitectura interna del modelo base, la longitud de contexto ni los datos de entrenamiento. Toda la información técnica disponible se limita a los parámetros, la licencia, el idioma declarado (inglés) y el conjunto de cuantizaciones ofrecidas, que van desde IQ1_S (~0,8 GB) hasta Q6_K (~2,2 GB).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: leexamp/Amoeba-2B) |
-| Parametros totales | 1.552.110 segun safetensors del repo (dato anomalo, probablemente parcial); la denominacion del modelo sugiere ~2B |
+| Arquitectura | no disponible (modelo base etiquetado como small language model y speculative-decoding) |
+| Parametros totales | 2.516.756.480 (~2,5 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base se distribuye presumiblemente en safetensors |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (todas con imatrix) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Amoeba-2B en la informacion proporcionada. El repositorio unicamente documenta el proceso de conversion y cuantizacion: los metadatos indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que los pesos se convirtieron desde un checkpoint en formato Hugging Face y posteriormente se cuantizaron a GGUF. El tag `nicoboss` aparece en los metadatos, presumiblemente asociado a la herramienta o al autor del pipeline de cuantizacion.
+No se dispone de información sobre la arquitectura interna del modelo base Amoeba-2B en la documentación proporcionada. Las etiquetas del repositorio lo identifican como "small-language-model" y "speculative-decoding", lo que sugiere que está diseñado para servir como modelo borrador (draft) en esquemas de decodificación especulativa junto a un modelo mayor, o bien como un SLM autónomo de baja latencia. No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o instrucción tuning.
 
-La lista de cuantizaciones incluye variantes con importance matrix (prefijo IQ y las K-quants generadas con imatrix ponderada), lo que en la practica mejora la perplejidad a igualdad de bits frente a cuantizaciones uniformes. No hay informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF, DPO u otras etapas de alineamiento.
+La contribución técnica de este repositorio concreto es la cuantización con imatrix (importance matrix), un método que calcula la importancia de cada tensor a partir de estadísticas de activación sobre un corpus de calibración, mejorando la calidad de las cuantizaciones de baja precisión frente a las cuantizaciones estáticas equivalentes. El autor indica que las cuantizaciones IQ suelen ser preferibles a las no-IQ de tamaño similar, y que las i1-Q6_K son prácticamente equivalentes a las Q6_K estáticas. También se incluye el fichero imatrix (`Amoeba-2B.imatrix.gguf`, 0,1 GB) para que terceros puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable de un modelo de ~2B, sin confirmacion documental.
-- Razonamiento y matematicas: no disponible; no hay benchmarks ni descripcion.
-- Generacion de codigo: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; no se declaran idiomas.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
-- Ejecucion local en CPU y GPU de gama baja: si, gracias al formato GGUF y a la disponibilidad de cuantizaciones de 1 a 6 bits.
+- Generación de texto en inglés: el modelo declara únicamente el idioma inglés en sus metadatos.
+- Decodificación especulativa: etiqueta explícita del repositorio; el modelo está pensado para acelerar la inferencia de un modelo mayor actuando como draft model.
+- Modelo pequeño de propósito general (SLM): adecuado para tareas de generación de texto de baja latencia en entornos con recursos limitados.
+- No se documentan capacidades de tool calling, function calling, razonamiento multi-paso, agentes, visión, audio ni modo thinking en la información disponible.
+- No se documentan capacidades multilingües más allá del inglés.
 
 ## Casos de uso
 
-- Prototipado local en equipos sin GPU dedicada: las variantes IQ1_S, IQ2_XXS y Q2_K permiten cargar el modelo en RAM de sistema y ejecutarlo con llama.cpp en CPU, util para pruebas de concepto y demos offline.
-- Despliegue en dispositivos de borde con memoria limitada: las cuantizaciones de 3 y 4 bits (Q3_K_M, Q4_K_M) ofrecen un compromiso razonable entre calidad y huella de memoria para aplicaciones embebidas o mini-PC.
-- Generacion de texto asistida en herramientas de escritorio: integracion via Ollama o llama.cpp en asistentes locales de redaccion, resumen o reescritura, siempre que se valide la calidad del modelo base.
-- Filtrado y clasificacion de texto a gran escala: un modelo de ~2B cuantizado a Q4_K_M puede procesar volumenes altos de documentos en pipelines batch con coste de inferencia bajo.
-- Evaluacion comparativa de cuantizaciones: el repositorio es util para medir la degradacion de perplejidad entre IQ1_S e Q6_K sobre el mismo modelo base, un caso de estudio tipico en ingenieria de despliegue.
-- Base para fine-tuning ligero o destilacion: al disponer de pesos en safetensors en el repo original, se puede partir del modelo sin cuantizar para adaptaciones con LoRA y luego recuantizar.
-- Servicio de bajo coste en entornos con GPU de 4-8 GB: las variantes Q4_K_S y Q5_K_M caben en GPUs consumer modestas y permiten servir una API interna con vLLM o llama.cpp server.
+- Decodificación especulativa en producción: usar Amoeba-2B como modelo borrador que propone tokens candidatos verificados por un modelo mayor, reduciendo la latencia de generación en pipelines de llama.cpp con soporte de speculative decoding.
+- Inferencia en dispositivos de borde: con cuantizaciones de 0,8 a 1,7 GB, el modelo cabe en Raspberry Pi, móviles de gama alta o mini-PC sin GPU dedicada, permitiendo generación de texto local en inglés.
+- Prototipado rápido y pruebas de concepto: la cuantización i1-Q4_K_M (1,7 GB) ofrece un equilibrio razonable entre tamaño y calidad para validar ideas antes de escalar a modelos mayores.
+- Generación de texto en inglés de baja latencia: tareas como autocompletado, resumen corto o clasificación de texto donde el coste por token es crítico y la calidad de un modelo de 2,5 B es suficiente.
+- Experimentación académica con cuantización: el fichero imatrix y el amplio rango de cuantizaciones permiten estudiar el impacto de la precisión en la calidad de un modelo de 2,5 B.
+- Despliegue en entornos con memoria muy restringida: las variantes IQ2 e IQ3 (0,9 a 1,5 GB) permiten ejecutar el modelo en GPUs de 2 GB o en CPU con RAM limitada, aceptando una pérdida de calidad mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos de MMLU, HumanEval, GSM8K ni de perplejidad por cuantizacion en la model card ni en los metadatos del repositorio.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~2B en GGUF: IQ1_S en torno a 0,6-0,8 GB; Q2_K en torno a 1,0-1,2 GB; Q3_K_M en torno a 1,3-1,6 GB; Q4_K_M en torno a 1,5-2,0 GB; Q6_K en torno a 2,2-2,6 GB. Estas cifras son estimaciones por tamano de pesos y no datos publicados por el autor.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones de 4 bits; RTX 3050, RTX 4060, GTX 1660 Super o superiores son suficientes. Para Q6_K, se recomienda 6 GB o mas (RTX 2060, RTX 3060).
-- Cabe en GPU consumer: si, practicamente en todas las GPU dedicadas modernas e incluso en iGPU con memoria unificada suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, text-generation-webui. vLLM y TGI requieren habitualmente pesos sin cuantizar o cuantizacion AWQ/GPTQ, no GGUF.
-- Latencia y throughput estimados: no disponibles. En una RTX 4090, un modelo de ~2B en Q4_K_M suele superar varios cientos de tokens por segundo, pero no hay medicion publicada para este repositorio concreto.
+- VRAM estimada para inferencia (según cuantización): desde ~0,8 GB (i1-IQ1_S) hasta ~2,2 GB (i1-Q6_K); la recomendada i1-Q4_K_M ocupa ~1,7 GB.
+- GPU recomendadas: cualquier GPU con al menos 2-3 GB de VRAM libre, incluidas GTX 1650, RTX 3050, RTX 4060 y superiores; en GPUs de datacenter (A100, H100) el modelo es sobredimensionado para el hardware, pero puede usarse como draft model en pipelines especulativos.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU con memoria unificada suficiente.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repositorio declara compatibilidad con endpoints. No se documenta soporte explícito de vLLM o TGI para este formato.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Amoeba-2B-i1-GGUF (este) | ~2B (denominacion); 1.552.110 en safetensors del repo | no disponible | no disponible | GGUF (24 variantes) | Cuantizaciones imatrix de leexamp/Amoeba-2B |
-| Qwen2.5-1.5B-Instruct-GGUF | 1,5B | 32.768 tokens | Apache 2.0 | GGUF | Alternativa consolidada, con model card completa y benchmarks publicados |
-| Llama-3.2-1B-Instruct-GGUF | 1,2B | 131.072 tokens | Llama 3.2 Community License | GGUF | Contexto largo, ecosistema amplio, requiere aceptar licencia |
-| Gemma-2-2B-it-GGUF | 2,6B | 8.192 tokens | Gemma Terms of Use | GGUF | Buen rendimiento en tareas de lenguaje, licencia con restricciones de uso |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La comparación se limita a parámetros y licencia:
 
-La comparativa es estructural: no hay datos de rendimiento de Amoeba-2B que permitan una comparacion cuantitativa con estas alternativas.
+| Modelo | Parámetros | Contexto | Licencia | Formato disponible |
+|---|---|---|---|---|
+| Amoeba-2B (esta ficha) | ~2,5 B | no disponible | Apache 2.0 | GGUF (i1), safetensors en el base |
+| Alternativas de ~2-3 B | no disponible | no disponible | no disponible | no disponible |
+
+No disponible: no se han identificado en la información proporcionada modelos comparables con datos verificables de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no se documentan capacidades, idiomas, datos de entrenamiento ni limitaciones conocidas.
-- Licencia no declarada: no se puede asumir uso comercial permitido. Es imprescindible consultar el repositorio original leexamp/Amoeba-2B antes de cualquier despliegue en produccion.
-- El recuento de parametros en safetensors (1.552.110) es incoherente con la denominacion "2B"; probablemente refleja un conteo parcial o un tensor concreto. No debe usarse como cifra de tamano del modelo.
-- Riesgo de alucinacion: desconocido pero esperable en modelos de ~2B, especialmente en cuantizaciones de 1 y 2 bits, donde la degradacion de calidad es notable.
-- Las cuantizaciones IQ1_S e IQ1_M sacrifican calidad de forma significativa; no son adecuadas para tareas que requieran precision factual o coherencia larga.
-- Sin informacion sobre sesgos: no se puede evaluar la equidad ni la seguridad del modelo.
-- Sin garantias de soporte ni mantenimiento: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere nula validacion por parte de la comunidad.
-- El tag `nicoboss` y los metadatos de cuantizacion no aportan informacion sobre el modelo base; conviene verificar el repositorio leexamp/Amoeba-2B directamente.
+- La model card no documenta sesgos conocidos, pero al ser un modelo entrenado principalmente en inglés, es esperable un sesgo lingüístico y cultural hacia ese idioma.
+- Riesgo de alucinación: no cuantificado en la documentación; como modelo de 2,5 B, la fiabilidad factual es limitada en comparación con modelos mayores.
+- Limitaciones de idioma: solo se declara inglés; el rendimiento en castellano no está garantizado ni documentado.
+- Limitaciones de contexto: la longitud de contexto no está documentada, lo que impide planificar su uso en tareas de contexto largo.
+- Las cuantizaciones de muy baja precisión (IQ1, IQ2, Q2_K) degradan la calidad de forma notable; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar la licencia del modelo base original (leexamp/Amoeba-2B), que según los metadatos también es Apache 2.0.
+- El repositorio no incluye información sobre tool calling ni formato de chat, por lo que su integración en pipelines de agentes requeriría validación empírica.
+- Las fechas de creación y actualización del repositorio (2026) no son coherentes con el estado actual; conviene tratar los metadatos temporales con cautela.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Amoeba-2B-i1-GGUF
-- Modelo base referenciado: https://huggingface.co/leexamp/Amoeba-2B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Repositorio Hugging Face (cuantizaciones i1): https://huggingface.co/mradermacher/Amoeba-2B-i1-GGUF
+- Modelo base: https://huggingface.co/leexamp/Amoeba-2B
+- Cuantizaciones estáticas del mismo modelo: https://huggingface.co/mradermacher/Amoeba-2B-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Amoeba-2B-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Guía sobre tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantización del autor: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/vku-schedule-qwen3.5-0.8b-GGUF",
+  "slug": "mradermacher-vku-schedule-qwen3-5-0-8b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/vku-schedule-qwen3.5-0.8b-GGUF",
+  "created_at": "2026-11-30T06:17:24.000Z",
+  "updated_at": "2026-11-30T06:21:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "vku",
+    "scheduling",
+    "json",
+    "structured-output",
+    "vi",
+    "base_model:conanWinner/vku-schedule-qwen3.5-0.8b",
+    "base_model:quantized:conanWinner/vku-schedule-qwen3.5-0.8b",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 2164,
+  "trending_score": 0,
+  "parameters": 752393024,
+  "parameters_human": "752.4M",
+  "storage_bytes": 7815470080,
+  "storage_human": "7.8 GB",
+  "context_length": 262144,
+  "base_model": "conanWinner/vku-schedule-qwen3.5-0.8b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

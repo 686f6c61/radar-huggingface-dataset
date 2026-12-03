@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "blueberryOS/BerryLume-7B-v1",
+  "slug": "blueberryos-berrylume-7b-v1",
+  "author": "blueberryOS",
+  "url": "https://huggingface.co/blueberryOS/BerryLume-7B-v1",
+  "created_at": "2026-12-01T09:00:38.000Z",
+  "updated_at": "2026-12-01T09:09:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "it",
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "lora",
+    "qlora",
+    "it",
+    "en",
+    "base_model:Qwen/Qwen2.5-VL-7B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-VL-7B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 94,
+  "trending_score": 0,
+  "parameters": 40370176,
+  "parameters_human": "40.4M",
+  "storage_bytes": 242306336,
+  "storage_human": "242 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-VL-7B-Instruct",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "mlx-community/Ming-Image-0.2-Design-Layer-8bit",
+  "slug": "mlx-community-ming-image-0-2-design-layer-8bit",
+  "author": "mlx-community",
+  "url": "https://huggingface.co/mlx-community/Ming-Image-0.2-Design-Layer-8bit",
+  "created_at": "2026-12-03T16:59:30.000Z",
+  "updated_at": "2026-12-03T17:00:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "mlx",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "mlx",
+    "diffusers",
+    "safetensors",
+    "bailingmm_moe_v2_lite",
+    "apple-silicon",
+    "image-to-image",
+    "layer-decomposition",
+    "diffusion",
+    "s3-dit",
+    "rgba",
+    "graphic-design",
+    "8-bit",
+    "ming-image",
+    "en",
+    "zh",
+    "base_model:inclusionAI/Ming-Image-0.2-Design-Layer",
+    "base_model:finetune:inclusionAI/Ming-Image-0.2-Design-Layer",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 28301094152,
+  "storage_human": "28.3 GB",
+  "context_length": null,
+  "base_model": "inclusionAI/Ming-Image-0.2-Design-Layer",
+  "formats": [
+    "diffusers",
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "CF Møller Architects arranges Lego campus around circular atrium",
+      "url": "https://www.dezeen.com/2022/04/05/lego-campus-cf-moller-billund-denmark/",
+      "snippet": "Apr 5, 2022 · The headquarters building for toy company Lego, which was designed by Danish architecture firm CF Møller Architects, …Read more"
+    },
+    {
+      "title": "The LEGO Headquarters Building Designed by CF Møller Architects …",
+      "url": "https://addo.com.tr/en/blogs/news/the-lego-headquarters-building-designed-by-cf-moller-architects-has-opened",
+      "snippet": "Dec 7, 2025 · The striking new Lego headquarters building in Billund, Denmark, has been opened. Designed by the company’s BIG …Read more"
+    }
+  ]
+}

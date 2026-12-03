@@ -1,0 +1,125 @@
+{
+  "schema": 2,
+  "id": "tomcupr/Zitra-Titan-3.5",
+  "slug": "tomcupr-zitra-titan-3-5",
+  "author": "tomcupr",
+  "url": "https://huggingface.co/tomcupr/Zitra-Titan-3.5",
+  "created_at": "2026-11-28T18:13:36.000Z",
+  "updated_at": "2026-12-01T05:59:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "time-series-forecasting",
+  "library": "zitra-forecast",
+  "languages": [],
+  "tags": [
+    "zitra-forecast",
+    "safetensors",
+    "zitra_titan_3_5",
+    "time-series",
+    "forecasting",
+    "probabilistic-forecasting",
+    "foundation-model",
+    "multi-architecture",
+    "multivariate",
+    "covariates",
+    "apache-2.0",
+    "pytorch",
+    "time-series-forecasting",
+    "base_model:Datadog/Toto-2.0-2.5B",
+    "base_model:merge:Datadog/Toto-2.0-2.5B",
+    "base_model:amazon/chronos-2",
+    "base_model:merge:amazon/chronos-2",
+    "base_model:anishsaha/iAmTime-base-forecast",
+    "base_model:merge:anishsaha/iAmTime-base-forecast",
+    "base_model:ibm-granite/granite-timeseries-patchtst-fm-r2",
+    "base_model:merge:ibm-granite/granite-timeseries-patchtst-fm-r2",
+    "base_model:theforecastingcompany/t0-gamma",
+    "base_model:merge:theforecastingcompany/t0-gamma",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 54,
+  "trending_score": 0,
+  "parameters": 3516113221,
+  "parameters_human": "3.52B",
+  "storage_bytes": 7034730950,
+  "storage_human": "7.0 GB",
+  "context_length": null,
+  "base_model": "theforecastingcompany/t0-gamma, Datadog/Toto-2.0-2.5B, ibm-granite/granite-timeseries-patchtst-fm-r2, anishsaha/iAmTime-base-forecast, amazon/chronos-2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "fev-bench (100 Tasks, Nov 2026 Snapshot)",
+      "metric": "Primary Win Rate",
+      "value": 85.94
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "fev-bench (100 Tasks, Nov 2026 Snapshot)",
+      "metric": "Primary Skill Score",
+      "value": 0.5054
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "fev-bench (100 Tasks, Nov 2026 Snapshot)",
+      "metric": "SQL Win Rate",
+      "value": 85.94
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "fev-bench (100 Tasks, Nov 2026 Snapshot)",
+      "metric": "WQL Win Rate",
+      "value": 85.34
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "fev-bench (100 Tasks, Nov 2026 Snapshot)",
+      "metric": "MASE Win Rate",
+      "value": 85.11
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "GIFT-Eval (97 Configs, Nov 2026 Snapshot)",
+      "metric": "Normalized MASE",
+      "value": 0.653
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "GIFT-Eval (97 Configs, Nov 2026 Snapshot)",
+      "metric": "Normalized CRPS",
+      "value": 0.4427
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "Real-TSF / TIME (98 Tasks, Nov 2026 Snapshot)",
+      "metric": "Normalized CRPS",
+      "value": 0.5293
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "Real-TSF / TIME (98 Tasks, Nov 2026 Snapshot)",
+      "metric": "Normalized MASE",
+      "value": 0.6314
+    },
+    {
+      "task": "Time Series Forecasting",
+      "dataset": "Real-TSF / TIME (98 Tasks, Nov 2026 Snapshot)",
+      "metric": "Average Rank",
+      "value": 9.63
+    }
+  ],
+  "sources": []
+}

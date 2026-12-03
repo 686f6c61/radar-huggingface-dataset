@@ -1,0 +1,303 @@
+{
+  "schema": 2,
+  "id": "permissive-models/multilingual-financial-sentiment-base",
+  "slug": "permissive-models-multilingual-financial-sentiment-base",
+  "author": "permissive-models",
+  "url": "https://huggingface.co/permissive-models/multilingual-financial-sentiment-base",
+  "created_at": "2026-11-29T01:55:59.000Z",
+  "updated_at": "2026-11-29T18:45:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "ja"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "finance",
+    "financial-sentiment",
+    "sentiment-analysis",
+    "multilingual",
+    "finbert-alternative",
+    "en",
+    "de",
+    "fr",
+    "es",
+    "it",
+    "pt",
+    "nl",
+    "ja",
+    "dataset:zeroshot/twitter-financial-news-sentiment",
+    "base_model:jhu-clsp/mmBERT-base",
+    "base_model:finetune:jhu-clsp/mmBERT-base",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 64,
+  "trending_score": 0,
+  "parameters": 307532547,
+  "parameters_human": "307.5M",
+  "storage_bytes": 4956190414,
+  "storage_human": "5.0 GB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-base",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements, 7 languages (held-out documents; labelled by two open-weight models that also helped label the training data, so it favours this model)",
+      "metric": "Accuracy",
+      "value": 0.9504
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements, 7 languages (held-out documents; labelled by two open-weight models that also helped label the training data, so it favours this model)",
+      "metric": "Macro F1",
+      "value": 0.946
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (de; favours this model)",
+      "metric": "Accuracy",
+      "value": 0.9425
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (de; favours this model)",
+      "metric": "Macro F1",
+      "value": 0.9356
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (en; favours this model)",
+      "metric": "Accuracy",
+      "value": 0.9443
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (en; favours this model)",
+      "metric": "Macro F1",
+      "value": 0.9419
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (es; favours this model)",
+      "metric": "Accuracy",
+      "value": 0.974
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (es; favours this model)",
+      "metric": "Macro F1",
+      "value": 0.9313
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (fr; favours this model)",
+      "metric": "Accuracy",
+      "value": 0.9301
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (fr; favours this model)",
+      "metric": "Macro F1",
+      "value": 0.9305
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (it; favours this model)",
+      "metric": "Accuracy",
+      "value": 0.9661
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (it; favours this model)",
+      "metric": "Macro F1",
+      "value": 0.9511
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (nl; favours this model)",
+      "metric": "Accuracy",
+      "value": 0.9519
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (nl; favours this model)",
+      "metric": "Macro F1",
+      "value": 0.9513
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (pt; favours this model)",
+      "metric": "Accuracy",
+      "value": 0.9688
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Real company announcements (pt; favours this model)",
+      "metric": "Macro F1",
+      "value": 0.9448
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (en",
+      "metric": "Accuracy",
+      "value": 0.8301
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (en",
+      "metric": "Macro F1",
+      "value": 0.8303
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (en)",
+      "metric": "Accuracy",
+      "value": 0.8244
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (en)",
+      "metric": "Macro F1",
+      "value": 0.824
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (de)",
+      "metric": "Accuracy",
+      "value": 0.82
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (de)",
+      "metric": "Macro F1",
+      "value": 0.817
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (es)",
+      "metric": "Accuracy",
+      "value": 0.8541
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (es)",
+      "metric": "Macro F1",
+      "value": 0.8456
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (fr)",
+      "metric": "Accuracy",
+      "value": 0.7856
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (fr)",
+      "metric": "Macro F1",
+      "value": 0.7861
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (ja)",
+      "metric": "Accuracy",
+      "value": 0.841
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Kenpache financial-sentiment-eval-7lang (ja)",
+      "metric": "Macro F1",
+      "value": 0.8435
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Financial PhraseBank (all agree)",
+      "metric": "Accuracy",
+      "value": 0.9607
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Financial PhraseBank (all agree)",
+      "metric": "Macro F1",
+      "value": 0.957
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Sentiments-FinBERT-PT-BR (pt)",
+      "metric": "Accuracy",
+      "value": 0.7495
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Sentiments-FinBERT-PT-BR (pt)",
+      "metric": "Macro F1",
+      "value": 0.7491
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "chABSA (ja, test split, one polarity per sentence)",
+      "metric": "Accuracy",
+      "value": 0.8965
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "chABSA (ja, test split, one polarity per sentence)",
+      "metric": "Macro F1",
+      "value": 0.709
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Finance tweets (validation split; same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.8878
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "Finance tweets (validation split; same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.8568
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "SEntFiN 1.0 headlines (15% held out; same source as the training data)",
+      "metric": "Accuracy",
+      "value": 0.892
+    },
+    {
+      "task": "Financial sentiment",
+      "dataset": "SEntFiN 1.0 headlines (15% held out; same source as the training data)",
+      "metric": "Macro F1",
+      "value": 0.8931
+    }
+  ],
+  "sources": []
+}

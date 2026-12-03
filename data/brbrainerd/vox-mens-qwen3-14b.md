@@ -2,104 +2,100 @@
 
 ## Resumen
 
-Vox MENS Qwen3-14B es un adaptador QLoRA publicado por el usuario brbrainerd sobre el modelo base Qwen/Qwen3-14B. Forma parte de la familia "Vox MENS", un conjunto de adaptadores de distintos tamanos (de 0,8B a 27B en la linea sucesora) cuyo objetivo es especializar modelos genericos en la generacion de codigo en **vox-lang**, un lenguaje de programacion propio del ecosistema Vox. El adaptador se distribuye como un checkpoint PEFT sobre la revision `40c069824f4251a91eefaf281ebe4c544efd3e18` del modelo base.
+vox-mens-qwen3-14b es un adaptador QLoRA publicado por el usuario brbrainerd (asociado al ecosistema Vox) que se monta sobre el modelo base Qwen/Qwen3-14B. Su propósito es especializar al modelo en la generación de código en Vox, un lenguaje de programación propio del proyecto Vox Lang, para el que el Qwen3-14B original produce código que no compila o tiene errores de tipos. El adaptador corrige patrones sintácticos concretos del lenguaje y se distribuye con licencia Apache 2.0.
 
-El modelo resuelve un problema muy concreto: que un LLM generalista de 14B sea capaz de producir codigo sintacticamente valido y semanticamente correcto en un lenguaje de nicho que practicamente no aparece en los corpus de preentrenamiento. Segun la model card, el adaptador corrige 9 de 52 items de un banco de pruebas interno y rompe 1, lo que da una medida honesta y acotada de su utilidad: no transforma el modelo en un programador experto de vox-lang, sino que reduce errores de parseo y de tipos en tareas cortas.
+El modelo forma parte de la línea "Vox MENS" (hub-and-spoke), en la que distintos tamanos de modelo comparten un mismo "spoke" o especialidad (vox-lang) y se marcan con un estado de validación ("gate"). En este caso el gate figura como "passed", aunque la propia model card lo etiqueta como "superseded": ha sido reemplazado por la generación posterior Vox Mens Qwen3.5 / Qwen3.8 (de 0,8B a 27B) y se conserva solo por compatibilidad hacia atrás.
 
-Es relevante ahora porque ilustra un patron de trabajo cada vez mas comun: adaptadores pequenos y baratos (0,5 GB de repo) sobre modelos abiertos grandes, con evaluacion reproducible y publicacion transparente de resultados, incluidos los negativos. La propia model card lo marca como **superseded** por la linea Qwen3.5/Qwen3.8, por lo que debe considerarse un artefacto de compatibilidad y respaldo, no la opcion recomendada para nuevos despliegues.
+Se trata de un adaptador, no de un modelo completo: el repositorio ocupa 0,5 GB y requiere descargar el Qwen3-14B base para funcionar. Su relevancia es acotada y muy específica: sirve como referencia de cómo un ajuste fino ligero (QLoRA sobre 14B) puede mejorar la tasa de acierto en un lenguaje de dominio muy concreto sin reentrenar el modelo desde cero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador QLoRA (PEFT) sobre transformer decoder-only Qwen3-14B |
-| Parametros totales | 14B en el modelo base; el adaptador anade un subconjunto no especificado (repo de 0,5 GB) |
+| Arquitectura | Adaptador QLoRA sobre transformer Qwen3-14B (modelo base denso) |
+| Parametros totales | 14B en el modelo base; el adaptador no declara su numero de parametros |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada del Qwen3-14B base) |
-| Tipos de cuantizacion | QLoRA implica cuantizacion del base durante el entrenamiento; formatos de inferencia no disponibles |
-| Idiomas soportados | en (segun la model card) |
+| Longitud de contexto | no disponible (heredada del Qwen3-14B base; no declarada en la ficha) |
+| Tipos de cuantizacion | QLoRA implica cuantizacion del base durante el entrenamiento; no se detallan formatos de inferencia |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | adaptador PEFT sobre safetensors del modelo base (libreria `vox`, compatible con candle) |
+| Formato de pesos | adaptador PEFT/QLoRA (libreria "vox"; el repo pesa 0,5 GB); no se declara safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena con QLoRA sobre Qwen3-14B, un transformer decoder-only denso de la familia Qwen3. QLoRA combina cuantizacion del modelo base (tipicamente 4 bits NF4) con adaptadores de bajo rango entrenables, lo que permite ajustar un modelo de 14B en una sola maquina. La model card reporta un pico de memoria de entrenamiento medido de **54.020 MiB** (`peak_source`: run_summary), cifra coherente con un entrenamiento QLoRA de 14B en una GPU de 80 GB o en configuraciones multi-GPU de gama alta.
+El adaptador se entrena mediante QLoRA sobre el checkpoint Qwen3-14B (revision 40c069824f4251a91eefaf281ebe4c544efd3e18). Qwen3-14B es un transformer denso de 14.000 millones de parametros con modos de razonamiento ("thinking" y "non-thinking"); el adaptador preserva ambos modos, ya que los benchmarks separan la evaluacion de generacion de codigo (non-thinking) de las comprobaciones de razonamiento (thinking). No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
-No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO. La model card enlaza a un corpus de entrenamiento verificado (`vox-mens-data-vox-lang`) y a una suite de evaluacion (`vox-mens-eval-vox-lang-bench`), pero sus contenidos no se incluyen aqui. El modelo soporta el modo *thinking* de Qwen3, y las pruebas de regresion en GSM8K, MATH500 y el benchmark interno `vox_think` se ejecutan en ese modo, lo que sugiere que el adaptador preserva la capacidad de razonamiento extendido del base.
+La innovacion tecnica principal no esta en la arquitectura sino en el dominio: el adaptador se especializa en vox-lang, un lenguaje con sintaxis propia (funciones `fn ... to tipo`, `let mut`, `List[int]`, `len(xs)`). El entrenamiento usa el corpus "vox-mens-data-vox-lang" y se evalua contra el banco "vox-mens-heldout-bench". El pico de memoria medido durante el entrenamiento del 14B fue de 54.020 MiB (unos 52,7 GB), lo que indica que requiere una GPU de gran capacidad (A100/H100 de 80 GB o similar) para reproducir el ajuste.
 
 ## Capacidades
 
-- Generacion de codigo en **vox-lang**: funciones, busqueda binaria, validacion de tipos, acciones con parametros tipados.
-- Generacion de texto general, heredada del Qwen3-14B base.
-- Razonamiento en modo *thinking* (cadena de pensamiento extendida), con resultados de regresion reportados en GSM8K y MATH500.
-- Razonamiento matematico basico y de nivel competicion moderado en modo thinking.
-- Capacidad multilingue limitada: la model card solo declara `en`.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles (modelo solo texto).
+- Generacion de codigo en Vox (vox-lang): funciones, estructuras de control, listas, busqueda binaria, validacion de triangulos y definicion de acciones.
+- Correccion de errores sintacticos y de tipos que el Qwen3-14B base comete en Vox (por ejemplo, uso incorrecto de `Vec[int]` frente a `List[int]`, o `xs.len()` frente a `len(xs)`).
+- Razonamiento en modo thinking: mantiene capacidades aritmeticas y de razonamiento del base (evaluadas en gsm8k_think, math500_think y vox_think).
+- Generacion de texto general heredada del Qwen3-14B base.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada (se heredaria del base, pero no se declara).
+- Capacidades de agente y razonamiento multi-paso: no declaradas especificamente para el adaptador.
+- Capacidades multilingues: limitadas a ingles segun la model card.
+- Capacidad especial: modo thinking y non-thinking heredados de Qwen3.
 
 ## Casos de uso
 
-- **Generacion de utilidades en vox-lang para el ecosistema Vox**: el adaptador produce funciones cortas y correctas (validacion de triangulos, busqueda binaria) que pueden integrarse directamente en proyectos del lenguaje sin correccion manual, gracias a que reduce errores de parseo y de tipos respecto al base.
-- **Autocompletado y asistencia en el editor para vox-lang**: integrado en un plugin de editor, el modelo sugiere firmas y cuerpos de funciones en la sintaxis `fn nombre(args) to tipo`, lo que acelera la escritura de codigo repetitivo.
-- **Migracion de fragmentos desde otros lenguajes a vox-lang**: el modelo traduce patrones conocidos (bucles `while`, busqueda binaria, validaciones) a la sintaxis de vox-lang, util en proyectos que portan utilidades desde Python o Rust.
-- **Generacion de tests unitarios en vox-lang**: dado un contrato de funcion, el modelo puede producir casos de prueba con los tipos correctos, aprovechando su familiaridad con `List[int]`, `bool` y `int`.
-- **Fallback de compatibilidad en pipelines existentes**: al estar marcado como `superseded`, encaja en sistemas que ya consumen la version Qwen3 del adaptador y necesitan seguir funcionando mientras migran a la linea Qwen3.5/Qwen3.8.
-- **Investigacion sobre adaptacion de bajo rango a lenguajes de nicho**: sirve como caso de estudio reproducible (con banco de 52 items y resultados publicados) para medir cuanto puede aprender un adaptador QLoRA sobre un lenguaje practicamente ausente del preentrenamiento.
-- **Generacion de codigo asistida en entornos con recursos limitados**: al ser un adaptador de 0,5 GB sobre un base de 14B, permite servir la especializacion en vox-lang sin desplegar un modelo adicional de 14B completo por cada lenguaje.
+- Generacion de codigo Vox para el ecosistema Vox Lang: el adaptador produce funciones que compilan en vox-lang, algo que el Qwen3-14B base no consigue de forma fiable; util para autores de programas Vox que quieran asistencia de codigo.
+- Migracion de ejemplos y tests: dado un enunciado en lenguaje natural, generar la implementacion Vox correspondiente (como los ejemplos de triangulo valido y busqueda binaria de la model card).
+- Evaluacion comparativa de adaptadores: sirve como referencia para medir cuanto mejora un QLoRA sobre 14B en un lenguaje de dominio frente al base, con el banco held-out de 52 items.
+- Reproduccion de pipelines de ajuste fino: el dato de pico de memoria (54.020 MiB) y el esquema QLoRA permiten reproducir el entrenamiento en infraestructura de una sola maquina grande.
+- Fallback de compatibilidad: al estar marcado como "superseded", se usa para mantener compatibilidad con despliegues antiguos que aun apuntan a este adaptador antes de migrar a la linea Qwen3.5/3.8.
+- Investigacion sobre lenguajes de programacion de nicho: estudiar como un modelo generalista se adapta a una sintaxis propia con poco volumen de datos y medir la tasa de acierto pass@1.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente, `verified: false`):
+Datos declarados por el autor en la model-index (no verificados de forma independiente, `verified: false`):
 
 | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
 | Generacion de codigo Vox | Vox held-out bench (52 items) | pass@1 (qwen3_non_thinking_codegen_v1) | 0,2692 |
-| Regresion de razonamiento (thinking) | gsm8k_think (128 items) | accuracy | 0,9062 |
-| Regresion de razonamiento (thinking) | math500_think (128 items) | accuracy | 0,5078 |
-| Regresion de razonamiento (thinking) | vox_think (128 items) | accuracy | 0,9688 |
+| Razonamiento (thinking) | gsm8k_think (128 items) | accuracy | 0,9062 |
+| Razonamiento (thinking) | math500_think (128 items) | accuracy | 0,5078 |
+| Razonamiento (thinking) | vox_think (128 items) | accuracy | 0,9688 |
 
-La model card anade un dato cualitativo relevante: de los 52 items del banco, el adaptador **corrige 9 y rompe 1** respecto al Qwen3-14B base. El pass@1 de 0,2692 debe interpretarse en ese contexto: es un banco dificil y el adaptador mejora al base de forma neta pero modesta.
+Segun la model card, de los 52 items del banco, el adaptador corrige 9 y rompe 1 respecto al base. El pass@1 de 0,2692 es bajo en terminos absolutos, aunque debe interpretarse como mejora relativa sobre el Qwen3-14B base, que fallaba en varios de esos items.
 
 ## Requisitos de hardware
 
-- **Entrenamiento**: pico medido de 54.020 MiB (unos 53 GB) para QLoRA sobre el base de 14B; requiere GPU de 80 GB (A100, H100) o configuracion multi-GPU.
-- **Inferencia**: no hay cifra de memoria de servicio medida en la informacion disponible. Como referencia estructural, un base de 14B en FP16 ocupa unos 28 GB de pesos, en 8 bits unos 14 GB y en 4 bits unos 7-8 GB, mas overhead de contexto y KV cache.
-- **GPU recomendadas**: A100 80 GB o H100 para entrenamiento; para inferencia, A100 40/80 GB, L40S o RTX 4090 (24 GB) con cuantizacion agresiva.
-- **Consumer GPU**: viable en RTX 4090 (24 GB) y RTX 3090 (24 GB) solo con cuantizacion de 4-8 bits; en GPUs de 12-16 GB requeriria cuantizaciones muy agresivas y contexto reducido.
-- **Despliegue**: la libreria declarada es `vox` con soporte de `candle`; al ser un adaptador PEFT sobre safetensors, es compatible con el stack habitual de Hugging Face (transformers + PEFT). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- **Latencia y throughput**: no disponibles.
+- VRAM de inferencia: no medida ni declarada ("no serving memory figure has been measured"). Al ser un adaptador sobre Qwen3-14B, la inferencia requiere cargar el base de 14B mas el adaptador; en FP16 el base ronda los 28 GB, y en cuantizacion de 4 bits unos 8-9 GB (estimacion orientativa, no dato del autor).
+- Entrenamiento: pico medido de 54.020 MiB (unos 52,7 GB), lo que exige GPU de 80 GB (A100/H100) o configuraciones multi-GPU.
+- GPU recomendadas para servir: A100/H100 de 80 GB para FP16; RTX 4090 (24 GB) o A6000 solo con cuantizacion agresiva.
+- Cabe en GPU de consumo: probablemente si, con cuantizacion de 4 bits en GPUs de 16-24 GB, aunque no hay cifra oficial.
+- Opciones de despliegue: la libreria declarada es "vox" (propia del proyecto); no se confirman vLLM, llama.cpp, Ollama ni TGI para este adaptador concreto.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Estado |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
 |---|---|---|---|---|---|
-| vox-mens-qwen3-14b | 14B (base) + adaptador | no disponible | vox-lang (codigo) | apache-2.0 | superseded |
-| Qwen/Qwen3-14B | 14B | no disponible en esta ficha | generalista | apache-2.0 | base de referencia |
-| Linea Vox Mens Qwen3.5/Qwen3.8 (0,8B-27B) | 0,8B a 27B | no disponible | vox-lang (codigo) | no disponible | recomendada por el autor |
-| Otros adaptadores de codigo sobre Qwen3-14B | 14B (base) | no disponible | codigo general | variable | no disponible |
+| vox-mens-qwen3-14b | 14B (adaptador) | no disponible | Codigo Vox (vox-lang) | apache-2.0 | Superseded |
+| Qwen/Qwen3-14B (base) | 14B | no disponible en esta ficha | Generalista, thinking/non-thinking | apache-2.0 | Activo |
+| Vox Mens Qwen3.5 / Qwen3.8 (0,8B-27B) | 0,8B a 27B | no disponible | Codigo Vox, linea sucesora | no disponible | Activo |
 
-La comparacion mas directa es contra el propio Qwen3-14B base: el adaptador mejora el pass@1 en el banco interno de vox-lang y corrige errores de parseo y tipos, a costa de un sobrecoste minimo de almacenamiento (0,5 GB). Frente a la linea sucesora del mismo autor, este checkpoint queda como opcion de compatibilidad.
+El adaptador solo tiene sentido frente a su propio base (mejora en Vox, peor o igual en el resto) y frente a la linea sucesora que lo reemplaza. No se dispone de datos de benchmarks de los modelos sucesores en la informacion proporcionada para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- **Marcado como superseded**: el propio autor recomienda migrar a la linea Qwen3.5/Qwen3.8; este adaptador se mantiene solo para compatibilidad y fallback.
-- **Resultados no verificados**: todas las metricas del model-index tienen `verified: false`; no hay evaluacion independiente publicada.
-- **pass@1 bajo en el banco interno** (0,2692): el modelo falla en la mayoria de items del banco de 52, aunque mejora al base.
-- **Idioma**: solo se declara `en`; el rendimiento en castellano no esta documentado.
-- **Sesgos**: no disponibles en la informacion proporcionada; al heredar el base Qwen3-14B, arrastra los sesgos de su corpus de preentrenamiento.
-- **Alucinacion**: riesgo propio de los LLM, agravado en un lenguaje de nicho donde el modelo puede inventar APIs o construcciones inexistentes de vox-lang.
-- **Contexto**: la longitud de contexto no se especifica para el adaptador; debe asumirse la del base Qwen3-14B, sin garantia de que el adaptador la preserve en tareas de codigo.
-- **Licencia**: apache-2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen3-14B y de los datos de entrenamiento enlazados antes de un despliegue en produccion.
-- **Tooling**: no se confirma soporte en vLLM, llama.cpp u Ollama; la integracion depende de la libreria `vox` y de candle.
+- Modelo marcado como "superseded": el autor recomienda migrar a la linea Vox Mens Qwen3.5/Qwen3.8; este adaptador se conserva solo por compatibilidad.
+- pass@1 de 0,2692 en el banco de 52 items: la tasa de acierto en generacion de codigo Vox es baja en terminos absolutos, y el banco es pequeno, por lo que la metrica tiene alta varianza.
+- Resultados no verificados (`verified: false`): los benchmarks son declarados por el autor y no han sido replicados de forma independiente.
+- Solo ingles: la model card declara unicamente el idioma "en".
+- Es un adaptador, no un modelo autonomo: requiere el Qwen3-14B base y la libreria "vox" para cargarse; no es directamente compatible con stacks estandar sin conversion.
+- Riesgo de alucinacion y sesgos: heredados del Qwen3-14B base; no se documentan mitigaciones especificas.
+- Contexto no documentado: no se declara la longitud de contexto efectiva del adaptador, lo que dificulta planificar su uso en tareas de contexto largo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar los terminos del modelo base Qwen3-14B y del corpus de entrenamiento antes de desplegar en produccion.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/brbrainerd/vox-mens-qwen3-14b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-14B
-- Indice Vox Mens: https://huggingface.co/brbrainerd/vox-mens-index
-- Playground: https://huggingface.co/spaces/brbrainerd/vox-mens-playground
-- Suite de evaluacion: https://huggingface.co/datasets/brbrainerd/vox-mens-eval-vox-lang-bench
-- Corpus de entrenamiento: https://huggingface.co/datasets/brbrainerd/vox-mens-data-vox-lang
-- Referencia de modelos Vox MENS: https://voxlang.org/reference/mens-models/
-- Documentacion de vox-lang: https://voxlang.org/
+- Indice Vox Mens: https://huggingface.co/vox-foundation/vox-mens-index
+- Playground: https://huggingface.co/spaces/vox-foundation/vox-mens-playground
+- Suite de evaluacion: https://huggingface.co/datasets/vox-foundation/vox-mens-eval-vox-lang-bench
+- Corpus de entrenamiento: https://huggingface.co/datasets/vox-foundation/vox-mens-data-vox-lang
+- Referencia de modelos MENS: https://voxlang.org/reference/mens-models/

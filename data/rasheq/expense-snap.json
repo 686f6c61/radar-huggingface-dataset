@@ -1,0 +1,94 @@
+{
+  "schema": 2,
+  "id": "rasheq/expense-snap",
+  "slug": "rasheq-expense-snap",
+  "author": "rasheq",
+  "url": "https://huggingface.co/rasheq/expense-snap",
+  "created_at": "2026-11-28T14:20:22.000Z",
+  "updated_at": "2026-12-01T14:50:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "receipts",
+    "document-understanding",
+    "information-extraction",
+    "vision-language",
+    "conversational",
+    "en",
+    "dataset:T0rl/ReceiptBench",
+    "base_model:Qwen/Qwen3.5-0.8B",
+    "base_model:finetune:Qwen/Qwen3.5-0.8B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 48,
+  "trending_score": 0,
+  "parameters": 852985920,
+  "parameters_human": "853.0M",
+  "storage_bytes": 1726019867,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-0.8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Receipt field extraction (type, seller name, date, total)",
+      "dataset": "ReceiptBench (our test split, 1,941 receipts, cleaned labels)",
+      "metric": "micro F1 (4 fields)",
+      "value": 0.937
+    },
+    {
+      "task": "Receipt field extraction (type, seller name, date, total)",
+      "dataset": "ReceiptBench (our test split, 1,941 receipts, cleaned labels)",
+      "metric": "all 4 fields right",
+      "value": 0.774
+    },
+    {
+      "task": "Receipt field extraction (type, seller name, date, total)",
+      "dataset": "ReceiptBench (our test split, 1,941 receipts, cleaned labels)",
+      "metric": "type F1",
+      "value": 0.987
+    },
+    {
+      "task": "Receipt field extraction (type, seller name, date, total)",
+      "dataset": "ReceiptBench (our test split, 1,941 receipts, cleaned labels)",
+      "metric": "seller_name F1",
+      "value": 0.916
+    },
+    {
+      "task": "Receipt field extraction (type, seller name, date, total)",
+      "dataset": "ReceiptBench (our test split, 1,941 receipts, cleaned labels)",
+      "metric": "date F1",
+      "value": 0.914
+    },
+    {
+      "task": "Receipt field extraction (type, seller name, date, total)",
+      "dataset": "ReceiptBench (our test split, 1,941 receipts, cleaned labels)",
+      "metric": "total F1",
+      "value": 0.93
+    }
+  ],
+  "sources": []
+}

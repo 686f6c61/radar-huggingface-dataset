@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "diwass/nepali-english-codemixed-vits",
+  "slug": "diwass-nepali-english-codemixed-vits",
+  "author": "diwass",
+  "url": "https://huggingface.co/diwass/nepali-english-codemixed-vits",
+  "created_at": "2026-12-01T07:36:43.000Z",
+  "updated_at": "2026-12-01T09:18:21.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "pytorch",
+  "languages": [
+    "ne",
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "vits",
+    "text-to-speech",
+    "nepali",
+    "code-mixing",
+    "code-switching",
+    "low-resource",
+    "ne",
+    "en",
+    "arxiv:2312.01103",
+    "base_model:Dragneel/nepali-vits-tts",
+    "base_model:quantized:Dragneel/nepali-vits-tts",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 51,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1184505294,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "Dragneel/nepali-vits-tts",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Digital Waste Shipment System (DIWASS) - Green Forum - European …",
+      "url": "https://green-forum.ec.europa.eu/green-business/digital-waste-shipment-system-diwass_en",
+      "snippet": "Nov 26, 2026 · Digital Waste Shipment System (DIWASS) is the EU’s central digital system for the electronic submission and …Read more"
+    },
+    {
+      "title": "La fin du papier dans les TTD en UE avec le futur système DIWASS",
+      "url": "https://info.gistrid.din.developpement-durable.gouv.fr/la-fin-du-papier-dans-les-ttd-en-ue-avec-le-futur-a198.html",
+      "snippet": "Jul 4, 2025 · Grâce à cette plateforme informatique (DIWASS), en Union Européenne, les procédures et échanges concernant les …Read more"
+    },
+    {
+      "title": "Dématérialisation des annexes VII dans DIWASS",
+      "url": "https://info.gistrid.din.developpement-durable.gouv.fr/dematerialisation-des-annexes-vii-dans-diwass-a223.html",
+      "snippet": "Oct 23, 2026 · Cette interface a vocation à être interconnectée au système européen DIWASS afin d’assurer la transmission des …Read more"
+    },
+    {
+      "title": "Digital Waste Shipment System (DIWASS) - Europese Commissie",
+      "url": "https://webgate.ec.europa.eu/imsoc-guide/tracesnt-help/Content/en/documents-certificates/diwass/digital-waste-shipment-system--diwass-.html",
+      "snippet": "TRACES NT Documentation Documents/Certificates DIWASS Digital Waste Shipment System (DIWASS)"
+    }
+  ]
+}

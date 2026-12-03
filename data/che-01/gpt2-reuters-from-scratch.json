@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "Che-01/gpt2-reuters-from-scratch",
+  "slug": "che-01-gpt2-reuters-from-scratch",
+  "author": "Che-01",
+  "url": "https://huggingface.co/Che-01/gpt2-reuters-from-scratch",
+  "created_at": "2026-11-29T15:17:29.000Z",
+  "updated_at": "2026-11-29T19:40:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "causal-lm",
+    "trained-from-scratch",
+    "self-supervised-learning",
+    "en",
+    "dataset:ingeniumacademy/reuters_articles",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 225,
+  "trending_score": 0,
+  "parameters": 30713856,
+  "parameters_human": "30.7M",
+  "storage_bytes": 680400979,
+  "storage_human": "680 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Chess.com - Play Chess Online - Free Games",
+      "url": "https://www.chess.com/",
+      "snippet": "2 days ago · Play chess online for free on Chess.com with over 250 million members from around the world. Have fun playing with …Read more"
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "OzzyGT/sheetsage2_custom_blocks",
+  "slug": "ozzygt-sheetsage2_custom_blocks",
+  "author": "OzzyGT",
+  "url": "https://huggingface.co/OzzyGT/sheetsage2_custom_blocks",
+  "created_at": "2026-11-28T13:11:20.000Z",
+  "updated_at": "2026-11-28T23:42:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "music",
+    "music-transcription",
+    "abc-notation",
+    "sheetsage2",
+    "modular-diffusers",
+    "en",
+    "base_model:m-a-p/MERT-v2-FullSong",
+    "base_model:finetune:m-a-p/MERT-v2-FullSong",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 39,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "m-a-p/SheetSage2, m-a-p/MERT-v2-FullSong",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

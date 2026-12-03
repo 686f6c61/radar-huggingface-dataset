@@ -2,51 +2,53 @@
 
 ## Resumen
 
-Omni-Edu-Pro-4B-i1-GGUF es una cuantizacion en formato GGUF del modelo Omni-Edu-Pro-4B, desarrollado originalmente por el usuario lhpku20010120 y cuantizado por mradermacher. Se trata de un modelo orientado al ambito educativo (etiquetado como k-12, tutoring y curriculum-grounding), entrenado mediante aprendizaje por refuerzo (PPO) y con capacidades multimodales segun los tags de la model card. El repositorio incluye unicamente el fichero imatrix (0,1 GB), por lo que los pesos cuantizados no estan presentes en este repositorio.
+Omni-Edu-Pro-4B-i1-GGUF es una cuantizacion en formato GGUF del modelo Omni-Edu-Pro-4B, desarrollado originalmente por el usuario lhpku20010120 y cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 4.200 millones de parametros orientado especificamente al ambito educativo (K-12, tutoria y fundamentacion curricular), segun las etiquetas declaradas en su model card. El modelo base ha sido sometido a un proceso de aprendizaje por refuerzo (reinforcement learning) con PPO, lo que sugiere un ajuste fino orientado a comportamiento conversacional y educativo.
 
-La relevancia de esta ficha es limitada en terminos practicos: el repositorio no contiene pesos del modelo, solo el fichero de matriz de importancia para generar cuantizaciones propias, y los datos publicados sobre el modelo base son escasos. El numero de parametros reportado en safetensors (1.550.888) no concuerda con el nombre del modelo (4B), lo que sugiere que el dato corresponde a un componente parcial o esta mal reportado.
+Esta publicacion concreta es una coleccion de cuantizaciones con imatrix (importancia matrix) generadas con llama.cpp, que abarcan desde IQ1_S (1,6 GB) hasta Q6_K (3,6 GB). El objetivo del repositorio es facilitar el despliegue del modelo en hardware con recursos limitados, manteniendo en la medida de lo posible la calidad del modelo original mediante tecnicas de cuantizacion con matriz de importancia.
 
-A pesar de las limitaciones de informacion, se trata de un modelo con licencia Apache 2.0, lo que facilita su uso comercial, y con un enfoque especifico en tutoria educativa que puede resultar interesante para proyectos de EdTech que necesiten un modelo pequeno y desplegable en local.
+La relevancia de esta ficha radica en que permite evaluar rapidamente si el modelo es adecuado para tareas de tutoria automatizada o generacion de contenido educativo, asi como determinar que cuantizacion conviene segun el hardware disponible. La model card es escasa en detalles tecnicos sobre arquitectura, contexto o datos de entrenamiento, por lo que muchos parametros se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (transformers; probablemente transformer multimodal, sin confirmar) |
-| Parametros totales | 1.550.888 reportados en safetensors (no concuerda con el nombre "4B"; dato no fiable) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (transformers; el modelo base se distribuye con `library_name: transformers`) |
+| Parametros totales | 4.205.751.296 (4,2 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | imatrix (fichero de matriz de importancia); la model card lista Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S (no incluidas en este repo) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, Q4_0, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (cuantizaciones i1 con imatrix) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (imatrix); pesos del modelo base en safetensors |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base Omni-Edu-Pro-4B. Los tags indican que se trata de un modelo multimodal (vision) entrenado con aprendizaje por refuerzo, concretamente PPO (Proximal Policy Optimization), y orientado a tareas educativas con anclaje curricular (curriculum-grounding). El pipeline declarado es reinforcement-learning. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO mas alla del PPO mencionado.
+La informacion disponible no detalla la arquitectura interna del modelo base Omni-Edu-Pro-4B. Los metadatos indican que se distribuye mediante la libreria `transformers` y que el pipeline declarado es `reinforcement-learning`, con la etiqueta `ppo` (Proximal Policy Optimization). Esto sugiere que el modelo base fue ajustado mediante aprendizaje por refuerzo, probablemente sobre un modelo preentrenado previo, para alinear su comportamiento hacia tareas de tutoria y contenido educativo.
 
-La model card del repositorio cuantizado no aporta informacion sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.). El proceso de cuantizacion utiliza matrices de importancia (imatrix), lo que en la practica mejora la calidad de las cuantizaciones de baja precision respecto a las cuantizaciones estaticas.
+El dataset de entrenamiento declarado es `lhpku20010120/Omni-Edu-Pro`, y las etiquetas incluyen `education`, `k-12`, `tutoring`, `curriculum-grounding` y `multimodal`. La etiqueta `multimodal` y la nota de mradermacher sobre que "este es un modelo de vision" indican que el modelo base podria tener capacidades de vision, aunque los ficheros mmproj (proyeccion multimodal) no se incluyen en este repositorio i1, sino en el repositorio estatico. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni la existencia de fases de RLHF o DPO mas alla del PPO mencionado.
+
+La innovacion tecnica de esta publicacion concreta es el uso de cuantizacion con imatrix (matriz de importancia) de llama.cpp, que permite generar cuantizaciones de baja tasa de bits con una perdida de calidad menor que las cuantizaciones estaticas equivalentes. El autor incluye una tabla comparativa de tamanos y notas de calidad para cada variante.
 
 ## Capacidades
 
-- Generacion de texto en ingles con orientacion educativa (tutoria, explicaciones curriculares).
-- Capacidades multimodales segun los tags (vision), aunque no se detalla su alcance.
-- Entrenamiento con PPO, lo que sugiere optimizacion para respuestas alineadas con objetivos de tutoria.
-- Anclaje curricular (curriculum-grounding): el modelo estaria disenado para ceñirse a contenidos de curriculo k-12.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de texto conversacional en ingles, orientada a contextos educativos.
+- Tutoria y explicacion de conceptos de nivel K-12, segun las etiquetas del modelo.
+- Fundamentacion curricular (curriculum-grounding): el modelo esta etiquetado para alinear respuestas con contenido curricular.
+- Capacidades multimodales declaradas en las etiquetas; los ficheros de proyeccion (mmproj) se encuentran en el repositorio estatico, no en este.
+- Ajuste mediante aprendizaje por refuerzo (PPO) para alinear el comportamiento conversacional.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: solo ingles declarado.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Capacidades especiales (thinking mode, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Tutoria educativa automatizada en ingles: el modelo esta etiquetado como k-12 y tutoring, por lo que puede emplearse para generar explicaciones adaptadas a nivel escolar, con el anclaje curricular como mecanismo para reducir desviaciones del temario.
-- Generacion de material didactico: produccion de ejercicios, resumenes y preguntas de repaso alineadas con un curriculo concreto, aprovechando la etiqueta curriculum-grounding.
-- Asistente de estudio para estudiantes de habla inglesa: conversaciones de refuerzo sobre materias escolares, con la salvedad de que se desconoce la longitud de contexto real.
-- Prototipado de productos EdTech en local: al ser un modelo pequeno (nominalmente 4B) y con licencia Apache 2.0, es adecuado para desplegar en hardware modesto durante fases de prototipo.
-- Investigacion en RL aplicado a educacion: el pipeline de reinforcement-learning y el uso de PPO lo hacen util como referencia para experimentos de alineacion en dominios educativos.
-- Evaluacion de tecnicas de cuantizacion: el repositorio incluye el fichero imatrix, por lo que sirve para generar cuantizaciones propias y comparar calidad entre tipos (IQ vs. K-quants).
-- Filtrado y clasificacion de contenido educativo multimodal: si se confirma la capacidad de vision, podria procesar imagenes de ejercicios o diagramas, aunque este extremo no esta verificado.
+- Tutoria automatizada de nivel K-12: el modelo puede mantener conversaciones de apoyo al estudiante en ingles, explicando conceptos y resolviendo dudas, gracias a su ajuste especifico en tareas educativas y a su entrenamiento con PPO orientado a tutoria.
+- Generacion de material didactico: produccion de ejercicios, explicaciones y resumenes alineados con el curriculo, aprovechando la etiqueta `curriculum-grounding` del modelo.
+- Asistente de estudio en local: al disponer de cuantizaciones de 1,6 a 3,6 GB, puede desplegarse en portatiles y equipos de sobremesa sin GPU dedicada mediante llama.cpp u Ollama, util para estudiantes con recursos limitados.
+- Prototipado rapido de aplicaciones educativas: el formato GGUF y la licencia Apache 2.0 permiten integrar el modelo en demos y productos internos sin restricciones de uso comercial.
+- Evaluacion de modelos educativos: investigadores pueden comparar el comportamiento del modelo en tareas de tutoria frente a modelos generalistas del mismo tamano, usando las distintas cuantizaciones para estudiar el impacto de la compresion en la calidad.
+- Despliegue en entornos con CPU: las cuantizaciones IQ2/IQ3 (1,7-2,3 GB) permiten ejecutar el modelo en servidores sin GPU para tareas de baja latencia no critica, como generacion de borradores de contenido educativo.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +56,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Para un modelo nominal de 4B, las estimaciones habituales serian aproximadamente 2,5-3 GB en Q4_K_M, 5-6 GB en Q8_0 y 8-9 GB en FP16, pero al no confirmarse el tamano real (el dato de safetensors indica 1,55 M parametros, incoherente) estas cifras son orientativas.
-- GPU recomendadas: no disponible. Para un 4B cuantizado en Q4, una RTX 3060 de 12 GB o superior seria suficiente; para FP16, una RTX 4090 o A100.
-- Compatibilidad con GPU de consumo: probable en cuantizaciones bajas si el modelo es realmente de 4B, pero no confirmado.
-- Opciones de despliegue: llama.cpp y Ollama son los entornos naturales para GGUF; vLLM y TGI requeririan pesos en safetensors del modelo base.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas el overhead de contexto. Para Q4_K_M (2,8 GB) se recomienda al menos 4 GB de VRAM o RAM; para Q6_K (3,6 GB), al menos 5 GB.
+- GPU recomendadas: cualquier GPU consumer con 4-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) puede ejecutar las cuantizaciones Q4 y Q5. Para Q6_K se recomienda 6-8 GB. GPU de datacenter (A100, H100) no son necesarias para un modelo de 4,2 B.
+- Cabe en GPU consumer: si, en la mayoria de GPU con 4 GB o mas de VRAM para cuantizaciones Q4 o inferiores. Las cuantizaciones IQ1/IQ2 pueden ejecutarse incluso en equipos con 2-3 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El modelo base (safetensors) puede desplegarse con transformers, vLLM o TGI, aunque esta publicacion concreta es solo GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas directamente comparables en el nicho de tutoria k-12 con RL y multimodalidad para establecer una comparativa rigurosa.
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Omni-Edu-Pro-4B (este) | 4,2 B | no disponible | Apache 2.0 | GGUF (i1) | Especializado en educacion K-12, ajustado con PPO |
+| Modelos generalistas de ~4 B (p. ej. familia Llama 3.2 3B, Qwen2.5 3B) | 3-4 B | 128 K (segun modelo) | licencias variables | GGUF, safetensors | No especializados en educacion; datos de contexto y benchmarks no verificados aqui |
+| Modelos educativos de ~7 B | ~7 B | no disponible | variable | GGUF, safetensors | Mayor coste de inferencia; no se dispone de comparacion directa |
+
+No se han encontrado en la informacion proporcionada modelos comparables con datos de rendimiento verificables.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos del modelo, solo el fichero imatrix (0,1 GB); no es posible ejecutar el modelo directamente desde este repo.
-- El numero de parametros reportado en safetensors (1.550.888) es incoherente con el nombre "4B"; conviene verificar el modelo base antes de cualquier uso en produccion.
-- Solo se declara soporte de ingles; no hay evidencia de capacidades en castellano.
-- No se han publicado benchmarks, por lo que el rendimiento real es desconocido.
-- Riesgo de alucinacion: inherente a los modelos generativos; en contexto educativo el riesgo es especialmente sensible (contenidos incorrectos para menores).
-- Sesgos conocidos: no documentados, pero al entrenarse con datos no especificados pueden heredar sesgos de los mismos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base y de los datos de entrenamiento.
-- El modelo base tiene muy pocas descargas y likes (0 en este repo), lo que sugiere escasa validacion por la comunidad.
-- No hay informacion sobre contexto maximo, lo que limita el diseno de aplicaciones multi-turno o con documentos largos.
+- La model card es muy escasa: no se documentan arquitectura, contexto, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su calidad real.
+- Solo se declara soporte de ingles; no hay evidencia de capacidades en castellano u otros idiomas.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar contenido incorrecto, especialmente en explicaciones educativas donde la precision es critica. No se ha documentado ningun mecanismo de verificacion.
+- El ajuste con PPO y las etiquetas de "curriculum-grounding" no estan respaldados por documentacion tecnica publica; deben tratarse como afirmaciones del autor no verificadas.
+- Las cuantizaciones de muy baja tasa de bits (IQ1_S, IQ1_M, Q2_K_S) degradan notablemente la calidad; el propio autor las describe como "for the desperate" o "very low quality".
+- El repositorio i1 no incluye los ficheros mmproj de vision; para usar capacidades multimodales hay que acudir al repositorio estatico.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas en esta cuantizacion; conviene revisar el repositorio del modelo base.
+- El modelo tiene 0 likes y una fecha de creacion reciente (2026-11-25), lo que sugiere poca validacion por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Omni-Edu-Pro-4B-i1-GGUF
+- Repositorio Hugging Face (esta cuantizacion): https://huggingface.co/mradermacher/Omni-Edu-Pro-4B-i1-GGUF
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Omni-Edu-Pro-4B-GGUF
 - Modelo base: https://huggingface.co/lhpku20010120/Omni-Edu-Pro-4B
 - Dataset: https://huggingface.co/datasets/lhpku20010120/Omni-Edu-Pro
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Omni-Edu-Pro-4B-GGUF
 - Pagina de resumen del cuantizador: https://hf.tst.eu/model#Omni-Edu-Pro-4B-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests

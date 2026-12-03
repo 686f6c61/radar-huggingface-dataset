@@ -2,98 +2,109 @@
 
 ## Resumen
 
-CIG-9B-SFT-GGUF es la distribucion cuantizada en formato GGUF del modelo CIG-9B-SFT, un modelo de lenguaje de 9.197.094.384 parametros desarrollado por el usuario prithivMLmods a partir del modelo base CodeImageGen/CIG-9B-SFT. Se trata de un modelo especializado en generacion de imagenes basada en codigo: en lugar de sintetizar pixeles directamente, traduce un prompt textual a un programa JavaScript que posteriormente se ejecuta y renderiza en Chrome headless para producir la imagen final. Esta orientado a la generacion texto-a-imagen mediante codigo y se apoya en el modelo Qwen/Qwen3.5-9B como base, afinado con supervision (SFT) sobre el dataset CIG-SFT-35k sin recompensas de aprendizaje por refuerzo.
+CIG-9B-SFT-GGUF es la distribucion cuantizada en formato GGUF de CIG-9B-SFT, un modelo de generacion de imagen basada en codigo desarrollado por el equipo CodeImageGen (publicado en Hugging Face por prithivMLmods). El modelo parte de Qwen/Qwen3.5-9B y se afina mediante supervised fine-tuning (SFT) sobre el dataset CIG-SFT-35k, sin recompensas de reinforcement learning. Su particularidad es que no sintetiza pixeles directamente: traduce un prompt de texto a un programa JavaScript que despues se ejecuta en Chrome headless para renderizar la imagen final.
 
-El repositorio ofrece un abanico amplio de cuantizaciones (desde Q3_K_M de 4,8 GB hasta BF16 de 18,4 GB, pasando por NVFP4 de 8,46 GB optimizado para hardware NVIDIA Blackwell) y una cabeza opcional de Multi-Token Prediction (MTP) que integra decodificacion especulativa en los propios pesos para acelerar la inferencia local. La licencia es Apache 2.0 y el modelo esta etiquetado unicamente para ingles.
+Con 9.197.094.384 parametros (aproximadamente 9B), el modelo esta pensado para entornos con aceleracion NVIDIA moderna: la version NVFP4 aprovecha los Tensor Cores FP4 de la arquitectura Blackwell. Incluye una cabeza opcional de Multi-Token Prediction (MTP) que habilita decodificacion especulativa integrada en los propios pesos, sin necesidad de un modelo draft separado.
 
-Su relevancia actual radica en dos frentes: por un lado, explora una via alternativa a los modelos de difusion para generacion de imagenes (programas ejecutables en lugar de ruido latente), y por otro, el empaquetado GGUF con MTP y NVFP4 lo convierte en un caso practico de despliegue local acelerado sobre GPUs de consumo y aceleradores Blackwell.
+La relevancia actual del modelo reside en su enfoque poco comun (text-to-image via generacion de codigo ejecutable) y en el empaquetado para inferencia local acelerada: cuantizaciones GGUF desde Q3_K_M hasta BF16, soporte de llama.cpp y llama-cli, y pesos publicados bajo licencia Apache 2.0. El autor reporta en GenEval2 una puntuacion GM de 26,4 y AM de 57,5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen/Qwen3.5-9B) con cabeza opcional de Multi-Token Prediction (MTP) |
+| Arquitectura | Transformer (base Qwen/Qwen3.5-9B), con cabeza opcional de Multi-Token Prediction (MTP) para decodificacion especulativa |
 | Parametros totales | 9.197.094.384 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4, BF16, Q3_K_L, Q3_K_M, Q4_K_M, Q4_K_S, Q5_K_M, Q5_K_S, Q6_K, Q8_0 (generadas con llama.cpp); mencion de GPTQ y llm-compressor en las etiquetas |
+| Longitud de contexto | 16.384 tokens (configuracion de la prueba publicada; el maximo nativo no se especifica) |
+| Tipos de cuantizacion | NVFP4, BF16, Q3_K_L, Q3_K_M, Q4_K_M, Q4_K_S, Q5_K_M, Q5_K_S, Q6_K, Q8_0 |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo); pesos originales en safetensors FP16 con cabeza MTP opcional en `model-mtp.safetensors` |
+| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye tambien en safetensors FP16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-9B, un transformer decoder-only de aproximadamente 9.200 millones de parametros. Sobre esa base se aplico un ajuste supervisado (SFT) sin RLHF ni DPO sobre el dataset CodeImageGen/CIG-SFT-35k, complementado con HuggingFaceH4/ultrachat_200k segun las etiquetas del repositorio. El objetivo del entrenamiento no es la generacion directa de pixeles, sino la produccion de programas JavaScript que, al ejecutarse en un navegador headless, renderizan la imagen solicitada. Esta es la innovacion central del modelo: sustituye el paradigma de difusion por el de generacion de codigo ejecutable.
+El modelo es un transformer denso de aproximadamente 9B parametros construido sobre Qwen/Qwen3.5-9B. Se entrena mediante SFT sobre el dataset CIG-SFT-35k, complementado con HuggingFaceH4/ultrachat_200k, y sin etapa de reinforcement learning con recompensas. La tarea aprendida es la traduccion de prompt a programa JavaScript: el texto generado se ejecuta despues en Chrome headless mediante el pipeline de renderizado publicado en el repositorio codeimagegen/codeimagegen.
 
-El repositorio incluye ademas una cabeza opcional de Multi-Token Prediction (MTP) que predice varios tokens futuros en un unico forward pass, integrando la decodificacion especulativa directamente en los pesos sin necesidad de un modelo borrador separado. La cuantizacion NVFP4 esta pensada para aprovechar los Tensor Cores FP4 nativos de la arquitectura NVIDIA Blackwell (SM120, GB202, B200, B300, RTX Pro 6000, RTX 50-series), mientras que el resto de cuantizaciones K-quant siguen el esquema estandar de llama.cpp con imatrix. El numero de tokens de entrenamiento y la composicion detallada del dataset no estan disponibles en la informacion proporcionada.
+La innovacion tecnica destacable es el soporte de Multi-Token Prediction (MTP) como mecanismo de decodificacion especulativa embebido en los pesos: en lugar de requerir un modelo draft independiente, la arquitectura incorpora cabezas adicionales que predicen varios tokens futuros en un unico forward pass. La distribucion GGUF incluye ademas una variante NVFP4 orientada a hardware NVIDIA Blackwell (SM120, GB202, B200, B300, RTX Pro 6000 y serie RTX 50), con cuantizacion pack-quantized generada con llm-compressor e imatrix.
 
 ## Capacidades
 
-- Generacion de codigo JavaScript a partir de prompts en lenguaje natural, orientada a la sintesis de imagenes.
-- Generacion texto-a-imagen indirecta mediante ejecucion del codigo en Chrome headless (pipeline `codeimagegen/codeimagegen`).
-- Conversacion multi-turno (etiqueta `conversational`, dataset ultrachat_200k como parte del entrenamiento).
-- Decodificacion especulativa integrada via cabeza MTP opcional.
-- Inferencia acelerada en hardware NVIDIA Blackwell mediante cuantizacion NVFP4.
-- Compatible con endpoints de Hugging Face (etiqueta `endpoints_compatible`).
-- Soporte de `text-generation-inference`, `vllm` y `llama.cpp` segun etiquetas.
-- Capacidades multilingues: limitadas al ingles.
-- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking.
+- Generacion de imagen basada en codigo: convierte prompts de texto en programas JavaScript que, ejecutados en Chrome headless, producen la imagen final.
+- Generacion de codigo en JavaScript orientada a renderizado grafico.
+- Razonamiento multi-paso con modo thinking habilitable (`--reasoning on`).
+- Decodificacion especulativa mediante MTP (`--spec-type draft-mtp`), con aceleracion de inferencia local.
+- Generacion de texto conversacional (herencia del afinado sobre ultrachat_200k y de la base Qwen3.5).
+- Capacidades multimodales declaradas en las etiquetas del repositorio (la model card no detalla el alcance exacto).
+- Soporte en llama.cpp / llama-cli con offloading completo a GPU, Flash Attention y KV cache configurable.
+- Idioma: ingles unicamente.
 
 ## Casos de uso
 
-- Generacion de ilustraciones programaticas: dado un prompt textual, el modelo produce un programa JavaScript que se renderiza en Chrome headless para obtener la imagen, util en pipelines donde se prefiere codigo reproducible y versionable frente a un binario de pixeles.
-- Prototipado rapido de assets graficos en desarrollo web: el modelo puede generar snippets JavaScript que dibujan graficos vectoriales o canvas directamente, integrables en el frontend sin dependencias de difusion.
-- Automatizacion de contenido grafico en CI/CD: al ser codigo ejecutable, la salida puede someterse a tests, linting y control de versiones antes de renderizar la imagen, lo que encaja en flujos de integracion continua.
-- Despliegue local en estaciones de trabajo con GPU Blackwell: la cuantizacion NVFP4 (8,46 GB) permite ejecutar el modelo en RTX 50-series o RTX Pro 6000 aprovechando FP4 nativo, sin depender de la nube.
-- Experimentacion en investigacion sobre generacion de imagenes basada en codigo: sirve como referencia reproducible para comparar el paradigma code-to-image frente a modelos de difusion, con metricas GenEval2 publicadas.
-- Servicio de generacion de imagenes bajo demanda con licencia permisiva: al ser Apache 2.0, puede integrarse en productos comerciales sin las restricciones de licencias de difusion mas restrictivas, siempre que se respete la atribucion.
-- Inferencia acelerada en produccion con `vllm` o `llama.cpp`: la cabeza MTP permite reducir latencia en despliegues con requisitos de throughput, sin necesidad de gestionar un modelo borrador aparte.
+- Generacion de ilustraciones tecnicas reproducibles: el modelo emite JavaScript que puede versionarse, auditarse y reejecutarse, lo que permite regenerar exactamente la misma imagen a partir del codigo en lugar de depender de una semilla opaca.
+- Prototipado rapido de graficos para documentacion: diagramas, esquemas y visualizaciones simples generados como codigo ejecutable e integrados en pipelines de documentacion estatica.
+- Educacion y demostraciones de programacion grafica: el par prompt-codigo resultante sirve como material didactico para ensenar Canvas o SVG en JavaScript.
+- Generacion de assets en lote sobre infraestructura propia: al ejecutarse en local con llama.cpp y un navegador headless, el coste marginal por imagen es bajo y no depende de APIs externas.
+- Investigacion en generacion de imagen alternativa: linea de trabajo que sustituye la difusion por generacion de programas, util para estudiar controlabilidad y verificabilidad del resultado.
+- Evaluacion de hardware Blackwell: la variante NVFP4 con MTP sirve como banco de pruebas de rendimiento FP4 y decodificacion especulativa en GPUs RTX Pro 6000, B200 o B300.
+- Asistente de codigo para tareas de renderizado: dado su origen Qwen3.5 y el afinado en JavaScript, puede emplearse para generar snippets de dibujo y animacion en navegador.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| GenEval2 (GM score) | 26,4 |
-| GenEval2 (AM score) | 57,5 |
+| Benchmark | Metrica | Resultado |
+|---|---|---|
+| GenEval2 | GM score | 26,4 |
+| GenEval2 | AM score | 57,5 |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de lenguaje general, ni comparaciones numericas con modelos similares.
+Prueba de inferencia publicada (NVFP4, RTX PRO 6000 Blackwell Server Edition, 96 GB VRAM, llama-cli, Flash Attention on, reasoning on, MTP con `draft_n_max=2`, contexto 16.384, KV cache f16, 5 ejecuciones):
+
+| Metrica | Valor |
+|---|---|
+| Velocidad media de procesamiento de prompt | 197,71 tokens/s |
+| Velocidad media de generacion | 230,61 tokens/s |
+| Tiempo total de ejecucion | 74,4 s |
+| VRAM pico | 7,59 GiB |
+| Utilizacion pico de GPU | 90% |
+| Capas offloaded | 99 (`-ngl 99`) |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de conocimiento general en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q3_K_M ~4,8 GB; Q4_K_M ~5,83 GB; Q5_K_M ~6,67 GB; Q6_K ~7,56 GB; Q8_0 ~9,79 GB; NVFP4 ~8,46 GB; BF16 ~18,4 GB (sin contar overhead de contexto y KV cache).
-- GPU recomendadas para NVFP4: NVIDIA Blackwell (RTX Pro 6000, RTX 50-series, B200, B300); para el resto de cuantizaciones, cualquier GPU con VRAM suficiente (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para cuantizaciones Q3/Q4, y en 12-16 GB para Q5/Q6/Q8 con margen para contexto.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), vLLM, text-generation-inference, Hugging Face Endpoints; el pipeline de renderizado requiere Chrome headless y el repositorio `codeimagegen/codeimagegen`.
-- Latencia y throughput: no disponibles en la informacion proporcionada; la cabeza MTP esta disenada para reducir latencia mediante decodificacion especulativa, pero no se aportan cifras.
+- VRAM estimada segun cuantizacion: Q3_K_M 4,8 GB; Q3_K_L 5,15 GB; Q4_K_S 5,49 GB; Q4_K_M 5,83 GB; Q5_K_S 6,47 GB; Q5_K_M 6,67 GB; Q6_K 7,56 GB; Q8_0 9,79 GB; NVFP4 8,46 GB; BF16 18,4 GB. A estas cifras hay que sumar la KV cache (en la prueba publicada, VRAM pico de 7,59 GiB con contexto de 16.384 y Q4/NVFP4).
+- Cabe en GPU de consumo: si, las cuantizaciones Q3 a Q6 caben en tarjetas de 8-12 GB; Q8_0 y BF16 requieren 12-24 GB.
+- NVFP4 requiere hardware Blackwell (RTX Pro 6000, serie RTX 50, B200, B300) para aprovechar la aceleracion FP4 nativa.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (referencia de la prueba), B200/B300 para servidor, RTX 4090/5090 para local con cuantizaciones Q4-Q8.
+- Despliegue: llama.cpp / llama-cli con `-ngl 99`, Flash Attention y KV cache f16; el repositorio tambien declara compatibilidad con vLLM y text-generation-inference para el modelo base.
+- Rendimiento medido: 230,61 tokens/s de generacion y 197,71 tokens/s de prompt processing en RTX PRO 6000 Blackwell con NVFP4 y MTP.
+- Latencia en GPU de consumo: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| CIG-9B-SFT-GGUF | 9,2 B | no disponible | Texto-a-imagen via codigo JS | Apache 2.0 | GGUF en HF |
-| Modelos de difusion texto-a-imagen (p. ej. SDXL, FLUX) | variable (1-12 B) | no aplica | Difusion latente | variable (a menudo restrictiva) | pesos safetensors/diffusers |
-| LLMs generalistas de ~9 B (p. ej. Qwen3, Llama 3.1 8B) | 8-9 B | 32k-128k segun modelo | Lenguaje general | variable | safetensors/GGUF |
+| CIG-9B-SFT-GGUF | 9,2B | 16.384 (config. probada) | Text-to-image via codigo JS | Apache 2.0 | GGUF en HF |
+| Qwen3.5-9B (base) | ~9B | no disponible | LLM generalista | no disponible en la informacion | HF |
+| Modelos de difusion text-to-image (p. ej. SDXL) | no disponible | no aplica | Sintesis directa de pixeles | varía | amplia |
 
-La comparacion numerica con alternativas de la misma categoria no esta disponible en la informacion proporcionada; los datos de GenEval2 del modelo no se acompanan de cifras equivalentes de los competidores.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado: no es un LLM generalista; su utilidad fuera de la generacion de imagenes por codigo es limitada.
-- Solo ingles: no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinacion en el codigo generado: los programas JavaScript pueden contener errores, APIs inexistentes o comportamientos no deseados; requiere sandbox y validacion antes de ejecutar en produccion.
-- Dependencia de Chrome headless y del pipeline `codeimagegen/codeimagegen` para obtener la imagen final; el modelo por si solo no produce pixeles.
-- Sesgos de los datos de entrenamiento (CIG-SFT-35k y ultrachat_200k) no documentados en la informacion disponible.
-- La cuantizacion NVFP4 solo aprovecha aceleracion nativa en hardware Blackwell; en otras GPUs puede degradarse el rendimiento o la compatibilidad.
-- La cabeza MTP es opcional y su soporte depende del runtime (llama.cpp con extensiones MTP); no todos los backends la aprovecharan.
-- Licencia Apache 2.0 permisiva para uso comercial, pero conviene verificar las licencias del modelo base (Qwen/Qwen3.5-9B) y de los datasets utilizados.
-- Longitud de contexto no documentada: planificar despliegues con prompts largos requiere verificacion empirica.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema y validacion comunitaria practicamente inexistentes.
+- Solo soporta ingles; los prompts en otros idiomas pueden degradar la calidad del codigo generado.
+- El resultado final depende de un pipeline externo (Chrome headless y el repositorio codeimagegen/codeimagegen); sin ese entorno el modelo solo produce codigo, no imagenes.
+- Riesgo de alucinacion en el codigo JavaScript generado: puede producir APIs inexistentes o errores de ejecucion que requieren validacion y sandboxing antes de ejecutarse en produccion.
+- El modelo se entrena solo con SFT, sin RLHF ni DPO, por lo que la alineacion y el control de estilo son mas limitados que en modelos con etapas de preferencia.
+- Las puntuaciones GenEval2 (GM 26,4 / AM 57,5) son notablemente inferiores a las de los modelos de difusion especializados en fidelidad fotografica; el enfoque esta orientado a composiciones programables, no a realismo.
+- El rendimiento NVFP4 y MTP esta ligado a hardware Blackwell; en GPUs anteriores se pierde la aceleracion FP4.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.5-9B y del pipeline de renderizado.
+- El modelo ha sido renombrado por el equipo CodeImageGen a Pictor-9B-SFT; conviene referenciar el nombre nuevo para evitar confusiones.
+- El tamano del repositorio (78,6 GB) implica descargas grandes si se quieren todas las cuantizaciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/prithivMLmods/CIG-9B-SFT-GGUF
-- Modelo base: https://huggingface.co/CodeImageGen/CIG-9B-SFT
-- Dataset de SFT: https://huggingface.co/datasets/CodeImageGen/CIG-SFT-35k
-- Dataset conversacional: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
-- Repositorio del pipeline de renderizado: https://github.com/codeimagegen/codeimagegen
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio GGUF: https://huggingface.co/prithivMLmods/CIG-9B-SFT-GGUF
+- Modelo base (nuevo nombre): https://huggingface.co/CodeImageGen/Pictor-9B-SFT
+- Pipeline de renderizado: https://github.com/codeimagegen/codeimagegen
+- Dataset de entrenamiento: https://huggingface.co/datasets/CodeImageGen/CIG-SFT-35k
+- Dataset auxiliar: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Log de la prueba NVFP4: https://huggingface.co/buckets/prithivMLmods/cig-9b-sft-nvfp4-11-27-2026/tree/session_20261127_230502_IST

@@ -2,107 +2,106 @@
 
 ## Resumen
 
-CherryPit-1.2-2B es un modelo de lenguaje causal de aproximadamente 2.000 millones de parametros, desarrollado por DRUPEs (Dense Representation & Unified Parameter Encoding Systems) como un ajuste fino de MiniCPM5-2B. Es la tercera iteracion de la familia CherryPit, y su foco principal es la composicion de funcionalidades: la capacidad de generar aplicaciones web y pipelines de codigo que combinan dos, tres o cuatro caracteristicas en un mismo componente, manteniendo al mismo tiempo un rendimiento solido en tareas individuales de codigo, matematicas e instrucciones.
+CherryPit-1.2-2B es un modelo de lenguaje causal de aproximadamente 2.000 millones de parámetros desarrollado por DRUPEs (Dense Representation & Unified Parameter Encoding Systems). Se trata de la tercera iteración de la familia CherryPit y está construido sobre MiniCPM5-2B de OpenBMB, fusionado mediante promedio de pesos con Caldalis/MiniCPM5-2B-Math, un ajuste fino matemático del mismo modelo base. La versión 1.2 se distribuye principalmente en formato GGUF para su uso con llama.cpp, Ollama y LM Studio, con un enfoque claro hacia la inferencia en dispositivo (on-device).
 
-El modelo emplea una arquitectura transformer estandar de tipo Llama, con una longitud de contexto de 128K tokens (131.072) y soporte de tool calling a traves de su plantilla de chat integrada. Esta disenado explicitamente para su ejecucion en dispositivo (on-device) gracias a su reducido tamano y a la disponibilidad de cuantizaciones GGUF optimizadas para llama.cpp, Ollama y LM Studio. Su licencia Apache 2.0 facilita el uso comercial sin restricciones adicionales.
+El modelo aborda el problema de obtener capacidades de razonamiento matemático y generación de código de calidad en un tamaño reducido que quepa en hardware de consumo. Respecto a su predecesor, mejora notablemente en matemáticas (AIME 2025+2026 pasa de 67,5 a 79,2 con modo thinking; MATH-500 de 87,2 a 91,8) y en generación de aplicaciones web multi-componente, manteniendo el mismo tamaño, arquitectura y velocidad. Emplea una arquitectura transformer estándar tipo Llama con una longitud de contexto de 128K tokens.
 
-La relevancia de esta version radica en su entrenamiento por refuerzo sobre tareas generadas de composicion multi-caracteristica, con rondas de autoaprendizaje sobre respuestas propias que superaron los tests. Los resultados reportados muestran mejoras de hasta un 28% absoluto en benchmarks de composicion (WebApp1K Trio) respecto a la version anterior, sin degradacion significativa en el resto de tareas evaluadas.
+Su relevancia actual radica en que demuestra que mediante fusión de pesos y ajuste fino sobre datos verificados se puede elevar el rendimiento de un modelo de 2B sin aumentar parámetros, y en que incluye una cuantización Q4_K_M con redondeo consciente del Hessiano (estilo GPTQ) que la acerca prácticamente a la precisión completa, algo poco habitual en modelos de este tamaño.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer causal estandar tipo Llama |
-| Parametros totales | ~2B |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer causal estándar tipo Llama |
+| Parámetros totales | 2.516.756.480 (~2B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 128K tokens (131.072) |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K_L, Q6_K, Q5_K_M, Q4_K_M, Q2 (desaconsejada) |
-| Idiomas soportados | Ingles |
+| Tipos de cuantización | GGUF: Q2 (desaconsejado), Q4_K_S, Q4_K_M (recomendado), Q4_K_L, IQ4_XS, Q6_K, Q8_0 |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); safetensors bf16 en el repo base DRUPEs/CherryPit-1.2-2B |
+| Formato de pesos | GGUF (repo); bf16 safetensors en DRUPEs/CherryPit-1.2-2B |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura estandar de Llama heredada de MiniCPM5-2B, sin modificaciones estructurales respecto a las versiones 1.0 y 1.1: misma profundidad, mismas dimensiones y misma velocidad de inferencia. Se trata de un transformer causal denso de aproximadamente 2.000 millones de parametros con una ventana de contexto de 128K tokens. El entrenamiento de la version 1.2 se centro en dos tecnicas complementarias: por un lado, aprendizaje por refuerzo sobre aplicaciones web multi-caracteristica generadas sinteticamente y pipelines de codigo de multiples pasos, evaluadas sobre combinaciones retenidas que el modelo nunca vio durante el entrenamiento; por otro, rondas de autoaprendizaje en las que el modelo se entreno con sus propias respuestas que pasaban los tests sobre funcionalidades combinadas, mezcladas con respuestas correctas de una sola caracteristica y de Python para evitar el olvido catastrofico.
+El modelo es un transformer causal denso de arquitectura estándar Llama, con aproximadamente 2B parámetros y sin cambios estructurales respecto a CherryPit 1.0 y 1.1. La versión 1.2 se construye en dos fases: primero, un promedio de pesos entre CherryPit-1.0 y Caldalis/MiniCPM5-2B-Math (ambos derivados de MiniCPM5-2B); después, un ajuste fino del merge sobre datos propios verificados (aplicaciones web, Python, seguimiento de instrucciones y respuestas de código que superaron sus tests), seguido de una mezcla 75/25 con un modelo de la línea 1.1. No se añadieron parámetros.
 
-Una innovacion destacable es la nueva matriz de importancia (importance matrix) utilizada para calibrar las cuantizaciones: se genero a partir de las propias trazas de razonamiento largas de CherryPit a 8K de contexto, tratando los tokens especiales del chat como tokens especiales. Ademas, se corrigio la plantilla de chat por defecto para que el modelo solo se presente como CherryPit cuando se le pregunta explicitamente por su identidad, eliminando la mencion espuria en respuestas ordinarias (del 15-21% al 0% con thinking activado). Las respuestas simples son ademas aproximadamente un 40% mas cortas.
+El modelo soporta un modo de razonamiento (thinking) activable mediante el chat template, orientado a matemáticas y código complejos, con presupuestos de generación de hasta 32K tokens nuevos para problemas tipo AIME y 8K para LiveCodeBench. La cuantización Q4_K_M emplea redondeo consciente del Hessiano (GPTQ-style) dentro del formato estándar, logrando una divergencia KL media de 0,026 frente a 0,058 del redondeo estándar (unas 2,2 veces más cercana a precisión completa). No se especifican en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en ingles.
-- Generacion de codigo en Python y desarrollo web (React, HTML/CSS/JS), con especial enfasis en composicion de multiples funcionalidades en un mismo componente.
-- Razonamiento matematico, incluyendo problemas de competicion (MATH-500, AIME).
-- Tool calling / function calling soportado nativamente a traves de la plantilla de chat integrada.
-- Modo thinking (razonamiento extendido) activable o desactivable mediante la plantilla de chat o el toggle de la interfaz; recomendado para matematicas y codigo dificil con al menos 8K tokens nuevos.
-- Seguimiento de instrucciones estricto (IFEval).
-- Capacidad de autoaprendizaje reflejada en el entrenamiento (no es una capacidad de inferencia, sino una tecnica de entrenamiento).
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- No dispone de vision ni audio.
+- Generación de texto conversacional en inglés.
+- Razonamiento matemático avanzado, con modo thinking para problemas de competición (AIME, MATH-500).
+- Generación de código (Python, React) y desarrollo web (componentes con múltiples funcionalidades).
+- Tool calling / function calling mediante la plantilla de chat integrada.
+- Seguimiento de instrucciones estricto (evaluado con IFEval).
+- Modo de razonamiento (thinking) activable o desactivable según la tarea.
+- Inferencia en dispositivo (on-device) por su tamaño reducido.
+- Capacidades multilingües limitadas al inglés.
 
 ## Casos de uso
 
-- Generacion de componentes React con multiples funcionalidades combinadas: el modelo esta especificamente entrenado para producir componentes que integran dos, tres o cuatro caracteristicas (por ejemplo, un formulario con validacion, carga inicial de datos y persistencia local) en una sola pieza de codigo, con tasas de exito muy superiores a la version anterior en este escenario.
-- Asistente de codigo en el editor (on-device): gracias a su tamano de ~2B y a las cuantizaciones Q4_K_M (1,56 GB), puede ejecutarse en un portatil o incluso en un telefono moderno mediante llama.cpp u Ollama, ofreciendo autocompletado y generacion de funciones sin enviar codigo a la nube.
-- Automatizacion de pipelines de codigo multi-paso: el entrenamiento en pipelines de multiples pasos lo hace adecuado para tareas encadenadas como generar un script, ejecutarlo mentalmente y corregir errores, integrable en flujos de CI/CD mediante tool calling.
-- Tutoria de matematicas y resolucion de problemas: con thinking activado y 8K+ tokens de presupuesto, puede abordar problemas de nivel MATH-500 y AIME, mostrando el razonamiento paso a paso.
-- Agente local con tool calling: la plantilla de chat integrada permite definir funciones y que el modelo decida cuando invocarlas, util para asistentes de escritorio que consultan APIs locales o del sistema.
-- Prototipado rapido de aplicaciones web: un desarrollador puede describir una funcionalidad compuesta y obtener un esqueleto funcional en React en segundos, reduciendo el tiempo de arranque de prototipos.
-- Despliegue en entornos con recursos limitados: al caber en GPUs de consumo (incluso integradas) y en CPU, es util para demos, educacion y entornos air-gapped donde no se puede usar un modelo grande en la nube.
+- Asistente de matemáticas en local: resolución de problemas de competición con modo thinking activado y presupuesto de hasta 32K tokens, adecuado por su rendimiento en AIME y MATH-500 sin necesidad de GPU de datacenter.
+- Generación de componentes React: creación de componentes con varias funcionalidades combinadas (evaluado en WebApp1K Duo/Trio/Quartet), útil para prototipado rápido de interfaces en el editor.
+- Autocompletado y generación de código en el IDE: con 84,1 en HumanEval+ y 68,8 en MBPP+ sin thinking, encaja en asistentes locales tipo plugin con latencia baja.
+- Agente con tool calling: integrable en flujos que requieran llamadas a funciones mediante la plantilla de chat, ejecutándose en local por privacidad.
+- Inferencia on-device en portátiles: el archivo Q4_K_M ocupa 1,56 GB y funciona en Ollama, LM Studio y llama.cpp, lo que permite desplegarlo en equipos sin GPU dedicada.
+- Servidor compatible con OpenAI en local: mediante `llama-server` se expone un endpoint `/v1/chat/completions` para integrarlo en aplicaciones existentes que ya consuman la API de OpenAI.
+- Filtrado y clasificación de instrucciones: su buen resultado en IFEval (87,2 estricto) lo hace apto para tareas de seguimiento de formato y validación de prompts en pipelines.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados por el autor, comparando CherryPit-1.2 con CherryPit-1.1 sobre el mismo harness, items, prompts y semillas (pesos bf16 en vLLM):
+Resultados publicados por el autor, comparando CherryPit-1.1 y 1.2 sobre el mismo harness (bf16 en vLLM):
 
-| Benchmark | Configuracion | CherryPit-1.1 | CherryPit-1.2 | Delta |
+| Benchmark | Configuración | CherryPit-1.1 | CherryPit-1.2 | Δ |
 |---|---|---:|---:|---:|
-| WebApp1K-React, 1 caracteristica | sin thinking, 1.000 tareas | 81,9 | 82,7 | +0,8 |
-| WebApp1K Duo, 2 caracteristicas | sin thinking, 1.000 tareas | 31,6 | 48,8 | +17,2 |
-| WebApp1K Trio, 3 caracteristicas | sin thinking, 1.000 tareas | 16,8 | 44,9 | +28,1 |
-| WebApp1K Quartet, 4 caracteristicas | sin thinking, 1.000 tareas | 6,6 | 28,3 | +21,7 |
-| LiveCodeBench v6 | sin thinking, media de 4 | 36,6 | 38,3 | +1,7 |
-| LiveCodeBench v6 | thinking, 8K | 45,7 | 47,4 | +1,7 |
-| HumanEval+ | sin thinking, greedy | 82,9 | 84,1 | +1,2 |
-| MBPP+ | sin thinking, greedy | 67,2 | 68,0 | +0,8 |
-| MATH-500 | sin thinking, greedy | 87,8 | 90,6 | +2,8 |
-| AIME 2025 + 2026 | thinking, 32K, 2 muestras | 70,0 | 67,5 | -2,5 (no significativo) |
-| IFEval | strict, nivel de prompt | 87,4 | 88,7 | +1,3 |
+| AIME 2025 + 2026 | thinking, 32K, 2 muestras | 67,5 | 79,2 | +11,7 |
+| MATH-500 | no thinking, greedy | 87,2 | 91,8 | +4,6 |
+| WebApp1K-React (1 feature) | no thinking, 1.000 tareas | 83,2 | 84,6 | +1,4 |
+| WebApp1K Duo (2 features) | no thinking, 1.000 tareas | 48,3 | 52,7 | +4,4 |
+| WebApp1K Trio (3 features) | no thinking, 1.000 tareas | 45,7 | 49,7 | +4,0 |
+| WebApp1K Quartet (4 features) | no thinking, 1.000 tareas | 29,5 | 35,0 | +5,5 |
+| LiveCodeBench v6 | thinking, 8K, media de 2 | 47,7 | 45,7 | −2,0 (no significativo) |
+| LiveCodeBench v6 | no thinking, media de 4 | 38,4 | 36,0 | −2,4 (no significativo) |
+| HumanEval+ | no thinking, greedy | 84,8 | 84,1 | −0,7 (no significativo) |
+| MBPP+ | no thinking, greedy | 68,3 | 68,8 | +0,5 |
+| IFEval | strict, prompt level | 86,1 | 87,2 | +1,1 |
 
-Notas del autor: el entrenamiento web-app uso solo tareas generadas propias, nunca WebApp1K, por lo que las mejoras en Duo/Trio/Quartet son sobre un benchmark no visto. Ningun benchmark empeoro de forma significativa (tests de signos pareados por item). En AIME, el modelo 1.2 resuelve 7 problemas que 1.1 falla y falla 8 que 1.1 resuelve (p = 0,50). Aproximadamente el 11% de los ficheros de test Duo no pueden ser superados por ninguna respuesta (importan un fichero inexistente), por lo que el techo de Duo es de aproximadamente 88,5.
+El autor indica que ninguno de estos benchmarks se usó para entrenamiento y que las diferencias negativas no resultaron significativas en tests por ítem.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M (~1,56 GB), Q5_K_M (~1,81 GB), Q6_K (~2,07 GB), Q6_K_L (~2,20 GB), Q8_0 (~2,68 GB), F16 (~5,04 GB). Sumar overhead de contexto KV cache, que crece con la longitud de contexto utilizada.
-- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para cuantizaciones Q4-Q8 (GTX 1650, RTX 3050, RTX 4060, RTX 4090, A100, H100). Para F16 se recomienda al menos 6 GB.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU dedicada moderna e incluso en muchas integradas con cuantizaciones Q4. Tambien puede ejecutarse en CPU.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, y vLLM para pesos bf16. El endpoint `/v1/chat/completions` de llama-server gestiona automaticamente el token de inicio de secuencia.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El autor indica que la velocidad es identica a las versiones 1.0 y 1.1.
-- Muestreo recomendado: temperatura 1,0, top_p 0,95.
+- VRAM estimada para inferencia: aproximadamente 1,56 GB para Q4_K_M; entre 2 y 3 GB para Q6_K y Q8_0; los archivos Q2 ocupan menos pero el autor los desaconseja.
+- Cabe en GPU de consumo: cualquier GPU con 4 GB o más de VRAM puede ejecutar Q4_K_M; con 8 GB se puede usar Q8_0.
+- GPU recomendadas: no se especifican modelos concretos; por tamaño, tarjetas tipo RTX 3060/4060 y superiores son suficientes. Para contexto de 128K completo se necesita memoria adicional para la caché KV.
+- Despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama (`ollama run hf.co/DRUPEs/CherryPit-1.2-2B-GGUF:Q4_K_M`), LM Studio (búsqueda en Discover). El autor reporta mediciones en bf16 con vLLM, pero no publica latencia ni throughput numéricos.
+- Muestreo recomendado: temperatura 1,0 y top_p 0,95.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---:|---:|---|---|---|
-| CherryPit-1.2-2B | ~2B | 128K | Apache 2.0 | Codigo, web, composicion multi-caracteristica | GGUF + safetensors |
-| MiniCPM5-2B (base) | ~2B | no disponible | no disponible | Modelo base generalista | safetensors |
-| CherryPit-1.1-2B | ~2B | 128K | Apache 2.0 | Version anterior, menos capaz en composicion | GGUF + safetensors |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| CherryPit-1.2-2B | ~2B | 128K | Apache 2.0 | Merge + ajuste fino; foco en matemáticas y web; GGUF con Q4_K_M casi sin pérdida |
+| CherryPit-1.1-2B | ~2B | 128K | Apache 2.0 | Versión previa; peor en matemáticas (AIME 67,5) y web multi-feature |
+| MiniCPM5-2B (OpenBMB) | ~2B | no disponible | no disponible | Modelo base del que derivan los CherryPit |
+| Caldalis/MiniCPM5-2B-Math | ~2B | no disponible | Apache 2.0 | Ajuste fino matemático del mismo base; padre del merge |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone en la información proporcionada de comparaciones con modelos de otros autores (por ejemplo, Qwen o Llama de tamaño similar), por lo que la comparativa se limita a la familia CherryPit y sus modelos base.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo soporta ingles oficialmente; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Sesgos: no se documentan sesgos especificos, pero al ser un ajuste fino sobre MiniCPM5-2B hereda los sesgos del modelo base y de los datos de entrenamiento.
-- Alucinacion: como todo modelo de lenguaje, puede generar codigo o respuestas plausibles pero incorrectas; se recomienda validacion automatica (tests, linters) en produccion.
-- Contexto: aunque soporta 128K tokens, el rendimiento en contextos muy largos no esta documentado en la model card; el autor recomienda 8K o mas de tokens nuevos para thinking.
-- Cuantizaciones Q2: el autor desaconseja explicitamente los ficheros Q2 por perdida de calidad.
-- Uso comercial: permitido bajo Apache 2.0, sin restricciones adicionales conocidas.
-- Caveat de produccion: si se renderiza la plantilla de chat manualmente y se envia al endpoint `/completion`, hay que eliminar el `<s>` inicial para evitar duplicacion; el endpoint `/v1/chat/completions` lo gestiona automaticamente.
-- El modelo se presenta como CherryPit solo cuando se le pregunta por su identidad; con la plantilla antigua (1.1) aplicada a este modelo, la tasa de mencion espuria es del 15-21%.
-- Los benchmarks de composicion (Duo/Trio/Quartet) tienen techos teoricos limitados por ficheros de test invalidos (techo de Duo ~88,5).
+- Solo soporta inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Riesgo de alucinación inherente a un modelo de 2B, especialmente en dominios fuera de matemáticas y código.
+- El modo thinking consume muchos tokens (hasta 32K en problemas de matemáticas), lo que incrementa la latencia y el uso de memoria de caché KV.
+- Los archivos Q2 están desaconsejados explícitamente por el autor por pérdida de calidad.
+- El rendimiento en LiveCodeBench v6 y HumanEval+ es ligeramente inferior al de 1.1, aunque el autor lo califica de no significativo.
+- Si se renderiza manualmente la plantilla de chat hacia `/completion`, hay que eliminar el `<s>` inicial para evitar duplicación del token de inicio.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los modelos base (MiniCPM5-2B y Caldalis/MiniCPM5-2B-Math) por si imponen requisitos adicionales.
+- No se publican datos sobre sesgos, composición del dataset de entrenamiento ni evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/DRUPEs/CherryPit-1.2-2B-GGUF
-- Pesos completos bf16 safetensors: https://huggingface.co/DRUPEs/CherryPit-1.2-2B
-- Version anterior: https://huggingface.co/DRUPEs/CherryPit-1.1-2B-GGUF
+- Modelo en Hugging Face (GGUF): https://huggingface.co/DRUPEs/CherryPit-1.2-2B-GGUF
+- Pesos en precisión completa (bf16 safetensors): https://huggingface.co/DRUPEs/CherryPit-1.2-2B
+- Versión anterior: https://huggingface.co/DRUPEs/CherryPit-1.1-2B-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-2B
+- Ajuste fino matemático usado en el merge: https://huggingface.co/Caldalis/MiniCPM5-2B-Math

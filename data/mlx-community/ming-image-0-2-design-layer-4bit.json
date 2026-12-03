@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "mlx-community/Ming-Image-0.2-Design-Layer-4bit",
+  "slug": "mlx-community-ming-image-0-2-design-layer-4bit",
+  "author": "mlx-community",
+  "url": "https://huggingface.co/mlx-community/Ming-Image-0.2-Design-Layer-4bit",
+  "created_at": "2026-12-03T17:01:09.000Z",
+  "updated_at": "2026-12-03T17:02:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": "mlx",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "mlx",
+    "diffusers",
+    "safetensors",
+    "bailingmm_moe_v2_lite",
+    "apple-silicon",
+    "image-to-image",
+    "layer-decomposition",
+    "diffusion",
+    "s3-dit",
+    "rgba",
+    "graphic-design",
+    "4-bit",
+    "ming-image",
+    "en",
+    "zh",
+    "base_model:inclusionAI/Ming-Image-0.2-Design-Layer",
+    "base_model:finetune:inclusionAI/Ming-Image-0.2-Design-Layer",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20500176226,
+  "storage_human": "20.5 GB",
+  "context_length": null,
+  "base_model": "inclusionAI/Ming-Image-0.2-Design-Layer",
+  "formats": [
+    "diffusers",
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "mlx-community/Ming-Image-0.2-Design-bf16 - AtomGit",
+      "url": "http://go/v1/AYXA_YUXq4Y1axGgxAHX_FBxRNtHtFhhrbJyB6hegxQP7G40foGEevurtA99gM4ZwPm3eRr5De-CcKqDYJox08CnBD4m9-IvH0tVYuzN8uvCqsgF4vOUZpFr7VrWzcThFpjKYFhxMND901yUMf8A4QSbYTbJ93GjLND3hMy77_AFqTaB6ZxyMsjxiQWyuCiYLEfsvvb8qd-YMlyeZkxjOVDTn2Q1oIJWlZaPZ-noJKl4Aelk5oZjkKr4KM8O",
+      "snippet": "Quantized tiers of this model: 8-bit: 28.3 GB, 48 GB Macs · 4-bit: 20.5 GB, 36 GB Macs."
+    }
+  ]
+}

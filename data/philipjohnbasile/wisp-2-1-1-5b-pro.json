@@ -1,0 +1,89 @@
+{
+  "schema": 2,
+  "id": "philipjohnbasile/Wisp-2.1-1.5B-Pro",
+  "slug": "philipjohnbasile-wisp-2-1-1-5b-pro",
+  "author": "philipjohnbasile",
+  "url": "https://huggingface.co/philipjohnbasile/Wisp-2.1-1.5B-Pro",
+  "created_at": "2026-11-25T22:53:48.000Z",
+  "updated_at": "2026-12-02T22:37:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "code"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen2",
+    "text-generation",
+    "code",
+    "code-completion",
+    "autocomplete",
+    "fim",
+    "fill-in-the-middle",
+    "distillation",
+    "eagle3",
+    "apple-silicon",
+    "wisp",
+    "wisp-family",
+    "wisp-science",
+    "the-wisp-fieldbook",
+    "conversational",
+    "base_model:Qwen/Qwen2.5-Coder-1.5B",
+    "base_model:finetune:Qwen/Qwen2.5-Coder-1.5B",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 731,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 3088939211,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Coder-1.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Fill-in-the-Middle Code Completion",
+      "dataset": "Wisp Blind Tier-1 Repo-Context FIM (post-2026-06-01, n=566, 30 repos, 11 langs)",
+      "metric": "Exact Match (Mixed PSM/SPM, MLX-8bit Certified)",
+      "value": 37.99
+    },
+    {
+      "task": "Fill-in-the-Middle Code Completion",
+      "dataset": "Wisp Blind Tier-1 Repo-Context FIM (post-2026-06-01, n=566, 30 repos, 11 langs)",
+      "metric": "Exact Match (SPM Warm-Cache Order)",
+      "value": 40.64
+    },
+    {
+      "task": "Fill-in-the-Middle Code Completion",
+      "dataset": "Wisp Blind Tier-1 Repo-Context FIM (post-2026-06-01, n=566, 30 repos, 11 langs)",
+      "metric": "Tier-2A Executable pass@1 (n=80, 8 langs)",
+      "value": 90
+    },
+    {
+      "task": "Fill-in-the-Middle Code Completion",
+      "dataset": "Wisp Blind Tier-1 Repo-Context FIM (post-2026-06-01, n=566, 30 repos, 11 langs)",
+      "metric": "Tier-2B Real-Repo pass@1 (n=240, 8 langs)",
+      "value": 12.5
+    }
+  ],
+  "sources": []
+}

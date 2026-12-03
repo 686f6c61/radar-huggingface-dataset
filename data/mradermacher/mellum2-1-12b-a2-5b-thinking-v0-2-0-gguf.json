@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Mellum2.1-12B-A2.5B-Thinking-v0.2.0-GGUF",
+  "slug": "mradermacher-mellum2-1-12b-a2-5b-thinking-v0-2-0-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Mellum2.1-12B-A2.5B-Thinking-v0.2.0-GGUF",
+  "created_at": "2026-12-01T12:55:41.000Z",
+  "updated_at": "2026-12-01T15:00:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "text-generation-inference",
+    "unsloth",
+    "mellum",
+    "en",
+    "base_model:satyrn-ai/Mellum2.1-12B-A2.5B-Thinking-v0.2.0",
+    "base_model:quantized:satyrn-ai/Mellum2.1-12B-A2.5B-Thinking-v0.2.0",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 2732,
+  "trending_score": 0,
+  "parameters": 12149923072,
+  "parameters_human": "12.15B",
+  "storage_bytes": 87610967744,
+  "storage_human": "87.6 GB",
+  "context_length": 131072,
+  "base_model": "satyrn-ai/Mellum2.1-12B-A2.5B-Thinking-v0.2.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

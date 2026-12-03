@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "xiaomi-research/xiaomi-lens-0",
+  "slug": "xiaomi-research-xiaomi-lens-0-2",
+  "author": "xiaomi-research",
+  "url": "https://huggingface.co/xiaomi-research/xiaomi-lens-0",
+  "created_at": "2026-10-19T03:09:27.000Z",
+  "updated_at": "2026-11-25T04:10:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "text-generation",
+    "xiaomi-lens",
+    "multimodal",
+    "visual-grounding",
+    "image-segmentation",
+    "image-text-to-text",
+    "conversational",
+    "arxiv:2610.23279",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 64,
+  "downloads_30d": 1269,
+  "trending_score": 30,
+  "parameters": 4622144192,
+  "parameters_human": "4.62B",
+  "storage_bytes": 9364036633,
+  "storage_human": "9.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Mi, Xiaomi, Xiaomi France | Mi.com",
+      "url": "https://www.mi.com/fr/",
+      "snippet": "Boutique officielle en ligne Xiaomi France. Achetez des produits Xiaomi, mobiles, tablettes et appareils intelligents à des prix …"
+    },
+    {
+      "title": "Boutique Officielle Xiaomi France | Réductions | Garantie",
+      "url": "https://www.mi.com/fr/store",
+      "snippet": "Venez sur Xiaomi France Store pour trouver des promotions sur les téléphones portables, les téléviseurs, les bracelets intelligents, etc."
+    },
+    {
+      "title": "Compte Xiaomi - Se connecter",
+      "url": "https://account.xiaomi.com/pass/serviceLogin?_locale=fr_FR",
+      "snippet": "Compte Xiaomi est une méthode d'authentification utilisée sur les appareils Xiaomi. Elle fonctionne avec Xiaomi Cloud, Duokan, Mi …"
+    },
+    {
+      "title": "Xiaomi — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Xiaomi",
+      "snippet": "Débuts Xiaomi a été cofondée par huit partenaires le 6 avril 2010. À cette période, l'entreprise est un studio de développement …"
+    },
+    {
+      "title": "Xiaomi : smartphones et produits Xiaomi - Boulanger",
+      "url": "https://www.boulanger.com/marque/xiaomi?msockid=2ae3ec74a70964a621f9f450a64f6576",
+      "snippet": "Retrouvez tous les produits Xiaomi : smartphones, objets connectés, TV, trottinettes et accessoires high-tech."
+    }
+  ]
+}

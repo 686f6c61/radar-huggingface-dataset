@@ -2,97 +2,81 @@
 
 ## Resumen
 
-Qwen3.6-35B-A3B es un modelo de lenguaje causal con codificador de vision desarrollado por el equipo Qwen (Alibaba). Se trata de la primera variante de pesos abiertos de la serie Qwen3.6, construida sobre la arquitectura Qwen3.5 MoE e incorporando mejoras centradas en codificacion agentica y preservacion del razonamiento. El repositorio analizado, `distil-labs/Qwen3.6-35B-A3B-flexible-chat-template`, es una publicacion de terceros (distil-labs) que redistribuye los pesos del modelo original bajo licencia Apache 2.0, con un total de 35.951.822.704 parametros segun los safetensors.
+Qwen3.6-35B-A3B-flexible-chat-template es una variante del modelo Qwen/Qwen3.6-35B-A3B publicada por distil-labs en la que se modifica unicamente la plantilla de chat. El cambio consiste en permitir que los mensajes de sistema aparezcan en cualquier posicion de la conversacion, en lugar de lanzar una excepcion cuando un mensaje de rol `system` no es el primero. Los pesos, el tokenizador y el resto de la plantilla son identicos a los del modelo original.
 
-El modelo emplea una arquitectura hibrida de mezcla de expertos (MoE) con 256 expertos, de los cuales se activan 8 enrutados mas 1 compartido, resultando en unos 3.000 millones de parametros activos por token. Combina capas de atencion lineal (Gated DeltaNet) con capas de atencion tradicional (Gated Attention) en una disposicion de 10 bloques de 4 capas cada uno. Su ventana de contexto nativa es de 262.144 tokens, extensible hasta 1.010.000.
+El modelo hereda la arquitectura Qwen3.5 MoE (tag `qwen3_5_moe`) y la modalidad image-text-to-text del modelo base, con 35.951.822.704 parametros totales segun los safetensors del repositorio. La licencia es Apache 2.0, la misma que el modelo original, y el repositorio ocupa 71,9 GB en formato safetensors para transformers.
 
-La relevancia del modelo radica en su enfoque hacia flujos de trabajo de codigo a nivel de repositorio y agentes, con soporte multimodal (image-text-to-text) y una opcion novedosa de retencion del contexto de razonamiento entre turnos. El repositorio de distil-labs anade una plantilla de chat flexible sobre los pesos originales, aunque no documenta los detalles de dicha modificacion.
+Su relevancia es acotada pero concreta: sirve para ajuste fino (fine-tuning) de estudiantes en conversaciones de agente en las que se inyectan mensajes de sistema a mitad de la conversacion, un escenario que la plantilla original bloquea explicitamente. No es un modelo nuevo ni un reentrenamiento, sino una utilidad de compatibilidad para pipelines de destilacion y entrenamiento con trayectorias de agente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal hibrido con vision encoder; mezcla de Gated DeltaNet (atencion lineal) y Gated Attention, con MoE |
-| Parametros totales | 35.951.822.704 (~35,95B) |
-| Parametros activos | ~3B (8 expertos enrutados + 1 compartido de 256) |
-| Longitud de contexto | 262.144 tokens nativos; extensible hasta 1.010.000 |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con vLLM, SGLang, KTransformers) |
+| Arquitectura | Qwen3.5 MoE (tag `qwen3_5_moe`), transformer con mezcla de expertos |
+| Parametros totales | 35.951.822.704 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors sin cuantizar) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (Transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal con codificador de vision, entrenado en dos fases (pre-entrenamiento y post-entrenamiento). La columna vertebral del lenguaje tiene una dimension oculta de 2048, 40 capas y un vocabulario de 248.320 tokens (con padding). La disposicion interna es de 10 bloques, cada uno compuesto por 3 sub-bloques de Gated DeltaNet seguidos de 1 sub-bloque de Gated Attention, todos ellos intercalados con capas MoE. La Gated DeltaNet usa 32 cabezas de atencion lineal para V y 16 para QK, con dimension de cabeza 128. La Gated Attention usa 16 cabezas para Q y 2 para KV, con dimension de cabeza 256 y dimension de RoPE de 64.
+La arquitectura corresponde al modelo base Qwen/Qwen3.6-35B-A3B, etiquetado como `qwen3_5_moe`, es decir, un transformer con capas de mezcla de expertos (MoE) y capacidad multimodal image-text-to-text. El repositorio no documenta el numero de parametros activos por token, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion debe consultarse en la model card del modelo base.
 
-La capa MoE contiene 256 expertos, de los cuales se activan 8 enrutados mas 1 compartido por token, con una dimension intermedia de experto de 512. El modelo incorpora entrenamiento con Multi-Token Prediction (MTP) en varios pasos. La model card menciona una innovacion denominada "Thinking Preservation", que permite retener el contexto de razonamiento de mensajes historicos para reducir la sobrecarga en desarrollo iterativo. No se detalla en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La unica modificacion respecto al original esta en `chat_template.jinja`: cuando un mensaje de rol `system` no es el primero de la conversacion, en lugar de lanzar la excepcion `System message must be at the beginning.`, se renderiza en su posicion como `<|im_start|>system\n...<|im_end|>`. El resto de la plantilla, incluido el modo de razonamiento controlado por `enable_thinking`, se mantiene igual que en el modelo base. No hay entrenamiento adicional ni cambios en los pesos.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general en modo conversacional.
-- Codificacion agentica: manejo de flujos de trabajo frontend y razonamiento a nivel de repositorio, segun la model card.
-- Capacidades multimodales de imagen a texto (pipeline `image-text-to-text`) gracias al codificador de vision.
-- Preservacion del razonamiento (Thinking Preservation): retencion opcional del contexto de razonamiento entre mensajes historicos.
-- Entrenamiento con Multi-Token Prediction (MTP), que puede aprovecharse para decodificacion especulativa.
-- Compatibilidad declarada con Transformers, vLLM, SGLang y KTransformers.
-- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades multilingues: no detalladas en la informacion disponible (existe un benchmark SWE-bench Multilingual, pero no se enumeran idiomas).
+- Generacion de texto y conversacion multi-turno, heredadas del modelo base Qwen3.6-35B-A3B.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`).
+- Modo de razonamiento activable mediante `enable_thinking`, con el mismo comportamiento que el original.
+- Inyeccion de mensajes de sistema en cualquier punto de la conversacion, lo que permite modelar cambios de instrucciones a mitad de un dialogo de agente.
+- Compatibilidad con endpoints (`endpoints_compatible` segun los tags del repositorio).
+- Tool calling, capacidades multilingues y otras habilidades especificas: no disponibles en la informacion proporcionada (deben consultarse en el modelo base).
 
 ## Casos de uso
 
-- Desarrollo de codigo a nivel de repositorio: el modelo esta optimizado para razonamiento sobre repositorios completos y flujos frontend, por lo que puede integrarse en asistentes de IDE o pipelines de revision de codigo que necesiten analizar multiples ficheros dentro de su ventana de 262.144 tokens.
-- Agentes de codificacion autonoma: con SWE-bench Verified de 73,4, es adecuado para tareas de resolucion de issues y parcheo automatico en entornos de integracion continua.
-- Iteracion de desarrollo con razonamiento persistente: la opcion Thinking Preservation permite mantener el hilo de razonamiento entre turnos, util en sesiones largas de depuracion o refactorizacion donde el contexto previo es relevante.
-- Procesamiento de documentos extensos con imagenes: al ser image-text-to-text, puede extraer y razonar sobre diagramas, capturas o documentos escaneados junto con texto largo.
-- Analisis de bases de codigo grandes: la extension de contexto hasta 1.010.000 tokens permite ingerir repositorios o documentacion tecnica extensa en una sola pasada.
-- Despliegue con atencion lineal eficiente: la combinacion de Gated DeltaNet y MoE con 3B activos reduce el coste de inferencia frente a modelos densos de 35B, adecuado para servicios de generacion con requisitos de latencia moderados.
+- Ajuste fino de modelos estudiantes en trayectorias de agente: la plantilla permite entrenar con conversaciones en las que se anaden mensajes de sistema durante el dialogo, escenario que la plantilla original rechaza con una excepcion.
+- Destilacion de comportamiento agentico: al conservar los pesos y el tokenizador del original, se puede usar como profesor o como base del estudiante sin desviaciones de formato.
+- Evaluacion de robustez ante cambios de instrucciones: permite simular entornos donde el operador reconfigura el comportamiento del asistente a mitad de sesion.
+- Investigacion sobre seguimiento de instrucciones dinamicas: util para estudiar como responde el modelo cuando recibe directrices nuevas sin reiniciar el contexto.
+- Generacion de datos sinteticos de conversaciones con multiples bloques de sistema, utiles para aumentar datasets de entrenamiento de agentes.
+- Integracion en pipelines de transformers existentes: al mantener el mismo formato de pesos y tokenizador, se sustituye el modelo base sin cambios en el codigo de carga, solo en el tratamiento de la plantilla.
 
 ## Benchmarks y rendimiento
 
-Datos extraidos de la model card del autor (evaluaciones del modelo base Qwen3.6-35B-A3B):
-
-| Benchmark | Qwen3.5-27B | Gemma4-31B | Qwen3.5-35BA3B | Gemma4-26BA4B | Qwen3.6-35BA3B |
-|---|---|---|---|---|---|
-| SWE-bench Verified | 75,0 | 52,0 | 70,0 | 17,4 | 73,4 |
-| SWE-bench Multilingual | 69,3 | 51,7 | 60,3 | 17,3 | 67,2 |
-| SWE-bench Pro | 51,2 | 35,7 | 44,6 | 13,8 | 49,5 |
-| Terminal-Bench 2.0 | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-Nota: la tabla original de la model card estaba truncada en el momento de la extraccion; los valores de Terminal-Bench 2.0 no estan disponibles en la informacion proporcionada. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card remite explicitamente a Qwen/Qwen3.6-35B-A3B para benchmarks y uso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos en bf16/fp16 (~72 GB) se requiere al menos 80 GB de VRAM, lo que encaja en una A100 80GB o H100. Con cuantizacion a 8 bits (~36 GB) cabria en una RTX 6000 Ada o A6000 de 48 GB; a 4 bits (~18-20 GB) cabria en una RTX 4090 de 24 GB.
-- GPU recomendadas: A100 80GB, H100 80GB para precision completa; RTX 4090, RTX 6000 Ada o L40S para cuantizacion.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con cuantizacion de 4 bits, aunque los tipos de cuantizacion concretos no estan documentados en la informacion disponible.
-- Opciones de despliegue: Transformers, vLLM, SGLang y KTransformers segun la model card; llama.cpp u Ollama no estan confirmados.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; como referencia de orden de magnitud, el repositorio en safetensors ocupa 71,9 GB, por lo que la inferencia en precision completa requiere aceleradores con memoria muy superior a la de una GPU de consumo.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Cabe en GPU de consumo: no disponible; con cuantizaciones de terceros podria evaluarse, pero el repositorio no publica variantes GGUF ni cuantizadas.
+- Opciones de despliegue: transformers (libreria declarada); el tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados. vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | SWE-bench Verified | Licencia |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.6-35B-A3B | ~35,95B | ~3B | 262.144 (ext. 1.010.000) | 73,4 | Apache 2.0 |
-| Qwen3.5-35BA3B | ~35B | ~3B | no disponible | 70,0 | Apache 2.0 (serie Qwen) |
-| Qwen3.5-27B | ~27B | denso | no disponible | 75,0 | Apache 2.0 (serie Qwen) |
-| Gemma4-31B | ~31B | denso | no disponible | 52,0 | no disponible |
-| Gemma4-26BA4B | ~26B | ~4B | no disponible | 17,4 | no disponible |
+| distil-labs/Qwen3.6-35B-A3B-flexible-chat-template | 35.951.822.704 | no disponible | Apache 2.0 | safetensors | Plantilla modificada para system messages no iniciales |
+| Qwen/Qwen3.6-35B-A3B | no disponible en la informacion proporcionada | no disponible | Apache 2.0 | no disponible en la informacion proporcionada | Modelo base; rechaza system messages que no sean el primero |
+| Otras alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se dispone de datos para comparar |
 
 ## Limitaciones y advertencias
 
-- El repositorio analizado es una redistribucion de terceros (distil-labs) con una "plantilla de chat flexible" no documentada; no hay garantia de que la plantilla modificada reproduzca el comportamiento del modelo original.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan tasas ni mitigaciones especificas.
-- Sesgos conocidos: no documentados en la informacion disponible.
-- Idiomas soportados: no especificados; el rendimiento fuera de ingles y chino no esta garantizado.
-- El contexto extensible hasta 1.010.000 tokens puede degradar la calidad y disparar el coste de memoria; no se detalla la tecnica de extension.
-- Aunque la licencia es Apache 2.0, se recomienda verificar la licencia del modelo base original en el enlace indicado por el autor.
-- El repositorio registra 0 descargas y 0 likes, lo que sugiere ausencia de validacion comunitaria.
-- Los datos de benchmarks corresponden al modelo base Qwen3.6-35B-A3B, no necesariamente a esta redistribucion con plantilla modificada.
+- No es un modelo nuevo: los pesos son identicos a Qwen/Qwen3.6-35B-A3B, por lo que hereda todos sus sesgos, riesgos de alucinacion y limitaciones.
+- La modificacion de la plantilla solo afecta al renderizado de mensajes; no se ha validado mediante entrenamiento que el modelo responda correctamente a mensajes de sistema intercalados. El autor indica que lo usa para fine-tuning, no como modelo final listo para produccion.
+- Los mensajes de sistema no iniciales se renderizan como texto plano dentro de la secuencia; el modelo base no fue entrenado explicitamente para ese formato, por lo que el seguimiento de esas instrucciones puede ser irregular.
+- Idiomas soportados: no disponibles; deben consultarse en el modelo base.
+- Licencia Apache 2.0, que permite uso comercial, pero cualquier obligacion adicional del modelo base debe verificarse en su repositorio.
+- El repositorio tiene solo 2 likes y fue creado y actualizado en noviembre de 2026, por lo que la validacion comunitaria es muy limitada.
+- No se publican cuantizaciones, benchmarks ni guias de despliegue propias.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/distil-labs/Qwen3.6-35B-A3B-flexible-chat-template
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
 - Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B/blob/main/LICENSE
-- Blog oficial: https://qwen.ai/blog?id=qwen3.6-35b-a3b
-- Qwen Chat: https://chat.qwen.ai

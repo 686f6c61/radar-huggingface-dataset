@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "Christim/Inkling-2-Mini-Wordle-Low-Effort-LoRA",
+  "slug": "christim-inkling-2-mini-wordle-low-effort-lora",
+  "author": "Christim",
+  "url": "https://huggingface.co/Christim/Inkling-2-Mini-Wordle-Low-Effort-LoRA",
+  "created_at": "2026-11-30T19:45:46.000Z",
+  "updated_at": "2026-12-01T11:16:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "base_model:adapter:thinkingmachines/Inkling-2-Mini",
+    "lora",
+    "tinker",
+    "reinforcement-learning",
+    "wordle",
+    "text-generation",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 62,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1485399591,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

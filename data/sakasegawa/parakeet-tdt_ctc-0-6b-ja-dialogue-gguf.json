@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "sakasegawa/parakeet-tdt_ctc-0.6b-ja-dialogue-GGUF",
+  "slug": "sakasegawa-parakeet-tdt_ctc-0-6b-ja-dialogue-gguf",
+  "author": "sakasegawa",
+  "url": "https://huggingface.co/sakasegawa/parakeet-tdt_ctc-0.6b-ja-dialogue-GGUF",
+  "created_at": "2026-12-02T06:25:26.000Z",
+  "updated_at": "2026-12-02T15:42:12.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "ggml",
+    "speech.cpp",
+    "fastconformer",
+    "automatic-speech-recognition",
+    "ja",
+    "base_model:dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue",
+    "base_model:quantized:dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1279,
+  "trending_score": 0,
+  "parameters": 619285606,
+  "parameters_human": "619.3M",
+  "storage_bytes": 3206141600,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": "dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

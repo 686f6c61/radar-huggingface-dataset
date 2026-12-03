@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "duj626/biohub-deepcenter-unet3d",
+  "slug": "duj626-biohub-deepcenter-unet3d",
+  "author": "duj626",
+  "url": "https://huggingface.co/duj626/biohub-deepcenter-unet3d",
+  "created_at": "2026-12-01T19:31:00.000Z",
+  "updated_at": "2026-12-02T06:30:21.000Z",
+  "license": "cc0-1.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "pytorch",
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "biology",
+    "microscopy",
+    "cell-detection",
+    "3d-unet",
+    "center-heatmap",
+    "reproducible-research",
+    "en",
+    "zh",
+    "license:cc0-1.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 46,
+  "trending_score": 0,
+  "parameters": 3151369,
+  "parameters_human": "3.2M",
+  "storage_bytes": 12743748,
+  "storage_human": "13 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

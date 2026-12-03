@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ai-launchpad/whispy-cleanup-v2-gguf",
+  "slug": "ai-launchpad-whispy-cleanup-v2-gguf",
+  "author": "ai-launchpad",
+  "url": "https://huggingface.co/ai-launchpad/whispy-cleanup-v2-gguf",
+  "created_at": "2026-11-29T05:34:58.000Z",
+  "updated_at": "2026-11-29T05:35:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "speech-cleanup",
+    "dictation",
+    "whispy",
+    "text-generation",
+    "en",
+    "base_model:Qwen/Qwen3-0.6B",
+    "base_model:finetune:Qwen/Qwen3-0.6B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 125,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 639447328,
+  "storage_human": "639 MB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-0.6B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

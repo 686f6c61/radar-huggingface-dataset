@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "core-ai",
     "apple-core-ai",
     "ios",
@@ -25,12 +26,12 @@
     "h16p",
     "text-generation",
     "base_model:Qwen/Qwen3-1.7B",
-    "base_model:finetune:Qwen/Qwen3-1.7B",
+    "base_model:quantized:Qwen/Qwen3-1.7B",
     "license:apache-2.0",
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 0,
+  "downloads_30d": 3,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

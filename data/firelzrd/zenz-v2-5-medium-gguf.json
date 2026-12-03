@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "firelzrd/zenz-v2.5-medium-GGUF",
+  "slug": "firelzrd-zenz-v2-5-medium-gguf",
+  "author": "firelzrd",
+  "url": "https://huggingface.co/firelzrd/zenz-v2.5-medium-GGUF",
+  "created_at": "2026-12-01T09:54:32.000Z",
+  "updated_at": "2026-12-01T09:59:21.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "gguf",
+    "japanese input",
+    "kana kanji conversion",
+    "text2text-generation",
+    "ja",
+    "dataset:Miwa-Keita/zenz-v2.5-dataset",
+    "base_model:Miwa-Keita/zenz-v2.5-medium",
+    "base_model:quantized:Miwa-Keita/zenz-v2.5-medium",
+    "license:cc-by-sa-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 157,
+  "trending_score": 0,
+  "parameters": 309504000,
+  "parameters_human": "309.5M",
+  "storage_bytes": 333081408,
+  "storage_human": "333 MB",
+  "context_length": 1024,
+  "base_model": "Miwa-Keita/zenz-v2.5-medium",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Lapqka88/Stad-AI-200M-V5.5",
+  "slug": "lapqka88-stad-ai-200m-v5-5",
+  "author": "Lapqka88",
+  "url": "https://huggingface.co/Lapqka88/Stad-AI-200M-V5.5",
+  "created_at": "2026-12-02T07:44:58.000Z",
+  "updated_at": "2026-12-02T07:45:31.000Z",
+  "license": "upstream-apache-2.0-and-project-attribution",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "small-language-model",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Lapqka88/Stad-AI-200M-V5",
+    "base_model:finetune:Lapqka88/Stad-AI-200M-V5",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 278,
+  "trending_score": 0,
+  "parameters": 198236736,
+  "parameters_human": "198.2M",
+  "storage_bytes": 396522312,
+  "storage_human": "397 MB",
+  "context_length": null,
+  "base_model": "Lapqka88/Stad-AI-200M-V5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

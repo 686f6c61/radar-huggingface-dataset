@@ -2,107 +2,101 @@
 
 ## Resumen
 
-Typhoon OCR V2 2B GGUF es la distribucion cuantizada en formato GGUF del modelo Typhoon OCR V2 2B, un parser de documentos disenado especificamente para tailandes e ingles. Desarrollado originalmente por el equipo de Typhoon (SCB 10X) y empaquetado en GGUF por el usuario Suraponn, el modelo resuelve el problema de la extraccion estructurada de contenido a partir de imagenes de paginas: devuelve los elementos de maquetacion en orden de lectura, cada uno con su categoria, su bounding box y su texto, con tablas en HTML, formulas en LaTeX y texto plano en Markdown.
+Typhoon OCR V2 2B GGUF es la versión cuantizada en formato GGUF del modelo Typhoon OCR V2 2B, un parser de documentos desarrollado por Typhoon AI (SCB 10X) especializado en tailandés e inglés. El modelo base es un modelo multimodal de tipo image-text-to-text que, dada una imagen de una página, devuelve sus elementos de maquetación en orden de lectura, cada uno con una categoría, un bounding box y su texto: las tablas se emiten como HTML, las fórmulas como LaTeX y el resto como Markdown. Esta versión GGUF, publicada por el usuario Suraponn, permite ejecutar el modelo con llama.cpp y herramientas derivadas sin necesidad de vLLM.
 
-La relevancia de esta version radica en que permite ejecutar un OCR de documentos de calidad sobre llama.cpp y herramientas derivadas (Ollama, LM Studio, servidores locales compatibles con la API de OpenAI), sin necesidad de GPUs de datacenter ni de infraestructura de vLLM. Con 1.881.825.088 parametros totales y una licencia Apache 2.0 (sujeta a los terminos OpenTyphoon), ofrece un equilibrio poco habitual entre tamano reducido, soporte bilingue tailandes-ingles y salida estructurada lista para consumir por programas.
+El modelo base cuenta con 1.881.825.088 parámetros (aproximadamente 1,88 mil millones) y está publicado bajo licencia Apache 2.0, aunque el uso del modelo está sujeto a los OpenTyphoon Terms and Conditions. La versión GGUF ocupa 7,7 GB en el repositorio e incluye tanto los pesos cuantizados como el codificador de imagen (mmproj) en f16, necesario para el procesamiento visual.
 
-El modelo base es typhoon-ai/typhoon-ocr2-2b, con arquitectura multimodal image-text-to-text, y esta version GGUF mantiene la precision practicamente intacta: el fichero Q8_0 obtiene 79.5 en MDPBench frente a 79.8 de los pesos originales en bf16. El repositorio ocupa 7.7 GB e incluye tanto los pesos cuantizados como el codificador de imagen (mmproj) necesario para la inferencia.
+La relevancia de esta ficha radica en que ofrece una vía práctica de despliegue local de un OCR especializado en tailandés, un idioma con escasa cobertura en modelos OCR open source, manteniendo una precisión muy cercana a la de los pesos originales en bf16 según los resultados publicados en MDPBench.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal image-text-to-text (modelo base typhoon-ai/typhoon-ocr2-2b) |
-| Parametros totales | 1.881.825.088 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 40.960 tokens configurados en el ejemplo de llama-server (16.384 de imagen + 16.384 de respuesta) |
-| Tipos de cuantizacion | f16 (sin cuantizar), Q8_0 (8 bits), Q4_K_M (4 bits, k-quant medium); codificador de imagen en f16 |
-| Idiomas soportados | tailandes (th), ingles (en) |
-| Licencia | Apache 2.0, sujeta a los OpenTyphoon Terms and Conditions |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano de ficheros | f16: 3.78 GB; Q8_0: 2.01 GB; Q4_K_M: 1.27 GB; mmproj f16: 668 MB |
-| Pipeline | image-text-to-text |
-| Libreria | gguf |
+| Arquitectura | Modelo multimodal image-text-to-text (detalles de arquitectura no disponibles en la información proporcionada) |
+| Parametros totales | 1.881.825.088 (aprox. 1,88 mil millones) |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | Hasta 40.960 tokens en la configuración recomendada (16.384 para imagen + 16.384 para respuesta) |
+| Tipos de cuantizacion | f16 (16-bit float), Q8_0 (8-bit), Q4_K_M (4-bit k-quant medium); codificador de imagen en f16 |
+| Idiomas soportados | Tailandés (th) e inglés (en) |
+| Licencia | Apache 2.0 (sujeta a OpenTyphoon Terms and Conditions) |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Typhoon OCR V2 2B es un modelo multimodal de tipo image-text-to-text: recibe una imagen de pagina y un prompt de texto, y genera una respuesta textual estructurada. La salida es un objeto JSON con una lista de elementos de maquetacion, cada uno con su bounding box en una rejilla normalizada de 0 a 1000 relativa al ancho y alto de la pagina, su categoria (header, title, text, figure, table, formula, figure_caption, table_caption, formula_caption, figure_footnote, table_footnote, page_footnote, footer) y su contenido textual formateado segun el tipo (HTML para tablas, LaTeX para formulas, Markdown para el resto).
+La información disponible no detalla la arquitectura interna del modelo base más allá de su naturaleza multimodal image-text-to-text: procesa imágenes de páginas y genera una salida estructurada en JSON con elementos de maquetación. El modelo incorpora un codificador de imagen separado (mmproj) que en esta versión GGUF se distribuye en precisión f16 con un tamaño de 668 MB. El informe técnico referenciado (arXiv:2611.27494) describe el método y la evaluación, pero los detalles concretos sobre composición del dataset de entrenamiento, número de tokens o uso de RLHF/DPO no están disponibles en la información proporcionada.
 
-El modelo fue entrenado con un conjunto fijo de prompts y sin modo de razonamiento (thinking), por lo que la model card recomienda desactivar explicitamente el bloque de razonamiento en llama.cpp (`--reasoning off`). El informe tecnico (arXiv 2611.27494) describe el metodo y la evaluacion, pero en la informacion disponible no se detallan el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La version GGUF es una cuantizacion del modelo original: los pesos se convierten a f16, Q8_0 y Q4_K_M, y el codificador de imagen se distribuye por separado como mmproj en f16.
-
-Una innovacion practica destacable es la gestion del presupuesto de tokens de imagen: con `--image-max-tokens 16384`, una pagina puede ocupar hasta 16.7 megapixeles (un token de imagen cubre 32x32 pixeles). Sin este ajuste, llama.cpp reduce la resolucion de las paginas grandes y el texto pequeno, especialmente el tailandes, se vuelve dificil de leer. La model card exige ampliar la imagen antes de enviarla para que su lado largo tenga al menos 1.600 pixeles.
+Una innovación destacable es el esquema de tokenización de imagen: cada token de imagen cubre 32×32 píxeles, y con el parámetro `--image-max-tokens 16384` una página puede procesarse hasta 16,7 MP. El modelo fue entrenado sin bloque de razonamiento (thinking), por lo que se recomienda desactivarlo con `--reasoning off`. El prompt de extracción es fijo y el modelo fue entrenado sobre un conjunto cerrado de prompts, lo que implica que debe usarse exactamente el prompt documentado para el parsing de página completa.
 
 ## Capacidades
 
-- Extraccion de maquetacion de paginas completas: devuelve elementos en orden de lectura humano con categoria, bounding box y texto.
-- Conversion de tablas a HTML y de formulas a LaTeX, con el resto de texto en Markdown.
-- OCR bilingue tailandes-ingles sobre documentos digitales y fotografias de paginas.
-- Respuesta a preguntas sobre el contenido de un documento (document QA).
-- Extraccion de informacion clave en formato JSON.
-- Salida estructurada consumible por programas mediante parseo del bloque `json`.
-- Integracion con la API compatible de OpenAI que expone llama-server.
-- No dispone de modo de razonamiento (thinking) y no fue entrenado con uno.
-- No se documentan capacidades de audio, video ni tool calling generico.
+- Parsing de documentos: extrae elementos de maquetación (header, title, text, figure, table, formula, captions, footnotes, footer) con bounding boxes en una rejilla 0–1000 relativa al ancho y alto de la página.
+- Conversión de tablas a HTML y de fórmulas a LaTeX; el resto del texto se emite en Markdown.
+- Ordenación de elementos en orden de lectura humano.
+- Respuesta a preguntas sobre un documento.
+- Extracción de información clave en formato JSON.
+- Procesamiento bilingüe tailandés-inglés.
+- Soporte de endpoints compatibles con OpenAI a través de `llama-server`.
+- No dispone de tool calling ni de capacidades de agente multi-paso según la información disponible.
+- No dispone de modo de razonamiento (thinking); el modelo fue entrenado sin él.
 
 ## Casos de uso
 
-- Digitalizacion de archivos administrativos tailandeses: el modelo procesa imagenes de paginas escaneadas o fotografiadas y devuelve el texto en orden de lectura con bounding boxes, lo que permite reconstruir el documento y alimentar un indice de busqueda.
-- Extraccion de tablas financieras: al formatear las tablas como HTML, se pueden parsear directamente con librerias como BeautifulSoup o pandas para incorporar los datos a un pipeline de analisis sin postprocesado manual complejo.
-- Conversion de articulos cientificos con formulas: las formulas se emiten en LaTeX, lo que permite reutilizarlas en editores cientificos o en procesos de publicacion sin transcripcion manual.
-- Procesamiento por lotes en servidor local: con llama-server, `-np N` y un contexto multiplicado por N, se pueden atender varias peticiones concurrentes en una sola GPU, adecuado para digitalizar lotes de facturas o formularios.
-- Extraccion de campos clave a JSON: la capacidad de responder preguntas y devolver JSON permite implementar un extractor de datos (fechas, importes, nombres) sobre documentos concretos para integrarlo en un ERP o CRM.
-- Despliegue en estaciones de trabajo sin GPU de datacenter: la cuantizacion Q4_K_M (1.27 GB) mas el mmproj (668 MB) cabe en GPUs de consumo, lo que facilita prototipos y despliegues en oficina.
-- Preprocesado para RAG documental: la salida Markdown con estructura de maquetacion sirve como entrada limpia a un sistema de recuperacion aumentada, preservando titulos, pies de figura y orden de lectura.
+- Digitalización de archivos administrativos tailandeses: el modelo convierte imágenes de páginas escaneadas en Markdown estructurado con bounding boxes, lo que permite reconstruir el layout original y alimentar sistemas de gestión documental.
+- Extracción de tablas financieras: al emitir tablas como HTML, se puede integrar en pipelines que convierten estados de cuenta o informes en estructuras tabulares procesables sin post-procesado manual.
+- Procesamiento de documentos científicos con fórmulas: la conversión de fórmulas a LaTeX facilita la reutilización en publicaciones, bases de conocimiento matemático o motores de búsqueda académica.
+- Preguntas y respuestas sobre documentos: el modelo responde consultas sobre el contenido de una página, útil para asistentes de atención al ciudadano o sistemas de consulta de contratos.
+- Extracción de información clave como JSON: permite poblar bases de datos a partir de facturas, formularios o certificados, con salida estructurada directamente consumible por APIs.
+- Despliegue local en entornos con requisitos de privacidad: al ejecutarse con llama.cpp y cuantización Q4_K_M (1,27 GB), puede correr en hardware modesto sin enviar documentos sensibles a servicios en la nube.
+- Digitalización de documentación bilingüe tailandés-inglés en empresas con operaciones en Tailandia, aprovechando la cobertura nativa de ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre MDPBench (320 paginas tailandesas e inglesas, digitales y fotografiadas), con decodificacion greedy, thinking off y presupuesto de imagen de 16.384 tokens:
+Resultados publicados en la model card sobre MDPBench (320 páginas tailandesas e inglesas, digitales y fotografiadas), ejecutados con `llama-server` (build a691b23, CUDA, NVIDIA H100), decodificación greedy, thinking off y presupuesto de imagen de 16.384 tokens:
 
-| Fichero | Precision | Tamano | MDPBench | MDPBench Thai |
+| Archivo | Precisión | Tamaño | MDPBench ↑ | MDPBench Thai ↑ |
 |---|---|---|---|---|
-| Pesos originales (bf16, vLLM) | – | – | 79.8 | 81.3 |
-| typhoon-ocr2-2b-f16.gguf | 16 bits, sin cuantizar | 3.78 GB | 79.5 | 80.8 |
-| typhoon-ocr2-2b-Q8_0.gguf | 8 bits | 2.01 GB | 79.5 | 80.4 |
-| typhoon-ocr2-2b-Q4_K_M.gguf | 4 bits (k-quant medium) | 1.27 GB | 78.4 | 79.7 |
-| mmproj-typhoon-ocr2-2b-f16.gguf | codificador de imagen f16 | 668 MB | – | – |
+| Pesos originales (bf16, vLLM) | – | – | 79,8 | 81,3 |
+| `typhoon-ocr2-2b-f16.gguf` | 16-bit float | 3,78 GB | 79,5 | 80,8 |
+| `typhoon-ocr2-2b-Q8_0.gguf` | 8-bit | 2,01 GB | 79,5 | 80,4 |
+| `typhoon-ocr2-2b-Q4_K_M.gguf` | 4-bit k-quant medium | 1,27 GB | 78,4 | 79,7 |
+| `mmproj-typhoon-ocr2-2b-f16.gguf` | Codificador de imagen f16 | 668 MB | – | – |
 
-Las diferencias de unas pocas decimas entre ficheros estan dentro de la variacion entre ejecuciones. No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otros benchmarks de proposito general.
+El autor indica que diferencias de unas décimas entre archivos están dentro de la variación entre ejecuciones y recomienda Q8_0 por igualar a f16 con la mitad de tamaño; Q4_K_M pierde aproximadamente 1 punto y se reserva para entornos con memoria ajustada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Q4_K_M (1.27 GB) mas mmproj (668 MB) requiere en torno a 2 GB de VRAM; Q8_0 (2.01 GB) mas mmproj ronda los 2.7 GB; f16 (3.78 GB) mas mmproj se acerca a 4.5 GB.
-- GPU recomendadas: los benchmarks se ejecutaron en NVIDIA H100 con CUDA y llama.cpp build a691b23; para produccion con concurrencia alta se recomienda A100 o H100.
-- GPU de consumo: cabe en RTX 4090, RTX 4080, RTX 3090 y en tarjetas con 4 GB o mas de VRAM para las cuantizaciones Q4_K_M y Q8_0.
-- Opciones de despliegue: llama.cpp (llama-server con API compatible con OpenAI), y herramientas construidas sobre llama.cpp como Ollama o LM Studio; los pesos originales bf16 se sirven con vLLM.
-- Parametros de servicio recomendados: `--jinja --reasoning off -c 40960 --image-max-tokens 16384 -ngl 999`; para concurrencia, anadir `-np N` y multiplicar `-c` por N.
-- Latencia y throughput: no se han publicado cifras concretas de latencia o tokens por segundo en la informacion disponible.
+- VRAM estimada: Q4_K_M requiere aproximadamente 1,27 GB de pesos más 668 MB del codificador de imagen; Q8_0 alrededor de 2,01 GB más 668 MB; f16 unos 3,78 GB más 668 MB. A ello hay que sumar la memoria para el contexto (hasta 40.960 tokens) y el procesamiento de imágenes de hasta 16,7 MP.
+- GPU recomendadas: los benchmarks se ejecutaron en NVIDIA H100 con CUDA. Por tamaño, el modelo cabe en GPUs de consumo como RTX 4090, RTX 3090 o incluso tarjetas con 8 GB de VRAM en cuantización Q4_K_M, aunque no se han publicado mediciones específicas en estas GPU.
+- Cabe en GPU de consumo: sí, en cuantización Q4_K_M o Q8_0 con holgura en tarjetas de 8 GB o más.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con endpoint compatible con OpenAI; el autor documenta el uso con `-hf` para descarga automática del modelo y del mmproj correspondiente.
+- Latencia y throughput: no disponibles en la información proporcionada; solo se documenta el hardware de evaluación (H100) sin cifras de latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Typhoon OCR V2 2B GGUF (este) | 1.881.825.088 | 40.960 tokens configurados | OCR y parsing de documentos th/en | Apache 2.0 (terminos OpenTyphoon) | GGUF en Hugging Face |
-| Typhoon OCR V2 2B (original) | 1.881.825.088 | no disponible en la informacion | OCR y parsing de documentos th/en | Apache 2.0 (terminos OpenTyphoon) | Pesos bf16 para vLLM |
-| Modelos OCR genericos de proposito general | no disponible | no disponible | OCR multilingue | variable | variable |
+| Typhoon OCR V2 2B GGUF (esta ficha) | 1,88 mil millones | Hasta 40.960 tokens en configuración recomendada | th, en | Apache 2.0 (sujeta a OpenTyphoon T&C) | GGUF |
+| Typhoon OCR V2 2B (base) | 1,88 mil millones | No disponible | th, en | Apache 2.0 (sujeta a OpenTyphoon T&C) | safetensors |
+| Otros modelos OCR comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la informacion proporcionada de datos de benchmarks de modelos alternativos comparables, por lo que la comparativa cuantitativa queda limitada a las variantes del propio modelo.
+No se dispone en la información proporcionada de datos de benchmarks ni especificaciones de modelos alternativos de la misma categoría para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo soporta tailandes e ingles; otros idiomas no estan cubiertos y pueden producir resultados incorrectos.
-- Requiere ampliar la imagen para que el lado largo tenga al menos 1.600 pixeles; las imagenes pequenas se leen mal, especialmente el texto tailandes.
-- El modelo fue entrenado con un conjunto fijo de prompts; para el parsing de pagina completa debe usarse el prompt exacto documentado, lo que limita la flexibilidad de instrucciones.
-- No dispone de modo de razonamiento; activar un bloque de thinking puede degradar la salida.
-- Riesgo de alucinacion en textos poco legibles, formulas complejas o tablas con celdas combinadas; la model card remite a las limitaciones del modelo base.
-- La licencia Apache 2.0 esta sujeta a los OpenTyphoon Terms and Conditions, que deben revisarse antes de un uso comercial.
-- El repositorio GGUF lo mantiene un tercero (Suraponn) a partir del modelo oficial; la trazabilidad de las cuantizaciones depende del empaquetador.
-- El codificador de imagen debe descargarse por separado (mmproj) y es obligatorio con cualquiera de los ficheros de pesos.
-- No se han publicado datos de sesgos especificos en la informacion disponible.
+- El modelo fue entrenado sobre un conjunto fijo de prompts; para el parsing de página completa debe usarse exactamente el prompt documentado, lo que limita la flexibilidad de instrucciones.
+- Requiere ampliar la imagen para que su lado largo sea de al menos 1.600 píxeles antes de enviarla; con imágenes pequeñas el rendimiento cae, especialmente en tailandés.
+- Sin `--image-max-tokens 16384`, llama.cpp reduce la resolución de páginas grandes y el texto pequeño se vuelve difícil de leer.
+- El modelo fue entrenado sin bloque de razonamiento; debe desactivarse el thinking con `--reasoning off`.
+- Cobertura lingüística limitada a tailandés e inglés; no se documenta soporte para otros idiomas.
+- Riesgo de alucinación en la transcripción de texto no está cuantificado en la información disponible; el prompt exige que la salida sea exactamente el texto original, sin traducción ni reescritura.
+- Los sesgos conocidos no están documentados en la información proporcionada.
+- La licencia Apache 2.0 del repositorio está sujeta a los OpenTyphoon Terms and Conditions, que deben revisarse antes de un uso comercial.
+- El autor advierte que las diferencias de unas décimas de punto entre cuantizaciones están dentro de la variación entre ejecuciones, por lo que las comparaciones finas entre archivos no son concluyentes.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Suraponn/typhoon-ocr2-2b-GGUF
-- Modelo base: https://huggingface.co/typhoon-ai/typhoon-ocr2-2b
-- Informe tecnico: https://arxiv.org/abs/2611.27494
-- Terminos OpenTyphoon: https://opentyphoon.ai/tac
+- Repositorio Hugging Face (esta versión GGUF): https://huggingface.co/Suraponn/typhoon-ocr2-2b-GGUF
+- Modelo base en Hugging Face: https://huggingface.co/typhoon-ai/typhoon-ocr2-2b
+- Informe técnico (arXiv): https://arxiv.org/abs/2611.27494
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- OpenTyphoon Terms and Conditions: https://opentyphoon.ai/tac

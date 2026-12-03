@@ -1,0 +1,67 @@
+{
+  "schema": 2,
+  "id": "ashishpatel26/angad-hi-100m",
+  "slug": "ashishpatel26-angad-hi-100m",
+  "author": "ashishpatel26",
+  "url": "https://huggingface.co/ashishpatel26/angad-hi-100m",
+  "created_at": "2026-12-01T10:34:57.000Z",
+  "updated_at": "2026-12-01T10:36:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "hindi",
+    "devanagari",
+    "from-scratch",
+    "instruction-tuned",
+    "sft",
+    "gqa",
+    "ramayana-series",
+    "hi",
+    "dataset:mashriram/AI4Bharat-Indic-Languages-and-Cultures",
+    "base_model:ashishpatel26/jambavan-hi-100m",
+    "base_model:finetune:ashishpatel26/jambavan-hi-100m",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 250,
+  "trending_score": 0,
+  "parameters": 100092672,
+  "parameters_human": "100.1M",
+  "storage_bytes": 401473840,
+  "storage_human": "401 MB",
+  "context_length": null,
+  "base_model": "ashishpatel26/jambavan-hi-100m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Hindi instruction pairs (held-out)",
+      "metric": "Answer perplexity",
+      "value": 10.6
+    }
+  ],
+  "sources": []
+}

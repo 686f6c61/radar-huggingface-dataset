@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "khushnuddurdana/fs-risk-scorer-bert",
+  "slug": "khushnuddurdana-fs-risk-scorer-bert",
+  "author": "khushnuddurdana",
+  "url": "https://huggingface.co/khushnuddurdana/fs-risk-scorer-bert",
+  "created_at": "2026-11-30T19:12:51.000Z",
+  "updated_at": "2026-11-30T19:37:07.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "finance",
+    "fraud-detection",
+    "sec-filings",
+    "text-classification",
+    "en",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:finetune:google-bert/bert-base-uncased",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 45,
+  "trending_score": 0,
+  "parameters": 109483778,
+  "parameters_human": "109.5M",
+  "storage_bytes": 437958624,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": "bert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

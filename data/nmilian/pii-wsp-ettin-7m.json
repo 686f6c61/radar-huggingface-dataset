@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "nmilian/pii-wsp-ettin-7m",
+  "slug": "nmilian-pii-wsp-ettin-7m",
+  "author": "nmilian",
+  "url": "https://huggingface.co/nmilian/pii-wsp-ettin-7m",
+  "created_at": "2026-12-03T17:53:39.000Z",
+  "updated_at": "2026-12-03T17:58:55.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "modernbert_pii_wsp",
+    "pii",
+    "pii-detection",
+    "ner",
+    "privacy",
+    "redaction",
+    "modernbert",
+    "candle",
+    "rust",
+    "cpu",
+    "quantized",
+    "weight-space-programming",
+    "token-classification",
+    "en",
+    "dataset:nvidia/Nemotron-PII",
+    "base_model:kalyan-ks/ettin-17m-nemotron-pii",
+    "base_model:quantized:kalyan-ks/ettin-17m-nemotron-pii",
+    "license:mit",
+    "model-index",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 6965418,
+  "parameters_human": "7.0M",
+  "storage_bytes": 21865406,
+  "storage_human": "22 MB",
+  "context_length": null,
+  "base_model": "kalyan-ks/ettin-17m-nemotron-pii",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "PII Detection (35 Core High-Risk Entities)",
+      "dataset": "nvidia/Nemotron-PII (Sealed 20k Balanced Test)",
+      "metric": "Exact-Span Micro F1 (6.93M Q8)",
+      "value": 96.13
+    },
+    {
+      "task": "PII Detection (35 Core High-Risk Entities)",
+      "dataset": "nvidia/Nemotron-PII (Sealed 20k Balanced Test)",
+      "metric": "Precision (6.93M Q8)",
+      "value": 95.96
+    },
+    {
+      "task": "PII Detection (35 Core High-Risk Entities)",
+      "dataset": "nvidia/Nemotron-PII (Sealed 20k Balanced Test)",
+      "metric": "Recall (6.93M Q8)",
+      "value": 96.31
+    },
+    {
+      "task": "PII Detection (All 55 Entities)",
+      "dataset": "nvidia/Nemotron-PII (Sealed 20k Balanced Test)",
+      "metric": "Exact-Span Micro F1 (6.93M Q8)",
+      "value": 92
+    }
+  ],
+  "sources": []
+}

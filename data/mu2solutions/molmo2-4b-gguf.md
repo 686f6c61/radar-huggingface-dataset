@@ -2,93 +2,87 @@
 
 ## Resumen
 
-Molmo2-4B-GGUF es la conversión al formato GGUF del modelo multimodal Molmo2-4B desarrollado por el Allen Institute for AI (AI2). Se trata de un modelo de imagen-a-texto que combina un codificador visual SigLIP con un proyector de cross-attention con pooling sobre un backbone de texto Qwen3-4B, lo que le permite procesar imágenes y generar descripciones o responder preguntas sobre ellas. La conversión la publica Mu2 Solutions bajo licencia Apache 2.0, sin restricciones adicionales respecto al modelo original.
+Molmo2-4B-GGUF es la conversión al formato GGUF del modelo multimodal Molmo2-4B desarrollado por el Allen Institute for AI (Ai2), publicada por Mu2 Solutions. Se trata de un modelo de imagen-a-texto que combina un codificador visual SigLIP con un backbone de texto Qwen3-4B de 4.411.475.456 parámetros totales, bajo licencia Apache 2.0. El modelo base es completamente abierto, incluyendo pesos y datos de entrenamiento según la política de Ai2.
 
-El modelo resuelve el problema de disponer de un modelo multimodal completamente abierto (pesos, datos y receta de entrenamiento) en un tamaño de 4.411.475.456 parámetros que cabe en hardware de consumo. Su relevancia actual radica en que permite ejecutar visión-lenguaje en local mediante llama.cpp, aunque con una advertencia crítica: el grafo de visión de Molmo2 todavía no está integrado en el repositorio upstream `ggml-org/llama.cpp`, por lo que estos ficheros solo cargan en el fork experimental de Mu2 (build `b11936`).
+La relevancia de esta publicación radica en que permite ejecutar un modelo multimodal de 4B en llama.cpp, un runtime de inferencia local ampliamente adoptado. Sin embargo, la conversión presenta una limitación crítica: el soporte de la arquitectura visual de Molmo2 no está integrado en el repositorio upstream de llama.cpp (verificado en la build 12359, sin coincidencias de `molmo2` en el árbol de fuentes). Los archivos solo cargan en el fork experimental de Mu2, publicado en GitHub bajo licencia MIT.
 
-La publicación incluye dos ficheros: el cuantizado de texto Q4_K_M (2,72 GB) y el proyector multimodal en F16 (881 MB). Ambos deben cargarse conjuntamente para obtener un modelo de visión funcional.
+El repositorio incluye dos ficheros: un cuantizado Q4_K_M del texto (2,72 GB) y un proyector visual en F16 (881 MB), que deben cargarse conjuntamente. La verificación realizada por el autor confirma que la generación visual funciona en el modelo de 4B, aunque el proceso de codificación visual es lento en CPU sin extensiones F16C (unos 8 minutos por vista de 378x378 en un Intel i3-2100, frente a 0,6 s en una Intel Arc A770).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SigLIP ViT (vision) + proyector cross-attention con pooling y SwiGLU + backbone de texto Qwen3-4B |
+| Arquitectura | Multimodal: SigLIP ViT + proyector de cross-attention con pooling + backbone de texto Qwen3 (`qwen3`) |
 | Parametros totales | 4.411.475.456 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 4096`) |
-| Tipos de cuantizacion | Q4_K_M (texto), F16 (proyector multimodal) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con mmproj separado |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (el ejemplo de uso emplea `-c 4096`) |
+| Tipos de cuantizacion | Q4_K_M (texto), F16 (proyector visual) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (pesos); MIT (runtime y conversor del fork) |
+| Formato de pesos | GGUF (texto cuantizado + mmproj separado) |
 
 ## Arquitectura y entrenamiento
 
-Molmo2-4B es un modelo multimodal compuesto por tres piezas: un codificador visual SigLIP ViT, un proyector multimodal basado en cross-attention con pooling (con tensores `mm.pool.k` y `mm.pool.v` separados y una fila `mm.image_patch_add` embebida) y un proyector SwiGLU, todo ello conectado a un backbone de texto con arquitectura `qwen3`. El mmproj contiene 315 tensores en total. La conversión se realizó desde la revisión `042abfa7a388` de `allenai/Molmo2-4B` (congelada el 2026-01-23) con el conversor HF-to-GGUF de llama.cpp y el conversor de visión Molmo2 de Mu2 en el commit `c3d25ece9`. La plantilla de chat está embebida desde el repositorio fuente.
+Molmo2-4B es un modelo multimodal compuesto por tres bloques: un codificador visual SigLIP ViT, un proyector de cross-attention con pooling (con tensores separados `mm.pool.k` y `mm.pool.v` y una fila `mm.image_patch_add` precalculada) y un backbone de texto basado en Qwen3-4B. La conversión a GGUF se realizó desde la revisión `042abfa7a388` de `allenai/Molmo2-4B` (congelada el 2026-01-23), empleando el conversor HF-to-GGUF de llama.cpp junto con el conversor visual de Molmo2 de Mu2 (commit `c3d25ece9`). El mmproj contiene 315 tensores e incluye la plantilla de chat embebida desde el repositorio de origen.
 
-No se dispone en la información proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card del GGUF no documenta innovaciones técnicas adicionales más allá de la propia arquitectura multimodal y del soporte de visión mediante `llama-mtmd-cli`.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card del repositorio GGUF no los detalla. La innovación técnica destacable en esta publicación no está en el modelo en sí, sino en la adaptación del grafo visual de Molmo2 para llama.cpp, que requirió un diseño específico de disposición de tokens de imagen documentado en el fork.
 
 ## Capacidades
 
-- Generación de texto a partir de imágenes (image-text-to-text): descripción de imágenes, lectura de texto en imágenes y respuesta a preguntas visuales.
-- Codificación visual mediante SigLIP ViT con vistas de 378x378 píxeles.
-- Generación de texto conversacional gracias al backbone Qwen3-4B y a la plantilla de chat embebida.
-- Soporte de conversación multi-turno mediante `llama-mtmd-cli`.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del repositorio).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Capacidades especiales (thinking mode, audio): no disponible en la información proporcionada.
+- Generación de texto a partir de imágenes (image-text-to-text): descripción de contenido visual, lectura de texto en imágenes y respuesta a preguntas sobre la imagen.
+- Comprensión visual multimodal mediante el codificador SigLIP y el proyector de cross-attention.
+- Generación de texto conversacional con plantilla de chat embebida.
+- Soporte de inferencia local mediante `llama-mtmd-cli` del fork de Mu2.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling, function calling, agentes y razonamiento multi-paso: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Descripción automática de imágenes en local: el modelo puede generar descripciones de una frase sobre fotografías o logotipos, como demuestra la verificación del autor con una imagen corporativa, usando `llama-mtmd-cli` con el cuantizado Q4_K_M y el mmproj F16.
-- Lectura de texto en imágenes (OCR descriptivo): la verificación muestra que el modelo identifica correctamente letras y colores de un logotipo, lo que lo hace útil para extraer información textual de capturas o documentos escaneados.
-- Asistencia a accesibilidad: generación de descripciones de imágenes para usuarios con discapacidad visual, ejecutándose en hardware modesto gracias al tamaño de 4B parámetros.
-- Procesamiento por lotes de imágenes en pipelines locales: al ser GGUF y funcionar con llama.cpp, puede integrarse en scripts de procesamiento de imágenes sin dependencia de servicios en la nube.
-- Prototipado e investigación en visión-lenguaje: al ser un modelo completamente abierto con licencia Apache 2.0, es adecuado para experimentación académica y para estudiar el comportamiento de modelos multimodales pequeños.
-- Catalogación y etiquetado de imágenes: uso del modelo para generar metadatos descriptivos de imágenes en flujos de gestión documental o de activos digitales.
-- Evaluación de cuantizaciones: el par Q4_K_M + mmproj F16 permite comparar la calidad de la cuantización frente al modelo original en tareas de visión.
+- Descripción automática de imágenes en pipelines locales: el modelo puede generar descripciones textuales de fotografías o capturas usando `llama-mtmd-cli` con el cuantizado Q4_K_M y el mmproj F16, adecuado para entornos sin conectividad o con requisitos de privacidad.
+- Lectura de texto en imágenes (OCR semántico): la verificación del autor demuestra que el modelo identifica correctamente letras, colores y disposición en un logotipo corporativo, lo que lo hace útil para extraer información de carteles, etiquetas o documentos escaneados.
+- Asistencia accesible: generación de descripciones de imágenes para usuarios con discapacidad visual, ejecutable en hardware de gama baja gracias al tamaño reducido del cuantizado (2,72 GB) y a la licencia Apache 2.0 sin restricciones.
+- Procesamiento por lotes de imágenes en servidores con GPU: el codificador visual se acelera drásticamente con GPU (0,6 s por vista en Intel Arc A770 frente a 8 minutos en CPU antigua), lo que permite clasificar o anotar grandes volúmenes de imágenes.
+- Prototipado e investigación en visión-lenguaje: al ser un modelo completamente abierto con pesos Apache 2.0, sirve como base para experimentos académicos sobre alineación visión-texto sin costes de licencia.
+- Integración en aplicaciones de escritorio o edge: el tamaño del cuantizado Q4_K_M (2,72 GB) y el proyector (881 MB) permiten desplegar el modelo en equipos con recursos limitados, siempre que se use el fork de llama.cpp con soporte Molmo2.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card únicamente documenta mediciones de verificación en hardware concreto: la codificación visual de una vista de 378x378 tardó 490.705 ms (unos 8 minutos) en un Intel i3-2100 sin GPU ni F16C, frente a aproximadamente 0,6 s en una Intel Arc A770. La generación de visión se completó con el comando indicado y produjo una descripción correcta de la imagen.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el cuantizado de texto Q4_K_M ocupa 2,72 GB y el mmproj F16 ocupa 881 MB, lo que suma aproximadamente 3,6 GB de pesos; el consumo total de memoria dependerá del contexto configurado y del backend.
-- GPU recomendadas: no se especifican modelos concretos en la información; la verificación menciona una Intel Arc A770 como referencia de rendimiento (aproximadamente 0,6 s por vista de 378x378).
-- Cabe en GPU de consumo: por tamaño de pesos (unos 3,6 GB) es plausible en GPUs de consumo, aunque la información no confirma explícitamente modelos concretos.
-- Opciones de despliegue: `llama-mtmd-cli` del fork experimental de Mu2 de llama.cpp (build `b11936`). No funciona en builds upstream de `ggml-org/llama.cpp`, que no soportan el grafo de visión de Molmo2.
-- Latencia y throughput: la codificación visual es limitada por CPU; en un i3-2100 sin F16C se midieron unos 8 minutos por vista, frente a unos 0,6 s en una Arc A770. No se dispone de datos de throughput de generación de texto.
+- VRAM estimada para inferencia: no disponible de forma explícita; el cuantizado de texto ocupa 2,72 GB y el proyector 881 MB, por lo que se requiere al menos ~3,6 GB de memoria para cargar ambos ficheros, más overhead del runtime y de la caché KV.
+- GPU recomendadas: Intel Arc A770 verificada por el autor (0,6 s por vista de 378x378 en codificación visual). No se especifican A100, H100 ni RTX 4090 en la información disponible.
+- CPU: el autor verificó funcionamiento en un Intel i3-2100 sin F16C, con codificación visual de ~490.705 ms (unos 8 minutos) por vista de 378x378. Una CPU moderna con F16C reduce drásticamente este tiempo.
+- Cabe en GPU de consumo: sí, por tamaño de pesos (menos de 4 GB en Q4_K_M + F16 mmproj), aunque no se detallan modelos concretos de consumo más allá de la Arc A770.
+- Opciones de despliegue: `llama-mtmd-cli` del fork `MuataSr/llama.cpp`, rama `molmo2-frozen-b11936` (basada en la build upstream `b11936`). No es compatible con builds estándar de llama.cpp, vLLM, Ollama ni TGI según la información disponible.
+- Latencia y throughput: codificación visual de 0,6 s/vista en Intel Arc A770 y ~8 min/vista en i3-2100 sin F16C. No se proporcionan datos de throughput de generación de texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Formato / disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Soporte llama.cpp upstream |
 |---|---|---|---|---|---|
-| Molmo2-4B-GGUF (esta ficha) | 4.411.475.456 | no disponible | Si (SigLIP + proyector) | Apache 2.0 | GGUF, requiere fork de llama.cpp |
-| allenai/Molmo2-4B (modelo base) | 4.411.475.456 | no disponible | Si | Apache 2.0 | Pesos originales en Hugging Face |
-| Molmo2-O-7B (mencionado en la model card) | no disponible | no disponible | Si (verificado) | no disponible | GGUF en el mismo ecosistema de Mu2 |
-| Molmo2-8B (mencionado en la model card) | no disponible | no disponible | Si (no resuelto en la verificación) | no disponible | GGUF en el mismo ecosistema de Mu2 |
+| Molmo2-4B (esta ficha) | 4.411.475.456 | No disponible | Apache 2.0 | Sí (Q4_K_M + mmproj F16) | No (requiere fork de Mu2) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone en la información proporcionada de datos de rendimiento comparativo (benchmarks) con otras alternativas de la misma categoría.
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- El soporte de visión de Molmo2 no está en el repositorio upstream de llama.cpp (verificado en v1.0.0, build 12359, sin coincidencias de `molmo2`); estos ficheros solo cargan en el fork experimental de Mu2, fijado en el build `b11936`. Esto implica dependencia de un fork no oficial y riesgo de rotura con actualizaciones.
-- La codificación visual puede ser extremadamente lenta en CPU sin F16C: unos 8 minutos por vista de 378x378 en un i3-2100.
-- Los mmproj F16 anteriores de este modelo usaban un layout fusionado `mm.pool.kv` que ya no se acepta; es necesario reemplazarlos por el fichero corregido listado en la model card.
-- En la verificación se observó una advertencia al cargar sobre el token `</s>` que no es de tipo control y se sobrescribe; el autor la califica de cosmética y sin efecto en la generación.
-- El estado de visión en el modelo de 8B del mismo ecosistema figura como no resuelto en la model card; no se aportan detalles adicionales.
-- No se dispone de información sobre sesgos, riesgo de alucinación, limitaciones idiomáticas ni evaluación de calidad en producción.
-- La licencia Apache 2.0 no impone restricciones adicionales para uso comercial, pero la dependencia del fork experimental de llama.cpp es un caveat operativo relevante para producción.
-- No se dispone de información sobre los idiomas soportados ni sobre la longitud de contexto oficial del modelo.
+- El soporte de Molmo2 no está en el repositorio upstream de llama.cpp (verificado en la build 12359); los archivos solo cargan en el fork experimental `MuataSr/llama.cpp`, rama `molmo2-frozen-b11936`. Esto implica dependencia de un fork no oficial para producción.
+- La generación visual está sin resolver en el modelo de 8B según el autor; solo se verificó en 4B y O-7B.
+- La codificación visual en CPU sin F16C es extremadamente lenta (~8 minutos por vista de 378x378), lo que la hace inviable para uso interactivo en hardware antiguo.
+- Proyectores F16 anteriores con layout fusionado `mm.pool.kv` no cargan en el soporte actual; deben reemplazarse por la versión corregida.
+- Puede aparecer una advertencia al cargar sobre el token `</s>` que no es de tipo control y se sobrescribe; el autor la califica de cosmética.
+- Riesgo de alucinación: no documentado explícitamente en la información disponible, pero inherente a modelos generativos multimodales.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingüe.
+- Licencia Apache 2.0 sin restricciones adicionales para uso comercial de los pesos; el código del fork es MIT. No se identifican restricciones comerciales en la información disponible.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mu2solutions/Molmo2-4B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mu2solutions/Molmo2-4B-GGUF
 - Modelo base: https://huggingface.co/allenai/Molmo2-4B
-- Repositorio upstream de llama.cpp: https://github.com/ggml-org/llama.cpp
-- Fork experimental de Mu2 (referenciado en la model card, sin URL explícita): no disponible
-- Paper, blog o demo oficial de Molmo2: no disponible en la información proporcionada
+- Fork de llama.cpp con soporte Molmo2: https://github.com/MuataSr/llama.cpp (rama `molmo2-frozen-b11936`)
+- Notas sobre disposición de tokens de imagen: https://github.com/MuataSr/llama.cpp/blob/upstream-b11936/docs/molmo2-image-token-layout.md
+- Documentación de compilación del fork: `docs/build.md` en el árbol del fork

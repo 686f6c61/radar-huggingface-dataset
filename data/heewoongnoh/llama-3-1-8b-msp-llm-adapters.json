@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "HeewoongNoh/Llama-3.1-8B-MSP-LLM-adapters",
+  "slug": "heewoongnoh-llama-3-1-8b-msp-llm-adapters",
+  "author": "HeewoongNoh",
+  "url": "https://huggingface.co/HeewoongNoh/Llama-3.1-8B-MSP-LLM-adapters",
+  "created_at": "2026-12-01T09:15:42.000Z",
+  "updated_at": "2026-12-01T10:35:31.000Z",
+  "license": "llama3.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "materials-science",
+    "chemistry",
+    "synthesis-planning",
+    "text-generation",
+    "en",
+    "arxiv:2602.07543",
+    "base_model:meta-llama/Llama-3.1-8B-Instruct",
+    "base_model:adapter:meta-llama/Llama-3.1-8B-Instruct",
+    "license:llama3.1",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 109120736,
+  "storage_human": "109 MB",
+  "context_length": null,
+  "base_model": "meta-llama/Meta-Llama-3.1-8B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

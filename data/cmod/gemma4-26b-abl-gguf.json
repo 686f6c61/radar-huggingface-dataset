@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "cmod/gemma4-26b-abl-GGUF",
+  "slug": "cmod-gemma4-26b-abl-gguf",
+  "author": "cmod",
+  "url": "https://huggingface.co/cmod/gemma4-26b-abl-GGUF",
+  "created_at": "2026-11-30T00:09:22.000Z",
+  "updated_at": "2026-11-30T00:12:23.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "gemma4",
+    "gemma",
+    "moe",
+    "abliterated",
+    "uncensored",
+    "not-for-all-audiences",
+    "llama.cpp",
+    "hiveos",
+    "image-text-to-text",
+    "base_model:google/gemma-4-26B-A4B-it",
+    "base_model:quantized:google/gemma-4-26B-A4B-it",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 1228,
+  "trending_score": 0,
+  "parameters": 25233142046,
+  "parameters_human": "25.23B",
+  "storage_bytes": 19172266816,
+  "storage_human": "19.2 GB",
+  "context_length": 262144,
+  "base_model": "google/gemma-4-26B-A4B-it",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Releases · Stredohori/Winlator-CMOD · GitHub",
+      "url": "https://github.com/Stredohori/Winlator-CMOD/releases",
+      "snippet": "May 12, 2026 · Android application for running Windows applications with Wine and Box86/Box64 - Releases · Stredohori/Winlator …"
+    },
+    {
+      "title": "Invesco Bloomberg Commodity UCITS ETF Acc | CMOD",
+      "url": "https://www.justetf.com/fr/etf-profile.html?isin=IE00BD6FTQ80",
+      "snippet": "Jan 9, 2017 · Quel est le sigle de Invesco Bloomberg Commodity UCITS ETF Acc ? Le sigle de Invesco Bloomberg Commodity …"
+    },
+    {
+      "title": "INVESCO BLOOMBERG COMMODITY UCITS ETF - EUR, Cours Tracker CMOD ...",
+      "url": "https://www.boursorama.com/bourse/trackers/cours/1gCMOD/",
+      "snippet": "Suivez en direct l'évolution du cours du tracker INVESCO BLOOMBERG COMMODITY UCITS ETF - EUR et ses caractéristiques : …"
+    }
+  ]
+}

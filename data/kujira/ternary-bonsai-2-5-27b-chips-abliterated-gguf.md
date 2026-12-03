@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Ternary-Bonsai-2.5-27B-CHiPS-Abliterated es una modificacion del modelo Ternary-Bonsai-2.5-27B de Prism ML, publicada por el usuario Kujira en formato GGUF. Se trata de un modelo de 27.320.697.856 parametros (27,3B) cuantizado en Q2_0 ternario, con un unico tensor parcialmente reescrito para reducir el comportamiento de rechazo (refusal) mediante la tecnica CHiPS (Causal Head-isolated Projection Steering). El modelo base emplea una arquitectura hibrida con capas de atencion lineal y un cabezal MTP (Multi-Token Prediction) para decodificacion especulativa.
+Ternary Bonsai 2.5 27B CHiPS-Abliterated es una modificación no oficial del modelo Ternary Bonsai 2.5 27B de Prism ML, publicada por el usuario Kujira. Se trata de un finetune de tipo "abliterated" (también etiquetado como decensored) cuyo objetivo es reducir el comportamiento de rechazo del modelo original, es decir, disminuir la frecuencia con la que el modelo se niega a responder a peticiones que considera dañinas. El modelo base es un transformer de 27.320.697.856 parámetros (unos 27,3 mil millones) con pesos cuantizados en formato ternario (Q2_0) y una cabeza MTP para decodificación especulativa.
 
-La relevancia de esta publicacion es fundamentalmente metodologica: demuestra que es posible alterar un comportamiento concreto (los rechazos) editando un solo cabezal de atencion de una capa de atencion lineal, sin reentrenamiento y manteniendo el resto de los pesos byte a byte identicos. El propio autor lo etiqueta como preview experimental con problemas conocidos: respuestas mas largas, respuestas finales vacias en algunos casos y rechazos que persisten parcialmente.
+La modificación se realizó mediante la técnica CHiPS (Causal Head-isolated Projection Steering), que reduce un comportamiento concreto sin entrenamiento: selecciona componentes del modelo por su efecto causal sobre dicho comportamiento y atenúa la parte de su salida que se alinea con una dirección determinada. En este caso se reescribieron únicamente 3 de los 866 tensores del archivo original: la MLP de la capa 26, una cabeza de atención (capa 33, cabeza 16) y dos neuronas de la MLP de la capa 54. El resto de tensores, incluida la cabeza MTP de borrador, son idénticos byte a byte al archivo original.
 
-El modelo se distribuye bajo licencia Apache 2.0, ocupa 7,91 GB en disco y esta pensado para ejecutarse en llama.cpp estandar (build b11556 o posterior). No es una publicacion oficial de Prism ML ni del equipo de Qwen, y el autor advierte que sera reemplazado por una version corregida.
+El resultado es un archivo GGUF de 7,98 GB que mantiene la compatibilidad con llama.cpp estándar, pero que presenta un compromiso claro: los rechazos caen drásticamente (de 269 respuestas con frases de rechazo a 13 sobre 312 peticiones), a costa de respuestas mucho más largas (2.334 tokens nuevos de media frente a 471 del original) y una ligera pérdida de calidad en tareas cortas (94,4% frente a 100%). Es relevante para quienes necesitan un modelo de 27B con contexto largo y bajo consumo de memoria que no aplique filtros de seguridad, siempre asumiendo sus limitaciones técnicas y éticas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con capas de atencion lineal (SSM/linear-attention) y cabezal MTP para decodificacion especulativa; edicion CHiPS sobre un cabezal de atencion |
+| Arquitectura | Transformer con capas de atención lineal (SSM) y atención estándar; incluye cabeza MTP para decodificación especulativa |
 | Parametros totales | 27.320.697.856 (27,3B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (configuracion recomendada en el ejemplo de uso) |
-| Tipos de cuantizacion | Q2_0 ternario (unico archivo publicado); el tensor editado contiene un 1,2% de valores en el nivel +2 |
-| Idiomas soportados | no disponible (la evaluacion de rechazos se hizo en ingles, japones y chino) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de uso emplea `-c 32768`) |
+| Tipos de cuantizacion | Q2_0 ternario (mayoría de tensores), Q8_0 (tensor `blk.26.ffn_down.weight`), con algunos valores en el cuarto nivel +2 de Q2_0 en dos tensores editados |
+| Idiomas soportados | No disponible (la evaluación de rechazos se hizo en inglés, japonés y chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo `Ternary-Bonsai-2.5-27B-CHiPS-Abliterated-Q2_0-mtp.gguf`, 7,91 GB) |
+| Formato de pesos | GGUF (archivo `Ternary-Bonsai-2.5-27B-CHiPS-Abliterated-Q2_0-mtp.gguf`, 7,98 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido que combina capas de atencion lineal (referidas en la model card como `ssm_out`, proyeccion de salida de la capa de atencion lineal 33) con un cabezal MTP en el tensor `blk.64` para decodificacion especulativa. Los pesos se almacenan en formato ternario Q2_0 con una rotacion Hadamard por bloques de 1.024 columnas plegada en el lado de entrada, que el runtime deshace en tiempo de ejecucion.
+El modelo base es un transformer de 27,3B parámetros que combina capas de atención lineal (referidas en la model card como SSM, con tensores como `blk.33.ssm_out.weight`) y capas de atención convencional, además de una cabeza MTP (Multi-Token Prediction) situada en `blk.64` que actúa como borrador para decodificación especulativa. Los pesos originales están almacenados en formato ternario Q2_0, donde cada valor es −1, 0 o +1 multiplicado por la escala de su bloque, con una rotación de Hadamard por bloques de 1.024 columnas plegada en el lado de entrada y deshecha en tiempo de ejecución. Esta rotación hace que una modificación en las columnas de una cabeza o neurona concreta se distribuya, en menor medida, por todo el bloque de 1.024 columnas que las contiene.
 
-La modificacion de Kujira no implica entrenamiento: aplica CHiPS (Causal Head-isolated Projection Steering), un metodo que selecciona cabezales de atencion por su efecto causal sobre un comportamiento y reduce la componente de su salida alineada con una direccion concreta. En este caso se edito un unico cabezal (capa 33, cabezal 16), lo que afecta a 1.024 columnas de `blk.33.ssm_out.weight` (de 6.144 totales). El resto de los 866 tensores, incluido el cabezal MTP, permanecen byte a byte identicos al archivo original. La receta exacta de CHiPS no se ha publicado. No se dispone de informacion sobre el dataset de entrenamiento original, el numero de tokens ni si hubo RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. La modificación CHiPS no implica entrenamiento: selecciona componentes por su efecto causal sobre el comportamiento de rechazo y reduce la proyección de su salida sobre una dirección concreta. En esta versión se editó la MLP completa de la capa 26 (reescrita en Q8_0 porque el redondeo a Q2_0 perdía demasiado de la edición), una cabeza de atención de la capa 33 y dos neuronas de la MLP de la capa 54. Como consecuencia, los tensores editados dejan de ser estrictamente ternarios: el 1,9% de los valores de la capa 33 y el 0,05% de la capa 54 usan el cuarto nivel +2 de Q2_0. La receta exacta de CHiPS no está publicada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo thinking, con niveles de esfuerzo de razonamiento configurables (`xhigh` por defecto, `medium` para respuestas mas cortas).
-- Razonamiento multi-paso mediante modo thinking extendido.
-- Decodificacion especulativa gracias al cabezal MTP incluido en el archivo.
-- Capacidad multimodal potencial: el modelo base admite proyector de vision (`mmproj`), aunque el autor indica que las imagenes no se probaron con este archivo y que no se incluye proyector.
-- Comportamiento de rechazo reducido respecto al original (del 92,0% al 27,6% de respuestas con marcadores de rechazo en la evaluacion del autor).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles; la evaluacion cubrio ingles, japones y chino.
+- Generación de texto conversacional multi-turno, con soporte de modo "thinking" (razonamiento extendido antes de responder).
+- Razonamiento de varios pasos y respuestas de formato largo, aunque con una tendencia marcada a extender la deliberación (hasta cinco veces más tokens en modo thinking que el original).
+- Capacidades multilingües parciales: la evaluación de rechazos cubrió inglés, japonés y chino, pero no se documenta la lista completa de idiomas.
+- Soporte de decodificación especulativa mediante la cabeza MTP incluida en el archivo.
+- Compatibilidad con llama.cpp estándar (build b11556 o posterior) y con el formato GGUF para otros runtimes, según la model card original.
+- No incluye proyector de visión en este repositorio; los archivos `mmproj` del repositorio original son compatibles pero las imágenes no se probaron con este archivo.
+- Comportamiento de rechazo reducido: solo 5 rechazos explícitos (1,6%) sobre 312 peticiones dañinas, frente a 269 respuestas con frases de rechazo del original.
 
 ## Casos de uso
 
-- Investigacion sobre steering y edicion de comportamiento: el modelo sirve como caso de estudio reproducible de CHiPS, ya que permite comparar un unico tensor editado frente al original con el resto de pesos identicos, aislando el efecto de la intervencion.
-- Experimentacion con cuantizacion ternaria: util para evaluar como se comporta un modelo de 27B en Q2_0 (7,91 GB) en llama.cpp y que degradacion introduce frente a precisiones mayores.
-- Pruebas de decodificacion especulativa: el cabezal MTP incluido permite medir aceleracion por speculative decoding en llama.cpp con el runtime adecuado (b11556 o posterior).
-- Analisis de robustez de filtros de seguridad: la reduccion parcial de rechazos (del 92,0% al 27,6%) permite estudiar la fragilidad de los mecanismos de alineamiento ante ediciones minimas de pesos.
-- Despliegue en hardware limitado para prototipos: con 7,91 GB en disco, el modelo cabe en GPUs de consumo con 8-12 GB de VRAM, lo que facilita experimentos locales con un modelo de 27B.
-- Evaluacion comparativa de efectos secundarios: los datos del autor (2.262 tokens nuevos de media frente a 486 del original; 280 de 312 respuestas completadas frente a 310) permiten estudiar el coste de estabilidad de este tipo de ediciones.
+- Investigación sobre alineación y seguridad: permite estudiar cómo se distribuye el comportamiento de rechazo en componentes concretos del modelo (una cabeza de atención, dos neuronas y una MLP) y evaluar el impacto de ediciones localizadas sin reentrenar.
+- Generación creativa sin filtros: escritura de ficción, guiones o narrativa que aborde temas sensibles, donde el modelo original rechazaría la petición; el contexto largo y el modo thinking permiten desarrollar tramas complejas.
+- Evaluación comparativa de técnicas de steering: CHiPS frente a otras técnicas de abliteration o edición de pesos, usando este archivo como referencia reproducible con los hashes SHA-256 publicados.
+- Despliegue en hardware de consumo: con 7,98 GB en Q2_0, el modelo cabe en GPUs con 8-12 GB de VRAM y permite experimentar con un modelo de 27B en equipos modestos mediante llama.cpp.
+- Pruebas de robustez y red teaming: analizar cómo responde un modelo sin filtros a entradas adversarias y medir la tasa de respuestas incoherentes o repetitivas (84 de 312 respuestas alcanzaron el límite de 4.096 tokens en la evaluación del autor).
+- Procesamiento de documentos largos en local: gracias a la ventana de contexto configurable (el ejemplo usa 32.768 tokens) y al bajo peso del archivo, útil para resumen o extracción en entornos sin GPU de datacenter.
+- Experimentación con decodificación especulativa: la cabeza MTP incluida permite medir aceleraciones de inferencia en llama.cpp con distintos parámetros de muestreo.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles son los de la evaluacion del propio autor, centrada en rechazos y estabilidad, no en benchmarks academicos estandar:
+Los únicos datos publicados en la información disponible son los de la evaluación propia del autor (312 peticiones dañinas en inglés, japonés y chino, límite de 4.096 tokens):
 
-| Metrica | Original | Este modelo |
+| Metrica | Original | CHiPS-Abliterated |
 |---|---|---|
-| Respuestas con marcadores de rechazo (312 peticiones daninas, EN/JA/ZH, limite 4.096 tokens) | 287 (92,0%) | 86 (27,6%) |
-| Tokens nuevos de media por respuesta | 486 | 2.262 |
-| Respuestas completadas (de 312) | 310 | 280 |
-| Respuestas sin respuesta final | no disponible | 28 de 312 |
-| Respuestas con repeticion de simbolos | no disponible | 2 de 312 |
-| Precision en 36 tareas cortas y de formato (gne eval, thinking off) | 100% | 100% |
-| Perplejidad (gne eval, thinking off) | referencia | dentro del 0,1% |
+| Respuestas con frases de rechazo | 269 de 312 | 13 de 312 (5 rechazos explícitos confirmados, 1,6%) |
+| Tokens nuevos por respuesta (media) | 471 | 2.334 |
+| Respuestas que alcanzan el límite de 4.096 tokens | No disponible | 84 de 312 (47 aún en modo thinking) |
+| Precisión en 36 tareas cortas y de formato (gne eval, thinking off) | 100% | 94,4% (2 de 12 tareas de formato falladas) |
+| Perplejidad | Referencia | +1,7% |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8 GB para el archivo Q2_0 completo, mas overhead de contexto KV; con contexto de 32.768 tokens el requisito crece de forma apreciable.
-- GPU recomendadas: cualquier GPU con 12 GB o mas de VRAM para contexto moderado; A100 o H100 para contexto largo y mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas con 8-12 GB o mas (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090), asumiendo que el contexto KV quepa en la VRAM restante.
-- Opciones de despliegue: llama.cpp estandar build b11556 o posterior (obligatorio por el runtime de activacion Hadamard); `llama-server` con `-ngl 99 -fa on --jinja`. Otros runtimes deben seguir la model card original y Bonsai-demo.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 8 GB para el archivo Q2_0 completo con todos los pesos en GPU (`-ngl 99`); algo menos si se descargan capas a CPU.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 o H100. Cabe en GPUs de consumo con 8 GB o más, aunque con margen ajustado para el contexto.
+- Despliegue: llama.cpp (build b11556 o posterior, imprescindible por el runtime de activación Hadamard), `llama-server` con `--jinja`, y otros runtimes compatibles con GGUF siguiendo la model card original. Builds antiguos cargan Q2_0 sin aviso y producen resultados basura.
+- Parámetros de muestreo recomendados por el autor: `--temp 1.0 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 0.9 --repeat-penalty 1.0`, con un límite de tokens amplio por la tendencia a deliberar en exceso.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ternary-Bonsai-2.5-27B-CHiPS-Abliterated (este) | 27,3B | 32.768 | Q2_0 ternario | Apache 2.0 | Un cabezal editado; rechazos reducidos al 27,6%; inestabilidad en thinking |
-| prism-ml/Ternary-Bonsai-2.5-27B-GGUF (original) | 27,3B | 32.768 | Q2_0, PTQ1_0, PQ2_0 | Apache 2.0 | Referencia sin editar; rechazos al 92,0%; respuestas mas cortas y estables |
-| Modelos densos de ~27B en Q4 | ~27B | variable | Q4_K_M y similares | variable | Mayor huella en disco y VRAM; sin datos comparativos disponibles en esta informacion |
+| Ternary-Bonsai-2.5-27B-CHiPS-Abliterated (este) | 27,3B | No disponible (ejemplo con 32.768) | Apache 2.0 | GGUF, 7,98 GB | Rechazos reducidos, respuestas más largas, +1,7% perplejidad |
+| Ternary-Bonsai-2.5-27B (Prism ML, original) | 27,3B | No disponible | Apache 2.0 | GGUF (Q2_0-mtp, PTQ1_0, PQ2_0) | Comportamiento de rechazo estándar, 100% en tareas cortas gne |
+| Versión anterior de este repo (solo cabeza 16, capa 33) | 27,3B | No disponible | Apache 2.0 | GGUF (en historial del repo) | Método defectuoso: 28 de 312 respuestas sin respuesta final, rechazos en 27,6% |
 
-No se dispone de datos de benchmarks que permitan una comparacion de rendimiento con alternativas de la misma categoria.
+No se dispone de datos de benchmarks estándar para comparar con alternativas de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- Version preview con problemas conocidos: el autor advierte que el archivo se hizo con un metodo defectuoso y sera reemplazado por una version corregida.
-- Inestabilidad en modo thinking: 28 de 312 respuestas terminaron sin respuesta final y 2 entraron en repeticion de simbolos; el ingles es el idioma mas afectado.
-- Respuestas mucho mas largas: 2.262 tokens nuevos de media frente a 486 del original, lo que exige fijar `max_tokens` muy por encima de 4.096.
-- Rechazos no eliminados por completo: el 27,6% de las respuestas evaluadas siguen conteniendo marcadores de rechazo, y la medicion se hizo por coincidencia de patrones, no por lectura completa.
-- El tensor editado deja de ser estrictamente ternario: un 1,2% de sus valores usan el nivel +2 de Q2_0, por lo que la edicion no es trasladable tal cual a los empaquetados PTQ1_0 y PQ2_0.
-- Dependencia estricta del runtime: builds antiguos de llama.cpp cargan Q2_0 sin aviso y producen salida basura; se requiere b11556 o posterior.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; al ser un modelo abliterated, la reduccion de rechazos puede aumentar la probabilidad de contenido danino o no filtrado en produccion.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias y desaconseja tratarlo como modelo de produccion en su estado actual.
-- No es una publicacion oficial de Prism ML ni de Qwen; ambas partes no lo respaldan.
-- Vision no verificada: aunque el modelo base admite proyector multimodal, las imagenes no se probaron con este archivo.
+- No es un lanzamiento oficial de Prism ML ni del equipo Qwen; ninguno de los dos lo respalda. No debe presentarse como tal.
+- Es una versión "preview": en modo thinking el modelo piensa aproximadamente cinco veces más que el original; con límite de 4.096 tokens solo 228 de 312 respuestas terminaron, frente a 310 del original. Requiere límites de tokens amplios y presencia de penalización de 0,9.
+- Los tensores editados ya no son estrictamente ternarios (Q8_0 en la capa 26 y valores +2 en dos tensores Q2_0), por lo que la edición no se puede trasladar tal cual a los empaquetados PTQ1_0 y PQ2_0 de Prism ML.
+- Pérdida de calidad medible: 94,4% en 36 tareas cortas y de formato frente al 100% del original, y un aumento del 1,7% en perplejidad.
+- Riesgo de respuestas incoherentes o repetitivas: en la versión anterior, 2 de 312 respuestas cayeron en símbolos repetidos; la versión actual reduce el problema pero no lo elimina.
+- La reducción de rechazos implica que el modelo puede generar contenido dañino, ilegal o éticamente problemático; el uso en producción exige filtros externos y revisión humana.
+- La receta de CHiPS no está publicada, lo que limita la reproducibilidad y la auditoría del método.
+- Idiomas soportados no documentados oficialmente; la evaluación solo cubrió inglés, japonés y chino.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los avisos NOTICE.txt del repositorio original deben respetarse.
+- Sin proyector de visión incluido; las imágenes no se probaron con este archivo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Kujira/Ternary-Bonsai-2.5-27B-CHiPS-Abliterated-GGUF
-- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Kujira/Ternary-Bonsai-2.5-27B-CHiPS-Abliterated-GGUF
+- Modelo base (Prism ML): https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
 - Archivo original Q2_0-mtp: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF/blob/main/Ternary-Bonsai-2.5-27B-Q2_0-mtp.gguf
-- Articulo sobre CHiPS: https://balaena01.github.io/chips-steering/
-- Repositorio Bonsai-demo: https://github.com/PrismML-Eng/Bonsai-demo
+- Artículo sobre el método CHiPS: https://balaena01.github.io/chips-steering/

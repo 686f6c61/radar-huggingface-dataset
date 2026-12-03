@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Jotapex/qwen-monitoreo-legislativo",
+  "slug": "jotapex-qwen-monitoreo-legislativo",
+  "author": "Jotapex",
+  "url": "https://huggingface.co/Jotapex/qwen-monitoreo-legislativo",
+  "created_at": "2026-11-29T20:27:25.000Z",
+  "updated_at": "2026-11-29T20:29:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "gguf",
+    "lora",
+    "spanish",
+    "legislative",
+    "chile",
+    "es",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:adapter:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1403,
+  "trending_score": 0,
+  "parameters": 208896,
+  "parameters_human": "208896",
+  "storage_bytes": 1949483232,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -25,8 +25,6 @@
     "dataset:Manusagents/GPT-5.5-Gemini-3.1-Pro-Grok-4-Claude-Fable-5-Mythos-5-Qwen-3.7-Max-and-more-Distillation-Dataset",
     "dataset:Qwen/AgentWorldBench",
     "dataset:perplexity-ai/draco",
-    "base_model:mondk/claude.sonnet5-qwen3-VL-8b-it",
-    "base_model:finetune:mondk/claude.sonnet5-qwen3-VL-8b-it",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

@@ -24,13 +24,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 11,
-  "downloads_30d": 895,
+  "likes": 10,
+  "downloads_30d": 925,
   "trending_score": 0,
   "parameters": 8829078768,
   "parameters_human": "8.83B",
-  "storage_bytes": 34425678403,
-  "storage_human": "34.4 GB",
+  "storage_bytes": 68830067947,
+  "storage_human": "68.8 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3.5-9B",
   "formats": [

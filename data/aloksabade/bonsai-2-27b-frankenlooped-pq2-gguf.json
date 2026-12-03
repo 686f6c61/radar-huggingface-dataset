@@ -38,7 +38,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 638,
+  "downloads_30d": 652,
   "trending_score": 0,
   "parameters": 29940148032,
   "parameters_human": "29.94B",
@@ -55,8 +55,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "iamkrazee/Bonsai-2-27b-Frankenlooped-PQ2-GGUF",
+  "renamed_at": "2026-12-03T14:30:21.007Z",
   "benchmarks": [],
   "sources": []
 }

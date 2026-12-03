@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "noorfa/NorskMate-7B-tutor",
+  "slug": "noorfa-norskmate-7b-tutor",
+  "author": "noorfa",
+  "url": "https://huggingface.co/noorfa/NorskMate-7B-tutor",
+  "created_at": "2026-11-28T20:50:00.000Z",
+  "updated_at": "2026-11-28T20:51:21.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "nb",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "nb",
+    "en",
+    "base_model:noorfa/NorskMate-7B",
+    "base_model:finetune:noorfa/NorskMate-7B",
+    "license:cc-by-sa-4.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 370,
+  "trending_score": 0,
+  "parameters": 7104444416,
+  "parameters_human": "7.10B",
+  "storage_bytes": 14208940224,
+  "storage_human": "14.2 GB",
+  "context_length": null,
+  "base_model": "noorfa/NorskMate-7B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

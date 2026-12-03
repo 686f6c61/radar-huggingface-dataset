@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "openanonymizer/openanonymizer-model",
+  "slug": "openanonymizer-openanonymizer-model",
+  "author": "openanonymizer",
+  "url": "https://huggingface.co/openanonymizer/openanonymizer-model",
+  "created_at": "2026-12-03T20:26:06.000Z",
+  "updated_at": "2026-12-03T20:27:10.000Z",
+  "license": "busl-1.1",
+  "license_family": "unknown",
+  "pipeline_tag": "token-classification",
+  "library": "onnx",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "onnx",
+    "xlm-roberta",
+    "pii",
+    "anonymization",
+    "redaction",
+    "ner",
+    "token-classification",
+    "multilingual",
+    "base_model:FacebookAI/xlm-roberta-base",
+    "base_model:quantized:FacebookAI/xlm-roberta-base",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 353132285,
+  "storage_human": "353 MB",
+  "context_length": null,
+  "base_model": "FacebookAI/xlm-roberta-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

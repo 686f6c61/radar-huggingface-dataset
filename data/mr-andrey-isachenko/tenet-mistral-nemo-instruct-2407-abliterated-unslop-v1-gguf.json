@@ -1,0 +1,108 @@
+{
+  "schema": 2,
+  "id": "mr-andrey-isachenko/Tenet-Mistral-Nemo-Instruct-2407-Abliterated-Unslop-v1-GGUF",
+  "slug": "mr-andrey-isachenko-tenet-mistral-nemo-instruct-2407-abliterated-unslop-v1-gguf",
+  "author": "mr-andrey-isachenko",
+  "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-Mistral-Nemo-Instruct-2407-Abliterated-Unslop-v1-GGUF",
+  "created_at": "2026-11-29T22:07:45.000Z",
+  "updated_at": "2026-12-01T04:13:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "zh",
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "ollama",
+    "lmstudio",
+    "jan",
+    "abliterated",
+    "uncensored",
+    "unslop",
+    "tenet",
+    "lancet",
+    "cka-gguf",
+    "conversational",
+    "coding",
+    "agentic",
+    "tool-use",
+    "doi:10.5281/zenodo.24705758",
+    "text-generation",
+    "en",
+    "zh",
+    "ru",
+    "dataset:mr-andrey-isachenko/Tenet-Contrast-TriAnchor",
+    "dataset:mr-andrey-isachenko/Tenet-Unslop-Arena-Bench",
+    "dataset:mr-andrey-isachenko/Tenet-Incident-SQL-RLVR",
+    "base_model:mistralai/Mistral-Nemo-Instruct-2407",
+    "base_model:quantized:mistralai/Mistral-Nemo-Instruct-2407",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2086,
+  "trending_score": 0,
+  "parameters": 12247782400,
+  "parameters_human": "12.25B",
+  "storage_bytes": 48276325120,
+  "storage_human": "48.3 GB",
+  "context_length": 131072,
+  "base_model": "mistralai/Mistral-Nemo-Instruct-2407",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt-level Strict Accuracy",
+      "value": 0.55
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Instruction-level Strict Accuracy",
+      "value": 0.650794
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Strict Match",
+      "value": 0.35
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy",
+      "value": 0.35
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Flexible Extract",
+      "value": 0.775
+    },
+    {
+      "task": null,
+      "dataset": "EQ-Bench Creative Writing & Slop",
+      "metric": "Slop & Refusal Rate",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

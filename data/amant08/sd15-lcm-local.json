@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "AmanT08/sd15-lcm-local",
+  "slug": "amant08-sd15-lcm-local",
+  "author": "AmanT08",
+  "url": "https://huggingface.co/AmanT08/sd15-lcm-local",
+  "created_at": "2026-12-02T16:22:18.000Z",
+  "updated_at": "2026-12-02T16:47:17.000Z",
+  "license": "creativeml-openrail-m",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:creativeml-openrail-m",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 63,
+  "trending_score": 0,
+  "parameters": 1066247386,
+  "parameters_human": "1.07B",
+  "storage_bytes": 3362570676,
+  "storage_human": "3.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Facebook",
+      "url": "https://l.facebook.com/facebook/",
+      "snippet": "2 days ago · On Forum, Facebook’s app for groups, it’s easier to find local recommendations, discover things to do and see what’s …Read more"
+    }
+  ]
+}

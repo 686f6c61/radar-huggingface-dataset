@@ -1,0 +1,54 @@
+{
+  "schema": 2,
+  "id": "Sarthak-suman/lakeshore-bike-share-ticket-sorter",
+  "slug": "sarthak-suman-lakeshore-bike-share-ticket-sorter",
+  "author": "Sarthak-suman",
+  "url": "https://huggingface.co/Sarthak-suman/lakeshore-bike-share-ticket-sorter",
+  "created_at": "2026-12-01T05:17:03.000Z",
+  "updated_at": "2026-12-01T15:47:40.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "text-classification",
+    "en",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 36,
+  "trending_score": 0,
+  "parameters": 66956548,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267838720,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "GitHub - pionxzh/chatgpt-exporter: Export and Share your ChatGPT ...",
+      "url": "https://github.com/pionxzh/chatgpt-exporter",
+      "snippet": "Make sure that the Allow User Scripts is enabled in your browser settings for Tampermonkey. Check out DeepSeek Exporter, a sister …"
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mradermacher/HyperCube-17B-GGUF",
+  "slug": "mradermacher-hypercube-17b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/HyperCube-17B-GGUF",
+  "created_at": "2026-12-01T02:51:07.000Z",
+  "updated_at": "2026-12-01T06:35:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "dataset:zwhe99/DeepMath-103K",
+    "base_model:GenueAI/HyperCube-17B",
+    "base_model:quantized:GenueAI/HyperCube-17B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 1959,
+  "trending_score": 0,
+  "parameters": 16972182528,
+  "parameters_human": "16.97B",
+  "storage_bytes": 116984954112,
+  "storage_human": "117.0 GB",
+  "context_length": 131072,
+  "base_model": "GenueAI/HyperCube-17B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

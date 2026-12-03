@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "ONYX-APP-AI/onyx-code-figma",
+  "slug": "onyx-app-ai-onyx-code-figma",
+  "author": "ONYX-APP-AI",
+  "url": "https://huggingface.co/ONYX-APP-AI/onyx-code-figma",
+  "created_at": "2026-11-28T11:13:20.000Z",
+  "updated_at": "2026-12-03T13:03:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "arxiv:2409.12186",
+    "arxiv:2407.10671",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 137,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 3087467144,
+  "storage_human": "3.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ONYX Restaurant | La nouvelle Expérience culinaire de Paris",
+      "url": "https://restaurantonyx.com/",
+      "snippet": "Nouveau restaurant à Paris, à l'ambiance chic et apaisante, la brigade du ONYX utilise des ingrédients de qualité et son dévouement …Read more"
+    },
+    {
+      "title": "ONYX Restaurant | The New Paris Culinary Experience",
+      "url": "https://restaurantonyx.com/en",
+      "snippet": "A new restaurant in Paris with a chic, soothing ambience, the ONYX brigade uses quality ingredients and their dedication to …Read more"
+    },
+    {
+      "title": "Onyx - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Onyx",
+      "snippet": "Black onyx is perhaps the most famous variety, but it is not as common as onyx with colored bands. Several artificial treatments have …Read more"
+    },
+    {
+      "title": "Onyx AI | Open Source Enterprise Search & AI Assistant",
+      "url": "https://onyx.app/",
+      "snippet": "Onyx runs entirely in your cloud or on bare metal. The index, the embeddings, and the model traffic all stay inside the boundary your …Read more"
+    },
+    {
+      "title": "Produit d'entretien Onyx pour la maison et le bricolage : produit ...",
+      "url": "https://www.onyxbricolage.fr/",
+      "snippet": "Découvrez tous les produits d'entretien d'Onyx, conçus pour respecter l'homme, la faune et la flore. Osez la qualité professionnelle."
+    }
+  ]
+}

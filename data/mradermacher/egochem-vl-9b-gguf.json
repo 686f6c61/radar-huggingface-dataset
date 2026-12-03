@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/EgoChem-VL-9B-GGUF",
+  "slug": "mradermacher-egochem-vl-9b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/EgoChem-VL-9B-GGUF",
+  "created_at": "2026-12-03T18:19:07.000Z",
+  "updated_at": "2026-12-03T18:19:24.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 456010480,
+  "parameters_human": "456.0M",
+  "storage_bytes": 1542395584,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

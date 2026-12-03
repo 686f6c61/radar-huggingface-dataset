@@ -2,84 +2,97 @@
 
 ## Resumen
 
-WellLogLLM-7B-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo base WellLogLLM-7B, publicado por el usuario sambal en Hugging Face. El repositorio lo mantiene mradermacher, un perfil conocido por generar y distribuir versiones cuantizadas de modelos open source para su uso con llama.cpp y herramientas compatibles. El modelo esta orientado, por su nombre, al dominio de registros de pozo (well logs) en geologia y petroleo, aunque la model card no aporta documentacion adicional al respecto.
+WellLogLLM-7B-GGUF es la versión cuantizada en formato GGUF del modelo sambal/WellLogLLM-7B, un modelo de lenguaje especializado en el dominio de registros de pozo (well logs) para la industria petrolera y geocientífica. El modelo original fue desarrollado por el usuario sambal y esta versión ha sido generada por mradermacher, un conocido publicador de cuantizaciones GGUF en Hugging Face. El modelo base tiene 8.999.178.240 parámetros (aproximadamente 9B, pese a la denominación "7B" en el nombre), lo que lo sitúa en la categoría de modelos de tamaño medio aptos para despliegue en hardware de consumo con las cuantizaciones adecuadas.
 
-El valor practico de este repositorio es la disponibilidad de 12 variantes de cuantizacion (desde Q2_K hasta Q8_0, incluyendo IQ4_XS y f16), lo que permite ejecutar un modelo de 7B parametros en hardware muy diverso, desde GPUs de consumo con poca VRAM hasta CPU. No obstante, la informacion publicada es extremadamente escasa: no se detalla arquitectura, datos de entrenamiento, licencia ni idiomas soportados.
+La relevancia de este modelo radica en su especialización vertical: frente a los modelos generalistas, WellLogLLM está afinado específicamente para interpretar y razonar sobre datos de registros de pozo, un formato técnico con terminología y estructura muy particulares (curvas de resistividad, porosidad, densidad, etc.). El tag `grpo` en la model card sugiere que el modelo base fue entrenado o afinado mediante Group Relative Policy Optimization, una técnica de aprendizaje por refuerzo. El tag `k2-horizon` apunta a un posible uso de la familia de modelos K2 de LLM360 como base.
 
-La relevancia de esta ficha es limitada por la falta de datos del autor original. Se recomienda consultar el repositorio del modelo base (sambal/WellLogLLM-7B) para obtener especificaciones tecnicas completas antes de considerar su uso en produccion.
+Esta ficha cubre la versión GGUF, que permite ejecutar el modelo con llama.cpp y herramientas compatibles (Ollama, LM Studio, etc.) en CPU y GPU, sin necesidad de infraestructura de servidor dedicada. La información disponible sobre el modelo base es limitada, por lo que varios parámetros técnicos se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre indica 7B parametros; arquitectura no documentada) |
-| Parametros totales | 7B (inferido del nombre del modelo) |
+| Arquitectura | Transformer (detalles específicos no disponibles) |
+| Parametros totales | 8.999.178.240 (~9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas; el modelo base se distribuye presumiblemente en safetensors, no confirmado) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, F16 |
+| Idiomas soportados | en (inglés) |
+| Licencia | CC-BY-4.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base. El nombre WellLogLLM-7B sugiere un transformer de aproximadamente 7000 millones de parametros, pero no se confirma ni el tipo de atencion, ni si emplea mezcla de expertos, ni la longitud de contexto nativa. Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+No se dispone de información detallada sobre la arquitectura interna del modelo base sambal/WellLogLLM-7B en la documentación proporcionada. El recuento de parámetros (8.999.178.240) sugiere un transformer denso de aproximadamente 9B parámetros, aunque la denominación comercial sea "7B". El tag `grpo` indica que el modelo fue afinado mediante Group Relative Policy Optimization, una variante de RLHF que optimiza políticas relativas dentro de grupos de respuestas, técnica popularizada por modelos como DeepSeek-R1. El tag `k2-horizon` sugiere que el modelo base podría derivar de la familia K2 de LLM360, aunque esto no se confirma explícitamente en la información disponible.
 
-El unico dato tecnico verificable es el proceso de cuantizacion: la model card indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que las cuantizaciones se generaron a partir de pesos en formato Hugging Face mediante la herramienta de mradermacher, con salida en GGUF compatible con llama.cpp. No se documenta ninguna innovacion arquitectonica adicional.
+No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de SFT previas al GRPO. Dado el dominio especializado (well logs), es razonable inferir un entrenamiento sobre corpus técnicos de geociencia y petróleo, pero no hay datos confirmados. La versión GGUF es una cuantización estática (static quants) generada por mradermacher; no se ofrecen cuantizaciones ponderadas con imatrix en el momento de la publicación, según indica el propio autor.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva (asumido por el formato GGUF y el tamano de 7B, no confirmado en la model card).
-- Dominio especializado probable en registros de pozo y datos geologicos, segun el nombre del modelo; no verificado.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generación de texto en inglés con especialización en terminología de registros de pozo y geociencia.
+- Razonamiento técnico sobre datos de well logs (interpretación de curvas, análisis de formaciones).
+- Conversación multi-turno (el repo incluye el tag `conversational`).
+- Afinamiento mediante GRPO, lo que sugiere capacidades de razonamiento paso a paso, aunque no se detalla el formato de pensamiento.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explícitamente.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Analisis de registros de pozo en exploracion petrolifera: el modelo, por su denominacion, podria emplearse para interpretar curvas de registros electricos y generar resumenes textuales de intervalos estratigraficos; requiere validacion previa contra el modelo base.
-- Despliegue en estaciones de trabajo sin GPU dedicada: las variantes Q2_K y Q3_K permiten ejecucion en CPU con llama.cpp, adecuadas para prototipos en campo o entornos con hardware limitado.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes del mismo modelo, util para medir la degradacion de calidad frente al coste de memoria en tareas de dominio especifico.
-- Integracion en pipelines de procesamiento documental geologico: con Q4_K_M o Q5_K_M puede ejecutarse en una RTX 3060 de 12 GB para clasificar y resumir informes tecnicos.
-- Experimentacion academica en NLP de dominio cientifico: investigadores en geociencias pueden evaluar el comportamiento de un LLM de 7B ajustado a terminologia de registros de pozo.
-- Pruebas de concepto en entornos air-gapped: al ser pesos GGUF descargables y ejecutables localmente con llama.cpp u Ollama, el modelo puede desplegarse sin conexion en instalaciones con requisitos de confidencialidad.
+- Interpretación asistida de registros de pozo: el modelo puede procesar descripciones textuales de curvas (gamma ray, resistividad, densidad, neutrón) y generar interpretaciones sobre litología y contenido de fluidos, adecuado por su afinamiento específico en el dominio.
+- Generación de informes técnicos de geociencia: redacción de resúmenes de formación y recomendaciones de perforación a partir de datos estructurados convertidos a texto.
+- Formación y asistencia a geólogos junior: chatbot especializado que responde dudas sobre terminología de well logs, con la ventaja de estar afinado en el vocabulario del sector.
+- Preprocesamiento y anotación de datasets geocientíficos: uso del modelo para etiquetar o describir registros en pipelines de datos, ejecutable localmente con cuantizaciones Q4_K_M (~5,7 GB) en estaciones de trabajo.
+- Despliegue en entornos con conectividad limitada (offshore, campo): al ser GGUF, puede ejecutarse en CPU o GPU de consumo sin depender de la nube, algo crítico en operaciones remotas.
+- Prototipado rápido de asistentes verticales: base para fine-tuning adicional o RAG sobre documentación interna de una operadora, gracias a su licencia permisiva CC-BY-4.0.
+- Investigación en NLP de dominio científico: punto de partida para estudiar adaptación de LLM a dominios técnicos altamente especializados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada para un modelo de 7B en GGUF):
-  - Q2_K: en torno a 3 GB.
-  - Q3_K_M: en torno a 3,5-4 GB.
-  - Q4_K_M: en torno a 4,5-5 GB.
-  - Q5_K_M: en torno a 5,5-6 GB.
-  - Q6_K: en torno a 6,5-7 GB.
-  - Q8_0: en torno a 8 GB.
-  - f16: en torno a 14 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 24 GB, A100 40/80 GB o H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: si, desde una GTX 1660 6 GB (Q4_K_M) hasta una RTX 4090 (f16).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; vLLM y TGI no soportan GGUF de forma nativa generalizada.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (según cuantización):
+  - Q2_K (~3,9 GB): cabe en GPU de 6 GB.
+  - Q4_K_M (~5,7 GB, recomendada): requiere ~6-8 GB de VRAM.
+  - Q5_K_M (~6,6 GB): requiere ~8 GB.
+  - Q8_0 (~9,7 GB): requiere ~10-12 GB.
+  - F16 (~18,1 GB): requiere ~20 GB o más.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones altas; A100/H100 solo si se busca throughput elevado o F16.
+- Cabe en GPU de consumo: sí, con cuantizaciones Q2_K a Q5_K_M en GPUs de 6-8 GB; Q8_0 en GPUs de 12 GB o más.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, text-generation-webui. También es posible usar el modelo base con vLLM o TGI si se descarga la versión safetensors original.
+- Latencia y throughput: no disponibles; dependerán del hardware y la cuantización. Como referencia general para un modelo de ~9B en Q4_K_M, es habitual obtener decenas de tokens por segundo en GPUs de consumo, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-No disponible. La model card no identifica el modelo base ni ofrece metricas que permitan una comparacion fiable con alternativas de 7B como Mistral-7B, Llama-3-8B o Qwen2.5-7B.
+| Modelo | Parámetros | Contexto | Licencia | Especialización | Disponibilidad |
+|---|---|---|---|---|---|
+| WellLogLLM-7B-GGUF | ~9B | no disponible | CC-BY-4.0 | Well logs / geociencia | GGUF en HF |
+| Llama 3.1 8B | 8B | 128K | Llama 3.1 Community | Generalista | Múltiples formatos |
+| Mistral 7B | 7,3B | 32K | Apache 2.0 | Generalista | Múltiples formatos |
+| Qwen2.5 7B | 7,6B | 128K | Apache 2.0 | Generalista multilingüe | Múltiples formatos |
+
+Los modelos generalistas citados ofrecen mayor contexto y ecosistema, pero carecen de la especialización vertical en well logs que ofrece WellLogLLM. La comparación directa de rendimiento no es posible sin benchmarks publicados del modelo especializado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion: no se especifican licencia, idiomas, contexto ni datos de entrenamiento, lo que impide evaluar su idoneidad para uso comercial.
-- Licencia no declarada: no puede asumirse permiso de uso comercial; es imprescindible verificar la licencia del modelo base sambal/WellLogLLM-7B.
-- Riesgo de alucinacion: inherente a los LLM de 7B, especialmente en dominios tecnicos como geologia, donde los errores numericos pueden tener consecuencias graves.
-- Especializacion no verificada: el nombre sugiere un ajuste fino para registros de pozo, pero no hay evidencia documentada de su rendimiento real en esa tarea.
-- Cuantizaciones de baja precision (Q2_K, Q3_K_S): pueden degradar notablemente la coherencia y la precision numerica; no recomendadas para produccion.
-- Sin soporte ni mantenimiento conocido: el repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de comunidad y de validacion externa.
-- Fecha de creacion futura en los metadatos (2026-11-27): posible inconsistencia que conviene verificar.
+- Información muy limitada sobre el modelo base: no se documentan dataset de entrenamiento, contexto máximo ni benchmarks, lo que dificulta evaluar su calidad real.
+- Riesgo de alucinación elevado en un dominio técnico donde errores en interpretación de registros pueden tener consecuencias operativas y económicas graves.
+- Idiomas: solo inglés según la model card; no apto para producción en castellano sin evaluación adicional.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero conviene verificar las condiciones del modelo base sambal/WellLogLLM-7B, que podrían incluir restricciones adicionales derivadas de su modelo fundacional (p. ej. K2).
+- Las cuantizaciones de baja precisión (Q2_K, Q3_K) degradan notablemente la calidad; para uso técnico se recomienda Q4_K_M o superior.
+- No hay cuantizaciones ponderadas (imatrix) disponibles en el momento de la publicación, lo que puede afectar la calidad respecto a versiones optimizadas.
+- El modelo no ha sido validado de forma independiente; úsese con supervisión humana en cualquier decisión técnica o de negocio.
+- El tamaño real (~9B) es superior al sugerido por el nombre "7B", lo que afecta a los requisitos de memoria.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/WellLogLLM-7B-GGUF
-- Modelo base: https://huggingface.co/sambal/WellLogLLM-7B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- [Hugging Face: mradermacher/WellLogLLM-7B-GGUF](https://huggingface.co/mradermacher/WellLogLLM-7B-GGUF)
+- [Modelo base: sambal/WellLogLLM-7B](https://huggingface.co/sambal/WellLogLLM-7B)
+- [Página de descargas del autor (nethype)](https://hf.tst.eu/model#WellLogLLM-7B-GGUF)
+- [FAQ y peticiones de cuantización de mradermacher](https://huggingface.co/mradermacher/model_requests)
+- [Ejemplo de uso de GGUF (README de TheBloke)](https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF)
+- [Análisis de tipos de cuantización por Artefact2](https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9)
+- [nethype GmbH](https://www.nethype.de/)

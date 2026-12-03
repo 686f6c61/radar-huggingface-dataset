@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Este repositorio contiene cuantizaciones GGUF estáticas del modelo Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1, un ajuste fino del modelo base Qwen3-0.6B de Alibaba. El autor del ajuste es 3MPER0RR y las cuantizaciones las produce mradermacher, un conocido generador de versiones GGUF de la comunidad. El modelo parte de la arquitectura Qwen3 en su variante más pequeña, con aproximadamente 596 millones de parámetros, y está orientado a tareas de red teaming ofensivo y seguridad, según se deduce del dataset declarado (WNT3D/Ultimate-Offensive-Red-Team) y del sufijo "abliterated", que indica que se han eliminado o atenuado los mecanismos de rechazo del modelo original.
+Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1-GGUF es una cuantizacion estatica en formato GGUF del modelo base 3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1, publicada por el usuario mradermacher. El modelo base parte de Qwen3-0.6B, un transformer denso de aproximadamente 596 millones de parametros desarrollado por el equipo Qwen de Alibaba, y ha sido sometido a un proceso de "abliteration" (eliminacion de los mecanismos de rechazo) y ajuste fino orientado a tareas de ciberseguridad ofensiva, segun indica el dataset referenciado (WNT3D/Ultimate-Offensive-Red-Team).
 
-La relevancia de esta ficha es acotada: se trata de un modelo experimental de 0,6B parámetros, sin descargas ni valoraciones en el momento de la consulta, pensado para entornos de investigación de seguridad y pruebas de robustez, no para producción general. Su interés principal radica en que permite ejecutar un modelo "abliterated" de temática ofensiva en hardware muy modesto gracias a las cuantizaciones GGUF, que van desde 0,4 GB (Q2_K) hasta 1,3 GB (f16).
+El modelo resuelve el problema de disponer de una variante ligera, ejecutable en CPU o en GPU de gama baja, con capacidad de tool calling y generacion de JSON estructurado, orientada a flujos agenticos. Su tamano reducido (menos de 600 millones de parametros) y sus cuantizaciones de 0,4 a 1,3 GB lo hacen apto para entornos con recursos muy limitados, prototipado rapido y despliegue en el borde.
 
-No se dispone de información sobre la longitud de contexto efectiva del ajuste, el número de tokens de entrenamiento ni los detalles del proceso de abliteración más allá de lo declarado en la model card del repositorio base. La licencia declarada es Apache 2.0, heredada del modelo Qwen3 original, aunque el uso de un modelo abliterated con fines ofensivos debe evaluarse con cautela legal y ética.
+La relevancia actual radica en la combinacion de tres factores: la arquitectura Qwen3 (con soporte nativo de razonamiento y tool calling), la licencia Apache 2.0 que permite uso comercial, y la disponibilidad de cuantizaciones GGUF listas para llama.cpp y Ollama. No obstante, el ajuste fino "abliterated" y su orientacion a red team implican riesgos de seguridad y de contenido que deben considerarse antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen3) |
+| Arquitectura | Transformer denso (derivado de Qwen3) |
 | Parametros totales | 596.049.920 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3-0.6B, un transformer decoder-only denso de la familia Qwen3, con 596 millones de parámetros. Sobre él, el autor 3MPER0RR aplicó un proceso de ajuste fino y abliteración (eliminación de la dirección de rechazo en el espacio de activaciones) para producir la variante "abliterated-Cyber-V1", orientada a contenido de seguridad ofensiva. El dataset declarado es WNT3D/Ultimate-Offensive-Red-Team, lo que sugiere un entrenamiento centrado en escenarios de red teaming, aunque no se especifican el número de tokens, la composición exacta del dataset ni si hubo fases de RLHF o DPO.
+El modelo hereda la arquitectura de Qwen3-0.6B, un transformer denso con atencion por cabezas agrupadas (GQA) y el tokenizador de la familia Qwen3. Sobre esa base, el autor original (3MPER0RR) aplico un proceso de abliteration, que consiste en identificar y neutralizar las direcciones del espacio de activaciones asociadas al rechazo de peticiones, y posteriormente un ajuste fino supervisado utilizando el dataset WNT3D/Ultimate-Offensive-Red-Team, orientado a tareas de seguridad ofensiva.
 
-Las cuantizaciones de este repositorio son estáticas (quantize_version 2, output_tensor_quantised 1, convert_type hf), generadas por mradermacher con llama.cpp. Existe además un repositorio paralelo con cuantizaciones ponderadas/imatrix (sufijo -i1-GGUF) para quienes prefieran mayor calidad a igual tamaño. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal más allá de las propias de la arquitectura Qwen3.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO en el ajuste. La model card del repositorio GGUF no documenta estos detalles, y la informacion proporcionada no incluye la model card del modelo base. La cuantizacion la realiza mradermacher con su pipeline habitual (convert_type hf, quantize_version 2), generando quants estaticos y una variante separada con imatrix (i1-GGUF) para quienes requieran mayor fidelidad en cuantizaciones bajas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con formato de chat (tag "conversational").
-- Razonamiento y generación de contenido orientado a seguridad ofensiva y red teaming, según el dataset de ajuste.
-- Comportamiento "abliterated": menor tendencia a rechazar peticiones que el modelo base, lo que amplía el rango de respuestas pero incrementa el riesgo de contenido dañino.
-- Compatible con endpoints (tag "endpoints_compatible"), lo que facilita su despliegue en infraestructuras de inferencia estándar.
-- Capacidades multilingües limitadas al inglés declarado.
-- No se documenta soporte explícito de tool calling, function calling, agentes multi-paso, visión ni audio.
+- Generacion de texto conversacional en ingles.
+- Tool calling / function calling: el modelo esta etiquetado explicitamente con `tool-call` y `agentic`, lo que sugiere soporte para invocacion de herramientas en flujos agenticos.
+- Generacion de JSON estructurado (etiqueta `json`), util para salidas parseables.
+- Razonamiento multi-paso orientado a agentes.
+- Capacidades de ciberseguridad ofensiva derivadas del ajuste fino con el dataset de red team.
+- Ausencia de mecanismos de rechazo (abliterated), lo que implica que no filtrara peticiones por contenido.
+- No se documentan capacidades de vision, audio ni modo "thinking" explicito en la informacion disponible.
 
 ## Casos de uso
 
-- Pruebas de robustez y red teaming: el modelo puede generar escenarios de ataque, payloads de ejemplo y texto de ingeniería social para evaluar defensas, aprovechando su ajuste sobre el dataset Ultimate-Offensive-Red-Team.
-- Investigación sobre alineación y abliteración: sirve como caso de estudio de cómo la eliminación de la dirección de rechazo afecta al comportamiento de un modelo pequeño, comparándolo con Qwen3-0.6B original.
-- Generación de contenido de formación en ciberseguridad: producción de material didáctico sobre técnicas ofensivas en entornos controlados y con supervisión.
-- Despliegue en hardware muy limitado: con cuantizaciones de 0,4-0,5 GB puede ejecutarse en CPU, Raspberry Pi o GPUs integradas para demos y prototipos.
-- Evaluación de filtros de seguridad: usar el modelo como generador adversarial para probar clasificadores de contenido y sistemas de moderación.
-- Experimentación con pipelines GGUF: validar flujos de cuantización, carga y serving con llama.cpp u Ollama en un modelo de 0,6B antes de escalar a modelos mayores.
+- Prototipado de agentes ligeros: el modelo puede ejecutarse en CPU o en una GPU de gama baja y utilizarse para validar pipelines de tool calling y generacion de JSON antes de escalar a modelos mayores.
+- Automatizacion de tareas de red team en entornos controlados: su ajuste fino con datos ofensivos permite generar payloads, comandos y guiones de prueba en laboratorios de seguridad autorizados.
+- Generacion de JSON para integracion en APIs: la etiqueta `json` y el soporte de tool calling lo hacen adecuado para extraer datos estructurados de texto en pipelines de bajo coste.
+- Asistente de linea de comandos en el borde: con cuantizaciones Q4_K_M de 0,5 GB puede desplegarse en dispositivos con poca memoria para sugerir comandos o interpretar salidas.
+- Filtrado y clasificacion de texto: su tamano reducido permite procesar grandes volumenes en CPU con latencia aceptable para tareas de etiquetado simple.
+- Educacion y experimentacion en seguridad: sirve para estudiar el efecto de la abliteration y el ajuste fino ofensivo en modelos pequenos, comparando comportamientos con la version original de Qwen3-0.6B.
+- Base para fine-tuning posterior: al ser Apache 2.0 y tener un tamano manejable, puede reajustarse en una sola GPU consumer para dominios especificos.
 
 ## Benchmarks y rendimiento
 
@@ -51,40 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5 GB con Q4_K_M, 0,7 GB con Q8_0 y 1,3 GB con f16 (tamaños de archivo; la VRAM real añade overhead de contexto y KV cache).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; RTX 3060, RTX 4060, RTX 4090, A100 y H100 son sobredimensionadas para este modelo.
-- Cabe en GPU de consumo: sí, en prácticamente todas las GPU dedicadas modernas e incluso en iGPU y CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con APIs de inferencia estándar.
-- Latencia y throughput: no disponibles; por el tamaño (0,6B) se espera alta velocidad en CPU y GPU, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: entre 0,5 GB (Q2_K) y 1,5 GB (f16) aproximadamente, incluyendo overhead de contexto y runtime.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; tambien funciona en CPU. Para mayor throughput, una RTX 3060 o superior es mas que suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna e incluso en iGPU y Raspberry Pi con suficiente RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python). El modelo base es compatible con transformers y vLLM, pero las cuantizaciones GGUF requieren runtimes especificos.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, se espera un throughput alto en CPU y muy alto en GPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1 (este) | 596M | no disponible | apache-2.0 | GGUF en HF | Ajuste ofensivo abliterated |
-| Qwen3-0.6B (original) | 596M | no disponible | apache-2.0 | safetensors y GGUF en HF | Modelo base alineado |
-| Qwen2.5-0.5B | ~494M | no disponible | apache-2.0 | amplia disponibilidad | Generación anterior, sin ajuste ofensivo |
-| Llama-3.2-1B | ~1,2B | no disponible | Llama 3.2 Community | amplia disponibilidad | Mayor tamaño, licencia más restrictiva |
+| Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1-GGUF | 596 M | no disponible | Apache 2.0 | GGUF | Ajuste ofensivo y abliterated, solo ingles |
+| Qwen3-0.6B (original) | 596 M | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base con alineamiento estandar |
+| Qwen2.5-0.5B | ~494 M | 32 K (segun documentacion publica de Qwen) | Apache 2.0 | safetensors, GGUF | Alternativa ligera de la generacion anterior |
+| Llama 3.2 1B | ~1,2 B | 128 K (segun documentacion publica de Meta) | Llama 3.2 Community License | safetensors, GGUF | Mayor tamano y contexto, licencia con restricciones |
 
-La comparación se limita a modelos de tamaño similar de la familia Qwen y alternativas de bolsillo; no hay datos de rendimiento publicados para este ajuste concreto que permitan una comparación cuantitativa.
+La comparativa se limita a datos publicos de los modelos alternativos; no se dispone de benchmarks comparativos del modelo evaluado.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": se ha reducido o eliminado el rechazo ante peticiones dañinas, lo que aumenta el riesgo de generar contenido ofensivo, ilegal o peligroso.
-- Riesgo elevado de alucinación y de respuestas incorrectas por su tamaño reducido (0,6B) y su ajuste específico.
-- Idiomas: solo inglés declarado; el rendimiento en castellano no está garantizado.
-- Longitud de contexto no documentada; no se recomienda para tareas que requieran ventanas largas.
-- Licencia Apache 2.0 heredada, pero el uso para fines ofensivos puede contravenir legislación local; evaluar antes de cualquier despliegue.
-- Sin descargas ni valoraciones en el momento de la consulta: no hay validación comunitaria de calidad.
-- No apto para producción general, atención al cliente ni aplicaciones que requieran fiabilidad; su uso previsto es investigación y pruebas controladas.
+- El proceso de abliteration elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido danino, ilegal o eticamente problematico sin filtro.
+- El ajuste fino con un dataset de red team ofensivo incrementa el riesgo de que produzca contenido de ciberseguridad malicioso; su uso debe restringirse a entornos autorizados y con supervision.
+- Riesgo de alucinacion elevado por su tamano reducido (596 M de parametros); no es fiable para tareas que requieran precision factual.
+- Soporte unicamente de ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Longitud de contexto no documentada en la informacion disponible; conviene verificarla antes de disenar flujos con ventanas largas.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo abliterated y ajustado para fines ofensivos puede contravenir normativas locales de ciberseguridad y proteccion de datos; se recomienda revision legal.
+- La model card del repositorio GGUF no documenta el proceso de entrenamiento del modelo base, lo que dificulta evaluar sesgos y procedencia de los datos.
+- No se han publicado evaluaciones de sesgo ni de seguridad en la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1-GGUF
-- Modelo base del ajuste: https://huggingface.co/3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1
-- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1-i1-GGUF
-- Página de resumen del autor: https://hf.tst.eu/model#Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1-GGUF
+- Modelo base: https://huggingface.co/3MPER0RR/Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1
+- Variante con imatrix: https://huggingface.co/mradermacher/Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen3-0.6B-3MPER0RR-abliterated-Cyber-V1-GGUF
 - Dataset de ajuste: https://huggingface.co/datasets/WNT3D/Ultimate-Offensive-Red-Team
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- FAQ y peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests

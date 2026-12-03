@@ -1,0 +1,116 @@
+{
+  "schema": 2,
+  "id": "Counfield/Collisum-Engine-Qwen3.8-27B-CSQ-2bit",
+  "slug": "counfield-collisum-engine-qwen3-8-27b-csq-2bit",
+  "author": "Counfield",
+  "url": "https://huggingface.co/Counfield/Collisum-Engine-Qwen3.8-27B-CSQ-2bit",
+  "created_at": "2026-12-02T16:58:03.000Z",
+  "updated_at": "2026-12-03T04:33:33.000Z",
+  "license": "base-model-license",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "tr"
+  ],
+  "tags": [
+    "qwen3_5",
+    "qwen",
+    "qwen3",
+    "quantized",
+    "csq",
+    "collisum-shell-quantization",
+    "collisum-engine",
+    "2-bit",
+    "8gb-vram",
+    "edge-ai",
+    "rust",
+    "cuda",
+    "turkish",
+    "english",
+    "text-generation",
+    "en",
+    "tr",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:quantized:Qwen/Qwen3.8-27B",
+    "license:other",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 542,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 9806659552,
+  "storage_human": "9.8 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-27B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "1:1 Fair Benchmark (MMLU-200)",
+      "dataset": "MMLU-200 Stratified 1:1 Suite (BF16 vs CSQ)",
+      "metric": "Accuracy (CSQ)",
+      "value": 78.5
+    },
+    {
+      "task": "1:1 Fair Benchmark (MMLU-200)",
+      "dataset": "MMLU-200 Stratified 1:1 Suite (BF16 vs CSQ)",
+      "metric": "Retention vs Original BF16 (82.50%)",
+      "value": 95.15
+    },
+    {
+      "task": "1:1 Fair Benchmark (ARC-Challenge-200)",
+      "dataset": "ARC-Challenge-200 1:1 Suite (BF16 vs CSQ)",
+      "metric": "Accuracy (CSQ)",
+      "value": 94.5
+    },
+    {
+      "task": "1:1 Fair Benchmark (ARC-Challenge-200)",
+      "dataset": "ARC-Challenge-200 1:1 Suite (BF16 vs CSQ)",
+      "metric": "Retention vs Original BF16 (96.50%)",
+      "value": 97.93
+    },
+    {
+      "task": "1:1 Fair Benchmark (Combined MC-400)",
+      "dataset": "Combined MC-400 1:1 Suite (MMLU-200 + ARC-Challenge-200)",
+      "metric": "Accuracy (CSQ)",
+      "value": 86.5
+    },
+    {
+      "task": "1:1 Fair Benchmark (Combined MC-400)",
+      "dataset": "Combined MC-400 1:1 Suite (MMLU-200 + ARC-Challenge-200)",
+      "metric": "Retention vs Original BF16 (89.50%)",
+      "value": 96.65
+    },
+    {
+      "task": "Held-Out Language Modeling (16x512)",
+      "dataset": "Held-Out Bilingual TR/EN Evaluation (16x512)",
+      "metric": "Turkish Held-Out Perplexity (8x512)",
+      "value": 5.4643
+    },
+    {
+      "task": "Held-Out Language Modeling (16x512)",
+      "dataset": "Held-Out Bilingual TR/EN Evaluation (16x512)",
+      "metric": "English Held-Out Perplexity (8x512)",
+      "value": 11.0417
+    },
+    {
+      "task": "Held-Out Language Modeling (16x512)",
+      "dataset": "Held-Out Bilingual TR/EN Evaluation (16x512)",
+      "metric": "Combined Held-Out Perplexity (16x512)",
+      "value": 7.7676
+    }
+  ],
+  "sources": []
+}

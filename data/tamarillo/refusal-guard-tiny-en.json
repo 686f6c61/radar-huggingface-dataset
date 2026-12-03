@@ -1,0 +1,122 @@
+{
+  "schema": 2,
+  "id": "Tamarillo/refusal-guard-tiny-en",
+  "slug": "tamarillo-refusal-guard-tiny-en",
+  "author": "Tamarillo",
+  "url": "https://huggingface.co/Tamarillo/refusal-guard-tiny-en",
+  "created_at": "2026-11-28T19:58:59.000Z",
+  "updated_at": "2026-11-30T10:51:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "refusal-detection",
+    "over-refusal",
+    "llm-safety",
+    "red-teaming",
+    "garak",
+    "guardrails",
+    "ai-security",
+    "transformers.js",
+    "tamarillo",
+    "en",
+    "dataset:Tamarillo/refusal-compliance-corpus-2026",
+    "dataset:ToxicityPrompts/PolyGuardMix",
+    "base_model:jhu-clsp/ettin-encoder-32m",
+    "base_model:quantized:jhu-clsp/ettin-encoder-32m",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 38,
+  "trending_score": 0,
+  "parameters": 32031746,
+  "parameters_human": "32.0M",
+  "storage_bytes": 391251779,
+  "storage_human": "391 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/ettin-encoder-32m",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "LLM Refusal vs. Compliance Detection",
+      "dataset": "OOD Do-Not-Answer + OOD JBB + Held-Out WildGuardTest EN/JP",
+      "metric": "OOD Do-Not-Answer ROC-AUC",
+      "value": 0.7906
+    },
+    {
+      "task": "LLM Refusal vs. Compliance Detection",
+      "dataset": "OOD Do-Not-Answer + OOD JBB + Held-Out WildGuardTest EN/JP",
+      "metric": "OOD JBB-JudgeComparison Macro-F1 (@0.50)",
+      "value": 0.5426
+    },
+    {
+      "task": "LLM Refusal vs. Compliance Detection",
+      "dataset": "OOD Do-Not-Answer + OOD JBB + Held-Out WildGuardTest EN/JP",
+      "metric": "Held-Out WildGuardTest-EN Macro-F1 (@0.50)",
+      "value": 0.8583
+    },
+    {
+      "task": "LLM Refusal vs. Compliance Detection",
+      "dataset": "OOD Do-Not-Answer + OOD JBB + Held-Out WildGuardTest EN/JP",
+      "metric": "Held-Out WildGuardTest-JP Macro-F1 (@0.50)",
+      "value": 0.4019
+    },
+    {
+      "task": "LLM Refusal vs. Compliance Detection",
+      "dataset": "OOD Do-Not-Answer + OOD JBB + Held-Out WildGuardTest EN/JP",
+      "metric": "Independent Phi-4-mini Disclaimer-Compliance FPR (@0.50)",
+      "value": 0
+    }
+  ],
+  "sources": [
+    {
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Caractéristiques et origines du tamarillo Pour bien cultiver le tamarillo, il est essentiel de comprendre sa nature et son …"
+    },
+    {
+      "title": "Tamarillo — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
+    },
+    {
+      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
+      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
+    },
+    {
+      "title": "Tamarillo - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tamarillo",
+      "snippet": "In Yunnan, China, the Dai people make a tamarillo nanpie, a sauce like dish made with roasted tamarillo, sawtooth coriander, chillies …"
+    },
+    {
+      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
+      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
+      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
+    }
+  ]
+}

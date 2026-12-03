@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "veoaris/qwen3.5-4b-gguf",
+  "slug": "veoaris-qwen3-5-4b-gguf",
+  "author": "veoaris",
+  "url": "https://huggingface.co/veoaris/qwen3.5-4b-gguf",
+  "created_at": "2026-12-02T12:19:57.000Z",
+  "updated_at": "2026-12-02T12:22:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "text-generation",
+    "multilingual",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:quantized:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 295,
+  "trending_score": 0,
+  "parameters": 4205751296,
+  "parameters_human": "4.21B",
+  "storage_bytes": 3129409888,
+  "storage_human": "3.1 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

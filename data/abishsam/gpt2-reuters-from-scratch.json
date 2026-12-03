@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "AbishSam/gpt2-reuters-from-scratch",
+  "slug": "abishsam-gpt2-reuters-from-scratch",
+  "author": "AbishSam",
+  "url": "https://huggingface.co/AbishSam/gpt2-reuters-from-scratch",
+  "created_at": "2026-11-29T04:21:39.000Z",
+  "updated_at": "2026-11-29T04:52:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gpt2",
+    "causal-lm",
+    "from-scratch",
+    "reuters",
+    "self-supervised",
+    "en",
+    "dataset:ingeniumacademy/reuters_articles",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 55,
+  "trending_score": 0,
+  "parameters": 30713856,
+  "parameters_human": "30.7M",
+  "storage_bytes": 611133491,
+  "storage_human": "611 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

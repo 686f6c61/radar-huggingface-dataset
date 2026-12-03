@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "Softsasi/Insight-1-ERP-Analytics",
+  "slug": "softsasi-insight-1-erp-analytics",
+  "author": "Softsasi",
+  "url": "https://huggingface.co/Softsasi/Insight-1-ERP-Analytics",
+  "created_at": "2026-11-29T01:41:32.000Z",
+  "updated_at": "2026-12-02T00:03:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en",
+    "bn"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "text-generation-inference",
+    "transformers",
+    "unsloth",
+    "qwen3",
+    "trl",
+    "qlora",
+    "erp",
+    "business-analytics",
+    "finance",
+    "text-to-sql",
+    "structured-output",
+    "bengali",
+    "conversational",
+    "softsasi",
+    "bangladesh",
+    "open-weight",
+    "text-generation",
+    "en",
+    "bn",
+    "dataset:Softsasi/Insight-1-ERP-Analytics-Dataset",
+    "base_model:unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit",
+    "base_model:adapter:unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 43,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 143610812,
+  "storage_human": "144 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen3-4B-Instruct-2507-unsloth-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Bilingual ERP BI & Text-to-SQL",
+      "dataset": "Insight-1-ERP-Analytics-Dataset",
+      "metric": "Validation Loss (Step 60)",
+      "value": 0.04627
+    },
+    {
+      "task": "Bilingual ERP BI & Text-to-SQL",
+      "dataset": "Insight-1-ERP-Analytics-Dataset",
+      "metric": "Training Loss (Step 90)",
+      "value": 0.0199
+    }
+  ],
+  "sources": []
+}

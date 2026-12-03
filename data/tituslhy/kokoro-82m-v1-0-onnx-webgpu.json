@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "tituslhy/Kokoro-82M-v1.0-ONNX-webgpu",
+  "slug": "tituslhy-kokoro-82m-v1-0-onnx-webgpu",
+  "author": "tituslhy",
+  "url": "https://huggingface.co/tituslhy/Kokoro-82M-v1.0-ONNX-webgpu",
+  "created_at": "2026-11-28T13:55:01.000Z",
+  "updated_at": "2026-11-28T13:55:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "style_text_to_speech_2",
+    "kokoro",
+    "webgpu",
+    "text-to-speech",
+    "en",
+    "base_model:onnx-community/Kokoro-82M-v1.0-ONNX",
+    "base_model:quantized:onnx-community/Kokoro-82M-v1.0-ONNX",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 42,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 171799259,
+  "storage_human": "172 MB",
+  "context_length": null,
+  "base_model": "onnx-community/Kokoro-82M-v1.0-ONNX",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

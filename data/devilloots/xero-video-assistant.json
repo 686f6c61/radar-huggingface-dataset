@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "devilloots/xero-video-assistant",
+  "slug": "devilloots-xero-video-assistant",
+  "author": "devilloots",
+  "url": "https://huggingface.co/devilloots/xero-video-assistant",
+  "created_at": "2026-11-29T13:25:04.000Z",
+  "updated_at": "2026-11-29T15:31:11.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "tiny-llm",
+    "video-qa",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 53,
+  "trending_score": 0,
+  "parameters": 10623360,
+  "parameters_human": "10.6M",
+  "storage_bytes": 106273360,
+  "storage_human": "106 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

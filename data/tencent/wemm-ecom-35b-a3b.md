@@ -2,110 +2,118 @@
 
 ## Resumen
 
-WeMM-Ecom-35B-A3B es un modelo multimodal de tipo image-text-to-text desarrollado por WeChat Vision (Tencent) dentro de la familia WeMM-Ecom, orientada a la comprension de contenido de comercio electronico. Se construye como un fine-tune del modelo base Qwen/Qwen3.5-35B-A3B, una arquitectura MoE de 35.107.181.936 parametros totales con aproximadamente 3.000 millones de parametros activos, y anade capacidades especificas de entendimiento de producto, moderacion, OCR, grounding y razonamiento sobre imagenes y video.
+WeMM-Ecom-35B-A3B es un modelo multimodal de tipo mixtura de expertos (MoE) desarrollado por WeChat Vision, la división de visión por computador de Tencent. Forma parte de la familia WeMM-Ecom, que incluye variantes de 0,8B, 2B, 4B, 9B y 35B-A3B, y está especializado en la comprensión de contenido de comercio electrónico dentro del ecosistema de WeChat, manteniendo al mismo tiempo capacidades generales de visión-lenguaje y razonamiento. El modelo se construye como un fine-tuning del modelo base Qwen/Qwen3.5-35B-A3B.
 
-El modelo resuelve el problema de la comprension multimodal especializada en dominios de e-commerce: identificacion de atributos de producto, moderacion de contenido, extraccion de texto en imagenes de catalogo y razonamiento sobre fichas de producto. Segun la model card, supera al modelo base Qwen3.5-35B-A3B en 3,92 puntos de media en benchmarks de e-commerce y mantiene capacidades generales equiparables a modelos del mismo tamano, ademas de superar a modelos abiertos de cientos de miles de millones de parametros en la suite de e-commerce.
+La arquitectura es un transformer MoE con 35.107.181.936 parámetros totales y aproximadamente 3B parámetros activos por token, lo que permite un despliegue relativamente económico en comparación con modelos densos del mismo tamaño. Soporta una ventana de contexto de 262.144 tokens y acepta entradas de texto, imagen, multi-imagen y vídeo. Incorpora un modo de razonamiento híbrido (*hybrid thinking*), que permite alternar entre respuestas directas (instruct) y cadenas de razonamiento explícitas (thinking).
 
-Es relevante porque combina un contexto de 262.144 tokens, soporte de entradas de texto, imagen, multi-imagen y video, y modos de inferencia hibridos (instruct y thinking) en un unico checkpoint con licencia Apache 2.0. La disponibilidad de formatos BF16, FP8, GPTQ y GGUF facilita su despliegue tanto en entornos de servidor como en hardware mas modesto.
+El modelo es relevante porque aborda una tarea vertical concreta —atributos de producto, moderación de contenido, OCR, recuperación, grounding y razonamiento sobre productos— con un rendimiento que, según el autor, supera a modelos abiertos de cientos de miles de millones de parámetros en dicha tarea. Se distribuye bajo licencia Apache 2.0, con pesos en BF16 safetensors y cuantizaciones FP8, GPTQ y GGUF, lo que facilita su integración en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) basada en Qwen3.5-35B-A3B; pipeline image-text-to-text |
+| Arquitectura | Transformer MoE (mixture-of-experts), basado en Qwen3.5-35B-A3B |
 | Parametros totales | 35.107.181.936 |
-| Parametros activos | Aproximadamente 3.000 millones (MoE) |
+| Parametros activos | ~3B (MoE) |
 | Longitud de contexto | 262.144 tokens |
 | Tipos de cuantizacion | BF16, FP8, GPTQ, GGUF |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Idiomas soportados | Chino (zh), inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16); variantes FP8, GPTQ y GGUF publicadas por separado |
+| Formato de pesos | Safetensors (BF16); FP8, GPTQ y GGUF en repositorios derivados |
+| Pipeline | image-text-to-text |
+| Modelo base | Qwen/Qwen3.5-35B-A3B |
+| Tamaño del repositorio | 70,2 GB |
+| Modalidades de entrada | Texto, imagen, multi-imagen, vídeo |
+| Descargas | 3.741 |
+| Likes | 27 |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts (MoE) heredada de Qwen3.5-35B-A3B, con 35.107 millones de parametros totales y aproximadamente 3.000 millones activos por token. Incorpora un codificador visual para entradas de imagen, multi-imagen y video, integrado en el pipeline image-text-to-text. El checkpoint se distribuye en Safetensors BF16 con un tamano de repositorio de 70,2 GB.
+WeMM-Ecom-35B-A3B es un transformer con arquitectura de mixtura de expertos (MoE) construido sobre Qwen3.5-35B-A3B. Con 35.107.181.936 parámetros totales y aproximadamente 3B activos por token, el modelo activa solo una fracción de sus pesos en cada paso de inferencia, lo que reduce el coste computacional frente a un modelo denso de tamaño equivalente. El modelo es multimodal: integra un codificador visual que procesa imágenes, múltiples imágenes y vídeo, y los proyecta al espacio de representación del modelo de lenguaje para la generación de texto condicionada por contenido visual.
 
-El entrenamiento parte del modelo base Qwen3.5-35B-A3B mediante fine-tuning orientado a e-commerce, segun indica la model card. La evaluacion se organiza en 28 benchmarks de e-commerce distribuidos en ocho escenarios (atributos de producto, moderacion, OCR, retrieval, grounding, razonamiento, benchmarks publicos de e-commerce y conocimiento de producto) y 64 benchmarks generales en ocho categorias. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. El modelo soporta un modo hibrido de pensamiento (thinking) y un modo instruct, lo que sugiere entrenamiento con datos de razonamiento de cadena de pensamiento, aunque este extremo no se confirma explicitamente en la informacion disponible.
+El entrenamiento parte del checkpoint Qwen3.5-35B-A3B y se especializa mediante fine-tuning en datos de comercio electrónico de WeChat, cubriendo atributos de producto, moderación, OCR, recuperación, grounding, razonamiento y conocimiento de producto. El autor no detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La model card menciona un modo de razonamiento híbrido (*hybrid thinking*) que permite alternar entre respuestas directas y cadenas de razonamiento explícitas, con perfiles de muestreo recomendados según el modo y la tarea.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal sobre imagenes, multi-imagen y video.
-- Comprension especializada de e-commerce: atributos de producto, moderacion de contenido, OCR en imagenes de catalogo, retrieval, grounding y conocimiento de producto.
-- Modo hibrido de pensamiento (thinking) e instruct, con ajustes de muestreo recomendados por modo y tarea.
-- Capacidades generales de VQA, comprension de documentos y graficos, razonamiento STEM, comprension espacial, grounding y conteo, comprension multi-imagen, seguimiento de instrucciones y tareas centradas en texto.
-- Soporte multilingue limitado a chino e ingles.
-- No se documenta en la informacion disponible soporte explicito de tool calling o function calling.
-- No se documenta en la informacion disponible soporte explicito de agentes multi-paso.
-- Compatible con endpoints (tag `endpoints_compatible`) y con opciones de serving compatibles con OpenAI.
+- Generación de texto y razonamiento multimodal (VQA, razonamiento STEM, comprensión de documentos y gráficos).
+- Comprensión de imágenes, multi-imagen y vídeo como entrada.
+- OCR y extracción de texto en imágenes, orientado a contenido de comercio electrónico.
+- Grounding visual y conteo de objetos.
+- Recuperación y moderación de contenido de producto.
+- Razonamiento sobre atributos de producto y conocimiento de producto.
+- Modo de razonamiento híbrido: instruct (respuesta directa) y thinking (cadena de razonamiento explícita).
+- Seguimiento de instrucciones y tareas centradas en texto.
+- Capacidades multilingües limitadas a chino e inglés.
+- No se especifica en la información disponible soporte explícito de tool calling o function calling.
+- No se especifica en la información disponible soporte explícito de agentes multi-paso.
 
 ## Casos de uso
 
-- Moderacion de contenido en marketplace: el modelo puede clasificar imagenes y texto de anuncios para detectar productos prohibidos o contenido inapropiado, apoyandose en sus benchmarks de moderacion y en el modo thinking para casos ambiguos.
-- Extraccion de atributos de producto: a partir de fotos de catalogo, el modelo identifica materiales, colores, tallas y categorias, usando OCR y grounding para localizar elementos en la imagen.
-- Generacion de fichas de producto: con contexto de 262.144 tokens, puede procesar descripciones largas y multiples imagenes de un mismo producto para redactar fichas coherentes en chino o ingles.
-- Busqueda y retrieval multimodal: indexacion y recuperacion de productos a partir de consultas en lenguaje natural o imagenes de referencia, aprovechando las capacidades de retrieval evaluadas en la suite de e-commerce.
-- Atencion al cliente automatizada: gestion de conversaciones multi-turno sobre pedidos, devoluciones o caracteristicas de producto, con soporte de imagenes enviadas por el usuario para diagnosticar incidencias.
-- Analisis de resenas con video e imagen: procesamiento de video de producto y resenas visuales para resumir opiniones o detectar discrepancias entre la descripcion y el articulo recibido.
-- Verificacion de cumplimiento en catalogos: comparacion entre imagen de producto y texto de la ficha para detectar inconsistencias, apoyandose en el modo thinking para razonamiento multi-paso.
+- Catalogación automática de productos: el modelo puede extraer atributos de producto (categoría, color, material, talla) a partir de imágenes y descripciones, aprovechando su especialización en atributos de producto y su ventana de 262.144 tokens para procesar fichas extensas.
+- Moderación de contenido en marketplaces: análisis de imágenes y texto de listados para detectar contenido prohibido o de riesgo, apoyándose en los benchmarks de moderación del autor.
+- OCR en fichas y etiquetas de producto: extracción de texto de imágenes de envases, etiquetas y documentación, con capacidades de OCR evaluadas en el conjunto de benchmarks de comercio electrónico.
+- Búsqueda y recuperación multimodal: generación de representaciones y respuestas para búsqueda de productos por imagen o texto, usando las capacidades de recuperación y grounding del modelo.
+- Asistencia al vendedor: conversaciones multi-turno para redactar descripciones de producto, responder preguntas de compradores y sugerir mejoras de listado, con contexto largo para historiales extensos.
+- Análisis de vídeo de producto: comprensión de vídeos demostrativos o de unboxing para extraer características y generar resúmenes, gracias al soporte de entrada de vídeo.
+- Razonamiento sobre documentación comercial: comprensión de gráficos, tablas y documentos (facturas, especificaciones) para tareas de extracción y verificación.
 
 ## Benchmarks y rendimiento
 
-La model card reporta resultados en escala 0-100 sobre 28 benchmarks de e-commerce (ocho escenarios) y 64 benchmarks generales (ocho categorias), pero los valores numericos completos se presentan unicamente en imagenes dentro del repositorio, no como tablas de texto. Los datos agregados disponibles son:
+El autor publica resultados en 28 benchmarks de comercio electrónico agrupados en ocho escenarios y en 64 benchmarks generales agrupados en ocho categorías, con puntuaciones en escala 0–100. Los resultados completos se presentan en imágenes dentro de la model card y no están disponibles como cifras textuales en la información proporcionada. Las comparaciones agregadas que sí se indican son:
 
-| Comparativa | Diferencia media (escala 0-100) |
-|---|---|
-| E-commerce vs. Qwen3.5-35B-A3B | +3,92 puntos |
-| E-commerce vs. Qwen3.6-35B-A3B | +3,36 puntos |
-| E-commerce vs. MiniCPM-V-4.7-35B-A3B | +8,22 puntos |
-| General vs. Qwen3.5-35B-A3B | +0,17 puntos |
-| General vs. MiniCPM-V-4.7-35B-A3B | +5,60 puntos |
-| General vs. Valley3-32B | +9,13 puntos |
+| Comparación | Diferencia en media (e-commerce) | Diferencia en media (general) |
+|---|---|---|
+| Frente a Qwen3.5-35B-A3B | +3,92 puntos | +0,17 puntos |
+| Frente a Qwen3.6-35B-A3B | +3,36 puntos | no disponible |
+| Frente a MiniCPM-V-4.7-35B-A3B | +8,22 puntos | +5,60 puntos |
+| Frente a Valley3-32B | no disponible | +9,13 puntos |
 
-No se han publicado en la informacion disponible resultados numericos por benchmark individual (MMLU, HumanEval, GSM8K u otros); los desgloses completos estan en las imagenes `assets/ecommerce-instruct-table.png`, `assets/ecommerce-thinking-table.png`, `assets/general-instruct-table.png` y `assets/general-thinking-table.png` del repositorio.
+No se han publicado en la información disponible los valores absolutos por benchmark (MMLU, HumanEval, GSM8K u otros); solo se dispone de las diferencias agregadas anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 70 GB de pesos, por lo que requiere al menos 80 GB de VRAM para inferencia sin cuantizar (A100 80GB, H100 80GB).
-- VRAM estimada en FP8: en torno a 35-40 GB, viable en A100 40GB, L40S 48GB o RTX 6000 Ada.
-- VRAM estimada en GPTQ (4 bits): en torno a 18-20 GB, viable en RTX 4090 24GB y RTX 5090.
-- VRAM estimada en GGUF (segun cuantizacion, p. ej. Q4_K_M): aproximadamente 20-22 GB, viable en GPU de consumo de 24 GB o en configuraciones CPU+GPU.
-- GPU recomendadas: H100 o A100 80GB para BF16; L40S o A100 40GB para FP8; RTX 4090/5090 para GPTQ y GGUF.
-- Opciones de despliegue: Transformers (>=5.2.0), con soporte de serving compatible con OpenAI segun la model card; llama.cpp/Ollama mediante los pesos GGUF publicados.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia en BF16: el checkpoint completo ocupa 70,2 GB, por lo que se requiere al menos ~70 GB de VRAM o descarga en CPU/offload para los pesos en BF16.
+- VRAM estimada en FP8: aproximadamente la mitad del peso BF16 (~35 GB), apta para GPU de 40–48 GB.
+- VRAM estimada en GPTQ/GGUF (4 bits): aproximadamente 18–22 GB, lo que permite su ejecución en GPU de consumo de 24 GB.
+- GPU recomendadas: A100 80 GB o H100 para BF16; A100 40 GB, L40S o RTX 6000 Ada para FP8; RTX 4090 (24 GB) para cuantizaciones de 4 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantización GPTQ o GGUF de 4 bits.
+- Opciones de despliegue: Transformers (>= 5.2.0), así como opciones de serving compatibles con OpenAI indicadas por el autor; también se distribuyen formatos GGUF para llama.cpp/Ollama y GPTQ.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | E-commerce (media) | General (media) | Licencia |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| WeMM-Ecom-35B-A3B | 35B totales / ~3B activos | 262.144 | Referencia | Referencia | Apache 2.0 |
-| Qwen3.5-35B-A3B | 35B totales / ~3B activos | No disponible | -3,92 vs. WeMM | -0,17 vs. WeMM | No disponible |
-| Qwen3.6-35B-A3B | 35B totales / ~3B activos | No disponible | -3,36 vs. WeMM | No disponible | No disponible |
-| MiniCPM-V-4.7-35B-A3B | 35B totales / ~3B activos | No disponible | -8,22 vs. WeMM | -5,60 vs. WeMM | No disponible |
-| Valley3-32B | 32B | No disponible | No disponible | -9,13 vs. WeMM | No disponible |
-
-Los datos de contexto, licencia y parametros de los modelos comparados no se detallan en la informacion proporcionada y se marcan como no disponibles.
+| WeMM-Ecom-35B-A3B | 35,1B | ~3B | 262.144 | Apache 2.0 | Especializado en e-commerce; +3,92 pts frente a Qwen3.5-35B-A3B |
+| Qwen3.5-35B-A3B | 35B | ~3B | no disponible | no disponible | Modelo base; referencia de comparación del autor |
+| Qwen3.6-35B-A3B | 35B | ~3B | no disponible | no disponible | +3,36 pts a favor de WeMM-Ecom en e-commerce |
+| MiniCPM-V-4.7-35B-A3B | 35B | ~3B | no disponible | no disponible | +8,22 pts (e-commerce) y +5,60 pts (general) a favor de WeMM-Ecom |
+| Valley3-32B | 32B | denso | no disponible | no disponible | +9,13 pts (general) a favor de WeMM-Ecom |
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a chino e ingles; no se documenta soporte de castellano ni de otros idiomas, lo que restringe su uso en mercados hispanohablantes sin evaluacion previa.
-- Riesgo de alucinacion en la generacion de atributos de producto o descripciones, especialmente en modo instruct sin verificacion posterior.
-- Sesgos potenciales derivados de los datos de entrenamiento orientados al ecosistema de e-commerce de WeChat, que pueden no reflejar catalogos o practicas de otros mercados.
-- La model card no detalla la composicion del dataset de entrenamiento ni los procesos de alineacion, lo que dificulta auditar sesgos.
-- El rendimiento en benchmarks se reporta en escala 0-100 y solo de forma agregada en el texto; los valores por benchmark requieren consultar las imagenes del repositorio.
-- Aunque la licencia es Apache 2.0, conviene revisar el archivo LICENSE del repositorio para confirmar terminos de uso comercial y atribucion.
-- El contexto de 262.144 tokens implica un coste elevado de memoria KV-cache en produccion; se recomienda cuantizacion y gestion cuidadosa del contexto en despliegues de alta concurrencia.
-- No se documenta soporte explicito de tool calling ni de flujos agénticos, por lo que su integracion en pipelines de agentes requiere validacion adicional.
+- Idiomas: solo se declaran chino e inglés; el rendimiento en castellano u otros idiomas no está documentado y probablemente sea limitado.
+- Sesgos: no se documentan en la información disponible; al estar entrenado con datos de comercio electrónico de WeChat, puede heredar sesgos de dicho dominio y de la distribución de productos china.
+- Alucinación: no se cuantifica en la información disponible; como modelo generativo multimodal, existe riesgo de descripciones o atributos inventados, especialmente en productos poco representados.
+- Contexto: aunque la ventana es de 262.144 tokens, no se documenta el rendimiento en contextos largos ni la degradación con entradas de vídeo extensas.
+- Licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las licencias del modelo base Qwen3.5-35B-A3B y de los componentes visuales.
+- Producción: el autor recomienda perfiles de muestreo específicos según modo (instruct/thinking) y tarea; usar la configuración incorrecta puede degradar la calidad.
+- Tool calling y agentes: no se documenta soporte explícito, por lo que no debe asumirse en pipelines de agentes sin validación previa.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B
-- Coleccion WeMM-Ecom: https://huggingface.co/collections/tencent/wemm-ecom
-- Informe tecnico (arXiv): https://arxiv.org/abs/2611.30662
-- Pagina del paper en Hugging Face: https://huggingface.co/papers/2611.30662
+- Colección WeMM-Ecom en Hugging Face: https://huggingface.co/collections/tencent/wemm-ecom
+- Colección en ModelScope: https://modelscope.cn/collections/WeChat-Vision/WeMM-Ecom
+- Informe técnico (arXiv): https://arxiv.org/abs/2611.30662
+- Página del paper en Hugging Face: https://huggingface.co/papers/2611.30662
 - Repositorio GitHub: https://github.com/Tencent/WeMM-Ecom
-- Variante FP8: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B-FP8
-- Variante GPTQ: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B-GPTQ
-- Variante GGUF: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B-GGUF
+- Versión FP8: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B-FP8
+- Versión GPTQ: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B-GPTQ
+- Versión GGUF: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B-GGUF
+- Variante 0.8B: https://huggingface.co/tencent/WeMM-Ecom-0.8B
+- Variante 2B: https://huggingface.co/tencent/WeMM-Ecom-2B
+- Variante 4B: https://huggingface.co/tencent/WeMM-Ecom-4B
+- Variante 9B: https://huggingface.co/tencent/WeMM-Ecom-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-35B-A3B
-- Modelos de la familia: https://huggingface.co/tencent/WeMM-Ecom-0.8B, https://huggingface.co/tencent/WeMM-Ecom-2B, https://huggingface.co/tencent/WeMM-Ecom-4B, https://huggingface.co/tencent/WeMM-Ecom-9B
 - Licencia: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B/blob/main/LICENSE

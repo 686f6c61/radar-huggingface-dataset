@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "abcsnoobai/Noobie-1",
+  "slug": "abcsnoobai-noobie-1",
+  "author": "abcsnoobai",
+  "url": "https://huggingface.co/abcsnoobai/Noobie-1",
+  "created_at": "2026-11-28T15:43:35.000Z",
+  "updated_at": "2026-11-29T07:18:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "vi",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "text-generation",
+    "conversational",
+    "vi",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1269,
+  "trending_score": 0,
+  "parameters": 125264640,
+  "parameters_human": "125.3M",
+  "storage_bytes": 251080984,
+  "storage_human": "251 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

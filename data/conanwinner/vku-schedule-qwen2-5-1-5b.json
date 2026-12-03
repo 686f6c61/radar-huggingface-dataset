@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "conanWinner/vku-schedule-qwen2.5-1.5b",
+  "slug": "conanwinner-vku-schedule-qwen2-5-1-5b",
+  "author": "conanWinner",
+  "url": "https://huggingface.co/conanWinner/vku-schedule-qwen2.5-1.5b",
+  "created_at": "2026-11-29T04:41:24.000Z",
+  "updated_at": "2026-12-03T06:01:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "vku",
+    "scheduling",
+    "json",
+    "structured-output",
+    "text-generation",
+    "conversational",
+    "vi",
+    "base_model:Qwen/Qwen2.5-1.5B-Instruct",
+    "base_model:finetune:Qwen/Qwen2.5-1.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 428,
+  "trending_score": 0,
+  "parameters": 1543714304,
+  "parameters_human": "1.54B",
+  "storage_bytes": 6186355512,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

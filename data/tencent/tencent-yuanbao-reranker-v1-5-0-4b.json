@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "tencent/Tencent-Yuanbao-Reranker-v1.5-0.4B",
+  "slug": "tencent-tencent-yuanbao-reranker-v1-5-0-4b",
+  "author": "tencent",
+  "url": "https://huggingface.co/tencent/Tencent-Yuanbao-Reranker-v1.5-0.4B",
+  "created_at": "2026-11-30T06:18:18.000Z",
+  "updated_at": "2026-12-02T02:47:21.000Z",
+  "license": "tencent-yuanbao-reranker-license",
+  "license_family": "unknown",
+  "pipeline_tag": "text-ranking",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "zh",
+    "multilingual"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "reranker",
+    "cross-encoder",
+    "text-ranking",
+    "structured-pruning",
+    "knowledge-distillation",
+    "en",
+    "zh",
+    "multilingual",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 5,
+  "downloads_30d": 219,
+  "trending_score": 0,
+  "parameters": 410155520,
+  "parameters_human": "410.2M",
+  "storage_bytes": 831756306,
+  "storage_human": "832 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Home - Tencent",
+      "url": "https://www.tencent.com/",
+      "snippet": "Nov 24, 2026 · Tencent is: Three friends making dinner plans. And over a billion monthly active users. Learn more about Tencent for …Read more"
+    },
+    {
+      "title": "Tencent — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tencent",
+      "snippet": "Tencent ... La Tencent Tower, qui abrite le siège de Tencent. Tencent Holdings Limited est une entreprise chinoise créée en 1998, …Read more"
+    },
+    {
+      "title": "Tencent - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tencent",
+      "snippet": "Tencent (Chinese: 腾讯; pinyin: Téngxùn) is a Chinese multinational technology conglomerate and holding company headquartered …Read more"
+    },
+    {
+      "title": "Who we are - Tencent",
+      "url": "https://www.tencent.com/who-we-are/",
+      "snippet": "Tencent is a world-leading internet and technology company that develops innovative products and services to improve the quality of …Read more"
+    },
+    {
+      "title": "Tencent : tout savoir sur le géants chinois et ses activités",
+      "url": "https://www.lebigdata.fr/tencent-tout-savoir",
+      "snippet": "Jul 25, 2026 · Fondée en 1998 par Pony Ma, Tencent Holdings est une entreprise technologique multinationale qui conçoit et …Read more"
+    }
+  ]
+}

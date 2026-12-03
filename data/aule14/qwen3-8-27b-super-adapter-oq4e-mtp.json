@@ -1,0 +1,74 @@
+{
+  "schema": 2,
+  "id": "Aule14/Qwen3.8-27B-super-adapter-oQ4e-mtp",
+  "slug": "aule14-qwen3-8-27b-super-adapter-oq4e-mtp",
+  "author": "Aule14",
+  "url": "https://huggingface.co/Aule14/Qwen3.8-27B-super-adapter-oQ4e-mtp",
+  "created_at": "2026-11-28T18:15:14.000Z",
+  "updated_at": "2026-11-28T18:32:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5",
+    "omlx",
+    "oq",
+    "oq4e",
+    "mtp",
+    "qwen3.8",
+    "lora",
+    "agents",
+    "hermes-agent",
+    "quantized",
+    "text-generation",
+    "conversational",
+    "en",
+    "ru",
+    "base_model:Qwen/Qwen3.8-27B",
+    "base_model:adapter:Qwen/Qwen3.8-27B",
+    "license:apache-2.0",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 209,
+  "trending_score": 0,
+  "parameters": 27781427952,
+  "parameters_human": "27.78B",
+  "storage_bytes": 17537421853,
+  "storage_human": "17.5 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.8-27B, harness-hub/Qwen3.8-27B-super-adapter",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lidl : Commandez en ligne et retrouvez nos produits en supermarché",
+      "url": "https://www.lidl.fr/",
+      "snippet": "Dans votre boutique en ligne LIDL, vous trouverez les dernières offres sur l'ensemble de nos produits : mode, bricolage & jardinage, …"
+    },
+    {
+      "title": "Supermarchés et Horaires - Lidl.fr",
+      "url": "https://www.lidl.fr/c/supermarches-et-horaires/s10019824",
+      "snippet": "Retrouvez les horaires de nos supermarchés et les différentes équipements à votre disposition en supermarchés. Inscrivez -vous ! …"
+    }
+  ]
+}

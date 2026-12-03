@@ -2,102 +2,113 @@
 
 ## Resumen
 
-Ming-Image-0.2-Design es un modelo de generacion de imagenes texto-a-imagen desarrollado por inclusionAI, especializado en diseno grafico, composicion compleja, iluminacion y renderizado de texto. Se distribuye con licencia MIT y esta pensado para producir piezas de diseno concretas: imagenes hero de e-commerce, borradores de interfaces (UI), renders espaciales y paginas web, con enfasis en que el texto dentro de la imagen se renderice de forma fiel al prompt.
+Ming-Image-0.2-Design es un modelo de generación texto-a-imagen especializado en diseño gráfico, desarrollado por inclusionAI (equipo vinculado a Ant Group). Se trata de un modelo de difusión con un backbone DiT (Diffusion Transformer) de 6.000 millones de parámetros, entrenado específicamente para producir piezas de diseño visual: hero images de e-commerce, borradores de interfaz de usuario, renderizados espaciales y composiciones con tipografía renderizada de forma fiable.
 
-El modelo se apoya en la arquitectura `bailingmm_moe_v2_lite`, segun los tags del repositorio, y se sirve mediante la libreria `custom` junto con el repositorio complementario Ming-Image. La version 0.2 mejora la composicion, la iluminacion y el renderizado de texto respecto a Ming-Image-0.1-Design, y segun la model card ocupa el primer puesto entre modelos de pesos abiertos en el leaderboard global texto-a-imagen de Artificial Analysis (AA-Image-T2I v2.1) a fecha de 25 de noviembre de 2026.
+La relevancia del modelo radica en dos frentes. Por un lado, la model card reporta que la versión 0.2 ocupa el primer puesto entre modelos de pesos abiertos en el leaderboard general de texto-a-imagen de Artificial Analysis (evaluación preliminar del 25 de noviembre de 2026, AA-Image-T2I v2.1). Por otro, su predecesor Ming-Image-0.1-Design-Layer ya resolvía la descomposición de imágenes de diseño en capas transparentes; esta versión refina esa capacidad hasta el nivel de partes de personajes, habilitando edición y animación posteriores.
 
-Es relevante ahora porque combina generacion de imagenes de alta resolucion (hasta 2048 x 2048 y buckets 2K como 2560 x 1440) con soporte de salida RGBA y descomposicion en capas transparentes, lo que habilita flujos de edicion y animacion posteriores. Ademas, se integra con modelos de lenguaje como Ling-3.2-flash para convertir conceptos de diseno en paginas interactivas.
+El modelo se distribuye con licencia MIT, lo que permite uso comercial sin restricciones de atribución más allá de la propia licencia. Su repo en Hugging Face ocupa 52,9 GB y acumula 2.443 descargas y 323 likes en el momento de la consulta. Está pensado para integrarse en flujos de trabajo de diseño asistido, incluyendo la conversión de conceptos de diseño en páginas interactivas en combinación con el modelo de lenguaje Ling-3.2-flash.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `bailingmm_moe_v2_lite` (segun tags del repositorio; detalles internos no disponibles) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | DiT (Diffusion Transformer) |
+| Parametros totales | 6B (backbone DiT) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card recomienda BF16) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (tag del repositorio); tamano del repo 52,9 GB |
+| Formato de pesos | safetensors |
+| Pipeline | text-to-image |
+| Libreria | custom |
+| Tamano del repo | 52,9 GB |
+| Salida | RGBA (capas con transparencia) |
+| Tareas declaradas | text-to-image, image-generation, graphic-design, text-rendering, rgba |
 
 ## Arquitectura y entrenamiento
 
-La informacion publicada no detalla la arquitectura interna mas alla del identificador `bailingmm_moe_v2_lite` que aparece en los tags, lo que sugiere un componente de tipo mixture-of-experts (MoE) dentro del pipeline multimodal. No se especifican el numero de parametros totales ni activos, la composicion del dataset de entrenamiento, el numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones como decodificacion especulativa o atencion lineal.
+La información disponible indica que Ming-Image-0.2-Design emplea una arquitectura DiT (Diffusion Transformer) con 6.000 millones de parámetros en el backbone de difusión. El tag `bailingmm_moe_v2_lite` presente en el repositorio sugiere la existencia de componentes auxiliares de tipo Mixture-of-Experts y multimodales dentro del ecosistema técnico del modelo, aunque la model card no detalla la función exacta de dichos componentes ni su relación con el backbone DiT principal.
 
-Lo que si documenta la model card es el regimen de inferencia recomendado: 12 pasos de muestreo, CFG scale de 1.0, precision BF16 y una GPU CUDA con 80 GiB de VRAM como configuracion validada. El modelo selecciona internamente buckets de relacion de aspecto de nivel 1024 o 2048, por lo que las dimensiones solicitadas pueden sufrir un redimensionado final. La generacion se ejecuta a traves del repositorio Ming-Image y puede servirse con vLLM-Omni.
+Respecto al entrenamiento, la información proporcionada no especifica el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o fine-tuning por preferencias. La model card menciona que la versión 0.2 mejora la composición compleja, la iluminación y el renderizado de texto respecto a la generación anterior, y que refina la descomposición en capas hasta partes de personajes, pero no ofrece detalles sobre el proceso de entrenamiento que permite estas mejoras. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen con soporte de resoluciones de nivel 2K (2048 x 2048 por defecto; 2560 x 1440, 2432 x 1824 y 1664 x 2496 como ejemplos).
-- Renderizado de texto dentro de la imagen con instruccion explicita de fidelidad ("render all text exactly as written"), orientado a titulares, cuerpos de texto y etiquetas de UI.
-- Diseno grafico: imagenes hero de e-commerce, borradores de UI, renders espaciales y maquetas de paginas web.
-- Salida RGBA y descomposicion en capas transparentes (la generacion anterior, Ming-Image-0.1-Design-Layer, ya separaba capas; la 0.2 refina la descomposicion hasta partes de personajes).
-- Composicion compleja e iluminacion mejoradas respecto a la version 0.1.
-- Integracion con modelos de lenguaje: colabora con Ling-3.2-flash para transformar conceptos de diseno en paginas interactivas.
-- Soporte de prompts estructurados estilo Figma y de un potenciador de prompts (prompt enhancer) que puede usar Ling-3.0-flash-VL o qwen3.8-27B.
-- No se documentan capacidades de tool calling, agentes, audio ni modo thinking.
+- Generación de texto a imagen con soporte de resolución hasta 2048×2048 píxeles (según los ejemplos de la model card).
+- Renderizado de texto fiable dentro de la imagen, con instrucciones explícitas de "renderizar todo el texto exactamente como se ha escrito" y de no inventar copy adicional.
+- Generación de piezas de diseño gráfico: hero images de e-commerce, borradores de UI, renderizados espaciales y composiciones con tipografía.
+- Salida en RGBA, lo que permite generar imágenes con transparencia y capas.
+- Descomposición de imágenes de diseño en capas transparentes editables, con refinamiento hasta partes de personajes (capacidad heredada y mejorada respecto a Ming-Image-0.1-Design-Layer).
+- Soporte de prompts estructurados estilo Figma, con un potenciador de prompts (prompt enhancer) documentado en el repositorio GitHub.
+- Integración con Ling-3.2-flash para convertir conceptos de diseño en páginas web interactivas.
+- Soporte de tareas de imagen a PPT editable (image-to-editable-ppt) mediante las skills del repositorio ling-cookbook.
+- No se documentan capacidades de tool calling, agentes autónomos, visión de entrada ni audio.
 
 ## Casos de uso
 
-- Imagenes hero de e-commerce: el modelo genera composiciones de producto con iluminacion y jerarquia visual cuidadas a 2048 x 2048, adecuadas para cabeceras de tienda o campanas, gracias a la mejora en composicion e iluminacion de la version 0.2.
-- Borradores de UI y diseno web: con prompts estructurados estilo Figma se pueden producir maquetas de landing pages con navegacion, hero, tarjetas de caracteristicas y tipografia sans-serif, como demuestra el ejemplo "Flow" de la model card.
-- Generacion de paginas interactivas: combinado con Ling-3.2-flash, el modelo convierte conceptos de diseno en paginas web funcionales, lo que permite pasar de la maqueta estatica al prototipo navegable.
-- Renders espaciales y de interiores: la mejora en iluminacion y composicion permite generar vistas de espacios (por ejemplo, la cabana de las cuatro estaciones del ejemplo con prompt estructurado) para presentaciones de arquitectura o inmobiliaria.
-- Produccion de assets para edicion y animacion: la salida RGBA y la descomposicion en capas transparentes, refinada hasta partes de personajes, permiten exportar elementos separados para retoque en herramientas de diseno o animacion posterior.
-- Presentaciones editables: el flujo "image-to-editable-ppt" del repositorio ling-cookbook usa el modelo para generar material visual que luego se convierte en diapositivas editables.
-- Prototipado rapido de campanas graficas: con 12 pasos de muestreo y CFG 1.0 se pueden iterar variantes de una pieza grafica con texto fiel al copy aprobado, reduciendo el ciclo de revision con el equipo de diseno.
+- Generación de hero images para e-commerce: el modelo produce composiciones complejas con iluminación cuidada y texto renderizado de forma fiable, adecuado para banners y cabeceras de producto donde la legibilidad tipográfica es crítica.
+- Creación de borradores de interfaz de usuario: a partir de un prompt descriptivo (por ejemplo, una landing page con navegación, hero, botones y tarjetas de features), el modelo genera una maqueta visual que sirve como punto de partida para el equipo de diseño.
+- Conversión de conceptos de diseño en páginas interactivas: combinado con Ling-3.2-flash, el modelo permite pasar de una idea visual a una página web funcional, reduciendo el salto entre diseño y desarrollo.
+- Generación de assets con transparencia para edición posterior: gracias a la salida RGBA y a la descomposición en capas, el modelo produce elementos separables (personajes, objetos, fondos) listos para animación o composición en herramientas de diseño.
+- Renderizados espaciales y de producto: la mejora en composición e iluminación de la versión 0.2 lo hace adecuado para visualizaciones de producto y escenas espaciales con requisitos de realismo moderado.
+- Generación de presentaciones editables: mediante la skill image-to-editable-ppt del repositorio ling-cookbook, el modelo puede producir material visual que se convierte en diapositivas editables.
+- Prototipado rápido de material de marketing: con soporte de prompts estructurados y potenciador de prompts, equipos sin perfil técnico pueden generar variaciones de piezas gráficas de forma iterativa.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluacion preliminar del 23 de noviembre de 2026 que situa al modelo en el primer puesto entre modelos de pesos abiertos en el leaderboard global texto-a-imagen de Artificial Analysis (AA-Image-T2I v2.1). No se proporcionan puntuaciones numericas por benchmark (MMLU, HumanEval, GSM8K u otros), por lo que no es posible presentar una tabla comparativa con cifras.
+La model card reporta una evaluación preliminar (25 de noviembre de 2026) según la cual Ming-Image-0.2-Design ocupa el primer puesto entre modelos de pesos abiertos en el leaderboard general de texto-a-imagen de Artificial Analysis (AA-Image-T2I v2.1). No se proporcionan puntuaciones numéricas por categoría ni comparaciones cuantitativas con modelos concretos en la información disponible.
 
-| Evaluacion | Resultado |
+| Evaluación | Resultado |
 |---|---|
-| Artificial Analysis AA-Image-T2I v2.1 (global, pesos abiertos) | #1 entre modelos de pesos abiertos (a 25 de noviembre de 2026) |
-| Artificial Analysis UI/UX Design (version 0.1) | #1 entre modelos de pesos abiertos (a 22 de septiembre de 2026) |
-| Puntuaciones numericas por benchmark | no disponible |
+| Artificial Analysis AA-Image-T2I v2.1 (general, pesos abiertos) | #1 entre modelos de pesos abiertos (a 25 nov 2026) |
+| Artificial Analysis UI/UX Design (versión 0.1) | #1 entre modelos de pesos abiertos (a 22 sep 2026) |
+| MMLU, HumanEval, GSM8K u otros benchmarks de texto | no aplicable (modelo texto-a-imagen) |
+
+No se han publicado resultados de benchmarks numéricos detallados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: una GPU CUDA con 80 GiB de VRAM es la configuracion validada en la model card (precision BF16).
-- GPU recomendadas: por la VRAM requerida, el modelo encaja en A100 80 GB, H100 80 GB o equivalentes de 80 GiB.
-- GPU de consumo: no se documenta que quepa en GPU de consumo; con 80 GiB de VRAM validados, tarjetas como RTX 4090 (24 GB) no estan soportadas segun la informacion disponible.
-- Despliegue: vLLM-Omni (recetas e instalacion documentadas), ademas del repositorio Ming-Image con `infer.py` para inferencia local.
-- Ajustes de inferencia: 12 pasos de muestreo, CFG scale 1.0, precision BF16; resolucion 2048 x 2048 por defecto y 1024 x 1024 para generacion cuadrada mas rapida.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con un backbone DiT de 6B parámetros y pesos en safetensors (repo de 52,9 GB, que incluye probablemente componentes auxiliares y assets), se requiere una GPU con memoria suficiente para cargar el modelo completo; no se documentan cifras de VRAM.
+- GPU recomendadas: no especificadas en la información disponible. Por el tamaño del repo y el backbone de 6B, se anticipa la necesidad de GPUs de datacenter (A100, H100) o GPUs consumer de gama alta con suficiente VRAM, pero el autor no confirma modelos concretos.
+- Compatibilidad con GPU consumer: no confirmada. El tag `inference: false` en la model card indica que la inferencia no está soportada directamente en el Hub, y se remite al repositorio GitHub Ming-Image para instalación e inferencia.
+- Opciones de despliegue: el flujo oficial es clonar el repositorio github.com/inclusionAI/Ming-Image, instalar requirements.txt y ejecutar `infer.py`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de parametros, contexto ni puntuaciones numericas de modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a lo documentado.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tarea | Params (DiT) | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Ming-Image-0.2-Design | no disponible | no disponible | #1 pesos abiertos en AA-Image-T2I v2.1 (global) | MIT | Hugging Face, ModelScope |
-| Ming-Image-0.1-Design | no disponible | no disponible | #1 pesos abiertos en AA UI/UX Design (septiembre 2026) | no disponible | Hugging Face (generacion anterior) |
-| Ming-Image-0.1-Design-Layer | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo de descomposicion en capas) |
+| Ming-Image-0.2-Design | Generación de diseño visual | 6B | MIT | Hugging Face, ModelScope | #1 pesos abiertos en AA-Image-T2I v2.1 (nov 2026) |
+| Ming-Image-0.1-Design | Generación de diseño visual | 6B | MIT | Hugging Face, ModelScope | Generación anterior; #1 pesos abiertos en UI/UX Design (sep 2026) |
+| Ming-Image-0.1-Design-Layer | Descomposición en capas editables | 6B | MIT | Hugging Face, ModelScope | Separa imágenes de diseño en capas transparentes |
+
+La información disponible no incluye comparaciones con modelos de otros desarrolladores (por ejemplo, otros modelos texto-a-imagen de pesos abiertos). Los únicos modelos comparables documentados son las versiones anteriores de la propia familia Ming-Image.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluaciones de sesgo; conviene auditar las salidas antes de usarlas en produccion.
-- Riesgo de alucinacion visual y de texto: aunque el modelo esta optimizado para renderizar texto fiel al prompt, no hay garantia de que no invente copy adicional; el propio ejemplo recomienda instruir explicitamente "do not invent additional copy".
-- Las dimensiones solicitadas pueden sufrir un redimensionado final porque el modelo selecciona buckets internos de nivel 1024 o 2048.
-- No se documentan los idiomas soportados para el texto renderizado en imagen; la informacion disponible no permite confirmar cobertura multilingue.
-- Requisito de hardware elevado: 80 GiB de VRAM en BF16, lo que excluye GPU de consumo y encarece el despliegue propio.
-- Licencia MIT: permite uso comercial, pero debe verificarse el cumplimiento de las licencias de los modelos auxiliares (Ling-3.2-flash, Ling-3.0-flash-VL, qwen3.8-27B) usados en flujos de prompt enhancement e integracion web.
-- El repositorio tiene 0 descargas en el momento de la consulta, por lo que la validacion comunitaria es practicamente inexistente.
-- No hay datos publicados de latencia ni throughput, lo que dificulta planificar capacidad en produccion.
+- La model card marca `inference: false`: la inferencia no está soportada directamente desde el Hub y requiere clonar el repositorio GitHub y ejecutar scripts propios, lo que añade fricción operativa.
+- No se documentan sesgos conocidos ni evaluación de sesgos en la información disponible; como modelo de generación de imágenes, es previsible que herede sesgos de sus datos de entrenamiento, pero el autor no los detalla.
+- Riesgo de alucinación visual: el modelo puede inventar texto o elementos no solicitados en la imagen; la propia model card recomienda instrucciones explícitas como "no inventar copy adicional" para mitigarlo.
+- Idiomas soportados: no disponibles. No se confirma el comportamiento del renderizado de texto en idiomas distintos del inglés.
+- La licencia MIT permite uso comercial sin restricciones adicionales, pero no se documentan cláusulas específicas sobre contenido generado ni sobre datos de entrenamiento.
+- El estado del leaderboard es preliminar (evaluación del 25 de noviembre de 2026) y puede variar; las posiciones en rankings de terceros no son garantía de rendimiento en casos de uso concretos.
+- No se documentan requisitos de hardware ni latencias, lo que dificulta la planificación de despliegues en producción.
+- El tamaño del repo (52,9 GB) implica costes de almacenamiento y transferencia considerables.
+- No se documentan capacidades de tool calling, agentes ni visión de entrada, por lo que no debe asumirse un uso como modelo multimodal general.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/inclusionAI/Ming-Image-0.2-Design
 - ModelScope: https://www.modelscope.cn/models/inclusionAI/Ming-Image-0.2-Design
-- Repositorio Ming-Image (inferencia): https://github.com/inclusionAI/Ming-Image
-- Potenciador de prompts (text-to-image prompt rewriting): https://github.com/inclusionAI/Ming-Image#text-to-image-prompt-rewriting
+- Repositorio GitHub Ming-Image: https://github.com/inclusionAI/Ming-Image
+- Prompt rewriting (text-to-image): https://github.com/inclusionAI/Ming-Image#text-to-image-prompt-rewriting
 - Prompt estructurado de ejemplo (four seasons cabin): https://github.com/inclusionAI/Ming-Image/blob/main/assets/t2i_four_seasons_cabin_prompt.json
-- Skill de diseno: https://github.com/inclusionAI/ling-cookbook/tree/main/resources/recommended-skills/ling-ui-design
-- Skill de PPT editable: https://github.com/inclusionAI/ling-cookbook/tree/main/resources/recommended-skills/image-to-editable-ppt
-- Receta vLLM-Omni: https://github.com/vllm-project/vllm-omni/blob/main/recipes/inclusionAI/Ming-Image.md
-- Guia de instalacion vLLM-Omni: https://docs.vllm.ai/projects/vllm-omni/en/latest/getting_started/quickstart/
+- Skill de diseño UI: https://github.com/inclusionAI/ling-cookbook/tree/main/resources/recommended-skills/ling-ui-design
+- Skill image-to-editable-ppt: https://github.com/inclusionAI/ling-cookbook/tree/main/resources/recommended-skills/image-to-editable-ppt
 - Leaderboard Artificial Analysis texto-a-imagen: https://artificialanalysis.ai/image/leaderboard/text-to-image
 - Blog de DeepInfra sobre Ming Design: https://deepinfra.com/blog/ming-design-with-ai
+- Ming-Image-0.1-Design (Hugging Face): https://huggingface.co/inclusionAI/Ming-Image-0.1-Design
+- Ming-Image-0.1-Design-Layer (Hugging Face): https://huggingface.co/inclusionAI/Ming-Image-0.1-Design-Layer
+- Blog de Ming-Image-0.1 (WeChat): https://mp.weixin.qq.com/s/VGdtxfM8kbHIQJw50VD_Sw
+- Demo Ming-Image-0.1-Design: https://huggingface.co/spaces/hugging-apps/ming-image-0-1-design-demo
+- Demo Ming-Image-0.1-Design-Layer: https://huggingface.co/spaces/Xiaolong-Wang/Ming-Image-0.1-Design-Layer

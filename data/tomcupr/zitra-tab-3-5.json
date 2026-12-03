@@ -1,0 +1,131 @@
+{
+  "schema": 2,
+  "id": "tomcupr/Zitra-Tab-3.5",
+  "slug": "tomcupr-zitra-tab-3-5",
+  "author": "tomcupr",
+  "url": "https://huggingface.co/tomcupr/Zitra-Tab-3.5",
+  "created_at": "2026-11-29T05:57:16.000Z",
+  "updated_at": "2026-11-30T13:42:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "zitra-tab",
+  "languages": [],
+  "tags": [
+    "zitra-tab",
+    "zitra_tab_3_5",
+    "tabular",
+    "tabular-classification",
+    "tabular-regression",
+    "probabilistic-regression",
+    "foundation-model",
+    "multi-architecture",
+    "conformal-prediction",
+    "apache-2.0",
+    "openmdw-1.1",
+    "bsd-3-clause",
+    "pytorch",
+    "base_model:ai-for-data/inpriora",
+    "base_model:merge:ai-for-data/inpriora",
+    "base_model:aiden-jeon/tabsil",
+    "base_model:merge:aiden-jeon/tabsil",
+    "base_model:autogluon/mitra-classifier-2",
+    "base_model:merge:autogluon/mitra-classifier-2",
+    "base_model:autogluon/mitra-regressor-2",
+    "base_model:merge:autogluon/mitra-regressor-2",
+    "base_model:jingang/TabICL",
+    "base_model:merge:jingang/TabICL",
+    "base_model:nvidia/Kumo-Tabular",
+    "base_model:merge:nvidia/Kumo-Tabular",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 41,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 116014458,
+  "storage_human": "116 MB",
+  "context_length": null,
+  "base_model": "nvidia/Kumo-Tabular, ai-for-data/inpriora, aiden-jeon/tabsil, jingang/TabICL, autogluon/mitra-classifier-2, autogluon/mitra-regressor-2",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tabular Prediction (Classification & Regression)",
+      "dataset": "TabArena Lite (51 IID Datasets, Nov 2026 Snapshot)",
+      "metric": "TabArena Lite Elo Rating",
+      "value": 2097.4
+    },
+    {
+      "task": "Tabular Prediction (Classification & Regression)",
+      "dataset": "TabArena Lite (51 IID Datasets, Nov 2026 Snapshot)",
+      "metric": "Pairwise Win Rate",
+      "value": 94.37
+    },
+    {
+      "task": "Tabular Prediction (Classification & Regression)",
+      "dataset": "TabArena Lite (51 IID Datasets, Nov 2026 Snapshot)",
+      "metric": "Average Rank",
+      "value": 7.92
+    },
+    {
+      "task": "Tabular Prediction (Classification & Regression)",
+      "dataset": "TabArena Lite (51 IID Datasets, Nov 2026 Snapshot)",
+      "metric": "Median Rank",
+      "value": 6
+    },
+    {
+      "task": "Tabular Prediction (Classification & Regression)",
+      "dataset": "TabArena Lite (51 IID Datasets, Nov 2026 Snapshot)",
+      "metric": "Improvability",
+      "value": 4.08
+    },
+    {
+      "task": "Tabular Prediction (Classification & Regression)",
+      "dataset": "TabArena Lite (51 IID Datasets, Nov 2026 Snapshot)",
+      "metric": "Median Runtime on B300 (s)",
+      "value": 13.54
+    },
+    {
+      "task": "Probabilistic Tabular Regression",
+      "dataset": "ScoringBench Univariate (97 Shared Datasets x 5 Folds, Nov 2026 Snapshot)",
+      "metric": "Mean CRPS Rank",
+      "value": 2.175
+    },
+    {
+      "task": "Probabilistic Tabular Regression",
+      "dataset": "ScoringBench Univariate (97 Shared Datasets x 5 Folds, Nov 2026 Snapshot)",
+      "metric": "CRPS Delta vs. Causilo-1.5",
+      "value": -0.48
+    },
+    {
+      "task": "Probabilistic Tabular Regression",
+      "dataset": "ScoringBench Univariate (97 Shared Datasets x 5 Folds, Nov 2026 Snapshot)",
+      "metric": "Win Rate vs. Kumo-Large (CRPS)",
+      "value": 68
+    },
+    {
+      "task": "Probabilistic Tabular Regression",
+      "dataset": "ScoringBench Univariate (97 Shared Datasets x 5 Folds, Nov 2026 Snapshot)",
+      "metric": "Win Rate vs. TabPFN-3.5 (CRPS)",
+      "value": 88.7
+    },
+    {
+      "task": "Probabilistic Tabular Regression",
+      "dataset": "ScoringBench Univariate (97 Shared Datasets x 5 Folds, Nov 2026 Snapshot)",
+      "metric": "Aggregate Empirical 90% Coverage",
+      "value": 0.9108
+    }
+  ],
+  "sources": []
+}

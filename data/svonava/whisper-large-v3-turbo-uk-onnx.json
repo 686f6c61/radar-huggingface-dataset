@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "svonava/whisper-large-v3-turbo-uk-onnx",
+  "slug": "svonava-whisper-large-v3-turbo-uk-onnx",
+  "author": "svonava",
+  "url": "https://huggingface.co/svonava/whisper-large-v3-turbo-uk-onnx",
+  "created_at": "2026-11-29T03:28:01.000Z",
+  "updated_at": "2026-11-29T04:24:37.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers.js",
+  "languages": [
+    "uk",
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "whisper",
+    "automatic-speech-recognition",
+    "webgpu",
+    "wasm",
+    "uk",
+    "en",
+    "base_model:ihnatov-yuri/whisper-large-v3-turbo-uk",
+    "base_model:quantized:ihnatov-yuri/whisper-large-v3-turbo-uk",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 48,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1621510014,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "ihnatov-yuri/whisper-large-v3-turbo-uk, openai/whisper-large-v3-turbo",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "Softsasi/Kanban-1-Planner",
+  "slug": "softsasi-kanban-1-planner",
+  "author": "Softsasi",
+  "url": "https://huggingface.co/Softsasi/Kanban-1-Planner",
+  "created_at": "2026-11-30T06:23:28.000Z",
+  "updated_at": "2026-12-02T00:05:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en",
+    "bn"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "text-generation-inference",
+    "transformers",
+    "unsloth",
+    "qwen3",
+    "trl",
+    "qlora",
+    "kanban",
+    "project-management",
+    "structured-output",
+    "json",
+    "softsasi",
+    "bangla",
+    "banglish",
+    "bangladesh",
+    "open-weight",
+    "text-generation",
+    "conversational",
+    "en",
+    "bn",
+    "dataset:Softsasi/Kanban-1-Planner-Dataset",
+    "base_model:unsloth/Qwen3-14B-unsloth-bnb-4bit",
+    "base_model:adapter:unsloth/Qwen3-14B-unsloth-bnb-4bit",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 70,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 525300788,
+  "storage_human": "525 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen3-14B-unsloth-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Export v1 JSON Kanban Board Generation",
+      "dataset": "Kanban-1-Planner-Dataset",
+      "metric": "Validation Loss (Step 30)",
+      "value": 0.17946
+    },
+    {
+      "task": "Export v1 JSON Kanban Board Generation",
+      "dataset": "Kanban-1-Planner-Dataset",
+      "metric": "Validation Loss (Step 60)",
+      "value": 0.2255
+    }
+  ],
+  "sources": []
+}

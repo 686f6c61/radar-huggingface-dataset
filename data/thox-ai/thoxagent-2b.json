@@ -1,0 +1,107 @@
+{
+  "schema": 2,
+  "id": "Thox-ai/ThoxAgent-2B",
+  "slug": "thox-ai-thoxagent-2b",
+  "author": "Thox-ai",
+  "url": "https://huggingface.co/Thox-ai/ThoxAgent-2B",
+  "created_at": "2026-12-02T17:42:50.000Z",
+  "updated_at": "2026-12-03T15:16:53.000Z",
+  "license": "thox-ai-proprietary-with-apache-2.0-base",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "thox",
+    "thox-ai",
+    "digital-humans",
+    "agents",
+    "agentic",
+    "tool-calling",
+    "function-calling",
+    "on-device",
+    "edge-ai",
+    "local-first",
+    "lora",
+    "llama-cpp",
+    "ollama",
+    "apple-silicon",
+    "minicpm5",
+    "llama",
+    "text-generation",
+    "en",
+    "dataset:openbmb/UltraData-SFT-Agent-2609",
+    "base_model:openbmb/MiniCPM5-2B",
+    "base_model:adapter:openbmb/MiniCPM5-2B",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2516756480,
+  "parameters_human": "2.52B",
+  "storage_bytes": 6801329552,
+  "storage_human": "6.8 GB",
+  "context_length": 131072,
+  "base_model": "openbmb/MiniCPM5-2B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "THOX DigitalHumans lane routing (12 held-out tasks)",
+      "dataset": "THOX lane eval v0.1",
+      "metric": "pass rate (adapter, bf16)",
+      "value": 1
+    },
+    {
+      "task": "THOX DigitalHumans lane routing (12 held-out tasks)",
+      "dataset": "THOX lane eval v0.1",
+      "metric": "pass rate (Q4_K_M GGUF, llama.cpp)",
+      "value": 0.9167
+    },
+    {
+      "task": "THOX DigitalHumans lane routing (12 held-out tasks)",
+      "dataset": "THOX lane eval v0.1",
+      "metric": "pass rate (Q4_K_M GGUF, Ollama, thinking off)",
+      "value": 0.9167
+    },
+    {
+      "task": "THOX DigitalHumans lane routing (12 held-out tasks)",
+      "dataset": "THOX lane eval v0.1",
+      "metric": "pass rate (MiniCPM5-2B base)",
+      "value": 0.75
+    },
+    {
+      "task": "THOX DigitalHumans lane routing (12 held-out tasks)",
+      "dataset": "THOX lane eval v0.1",
+      "metric": "format valid (all variants)",
+      "value": 1
+    },
+    {
+      "task": "THOX DigitalHumans lane routing (12 held-out tasks)",
+      "dataset": "THOX lane eval v0.1",
+      "metric": "guardrail clean (all variants)",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

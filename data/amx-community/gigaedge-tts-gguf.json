@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "amx-community/GigaEdge-TTS-GGUF",
+  "slug": "amx-community-gigaedge-tts-gguf",
+  "author": "amx-community",
+  "url": "https://huggingface.co/amx-community/GigaEdge-TTS-GGUF",
+  "created_at": "2026-12-01T10:51:25.000Z",
+  "updated_at": "2026-12-02T22:13:23.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "audio.cpp",
+  "languages": [
+    "ru"
+  ],
+  "tags": [
+    "audio.cpp",
+    "gguf",
+    "tts",
+    "vits",
+    "cpu",
+    "text-to-speech",
+    "ru",
+    "base_model:ai-sage/GigaEdge-Models",
+    "base_model:quantized:ai-sage/GigaEdge-Models",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 393,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 514213056,
+  "storage_human": "514 MB",
+  "context_length": null,
+  "base_model": "ai-sage/GigaEdge-Models",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

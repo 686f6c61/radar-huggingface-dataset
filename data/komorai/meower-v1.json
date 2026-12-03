@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "KomorAI/Meower-V1",
+  "slug": "komorai-meower-v1",
+  "author": "KomorAI",
+  "url": "https://huggingface.co/KomorAI/Meower-V1",
+  "created_at": "2026-11-29T18:41:48.000Z",
+  "updated_at": "2026-11-29T18:41:50.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "pl",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "experimental",
+    "toy-model",
+    "thinking",
+    "reasoning",
+    "conversational",
+    "pl",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 273,
+  "trending_score": 0,
+  "parameters": 4905984,
+  "parameters_human": "4.9M",
+  "storage_bytes": 19628976,
+  "storage_human": "20 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

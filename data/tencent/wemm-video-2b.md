@@ -2,84 +2,87 @@
 
 ## Resumen
 
-WeMM-Video-2B es el checkpoint denso de 2B parámetros de la familia WeMM-Video, desarrollada por Tencent para comprensión y razonamiento conjunto de audio y vídeo. El modelo acepta texto, imágenes, audio y vídeo como entradas y genera respuestas de texto, combinando los fotogramas de un vídeo con su banda sonora original para describir eventos, transcribir voz y razonar sobre lo que se ve y se oye. Está publicado bajo licencia Apache 2.0 y es bilingüe chino-inglés.
+WeMM-Video-2B es el checkpoint denso de 2B parámetros de la familia WeMM-Video, desarrollada por Tencent. Se trata de un modelo multimodal bilingüe chino-inglés orientado a la comprensión y el razonamiento conjunto de audio y vídeo: acepta texto, imágenes, audio y vídeo como entrada y genera respuestas en texto. Resuelve el problema de unificar el entendimiento audiovisual (transcripción de voz, descripción de eventos en pantalla y razonamiento sobre lo que se ve y se oye) en un único modelo de tamaño contenido.
 
-La arquitectura sigue el patrón multimodal habitual: codificadores de visión y audio independientes convierten el contenido multimedia en tokens que el modelo de lenguaje procesa junto al texto, con marcas temporales en los fotogramas de vídeo. La familia se preentrenó con aproximadamente 1,2 billones de tokens multimodales y se postentrenó con técnicas de multi-teacher OPD, MrDPO anti-repetición y aprendizaje por refuerzo especializado. El checkpoint real en safetensors suma 3.283.624.264 parámetros, por encima de la denominación comercial "2B", y los pesos BF16 ocupan 6,12 GiB.
+El modelo emplea una arquitectura en la que codificadores de visión y audio independientes convierten los medios en tokens que el modelo de lenguaje procesa junto al texto; los fotogramas de vídeo llevan marcas de tiempo. La familia se preentrenó con aproximadamente 1,2 billones de tokens multimodales y se postentrenó con técnicas de multi-teacher OPD, MrDPO anti-repetición y aprendizaje por refuerzo especializado.
 
-Su relevancia actual radica en que cubre la comprensión audio-visual conjunta con un tamaño contenido, ofrece variantes cuantizadas listas para producción (FP8 Block128, AWQ W4A16, GGUF Q4_K_M y NVFP4 W4A16) y dispone de recetas de despliegue para vLLM y SGLang, además de un modo de razonamiento opcional (`enable_thinking`).
+Su relevancia actual radica en que ofrece capacidades audiovisuales con licencia Apache 2.0 y un tamaño que lo hace desplegable en hardware modesto, con variantes cuantizadas oficiales (FP8, AWQ W4A16, GGUF Q4_K_M y NVFP4 W4A16) y soporte de vLLM mediante un parche de runtime específico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con codificadores de visión y audio separados que alimentan tokens multimedia al modelo de lenguaje (base etiquetada como `qwen3_5`) |
-| Parametros totales | 3.283.624.264 (según safetensors); denominado comercialmente "2B" |
+| Arquitectura | Transformer multimodal con codificadores de visión y audio separados que alimentan tokens al modelo de lenguaje (base qwen3_5) |
+| Parametros totales | 3.283.624.264 |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible de forma explícita; la receta de vLLM usa `--max-model-len 8192` |
+| Longitud de contexto | No disponible en la información proporcionada (el ejemplo de servicio usa `--max-model-len 8192`) |
 | Tipos de cuantizacion | BF16 (original), FP8 Block128, AWQ W4A16, GGUF Q4_K_M, NVFP4 W4A16 |
-| Idiomas soportados | Inglés y chino (en, zh); los tags de Hugging Face incluyen además `ar` |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (BF16); variantes GGUF y cuantizadas publicadas aparte |
+| Formato de pesos | Safetensors (BF16); variantes GGUF y cuantizadas |
 
 ## Arquitectura y entrenamiento
 
-WeMM-Video-2B es un modelo denso de tipo transformer multimodal. Los codificadores de visión y audio transforman imágenes, fotogramas de vídeo y pistas de sonido en tokens que se concatenan con los tokens de texto y se procesan en el modelo de lenguaje; los fotogramas de vídeo incorporan marcas temporales para permitir el razonamiento sobre secuencias. El procesador admite configuraciones de muestreo de vídeo controlables (`fps`, `min_frames`, `max_frames`, `total_pixels`), lo que permite ajustar el coste computacional por clip.
+WeMM-Video-2B es un modelo denso de 3.283 millones de parámetros construido sobre una base `qwen3_5` (según los tags del repositorio). La arquitectura combina codificadores de visión y audio independientes que transforman los medios de entrada en tokens; estos tokens se procesan junto al texto dentro del modelo de lenguaje. Los fotogramas de vídeo incorporan marcas de tiempo, lo que permite al modelo razonar sobre la secuencia temporal de los eventos. El procesamiento de vídeo admite control explícito de FPS, número mínimo y máximo de fotogramas y píxeles totales.
 
-El preentrenamiento se realizó sobre aproximadamente 1,2 billones de tokens multimodales. El postentrenamiento combina multi-teacher OPD, una variante de DPO orientada a evitar repeticiones (MrDPO) y aprendizaje por refuerzo con especialistas. El modelo soporta dos modos de chat mediante `enable_thinking`: respuesta directa (por defecto) o respuesta con razonamiento explícito. La receta de vLLM incluye `--mamba-ssm-cache-dtype float32`, lo que sugiere componentes de estado (SSM) en la pila de inferencia, aunque la model card no detalla la arquitectura interna más allá de la descripción de los codificadores.
+El preentrenamiento se realizó sobre aproximadamente 1,2 billones de tokens multimodales. El postentrenamiento incluyó multi-teacher OPD (destilación desde múltiples profesores), MrDPO anti-repetición (para mitigar bucles degenerados) y aprendizaje por refuerzo con especialistas. El modelo expone dos modos de chat: instructivo por defecto (respuesta directa) y modo razonamiento (`thinking`), seleccionable mediante el parámetro `enable_thinking` en la plantilla de chat.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, incluido razonamiento aritmético sencillo (el ejemplo de la model card resuelve un problema de horarios).
-- Comprensión de vídeo: descripción de eventos en pantalla a partir de fotogramas muestreados con marcas temporales.
-- Comprensión audio-visual conjunta: combinación de fotogramas y banda sonora para describir escenas y resumir el habla.
-- Transcripción de voz (speech-to-text) en audio independiente o integrado en vídeo.
-- Comprensión de imágenes y respuesta a preguntas visuales.
-- Entrada de vídeo sin audio, audio independiente y texto puro.
-- Modo de razonamiento opcional (`enable_thinking=True`) frente a modo instruct directo.
-- Respuestas en chino e inglés.
-- Capacidad de extracción de características (`feature-extraction` en los tags).
+- Comprensión audiovisual conjunta: describe eventos en pantalla y resume o transcribe el audio original del vídeo.
+- Transcripción de voz (speech) en inglés y chino.
+- Descripción y razonamiento sobre imágenes estáticas.
+- Procesamiento de vídeo silencioso, audio independiente y texto puro.
+- Razonamiento aritmético y de sentido común sobre texto (el ejemplo de la model card resuelve un cálculo de horarios).
+- Modo de razonamiento explícito (`enable_thinking=True`) además del modo instructivo directo.
+- Respuestas en chino o inglés.
+- Entrada multimodal con marcas de tiempo en los fotogramas de vídeo.
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte explícito de agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Análisis de reuniones y videoconferencias: procesar la grabación con su audio para generar resúmenes de lo tratado, transcribir intervenciones y describir contenido compartido en pantalla, aprovechando el procesamiento conjunto de fotogramas y voz.
-- Moderación y catalogación de vídeo: clasificar y describir automáticamente clips subidos por usuarios combinando lo visible y lo audible, con muestreo configurable de fotogramas para controlar coste.
-- Accesibilidad: generar descripciones de escenas y subtítulos a partir de la pista de audio de vídeos, útil para contenido educativo o de entretenimiento.
-- Transcripción y análisis de podcasts o grabaciones de audio: el modelo acepta audio independiente y puede transcribir y resumir el contenido en inglés o chino.
-- Asistentes sobre documentación visual: responder preguntas sobre imágenes (capturas, diagramas, fotografías) en flujos de atención al cliente o soporte técnico.
-- Procesamiento por lotes en pipelines de datos multimedia: extracción de descripciones y transcripciones estructuradas de grandes volúmenes de vídeo para indexación o búsqueda, con despliegue en vLLM o SGLang y cuantización AWQ o FP8 para reducir VRAM.
-- Investigación en modelos audio-visuales: base de 2B parámetros con pesos abiertos y recetas de servicio para experimentación y ajuste fino.
+- Moderación y análisis de contenido audiovisual: el modelo puede procesar fotogramas con marcas de tiempo junto a la pista de audio para detectar y describir eventos concretos en un clip, adecuado por su capacidad de combinar lo visto y lo oído.
+- Generación de subtítulos y transcripciones: transcribe la voz de una grabación y la alinea con la descripción visual, útil para accesibilidad y para indexar archivos de vídeo.
+- Indexación y búsqueda semántica de archivos multimedia: al generar descripciones textuales de vídeo y audio, permite construir metadatos buscables sobre grandes videotecas.
+- Asistencia en reuniones y actas: con capacidad de razonamiento sobre texto y audio, puede resumir el contenido hablado de una grabación y responder preguntas sobre ella.
+- Análisis de vídeo de vigilancia o monitorización: descripción automática de escenas y eventos a partir de fotogramas, con control de FPS y número de frames para ajustar coste y latencia.
+- Descripción de imágenes para usuarios con discapacidad visual: el modelo acepta imágenes sueltas y genera descripciones en inglés o chino.
+- Enseñanza de idiomas y análisis de material audiovisual: combina transcripción de habla con descripción de escena para generar material didáctico bilingüe.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: los pesos ocupan 6,12 GiB; con caché de generación, entradas multimedia y overhead del runtime conviene prever al menos 12-16 GB.
-- Variantes cuantizadas: AWQ W4A16 y GGUF Q4_K_M reducen los pesos a aproximadamente 2-3 GB, lo que facilita su uso en GPU de consumo; FP8 Block128 y NVFP4 W4A16 requieren hardware compatible (FP8 en Ada/Hopper, NVFP4 en Blackwell).
-- GPU recomendadas: A100 o H100 para BF16 en producción; RTX 4090 o similares para BF16 con margen; GPU de consumo de gama media (8-12 GB) viables con cuantización de 4 bits.
-- Despliegue: transformers con `trust_remote_code=True`, vLLM parcheado (0.18.0 y 0.31.0 para BF16 según la guía), SGLang con parche WeMM BF16, y GGUF mediante llama.cpp/Ollama.
-- La receta de vLLM limita las entradas por prompt (`image`: 4, `video`: 2, `audio`: 2) y usa 8192 tokens de longitud máxima de modelo.
-- Latencia y throughput: no disponibles.
+- Peso de los archivos BF16: 6,12 GiB (repositorio de 6,6 GB), por lo que la inferencia en BF16 requiere al menos ~7 GB solo para pesos, más memoria para entradas multimedia y caché de generación.
+- La variante GGUF Q4_K_M reduce sustancialmente el requisito de VRAM y permite despliegue en GPUs de consumo, aunque no se especifican cifras exactas en la información disponible.
+- Variantes cuantizadas oficiales: FP8 Block128, AWQ W4A16 y NVFP4 W4A16, orientadas a reducir memoria y acelerar inferencia en GPUs compatibles.
+- Despliegue con vLLM: requiere un parche de runtime específico de WeMM (patched vLLM 0.18.0 para el comando de ejemplo; también se cubre patched vLLM 0.31.0 para BF16).
+- Despliegue con Transformers: `AutoModelForImageTextToText` y `AutoProcessor` con `trust_remote_code=True`, `dtype=torch.bfloat16` y `device_map="auto"`.
+- Opciones de despliegue documentadas: Transformers y vLLM. No se documentan Ollama, llama.cpp ni TGI en la información disponible, aunque la existencia de GGUF sugiere compatibilidad con runtimes basados en llama.cpp.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WeMM-Video-2B | 3,28B | 8192 (config. vLLM) | Texto, imagen, audio, vídeo | Apache 2.0 | Pesos BF16, FP8, AWQ, GGUF, NVFP4 en Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| WeMM-Video-2B | 3.283.624.264 | No disponible | Apache 2.0 | Hugging Face, ModelScope |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Idiomas: el soporte declarado se limita a inglés y chino; el rendimiento en castellano no está garantizado y no se ha documentado.
-- Riesgo de alucinación: como todo modelo generativo, puede producir descripciones o transcripciones incorrectas, especialmente con audio de baja calidad o vídeos con muchos objetos.
-- El muestreo de vídeo (fps, número de fotogramas, píxeles totales) condiciona la calidad; clips largos o con cambios rápidos pueden perder información.
-- Requiere `trust_remote_code=True` y, para servir en vLLM o SGLang, un parche específico del runtime WeMM; no funciona con versiones estándar sin adaptación.
-- La longitud de contexto no está documentada explícitamente; la configuración de referencia usa 8192 tokens, lo que limita conversaciones o clips muy largos.
-- El nombre comercial "2B" no coincide con los 3,28B parámetros reales; conviene dimensionar el hardware con la cifra real.
-- Licencia Apache 2.0 permite uso comercial, pero no se documentan garantías ni evaluaciones de sesgo; se recomienda auditoría propia antes de producción.
+- Solo soporta inglés y chino; no se documenta cobertura de otros idiomas, incluido el castellano.
+- Riesgo de repetición degenerada en generación: el postentrenamiento incluye MrDPO anti-repetición, lo que indica que el problema se ha abordado pero no necesariamente eliminado.
+- Riesgo de alucinación inherente a los modelos de lenguaje y a la descripción de contenido audiovisual; las descripciones de escenas y transcripciones deben validarse en producción.
+- El despliegue con vLLM requiere un parche de runtime específico, lo que añade complejidad operativa y dependencia de versiones concretas (0.18.0 o 0.31.0).
+- Requiere `trust_remote_code=True` para cargar el modelo y el procesador, lo que implica ejecutar código del repositorio.
+- El contexto máximo no está documentado en la información disponible; el ejemplo de servicio limita a 8192 tokens, por lo que no debe asumirse una ventana mayor.
+- No se documenta soporte de tool calling ni de flujos de agentes, lo que limita su uso en pipelines que dependan de function calling.
+- Aunque la licencia es Apache 2.0 y permite uso comercial, conviene revisar los términos de los codificadores y de la base subyacente antes de un despliegue en producción.
 
 ## Enlaces
 
@@ -87,7 +90,8 @@ No se dispone de información sobre modelos comparables en la documentación pro
 - Informe técnico (arXiv): https://arxiv.org/abs/2611.26409
 - Página del paper en Hugging Face: https://huggingface.co/papers/2611.26409
 - Repositorio GitHub: https://github.com/Tencent/WeMM-Video
-- Colección WeMM-Video: https://huggingface.co/collections/tencent/wemm-video
+- Colección en ModelScope: https://modelscope.cn/collections/WeChat-Vision/WeMM-Video
+- Colección en Hugging Face: https://huggingface.co/collections/tencent/wemm-video
 - Variante FP8 Block128: https://huggingface.co/tencent/WeMM-Video-2B-FP8
 - Variante AWQ W4A16: https://huggingface.co/tencent/WeMM-Video-2B-AWQ
 - Variante GGUF Q4_K_M: https://huggingface.co/tencent/WeMM-Video-2B-GGUF

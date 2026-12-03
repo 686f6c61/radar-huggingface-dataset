@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "veoaris/bge-m3-gguf",
+  "slug": "veoaris-bge-m3-gguf",
+  "author": "veoaris",
+  "url": "https://huggingface.co/veoaris/bge-m3-gguf",
+  "created_at": "2026-12-02T00:15:15.000Z",
+  "updated_at": "2026-12-02T00:15:46.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "gguf",
+  "languages": [
+    "multilingual"
+  ],
+  "tags": [
+    "gguf",
+    "embeddings",
+    "sentence-similarity",
+    "feature-extraction",
+    "llama.cpp",
+    "multilingual",
+    "base_model:BAAI/bge-m3",
+    "base_model:quantized:BAAI/bge-m3",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 356,
+  "trending_score": 0,
+  "parameters": 566703104,
+  "parameters_human": "566.7M",
+  "storage_bytes": 634553888,
+  "storage_human": "635 MB",
+  "context_length": 8192,
+  "base_model": "BAAI/bge-m3",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

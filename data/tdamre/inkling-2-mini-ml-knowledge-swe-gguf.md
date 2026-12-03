@@ -2,113 +2,109 @@
 
 ## Resumen
 
-Inkling 2 Mini ML-Knowledge-SWE es una edición comunitaria de los pesos del modelo Inkling 2 Mini de Thinking Machines, publicada por el usuario Tdamre en formato GGUF. No se trata de un modelo entrenado desde cero, sino de una modificación quirúrgica de la proyección de salida y de las proyecciones *down* de los expertos de la última capa, orientada a mejorar el rendimiento en depuración de machine learning, conocimiento factual y tareas de ingeniería de software (SWE). El modelo parte de la cuantización UD-Q4_K_XL de Unsloth del modelo original.
+Inkling 2 Mini ML-Knowledge-SWE-ZHA es una edición comunitaria de los pesos del modelo Inkling 2 Mini de Thinking Machines, publicada por el usuario Tdamre en Hugging Face. Se distribuye como un GGUF cuantizado en UD-Q4_K_XL de 17,63 GB por checkpoint, derivado de la cuantización de Unsloth (`unsloth/Inkling-2-Mini-GGUF`), y está pensado para servir con `llama.cpp` en hardware de consumo. El modelo base es un transformer con mezcla de expertos (MoE) de 26.070.390.272 parámetros totales, contexto declarado de 128K y licencia Apache 2.0.
 
-El modelo original es un transformer con arquitectura de mezcla de expertos (MoE) de aproximadamente 26.070 millones de parámetros totales. Esta edición conserva esa arquitectura y solo altera un subconjunto reducido de filas de la matriz de salida (688 filas Q8_0 en la primera edición) y las proyecciones de los expertos de la capa 23 en la variante *expert*. Se distribuye en dos checkpoints principales de 17,63 GB cada uno: uno acumulativo (recomendado para uso general) y uno experto (orientado a Python ejecutable y kernels Triton).
+La contribución del autor no es un reentrenamiento completo, sino una serie de ediciones quirúrgicas sobre los pesos: adaptación conjunta de las proyecciones `blk.23.ffn_down_exps` (rango 64, 8 grupos) y de 48 canales SiTU no lineales por experto en `blk.23.ffn_gate_up_exps`, junto con un DPO de sufijo anti-bucle y un router ZHA v2 en `Q8_0` rotado embebido en los metadatos del GGUF. El objetivo declarado es mejorar razonamiento científico de nivel graduado, reparación de repositorios y generación de código, además de eliminar bucles degenerativos en modo de razonamiento alto.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de edición de pesos a bajo nivel sobre un MoE cuantizado en GGUF, una técnica poco habitual en el ecosistema; por otro, ofrece métricas locales comparativas entre las variantes y el modelo original, lo que permite evaluar de forma empírica el impacto real de los ajustes. La licencia Apache 2.0 y el formato GGUF lo hacen desplegable en llama.cpp sin infraestructura especializada.
+Es relevante ahora porque demuestra que se pueden obtener mejoras medibles en benchmarks de razonamiento y SWE mediante ediciones de pesos y cuantización del KV cache sobre un modelo abierto, sin acceso a los datos de entrenamiento originales, y manteniendo compatibilidad con `llama.cpp` estándar. La ficha se centra en la información publicada por el autor; los datos del modelo base no incluidos en la model card se marcan como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) |
-| Parámetros totales | 26.070.390.272 (~26,07 mil millones) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | UD-Q4_K_XL (GGUF); pesos de salida en Q8_0 |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con checksums SHA-256 publicados |
-| Modelo base | unsloth/Inkling-2-Mini-GGUF (original: thinkingmachines/Inkling-2-Mini) |
-| Tamaño del repositorio | 88,1 GB (cinco archivos GGUF más metadatos) |
-| Tamaño por checkpoint | 17,63 GB (UD-Q4_K_XL) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), según tag `mixture-of-experts`; detalles de capas y atención no disponibles |
+| Parametros totales | 26.070.390.272 (dato real de safetensors del modelo base) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 128K (131.072 tokens, según la model card y el tag `128k-context`) |
+| Tipos de cuantizacion | GGUF UD-Q4_K_XL (17,63 GB por checkpoint); KV cache en `Q8_0/Q8_0` rotado con ZHA v2; referencias a `Q5_0/Q5_0` en la versión v1 |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF V3 (compatible con `llama.cpp` estándar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer con mezcla de expertos de ~26 mil millones de parámetros totales, cuantizado a UD-Q4_K_XL por Unsloth. Sobre esa base, el autor aplica ediciones de bajo rango directamente sobre los pesos: una actualización de rango 24 ajustada sobre 4.866 posiciones de respuesta de 465 ejemplos en la proyección de salida final, que modifica 688 filas Q8_0; y una actualización de rango 24 adicional para código, ajustada sobre 56 ejemplos, que cambia 224 filas. La variante *expert* pliega una actualización de rango 32 en las proyecciones *down* de los expertos del bloque físico final (`blk.23.ffn_down_exps.weight`), entrenada con 69.890 posiciones de entrenamiento y 11.419 de validación.
+El modelo base es un transformer con mezcla de expertos según los tags del repositorio; no se detallan en la información disponible el número de capas, la dimensión oculta, el número de expertos ni el mecanismo de atención. El contexto declarado es de 131.072 tokens. Los pesos distribuidos aquí son una cuantización UD-Q4_K_XL realizada por Unsloth sobre el checkpoint original de Thinking Machines, con un tamaño de 17,63 GB por archivo.
 
-No se trata de un reentrenamiento ni de un ajuste fino convencional: no hay datos sobre el corpus de preentrenamiento original, el número de tokens, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica destacable es el método de edición: ajuste de bajo rango sobre matrices cuantizadas, preservación byte a byte de las filas no modificadas (1.126.163 bytes intactos en el checkpoint acumulativo) y empaquetado con 263.104 bytes de metadatos adicionales para enrutamiento de atención experimental, con los 734 tensores byte-idénticos al checkpoint acumulativo previo.
+Las ediciones del autor se aplican sobre el checkpoint v1 Expert (`expert-shell32-1350-1.35`) y consisten en: adaptación conjunta de `blk.23.ffn_down_exps.weight` (rango 64, 8 grupos, `norm_ratio=0.112`) y de 48 canales SiTU no lineales por experto en `blk.23.ffn_gate_up_exps.weight` (`norm_ratio=0.173`), usando 75.850 posiciones de entrenamiento, 12.603 de desarrollo y 4.224 de DPO de sufijo anti-bucle a contexto de 4K. La fusión se realiza con escala dinámica `Q8_0` (coseno 0,9985–0,9993). Además se embebe un router ZHA v2 en `Q8_0` rotado (`version=2`, error de salida Rel L2 del 1,06 % frente a FP16). No se especifican en la información disponible el volumen total de tokens de preentrenamiento del modelo base ni la composición de su dataset.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento y conocimiento factual (evaluado con subconjuntos de TriviaQA y glosarios de conceptos).
-- Generación de código Python, parches Git y pipelines de shell.
-- Reparación de repositorios y tareas de edición multiarchivo.
-- Escritura de kernels Triton fusionados con verificación numérica en GPU.
-- Depuración de incidentes numéricos y comprobaciones de kernels GPU.
-- Decisiones de abstención y de siguiente herramienta (next-tool decisions).
-- Recuperación de información en entradas largas (verificado en el checkpoint acumulativo empaquetado).
-- Soporte de tool calling: no confirmado explícitamente; la model card menciona "tool decisions" en la evaluación, lo que sugiere cierta capacidad, pero no se documenta una interfaz de function calling.
-- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
+- Generación de texto conversacional y razonamiento de múltiples pasos, con modos de esfuerzo configurables (`effort="low"` / 0,2 y `xhigh` / 0,99).
+- Razonamiento científico y matemático de nivel graduado: evaluado en GPQA Diamond y MATH-500.
+- Generación y ejecución de código Python, incluida la escritura de kernels Triton fusionados verificados en GPU.
+- Reparación de repositorios y tareas de ingeniería de software (SWE): resolución de bugs históricos sobre tests retenidos.
+- Soporte de contexto largo de 128K tokens con recuperación multi-aguja (dual-needle) al 100 % según el autor.
+- Cuantización del KV cache (`Q8_0/Q8_0` rotado) para servir contexto completo en una sola GPU de 24 GB.
+- Capacidades multilingües: limitadas al inglés según el campo `language` del repositorio.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Depuración de código de machine learning: el checkpoint acumulativo sube de 3/8 a 7/8 en reparaciones verificadas de incidentes numéricos frescos, por lo que es adecuado para diagnosticar y corregir errores en pipelines de entrenamiento e inferencia.
-- Generación de kernels Triton: la variante *expert* pasa 4/10 kernels fusionados nuevos (12/30 en tres semillas) frente a 0/10 del acumulativo, lo que la hace útil para escribir y verificar kernels GPU con comprobación numérica.
-- Resolución de problemas de programación tipo MBPP: el modelo experto alcanza 94/128 soluciones que pasan tests, frente a 91/128 del original, adecuado para asistentes de código en entornos de evaluación automatizada.
-- Reparación de repositorios históricos: el acumulativo pasa 20/82 correcciones históricas con los tests del proyecto, útil para tareas de mantenimiento y corrección de bugs en bases de código existentes.
-- Edición multiarchivo y tareas de shell: el experto resuelve 10/16 tareas de reparación de dos archivos y shell, apropiado para agentes de ingeniería de software que operan sobre varios ficheros.
-- Agentes de terminal: en Terminal-Bench 4.0, el experto pasa 5/7 comprobaciones en `session-window-debug` con un editor de 20 turnos, y el acumulativo logra 7/7 con mini-SWE-agent, lo que lo hace viable para automatización de tareas en terminal.
-- Asistente de conocimiento factual con abstención: el modelo acumulativo acierta 36 respuestas, falla 20 y se abstiene en 30 sobre prompts locales, lo que permite desplegarlo en escenarios donde es preferible abstenerse antes que alucinar.
+- Reparación automática de repositorios: el modelo puede localizar y corregir bugs en bases de código existentes; el autor reporta 21/82 tests históricos resueltos, lo que lo hace adecuado para pipelines de mantenimiento asistido con revisión humana.
+- Generación de kernels GPU: permite escribir kernels Triton fusionados y verificarlos en GPU (4/10 en modo greedy según el autor), útil para prototipado de operadores personalizados en equipos de ML.
+- Razonamiento científico asistido: con 136/198 en GPQA Diamond, sirve para responder preguntas de nivel graduado en física, química y biología dentro de herramientas de estudio o investigación exploratoria.
+- Servicio de contexto largo en una sola RTX 4090: con 128K tokens completos en 22,8–22,9 GiB de VRAM y sin offload a CPU, es viable para analizar repositorios completos, expedientes o documentación extensa en estaciones de trabajo con GPU de consumo.
+- Asistente de código en IDE o CI/CD: al ser un GGUF compatible con `llama.cpp`, puede integrarse en flujos locales de autocompletado, revisión de parches y generación de tests sin depender de APIs externas.
+- Evaluación de matemáticas y lógica: con modos de esfuerzo alto y el runtime v2 sin bucles, es adecuado para resolver problemas de MATH-500 y suites de estrés de razonamiento con presupuesto de tokens acotado (690,2 tokens medios en L3 frente a 1.228,9 de la v1).
+- Despliegue air-gapped: la licencia Apache 2.0 y el formato GGUF permiten ejecución totalmente local en entornos sin conectividad, por ejemplo en laboratorios con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-Resultados de evaluaciones locales emparejadas reportados por el autor. La columna "upstream" corresponde a la cuantización original de Unsloth.
+| Benchmark | Upstream Base | v1 Expert | v2.0 (recomendado) |
+|---|---|---|---|
+| GPQA Diamond (198 preguntas) | 129/198 (65,15 %) | 124/198 (62,63 %) | 136/198 (68,69 %) |
+| Reparaciones históricas de repositorio (82 tests) | no disponible | 17/82 | 21/82 |
+| Cumulative (v1) en reparaciones | no disponible | 20/82 | 21/82 |
+| TriviaQA-320 | igualado (con 61 abstenciones calibradas) | 151/320 (+3 sobre Cumulative) | 154/320 |
+| MBPP-128 (`q8_0/q8_0`) | no disponible | 93/128 | 93/128 |
+| Kernels Triton fusionados verificados en GPU (greedy) | no disponible | 4/10 | 4/10 |
+| Suite de estrés 20 runs (`xhigh`, 4096 tokens) | no disponible | 7/20 (10/20 `NO_ANS`, 1/20 bucle) | 10/20 (0/20 bucles, 0/20 `NO_ANS`) |
+| MATH-500 L3 (25 problemas estratificados) | no disponible | 1/5 (3/25 bucles, 1.228,9 tokens medios) | 3/5 (0/25 bucles, 690,2 tokens medios) |
 
-| Evaluación | Upstream | Acumulativo | Experto |
-|---|---:|---:|---:|
-| MBPP (subconjunto Python saneado), soluciones que pasan tests | 91/128 | 90/128 | 94/128 |
-| Kernels Triton fusionados nuevos (greedy, RTX 4090) | — | 0/10 | 4/10 |
-| Mismos 10 kernels, tres semillas emparejadas | — | 0/30 | 12/30 |
-| Tareas cortas de Python, parche Git y shell | — | 13/18 | 15/18 |
-| Tareas de edición de un solo repositorio | — | 4/12 | 6/12 |
-| Reparación de dos archivos y tareas de shell | — | 7/16 | 10/16 |
-| Correcciones históricas upstream que pasan tests del proyecto | — | 20/82 | 17/82 |
-| TriviaQA (subconjunto), respuestas correctas | 154/320 | 151/320 | 151/320 |
-| Prompts factuales locales: correcto / incorrecto / abstención | 34 / 23 / 29 | 36 / 20 / 30 | 39 / 20 / 27 |
-| Conceptos de glosario no vistos: correcto / incorrecto / abstención | 33 / 27 / 0 | 32 / 22 / 6 | 31 / 29 / 0 |
-
-En benchmarks públicos de agentes: Terminal-Bench 4.0 (`session-window-debug`, editor de 20 turnos) da 3/7 al acumulativo y 5/7 al experto, ambos con recompensa de tarea completa cero; con mini-SWE-agent el acumulativo pasa 7/7 con recompensa completa. En DeepSWE v1.1 (`textual-richlog-follow-state`), ambos modelos pasan 0/20 comprobaciones de características solicitadas con el editor emparejado. La diferencia pareada en reparaciones históricas del experto frente al acumulativo es de −3,7 puntos porcentuales, con intervalo bootstrap del 95 % de −13,4 a +6,1.
+Rendimiento de decodificación medido en una RTX 4090 (24 GB) con KV `Q8_0/Q8_0` rotado y ZHA v2: 50,35–51,95 t/s a 128K (+20,5 % a +24,4 % frente a v1) y 63,27–63,91 t/s a 8K (+20,6 % a +21,8 %). Pico de VRAM a 128K: 22,8–22,9 GiB, sin offload a CPU. Error de cuantización del KV: 0,406 % Rel L2 frente a 3,285 % de v1 (`Q5_0/Q5_0`); KL de atención 0,00016 frente a 0,01027.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo UD-Q4_K_XL pesa 17,63 GB, por lo que se necesita al menos ~18 GB de VRAM para cargarlo completo en GPU; con offload parcial a CPU puede ejecutarse con menos.
-- GPU recomendadas: RTX 4090 (24 GB) para carga completa en una sola GPU; A100 o H100 para despliegues con mayor concurrencia o contexto largo.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y potencialmente en GPUs de 20 GB o más; en tarjetas de 16 GB requeriría descarga parcial de capas a RAM.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y servidores compatibles con endpoints (la etiqueta `endpoints_compatible` sugiere compatibilidad con APIs tipo OpenAI); vLLM y TGI no soportan GGUF de forma nativa sin conversión.
-- Latencia y throughput: no disponibles. Las evaluaciones se realizaron en una RTX 4090, pero no se publican cifras de tokens por segundo.
+- VRAM estimada: 17,63 GB de pesos en UD-Q4_K_XL más KV cache; con KV `Q8_0/Q8_0` a 128K el pico medido es de 22,8–22,9 GiB en una RTX 4090.
+- GPU recomendadas: RTX 4090 (24 GB) validada por el autor para contexto completo de 128K; A100 y H100 no han sido reportadas en la información disponible, aunque por capacidad de VRAM son compatibles.
+- Cabe en GPU de consumo: sí, en RTX 4090 de 24 GB con contexto completo; en GPUs de 16 GB requeriría reducir contexto o cuantizar más el KV cache (no documentado por el autor).
+- Opciones de despliegue: `llama.cpp` estándar (GGUF V3), con el launcher `Start-Inkling-v2.ps1` incluido; vLLM, Ollama y TGI no están documentados en la información disponible.
+- Latencia y throughput: 50,35–51,95 t/s a 128K y 63,27–63,91 t/s a 8K en RTX 4090; reducción de tokens de 1,82× en la suite de estrés y 1,78× en MATH-500 L3 con el runtime v2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Inkling 2 Mini ML-Knowledge-SWE (esta ficha) | ~26,07 B (MoE) | no disponible | Apache 2.0 | GGUF UD-Q4_K_XL | Edición comunitaria con métricas locales |
-| Inkling 2 Mini (original, Thinking Machines) | ~26,07 B (MoE) | no disponible | Apache 2.0 | safetensors / GGUF | Base sin editar; 91/128 en MBPP |
-| Inkling 2 Mini GGUF (Unsloth) | ~26,07 B (MoE) | no disponible | Apache 2.0 | GGUF UD-Q4_K_XL | Cuantización de referencia del upstream |
+| Modelo | Parámetros | Contexto | GPQA Diamond | Reparaciones SWE | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| Inkling 2 Mini ML-Knowledge-SWE-ZHA v2.0 | 26,07 B (MoE) | 128K | 68,69 % | 21/82 | Apache 2.0 | GGUF |
+| Inkling 2 Mini (upstream base, cuantizado Unsloth) | 26,07 B (MoE) | 128K | 65,15 % | no disponible | Apache 2.0 | GGUF |
+| Inkling 2 Mini v1 Expert | 26,07 B (MoE) | 128K | 62,63 % | 17/82 | Apache 2.0 | GGUF |
+| Inkling 2 Mini v1 Cumulative | 26,07 B (MoE) | 128K | no disponible | 20/82 | Apache 2.0 | GGUF |
 
-No se dispone de datos de benchmarks de modelos alternativos de otros desarrolladores en la información proporcionada, por lo que la comparación se limita a las variantes del mismo modelo base.
+No se dispone en la información proporcionada de comparaciones con modelos de otros desarrolladores de tamaño o categoría similares.
 
 ## Limitaciones y advertencias
 
-- El modelo solo está etiquetado para inglés; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Riesgo de alucinación documentado: en prompts factuales locales, el experto da 20 respuestas incorrectas y el acumulativo 20, frente a 34 correctas en el upstream; en conceptos de glosario no vistos, el experto no se abstiene nunca (0 abstenciones, 29 incorrectas).
-- El experto empeora en reparaciones históricas (17/82 frente a 20/82 del acumulativo), con una diferencia pareada de −3,7 puntos y un intervalo que cruza cero; la elección debe hacerse por carga de trabajo.
-- En DeepSWE v1.1 ambos modelos obtienen 0/20 comprobaciones y recompensa cero; en Terminal-Bench 4.0 ambos obtienen recompensa de tarea completa cero con el editor de 20 turnos.
-- La primera edición reduce las decisiones de siguiente herramienta de 30/30 a 29/30 y las reducciones de filas independientes de 4/6 a 3/6.
-- El método de edición modifica directamente pesos cuantizados; no hay garantía de que el comportamiento se preserve fuera de las evaluaciones reportadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación independiente de terceros.
-- Licencia Apache 2.0 permite uso comercial, pero al ser una edición comunitaria no auditada, conviene validar el comportamiento en el dominio de producción antes de desplegarlo.
-- La longitud de contexto no está documentada; no se debe asumir una ventana grande sin verificarla empíricamente.
+- Solo soporta inglés según el campo `language` del repositorio; no se declaran capacidades multilingües.
+- Riesgo de alucinación inherente a modelos generativos; el autor reporta 61 abstenciones calibradas en TriviaQA, pero no se documentan tasas de alucinación fuera de ese benchmark.
+- Riesgo de bucles degenerativos en modos de razonamiento alto: mitigado con el runtime v2 y el DPO de sufijo, pero los resultados del autor muestran 0/20 bucles solo con esa combinación concreta.
+- Las mejoras dependen de ediciones sobre una única capa (`blk.23`), lo que puede producir comportamiento desigual fuera de los dominios evaluados (GPQA, SWE, MBPP, TriviaQA, MATH-500).
+- Los benchmarks son autoinformados por el autor, con muestras pequeñas (198 preguntas en GPQA, 82 tests, 20 runs de estrés) y sin revisión independiente.
+- El contexto de 128K solo se ha validado en RTX 4090 con KV `Q8_0/Q8_0`; otros hardware y configuraciones de KV no están documentados.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y la cuantización de Unsloth deben verificarse por separado; no se detallan restricciones adicionales del modelo original de Thinking Machines.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad en la información disponible.
+- El repositorio ocupa 105,8 GB e incluye múltiples checkpoints; es necesario seleccionar el archivo v2.0 recomendado y verificar los checksums SHA-256.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF
-- Modelo original (Thinking Machines): https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantización de origen (Unsloth): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Checkpoint acumulativo: https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/Inkling-2-Mini-UD-Q4_K_XL-ML-Knowledge-SWE-ZHA.gguf
-- Checkpoint experto: https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/Inkling-2-Mini-UD-Q4_K_XL-ML-Knowledge-SWE-ZHA-expert-shell32-1350-1.35.gguf
+- Repositorio Hugging Face: https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF
+- Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Cuantización de origen: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Checkpoint v2.0 recomendado: https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/Inkling-2-Mini-UD-Q4_K_XL-ML-Knowledge-SWE-ZHA-v2.0.gguf
+- Checkpoint Cumulative (v1): https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/Inkling-2-Mini-UD-Q4_K_XL-ML-Knowledge-SWE-ZHA.gguf
+- Checkpoint Expert (v1): https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/Inkling-2-Mini-UD-Q4_K_XL-ML-Knowledge-SWE-ZHA-expert-shell32-1350-1.35.gguf
 - Checksums SHA-256: https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/SHA256SUMS
+- Launcher v2.0: https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/Start-Inkling-v2.ps1
+- Informe completo v2.0: https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/RESULTS_V2.md
+- Resultados GPQA Diamond (JSON): https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/evals/gpqa-diamond-comparison.json
+- Benchmark 128K v2 (JSON): https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/evals/phase8-v2-128k-bench.json
 - Licencia: https://huggingface.co/Tdamre/Inkling-2-Mini-ML-Knowledge-SWE-GGUF/blob/main/LICENSE
-- Tarea Terminal-Bench 4.0: https://github.com/harbor-framework/terminal-bench/tree/452bf305c6daa62fc59061d22133a7cbc7c1572e/tasks/session-window-debug

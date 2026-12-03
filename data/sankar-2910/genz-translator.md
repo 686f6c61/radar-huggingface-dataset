@@ -2,11 +2,11 @@
 
 ## Resumen
 
-GenZ Translator es un modelo de lenguaje de tipo decoder-only con arquitectura estilo Llama, desarrollado por el usuario Sankar-2910 y publicado en Hugging Face bajo licencia Apache 2.0. Con 29.653.568 parámetros, 7 capas y una ventana de contexto de solo 384 tokens, está diseñado para una única tarea: traducir jerga y abreviaturas de la generación Z (por ejemplo, `WYD`, `tbh`, `omw`) a inglés estándar claro, preservando el significado, la emoción y el contexto original.
+GenZ Translator es un modelo de lenguaje especializado en la traduccion de jerga y abreviaturas de la generacion Z (Gen Z) al ingles estandar. Lo desarrolla el usuario Sankar-2910 y se distribuye en Hugging Face bajo licencia Apache 2.0. El modelo resuelve un problema muy concreto: interpretar expresiones informales de internet (`WYD`, `tbh`, `omw`, `ty`, `np`) y reescribirlas en ingles conversacional claro, preservando el significado, la emocion y el contexto original.
 
-El modelo emplea un tokenizador BPE a nivel de byte personalizado con un vocabulario de 8.000 tokens y utiliza pesos de embedding de entrada y de la cabeza de salida separados (`tie_word_embeddings=False`). Su reducido tamaño lo hace apto para inferencia local e incluso en dispositivos móviles, según la propia model card. La versión 2.0 incorpora una etapa de fine-tuning continuado orientada a mejorar la interpretación de abreviaturas comunes y preguntas sobre el significado de expresiones.
+Se trata de un transformer decoder-only de estilo Llama con tan solo 29.653.568 parametros, 7 capas, tamano oculto 448 y 7 cabezas de atencion. Su ventana de contexto es de 384 tokens y utiliza un tokenizer BPE a nivel de byte personalizado con un vocabulario de 8.000 tokens. Su relevancia actual radica en que demuestra que un modelo de ~30M de parametros puede ejecutarse en dispositivos moviles con 4 GB de RAM y latencias inferiores a 50 ms, algo atractivo para aplicaciones de mensajeria y moderacion de contenido en tiempo real.
 
-Su relevancia actual radica en la especialización: frente a modelos generalistas de gran tamaño, este modelo aborda un nicho concreto (normalización de lenguaje informal en redes sociales) con un coste computacional mínimo. No obstante, no es un asistente de propósito general y sus propias métricas muestran limitaciones notables en exactitud estricta sobre datos no vistos.
+La version v2 introduce un fine-tuning continuado que mejora el manejo de abreviaturas comunes y preguntas sobre el significado de expresiones. No obstante, el propio autor advierte que las mejoras varian segun el conjunto de evaluacion: el benchmark artesanal sube del 80,2% al 92,4%, pero el benchmark sobre dataset reservado no muestra una mejora correspondiente en exact-match (15,2% frente a 14,5%).
 
 ## Especificaciones tecnicas
 
@@ -14,12 +14,12 @@ Su relevancia actual radica en la especialización: frente a modelos generalista
 |---|---|
 | Arquitectura | Transformer decoder-only estilo Llama |
 | Parametros totales | 29.653.568 |
-| Parametros activos | no disponible (no es MoE) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 384 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | Safetensors |
 
 | Parametro adicional | Valor |
 |---|---|
@@ -29,50 +29,52 @@ Su relevancia actual radica en la especialización: frente a modelos generalista
 | Cabezas KV | 7 |
 | Tamano intermedio | 1.792 |
 | Vocabulario | 8.000 |
-| Tokenizador | BPE a nivel de byte personalizado |
+| Tokenizer | BPE a nivel de byte personalizado |
 | Framework | PyTorch / Transformers |
-| Tarea prevista | traduccion de jerga en un solo turno |
-| Tamano del repositorio | 3,4 GB |
+| Tarea prevista | Traduccion de jerga en un solo turno |
+| Tied embeddings | No (`tie_word_embeddings=False`) |
+| Tamano del repo | 3,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de estilo Llama con 7 capas, dimensión oculta de 448, 7 cabezas de atención (con 7 cabezas KV, es decir, sin agrupación de consultas) y dimensión intermedia de 1.792. Usa un tokenizador BPE a nivel de byte propio con 8.000 tokens y no comparte pesos entre los embeddings de entrada y la cabeza de salida. La ventana de contexto es de 384 tokens, suficiente para mensajes cortos y publicaciones de redes sociales, pero insuficiente para conversaciones largas o documentos.
+El modelo sigue una arquitectura transformer decoder-only de estilo Llama, con 7 capas, dimension oculta de 448, 7 cabezas de atencion y 7 cabezas KV (atencion multi-cabeza estandar), y un tamano intermedio de 1.792 en las capas feed-forward. Emplea embeddings de entrada y pesos de la cabeza de salida separados (`tie_word_embeddings=False`) y un tokenizer BPE a nivel de byte propio con vocabulario de 8.000 tokens, disenado especificamente para capturar abreviaturas y jerga informal.
 
-No se dispone de información detallada sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card indica que la versión 2.0 se obtuvo mediante una etapa de fine-tuning continuado sobre ejemplos curados, con el objetivo de mejorar el manejo de abreviaturas comunes y las respuestas a preguntas sobre el significado de expresiones. Durante esa etapa se reportan pérdidas de validación: la pérdida de validación general pasó de 0,5268 a 0,5241, la de validación curada de 1,3334 a 0,2168 y la combinada de 0,9301 a 0,3704, sobre un conjunto curado de 82 ejemplos. No se documentan innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento parte de un fine-tuning sobre el dataset propio `Sankar-2910/genz-to-english`. La version v2 anade una etapa de fine-tuning continuado orientada a mejorar abreviaturas comunes y respuestas a preguntas sobre el significado de expresiones. No se especifica en la informacion disponible el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. La validacion durante el fine-tuning de v2 reporta una perdida combinada que baja de 0,9301 a 0,3704 en el checkpoint seleccionado, con la perdida de validacion curada descendiendo de 1,3334 a 0,2168 sobre un conjunto de solo 82 ejemplos.
 
 ## Capacidades
 
-- Traducción de abreviaturas comunes de internet (`WYD`, `tbh`, `omw`, `ty`, `np`) a inglés estándar.
-- Reescritura de mensajes informales en inglés conversacional claro.
-- Interpretación de expresiones de la generación Z y respuesta a preguntas sobre su significado.
-- Procesamiento de pies de foto y mensajes cortos de redes sociales.
-- Traducción de párrafos breves dentro del límite de 384 tokens.
-- Generación de texto de un solo turno; no está diseñado para conversación multi-turno.
+- Traduccion de abreviaturas de internet al ingles estandar (`WYD`, `tbh`, `omw`, `ty`, `np`).
+- Reescritura de mensajes informales a ingles conversacional claro.
+- Interpretacion de expresiones comunes de la generacion Z.
+- Respuesta a preguntas sobre el significado de expresiones de jerga.
+- Procesamiento de leyendas y mensajes cortos de redes sociales.
+- Traduccion de parrafos cortos manteniendo polaridad y significado.
+- Generacion de texto en un solo turno (single-turn).
 - No soporta tool calling ni function calling (no documentado).
-- No soporta razonamiento multi-paso ni agentes.
-- Sin capacidades de visión, audio ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada al inglés; no se documenta soporte de otros idiomas.
+- No soporta agentes ni razonamiento multi-paso (explicitamente fuera de su diseno).
+- Capacidad multilingue limitada al ingles.
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Moderación y normalización de contenido en redes sociales: el modelo puede convertir mensajes con jerga en texto estándar para facilitar su análisis por sistemas de moderación o clasificación posteriores, aprovechando su bajo coste de inferencia.
-- Accesibilidad para audiencias no familiarizadas con la jerga: integración en clientes de mensajería que reescriban mensajes informales a inglés claro para usuarios mayores o no nativos, gracias a su reducido tamaño y latencia baja (4,7 ms por prompt con lote de 32 según la model card).
-- Enriquecimiento de datasets: normalización masiva de corpus de redes sociales antes de usarlos en entrenamiento o análisis, dado que el modelo es ligero y puede ejecutarse en CPU o GPU de gama baja.
-- Asistencia a equipos de atención al cliente: interpretación de mensajes de usuarios jóvenes que emplean abreviaturas, ayudando a los agentes a comprender la intención del mensaje.
-- Investigación lingüística sobre evolución de la jerga: herramienta de apoyo para estudiar cómo se transforman expresiones informales en inglés estándar, con la cautela de sus limitaciones en exactitud.
-- Inferencia en dispositivos móviles o edge: la model card muestra una demo en un móvil con 4 GB de RAM y latencia inferior a 50 ms, lo que permite integrarlo en aplicaciones locales sin conexión.
-- Prototipado educativo: ejemplo práctico de fine-tuning de un modelo pequeño para una tarea concreta, útil en cursos de NLP.
+- Moderacion y normalizacion de contenido en redes sociales: el modelo puede reescribir mensajes con jerga a ingles estandar para que sistemas de moderacion o analisis de sentimiento los procesen correctamente, gracias a su tokenizer especializado en abreviaturas.
+- Aplicaciones de mensajeria para publicos no nativos: integrado en un cliente de chat, traduce mensajes de jerga a ingles claro para usuarios que no dominan la cultura de internet, con latencia inferior a 50 ms en movil.
+- Atencion al cliente en canales informales: normaliza mensajes de usuarios jovenes antes de pasarlos a un agente o a un sistema de tickets, reduciendo errores de interpretacion de abreviaturas.
+- Herramientas educativas de idiomas: explica el significado de expresiones de jerga a estudiantes de ingles, aprovechando su capacidad de responder preguntas sobre significado (100% de acierto en la categoria de preguntas de significado del benchmark artesanal de v2).
+- Preprocesamiento en pipelines de NLP: como paso previo a clasificadores de sentimiento o toxicidad, convierte jerga en texto estandar para mejorar la precision de modelos posteriores.
+- Investigacion sobre modelos compactos: sirve como banco de pruebas para estudiar fine-tuning de modelos de ~30M de parametros en tareas de traduccion especializada, con un repo de 3,4 GB y formato safetensors.
+- Traduccion de subtitulos y comentarios en plataformas de video: normaliza comentarios cortos con jerga para generar subtitulos o resumenes legibles.
 
 ## Benchmarks y rendimiento
 
-Resultados del benchmark artesanal (tasa de aprobación por categoría, v1 frente a v2):
+Benchmark artesanal (pass rate por categoria, v1 frente a v2):
 
 | Categoria | Ejemplos | v1 | v2 |
 |---|---:|---:|---:|
 | Abreviaturas | 39 | 82% | 100% |
 | Abreviaturas contextuales | 16 | 88% | 94% |
 | Preguntas de significado | 11 | 27% | 100% |
-| Desbordamiento | 1 | 100% | 100% |
+| Overflow | 1 | 100% | 100% |
 | Parrafos | 5 | 100% | 100% |
 | Passthrough | 8 | 75% | 75% |
 | Polaridad | 10 | 90% | 90% |
@@ -81,7 +83,7 @@ Resultados del benchmark artesanal (tasa de aprobación por categoría, v1 frent
 | Jerga | 34 | 91% | 88% |
 | **Total categorias puntuadas** | — | **80,2%** | **92,4%** |
 
-Resultados sobre el conjunto de datos reservado (held-out):
+Benchmark sobre dataset reservado (held-out):
 
 | Metrica | v1 | v2 |
 |---|---:|---:|
@@ -89,48 +91,56 @@ Resultados sobre el conjunto de datos reservado (held-out):
 | Token F1 | 0,701 | 0,699 |
 | Salidas terminadas en EOS | 100% | 100% |
 | Jerga restante en la salida | 0,0% | 0,1% |
-| Salidas con estilo de definicion | 0,1% | 0,0% |
-| Latencia, lote de 32 | 4,1 ms/prompt | 4,7 ms/prompt |
+| Salidas en estilo definicion | 0,1% | 0,0% |
+| Latencia, batch 32 | 4,1 ms/prompt | 4,7 ms/prompt |
 
-La propia model card advierte de que el benchmark artesanal mide reglas específicas por categoría y no debe interpretarse como una precisión universal de traducción, y que el exact match es estricto: una traducción válida puede marcarse como incorrecta si difiere en la formulación de la referencia.
+Perdida de validacion durante el fine-tuning de v2:
+
+| Metrica de validacion | Antes | Checkpoint seleccionado |
+|---|---:|---:|
+| Perdida de validacion general | 0,5268 | 0,5241 |
+| Perdida de validacion curada | 1,3334 | 0,2168 |
+| Perdida de validacion combinada | 0,9301 | 0,3704 |
+
+El autor advierte que el benchmark artesanal mide reglas de evaluacion por categoria y no debe interpretarse como una precision universal de traduccion. El exact-match es estricto y puede marcar como incorrecta una traduccion valida con redaccion distinta a la referencia. No se han publicado resultados en benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en precisión completa (29,65 M de parámetros); con cuantización de 8 bits o 4 bits, unas decenas de MB.
-- GPU recomendadas: cualquier GPU moderna, incluidas GTX 1650, RTX 3060, RTX 4090, A100 o H100; el modelo es sobredimensionado para estas últimas.
-- Cabe en cualquier GPU de consumo e incluso en CPU; la model card documenta ejecución en un móvil con 4 GB de RAM.
-- Opciones de despliegue: Transformers (PyTorch), text-generation-inference (etiqueta `text-generation-inference` en el repositorio) y endpoints compatibles; no se documenta soporte explícito de llama.cpp, Ollama o TGI más allá de la etiqueta.
-- Latencia: 4,7 ms por prompt con lote de 32 según la model card en el conjunto de evaluación; menos de 50 ms en la demo móvil.
-- Throughput: no disponible de forma agregada.
+- VRAM estimada para inferencia: inferior a 1 GB en precision completa (29,65M de parametros, ~120 MB en fp32); el repo ocupa 3,4 GB por incluir pesos y artefactos adicionales.
+- GPU recomendadas: cualquier GPU consumer moderna; el modelo cabe holgadamente en RTX 3060, RTX 4060, RTX 4090, A100 o H100.
+- Cabe en GPU consumer: si, en practicamente todas; tambien se ejecuta en CPU y en dispositivos moviles con 4 GB de RAM segun la demo del autor.
+- Opciones de despliegue: Transformers (libreria nativa), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (`endpoints_compatible`); no se documenta soporte explicito de GGUF, llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: 4,7 ms/prompt con batch de 32 en el benchmark del autor; menos de 50 ms de latencia en la demo movil con 4 GB de RAM.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---:|---:|---|---|
-| GenZ Translator (Sankar-2910) | 29,65 M | 384 | Apache 2.0 | Traduccion de jerga Gen Z |
-| TinyLlama 1.1B | 1.100 M | 2.048 | Apache 2.0 | Proposito general compacto |
-| SmolLM-135M | 135 M | 2.048 | Apache 2.0 | Proposito general compacto |
-| Qwen2.5-0.5B | 500 M | 32.768 | Apache 2.0 | Proposito general multilingue |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| GenZ Translator (este) | 29,65M | 384 | Traduccion de jerga Gen Z | Apache 2.0 | Hugging Face |
+| Modelos de traduccion genericos de ~30M | No disponible | No disponible | Traduccion general | No disponible | No disponible |
+| LLMs generalistas (p. ej. Llama 3 8B) | ~8.000M | 8.192 | Proposito general | Licencia Llama | Hugging Face |
+| Modelos de traduccion especializados tipo OPUS-MT | ~70M-300M | 512 | Traduccion entre idiomas | Varía | Hugging Face |
 
-No se dispone de datos de benchmarks comparativos directos entre este modelo y las alternativas citadas en la información proporcionada; la comparación se limita a parámetros, contexto y licencia.
+No se dispone en la informacion proporcionada de resultados de benchmarks comparativos con alternativas de la misma categoria, por lo que la comparativa se limita a parametros, contexto y licencia.
 
 ## Limitaciones y advertencias
 
-- No es un asistente de propósito general: no está diseñado para conversación, razonamiento matemático, generación de código ni recuperación de conocimiento.
-- Ventana de contexto muy reducida (384 tokens), lo que impide conversaciones multi-turno o documentos largos.
-- Exact match bajo sobre datos reservados (14,5% en v2), lo que indica que las traducciones pueden diferir sustancialmente de una referencia esperada.
-- Dificultades documentadas con ortografías inusuales, caracteres repetidos, texto mezclado con otros idiomas, URL y preservación de todos los detalles de la entrada.
-- La mejora del benchmark artesanal no se refleja en el conjunto reservado, según reconoce la propia model card.
-- Riesgo de alucinación en preguntas sobre significados no vistos durante el entrenamiento.
-- Sesgos potenciales derivados de los datos de jerga utilizados, no documentados.
-- Licencia Apache 2.0 permite uso comercial, pero la escasa validación en producción exige evaluación propia antes de desplegarlo.
-- Solo inglés; no se documenta soporte de otros idiomas ni de variantes regionales.
-- El conjunto de validación curado tiene solo 82 ejemplos, por lo que las métricas de pérdida deben interpretarse con cautela.
+- No es un asistente de proposito general: el autor lo excluye explicitamente para conversacion general, codigo, razonamiento matematico y recuperacion de conocimiento.
+- Ventana de contexto muy reducida (384 tokens), lo que limita conversaciones multi-turno y textos largos.
+- Solo soporta ingles; no traduce a otros idiomas ni procesa texto multilingue de forma fiable.
+- Dificultades documentadas con ortografias inusuales, caracteres repetidos, texto mezclado con otros idiomas, URLs y preservacion de todos los detalles de la entrada.
+- El exact-match sobre dataset reservado es bajo (14,5% en v2), inferior al de v1 (15,2%), lo que sugiere que las mejoras del benchmark artesanal no se trasladan necesariamente a una mayor precision semantica.
+- La validacion curada se realizo sobre solo 82 ejemplos, por lo que sus resultados deben interpretarse con cautela.
+- Riesgo de alucinacion en preguntas de significado no cubiertas por el dataset de entrenamiento.
+- Sesgos potenciales derivados del dataset `genz-to-english`, cuya composicion no se detalla en la informacion disponible.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias de precision en produccion.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Sankar-2910/genz-translator
+- Dataset de entrenamiento: https://huggingface.co/datasets/Sankar-2910/genz-to-english
 - Paper de referencia de la arquitectura Llama: https://arxiv.org/abs/2302.13971
-- Demo en vídeo (incluida en el repositorio): https://huggingface.co/Sankar-2910/genz-translator/resolve/main/vid.mp4
+- Demo en video (movil): https://huggingface.co/Sankar-2910/genz-translator/resolve/main/vid.mp4
 - Tarjeta de especificaciones visual: https://huggingface.co/Sankar-2910/genz-translator/resolve/main/genz-spec-card.png
-- Comparativa de benchmarks v1 frente a v2: https://huggingface.co/Sankar-2910/genz-translator/resolve/main/genz-benchmark.png
+- Comparativa de benchmarks v1 vs v2: https://huggingface.co/Sankar-2910/genz-translator/resolve/main/genz-benchmark.png

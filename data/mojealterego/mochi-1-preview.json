@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mojealterego/mochi-1-preview",
+  "slug": "mojealterego-mochi-1-preview",
+  "author": "mojealterego",
+  "url": "https://huggingface.co/mojealterego/mochi-1-preview",
+  "created_at": "2026-11-28T12:10:46.000Z",
+  "updated_at": "2026-11-28T12:10:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-video",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "video",
+    "genmo",
+    "text-to-video",
+    "en",
+    "license:apache-2.0",
+    "diffusers:MochiPipeline",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 64,
+  "trending_score": 0,
+  "parameters": 10027677744,
+  "parameters_human": "10.03B",
+  "storage_bytes": 133509202107,
+  "storage_human": "133.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

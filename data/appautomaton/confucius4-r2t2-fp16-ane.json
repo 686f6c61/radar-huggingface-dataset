@@ -43,6 +43,7 @@
     "mk"
   ],
   "tags": [
+    "coreai",
     "core-ai",
     "apple-neural-engine",
     "apple-silicon",
@@ -84,12 +85,12 @@
     "hu",
     "mk",
     "base_model:netease-youdao/Confucius4-R2T2",
-    "base_model:finetune:netease-youdao/Confucius4-R2T2",
+    "base_model:quantized:netease-youdao/Confucius4-R2T2",
     "license:other",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 41,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

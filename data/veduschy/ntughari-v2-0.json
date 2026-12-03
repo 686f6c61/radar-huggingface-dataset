@@ -1,0 +1,84 @@
+{
+  "schema": 2,
+  "id": "Veduschy/ntughari-v2.0",
+  "slug": "veduschy-ntughari-v2-0",
+  "author": "Veduschy",
+  "url": "https://huggingface.co/Veduschy/ntughari-v2.0",
+  "created_at": "2026-12-02T19:22:04.000Z",
+  "updated_at": "2026-12-02T19:25:53.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "ig"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "marian",
+    "text2text-generation",
+    "igbo",
+    "english",
+    "translation",
+    "nmt",
+    "low-resource",
+    "standard-igbo",
+    "igbo-izugbe",
+    "veduschy",
+    "en",
+    "ig",
+    "license:cc-by-sa-4.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": 56450496,
+  "parameters_human": "56.5M",
+  "storage_bytes": 334737358,
+  "storage_human": "335 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "English to Igbo Translation",
+      "dataset": "FLORES-200 (Standard Igbo / Igbo Izugbe v8, devtest)",
+      "metric": "chrF++",
+      "value": 40.68
+    },
+    {
+      "task": "English to Igbo Translation",
+      "dataset": "FLORES-200 (Standard Igbo / Igbo Izugbe v8, devtest)",
+      "metric": "BLEU",
+      "value": 14.89
+    },
+    {
+      "task": "Igbo to English Translation",
+      "dataset": "FLORES-200 (Standard Igbo / Igbo Izugbe v8, devtest)",
+      "metric": "chrF++",
+      "value": 40.9
+    },
+    {
+      "task": "Igbo to English Translation",
+      "dataset": "FLORES-200 (Standard Igbo / Igbo Izugbe v8, devtest)",
+      "metric": "BLEU",
+      "value": 16.33
+    }
+  ],
+  "sources": []
+}

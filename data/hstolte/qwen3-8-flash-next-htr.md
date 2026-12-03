@@ -2,93 +2,106 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-HTR es una distribución cuantizada del modelo Qwen3.8-Flash-Next de Alibaba Qwen, publicada por el desarrollador independiente hstolte bajo el formato propietario Halo Trellis (HTR). No se trata de un modelo nuevo entrenado desde cero, sino de un checkpoint de servicio optimizado para hardware AMD Strix Halo (Radeon 8060S, arquitectura RDNA 3.5, ISA `gfx1151`), que requiere un runtime vLLM modificado (vllm-htr) para funcionar. El modelo base es un transformer de 53.986 millones de parámetros (aproximadamente 54B) con capacidades de generación de texto y conversación.
+Qwen3.8-Flash-Next-HTR es una cuantización del modelo Qwen3.8-Flash-Next (desarrollado por el equipo Qwen de Alibaba) publicada por el usuario hstolte bajo el esquema propietario Halo Trellis (HTR). No se trata de un modelo entrenado desde cero, sino de una conversión de pesos orientada específicamente a hardware AMD Strix Halo / Radeon 8060S (arquitectura `gfx1151`, RDNA 3.5), acompañada de un runtime de inferencia propio (vLLM HTR) que implementa kernels y gestión de memoria adaptados a esa APU.
 
-La relevancia de esta ficha radica en que ejemplifica una tendencia creciente: la optimización de modelos grandes para hardware de consumo o semi-profesional mediante cuantización agresiva y kernels AOT (ahead-of-time) específicos para una GPU concreta. La versión v0.2.6 del runtime elimina las pausas por compilación JIT de Triton en mitad de la inferencia y duplica la velocidad de prefill en contextos largos (de 551,9 a 1.137,7 tok/s en prefill cálido de 13K tokens), lo que lo hace viable para despliegues interactivos en una única máquina con GPU integrada.
+El modelo base cuenta con 53.986.623.187 parámetros (aproximadamente 54 mil millones) según los metadatos de safetensors, y el repositorio ocupa 182,1 GB. La relevancia de esta ficha radica en que documenta un caso poco habitual: una cuantización de precisión mixta con runtime cerrado, pensada para ejecutar un modelo de gran tamaño en una APU de memoria unificada de 128 GB, con decodificación especulativa (MTP-3) y caché KV INT8 por token y cabeza.
 
-El modelo se distribuye en dos variantes: Htr5Core (recomendada para inferencia) y Bf16Core (referencia de investigación que restaura el núcleo en BF16, sin cualificación de rendimiento). El repositorio completo ocupa 182,1 GB, aunque la model card indica que debe descargarse una sola variante, no el repositorio entero. La licencia es qwen-community-1.0, con restricciones que deben revisarse antes de un uso comercial.
+La model card reporta métricas muy concretas de rendimiento end-to-end sobre Strix Halo (prefill de 1.080–1.121 tok/s, decode de 51–66 tok/s según contexto, y ganancias de hasta +30,6% en decodificación a 107K de contexto con la versión v0.3.0 del runtime). Estos datos provienen exclusivamente del autor y no han sido replicados de forma independiente en la información disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles; el modelo base Qwen3.8-Flash-Next no se describe en la informacion proporcionada) |
+| Arquitectura | Transformer (modelo base Qwen3.8-Flash-Next); cuantizacion Halo Trellis (HTR) con runtime vLLM HTR |
 | Parametros totales | 53.986.623.187 (~54B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens (max-model-len usado en las pruebas del runtime); máximo no confirmado en la informacion disponible |
-| Tipos de cuantizacion | Halo Trellis (HTR) propietaria; variantes Htr5Core y Bf16Core; KV cache en `int8_per_token_head` e `int4_per_token_head`; W4A16 para MoE; V5-Q4 |
+| Longitud de contexto | no disponible en la model card; las pruebas del autor cubren hasta 107K tokens y mencionan configuracion "1M KV8" |
+| Tipos de cuantizacion | Halo Trellis (HTR); variantes Htr5Core (recomendada) y Bf16Core (referencia en BF16); KV cache `int8_per_token_head` |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | safetensors (con runtime HTR personalizado; no compatible con vLLM estándar) |
+| Licencia | qwen-community-1.0 (etiquetada como `license: other` en Hugging Face) |
+| Formato de pesos | safetensors (repo de 182,1 GB) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe la arquitectura interna del modelo base Qwen3.8-Flash-Next (número de capas, dimensión oculta, tipo de atención, composición del dataset de entrenamiento ni si hubo RLHF o DPO). Lo que sí se detalla es la capa de optimización introducida por HTR: el runtime vLLM modificado implementa kernels HIP AOT compilados para `gfx1151`, incluyendo atención QSA con WMMA INT8 (`v_wmma_i32_16x16x16_iu8`), GDN (probablemente un mecanismo de atención o convolución con estado), `causal_conv1d`, MoE en W4A16, HyperConnection, prefill denso, transposición PLE y sampler Gumbel. La versión v0.2.6 añade 20 kernels AOT sin spill y tres extensiones de decodificación con optimizaciones ISA RDNA 3.5 (dual-issue `v_dual_dot2acc_f32_bf16`, `v_perm_b32` de un ciclo y emparejamiento VOPD con bancos escalonados).
+El modelo base Qwen3.8-Flash-Next es un transformer autoregresivo del que no se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. Lo que si documenta la model card es la intervencion del autor: una cuantizacion Halo Trellis generada con el toolkit HTR (que incluye calibracion Multi-Scale BF16 Self-Gen con las tecnicas `MaCa`, `softp_sq_blend` y `CurveTQ`), disenada para preservar la calidad del checkpoint original reduciendo el peso en memoria.
 
-El entrenamiento del modelo base no se documenta en la información proporcionada. La cuantización HTR parece ser post-entrenamiento (PTQ) y mantiene los pesos, tokenizador y configuración sin cambios respecto al checkpoint original; las actualizaciones de versión son exclusivamente de serving. El runtime emplea decodificación especulativa MTP (Multi-Token Prediction) con una tasa de aceptación de 3,21 tokens por paso (73,80% en BF16 KV) y 63,45% en MTP-3 con atención INT8.
+La innovacion tecnica principal no esta en los pesos sino en el runtime. vLLM HTR v0.3.0 incorpora una reescritura de kernels y gestion de memoria para RDNA 3.5 (`gfx1151`), con decodificacion especulativa MTP-3, cache KV INT8 por token y cabeza, `--max-num-batched-tokens 4096`, cliente `AsyncInprocClient` de proceso unico y optimizaciones de arranque en frio (de 388,2 s a 167,3 s en v0.2.7). El modelo se distribuye con una variante de referencia en BF16 (Bf16Core) para investigacion.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y respuesta a instrucciones (heredado del modelo base Qwen3.8-Flash-Next, aunque no se detallan capacidades específicas en la información disponible).
-- Soporte de decodificación especulativa MTP para acelerar la generación.
-- Inferencia con KV cache cuantizada en INT8 e INT4 por cabeza de token (`int8_per_token_head`, `int4_per_token_head`).
-- Capacidad de servir múltiples peticiones concurrentes (probado con `c=4` y `c=8`).
-- No se documentan en la información disponible capacidades de visión, audio, tool calling, function calling ni agentes multi-paso.
+- Generacion de texto conversacional y continuacion de texto (pipeline `text-generation`).
+- Razonamiento multi-turno con ventanas de contexto largas: el autor valida Needle-in-a-Haystack de 20K a 107K tokens con 4/4 aciertos.
+- Decodificacion especulativa mediante drafter MTP-3 integrado en el runtime, que acelera la generacion sin cambiar los pesos.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el campo de idiomas no esta cumplimentado en Hugging Face.
+- Vision, audio o modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Servicio de chat interactivo en estación de trabajo AMD Strix Halo**: el modelo puede atender conversaciones multi-turno con hasta 32K tokens de contexto en una única máquina con GPU integrada Radeon 8060S, usando el runtime vLLM-HTR y KV cache INT8. Es adecuado porque el prefill cálido de 13K tokens se completa en 11,44 s y la decodificación greedy alcanza 45,16 tok/s, suficiente para interacción humana fluida.
-- **Procesamiento por lotes de documentos largos**: con 32K de contexto y prefill frío de 13K tokens a 910,5 tok/s, se pueden resumir o extraer información de informes, contratos o artículos de forma local, sin depender de API en la nube. La cuantización HTR reduce el espacio de pesos para que quepan en la memoria unificada del sistema.
-- **Generación de código asistida en local**: aunque no se documenta soporte explícito de tool calling, el modelo base Qwen3.8-Flash-Next está orientado a texto y conversación; puede usarse como asistente de autocompletado o revisión en un IDE local, con la ventaja de que el runtime elimina las pausas por JIT de Triton durante la inferencia (`0` avisos), lo que evita bloqueos en sesiones interactivas.
-- **Investigación en cuantización y kernels para RDNA 3.5**: el repositorio incluye kernels AOT, scripts de cualificación y datos de evidencia (`evidence/v0.2.6-release-qualification.json`), lo que lo convierte en una base para estudiar el rendimiento de WMMA INT8, W4A16 MoE y decodificación especulativa en `gfx1151`.
-- **Despliegue de bajo coste en hardware de consumo**: al no requerir GPU de datacenter (A100/H100), el modelo permite a desarrolladores individuales o equipos pequeños servir un modelo de ~54B en una máquina con memoria unificada grande, siempre que acepten la dependencia del runtime HTR y la licencia qwen-community-1.0.
-- **Evaluación comparativa de runtimes de inferencia**: los datos de throughput y latencia publicados (prefill, decodificación greedy, concurrencia `c=4` y `c=8`) permiten comparar el rendimiento de vLLM-HTR frente a otras pilas de serving en el mismo hardware, útil para decisiones de arquitectura en equipos de infraestructura.
+- Asistente conversacional local con contexto largo: desplegado sobre una APU Strix Halo de 128 GB, el modelo puede mantener conversaciones multi-turno con decenas de miles de tokens de historial, apoyandose en la cache KV INT8 y en las pruebas de recuperacion a 107K tokens reportadas por el autor.
+- Analisis de documentos extensos en el borde: resumen y extraccion de informacion de contratos, informes o expedientes que superen los 50K tokens, aprovechando el prefill de aproximadamente 1.100 tok/s medido en esa franja de contexto.
+- Prototipado de agentes sobre hardware de consumo: al ejecutarse en una APU con memoria unificada en lugar de GPUs discretas de datacenter, permite iterar en local sobre flujos de razonamiento sin coste de nube, aunque el soporte de tool calling no esta documentado.
+- Investigacion en cuantizacion: la variante Bf16Core sirve como referencia para comparar la fidelidad de Halo Trellis frente al checkpoint en BF16, util para equipos que estudian tecnicas de compresion.
+- Servicio de inferencia de un solo nodo: con vLLM HTR y `c=4` el autor reporta 106,95 tok/s agregados en decodificacion sobre secuencias de 6,2K, adecuado para pequenos equipos internos.
+- Evaluacion de hardware AMD RDNA 3.5: el modelo y su runtime constituyen un banco de pruebas reproducible para medir rendimiento de kernels en `gfx1151` antes de invertir en infraestructura.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de serving del runtime, no benchmarks de calidad del modelo (MMLU, HumanEval, GSM8K, etc.). No se han publicado resultados de benchmarks de calidad en la información disponible.
+Los unicos datos disponibles son mediciones end-to-end del autor sobre AMD Strix Halo (`gfx1151`, 128 GB), variante Htr5Core, `1M KV8 + MTP-3 + mbt=4096`, `AITER=0`. No son benchmarks academicos (MMLU, HumanEval, GSM8K) y no se comparan con otros modelos.
 
-| Carga de trabajo | v0.2.5 KV8 | v0.2.6 | Cambio |
-|---|---:|---:|---|
-| Prefill cálido 13K (13.018 tok) | 551,9 tok/s (23,58 s) | 1.137,7 tok/s (11,44 s) | 2,06× más rápido |
-| Prefill frío 13K (13.017 tok) | 551,9 tok/s (23,58 s) | 910,5 tok/s (14,30 s) | 1,65× más rápido |
-| Decodificación greedy `c=1` (128 tok) | 45,05 tok/s | 45,16 tok/s | +0,2% |
-| `c=4 × 4K` (16.702 ctx), wall / suma decode | 23,82 s / 57,25 tok/s | 21,77 s / 61,65 tok/s | 1,09× wall / +7,7% dec |
-| `c=8` alta concurrencia (8×128), wall / agg | 19,03 s / 53,80 tok/s | 15,51 s / 66,01 tok/s | 1,23× wall |
-| Avisos JIT de Triton en inferencia | múltiples | 0 | eliminados |
+| Metrica | Baseline | v0.3.0 (Wave 1-9) | Delta |
+|---|---:|---:|---:|
+| Memoria GTT (idle / post-107K) | 84,98 GiB | 82,72 / 82,41 GiB | -2,27 / -2,57 GiB |
+| Prefill (20K / 52K / 107K) | 992-1.062 tok/s | 1.080-1.121 tok/s | +8,1% a +13,0% |
+| Decode c=1 Greedy | 48,69 tok/s | 51,12 tok/s | +5,0% |
+| Decode c=1 @ 20K | 63,20 tok/s | 66,48 tok/s | +5,2% |
+| Decode c=1 @ 52K | 50,08 tok/s | 60,37 tok/s | +20,5% |
+| Decode c=1 @ 107K | 47,49 tok/s | 62,00 tok/s | +30,6% |
+| Multi-seq c=4 (c=4 x 6,2K) | no disponible | 106,95 sum_dc / 92,62 agg_wall tok/s | -8,0% wall |
+| Needle-in-a-Haystack (20K-107K) | no disponible | 4/4 PASS | Verificado |
 
-Datos adicionales de v0.2.5 frente a v0.2.4: con KV BF16 y `max-num-seqs=4`, 32K ctx, MTP3, 4 GiB KV, la decodificación greedy `c=1` pasó de 42,21 a 44,60 tok/s (+5,7%); la decodificación 4K de 54,59 a 59,56 tok/s (+9,1%); `c=4` concurrente (t=0,7, 4×256) de 71,33 a 100,50 tok/s de suma (+40,9%). Con KV INT8 y `max-num-seqs=8`, el prefill 13K pasó de 409,6 a 551,9 tok/s (+34,7%) y la decodificación 13K de 43,39 a 63,92 tok/s (+47,3%).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **GPU objetivo**: AMD Strix Halo / Radeon 8060S (RDNA 3.5, ISA `gfx1151`). El runtime está compilado específicamente para esta arquitectura; no se documenta soporte para otras GPU.
-- **VRAM/memoria**: el repositorio completo ocupa 182,1 GB, pero debe descargarse una sola variante (Htr5Core o Bf16Core). No se especifica el tamaño exacto de cada variante en la información disponible. Las pruebas usan 4 GiB de KV cache con `max-num-seqs=4` u `8` y contexto de 32K, lo que sugiere que la memoria unificada del sistema debe acomodar pesos más KV.
-- **GPU de consumo**: sí, cabe en hardware de consumo/semi-profesional AMD Strix Halo con memoria unificada; no se documenta compatibilidad con RTX 4090, A100 ni H100.
-- **Despliegue**: exclusivamente mediante el runtime vLLM-HTR (imagen de contenedor con kernels AOT). No se menciona compatibilidad con llama.cpp, Ollama, TGI ni vLLM estándar.
-- **Latencia y throughput**: prefill cálido de 13K a 1.137,7 tok/s; decodificación greedy `c=1` a 45,16 tok/s; `c=8` con 66,01 tok/s agregados. Tasa de aceptación MTP3 del 73,80% con KV BF16 y 63,45% con atención INT8.
+- Hardware objetivo: AMD Strix Halo / Radeon 8060S con arquitectura `gfx1151` (RDNA 3.5) y 128 GB de memoria unificada. El autor reporta un consumo de GTT de 82,41-82,72 GiB en idle y tras 107K de contexto.
+- VRAM estimada: no aplica en el sentido convencional; al usar memoria unificada, el modelo reside en GTT. El repo completo pesa 182,1 GB, por lo que es imprescindible descargar solo una variante (Htr5Core o Bf16Core), no el repositorio entero.
+- GPUs recomendadas: exclusivamente la familia Strix Halo (`gfx1151`) segun el autor. No hay soporte documentado para A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, en el sentido de que Strix Halo es una APU de consumo profesional; no se documenta compatibilidad con GPUs discretas de consumo.
+- Opciones de despliegue: imagen de contenedor `ghcr.io/hawgauto/vllm-htr:v0.3.0` (digest `sha256:ab797be6...`). No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: prefill de 1.080-1.121 tok/s a 20K-107K; decode de 51,12 tok/s greedy y hasta 66,48 tok/s a 20K; 106,95 tok/s agregados con `c=4`. Arranque en frio de 167,3 s (v0.2.7).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones del modelo base Qwen3.8-Flash-Next en la información proporcionada, por lo que no es posible establecer una comparativa rigurosa con alternativas de la misma categoría. La comparación disponible es exclusivamente de rendimiento de serving entre versiones del propio runtime (v0.2.4, v0.2.5 y v0.2.6), ya presentada en la sección de benchmarks. Cualquier comparación con otros modelos de ~54B o con otras distribuciones cuantizadas del mismo modelo base requeriría datos que no se han publicado aquí.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-Flash-Next-HTR (este) | ~54B | no disponible (probado a 107K) | qwen-community-1.0 | Hugging Face + runtime HTR | Cuantizacion para `gfx1151` |
+| Qwen/Qwen3.8-Flash-Next (base) | ~54B (segun este repo) | no disponible | qwen-community-1.0 | Hugging Face | Pesos originales sin cuantizar |
+| ERNIE-5.5-Flash-Preview-HTR v3 | 280B MoE | no disponible | no disponible | Hugging Face + runtime HTR | Mismo autor y runtime; 101,87 GiB en BF16 |
+| Bf16Core (variante del mismo repo) | ~54B | no disponible | qwen-community-1.0 | Hugging Face | Referencia BF16 para investigacion |
+
+No se dispone de datos de rendimiento comparables entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Dependencia de hardware y runtime**: el modelo solo funciona con el runtime vLLM-HTR y kernels compilados para `gfx1151` (AMD Strix Halo). No es portable a otras GPU sin recompilación, y la model card marca `inference: false` en los metadatos, lo que indica que no es un checkpoint listo para pipelines estándar.
-- **Licencia**: qwen-community-1.0 (etiquetada como `other`). Es imprescindible revisar el archivo LICENSE antes de cualquier uso comercial; la información disponible no detalla las restricciones concretas.
-- **Idiomas**: no se especifican los idiomas soportados; no se puede garantizar calidad multilingüe sin evaluación.
-- **Sesgos y alucinación**: no se documentan evaluaciones de sesgo ni de tasa de alucinación para este checkpoint ni para el modelo base en la información proporcionada. Al ser un modelo de ~54B cuantizado, cabe esperar degradación adicional respecto al original, aunque no se cuantifica.
-- **Contexto**: las pruebas se limitan a 32.768 tokens (`max-model-len=32768`); no se confirma si el modelo soporta contextos mayores ni con qué degradación.
-- **Madurez**: la versión v0.2.6 es una actualización de serving reciente (noviembre de 2026) con 0 likes y sin benchmarks de calidad publicados; el ecosistema de herramientas en torno a HTR es reducido y específico.
-- **Variantes**: Bf16Core se describe como referencia de investigación sin cualificación de rendimiento en GPU; no debe usarse en producción sin validación propia.
+- Dependencia de hardware extremadamente especifica: el modelo esta construido para `gfx1151` (Strix Halo) y su runtime no documenta soporte para otras GPUs.
+- Runtime propietario y no estandar: vLLM HTR es un fork con imagen de contenedor fijada por digest; no se garantiza compatibilidad con vLLM upstream, llama.cpp ni Ollama.
+- Licencia `qwen-community-1.0` etiquetada como `other`: es necesario revisar el archivo LICENSE del repositorio antes de cualquier uso comercial; la informacion disponible no detalla restricciones concretas.
+- Idiomas soportados no declarados: no se puede asumir calidad multilingue sin evaluacion propia.
+- Riesgo de alucinacion: inherente a los modelos generativos; no hay evaluaciones de fidelidad publicadas para esta cuantizacion.
+- Sesgos: no documentados en la informacion disponible.
+- Benchmarks no verificados de forma independiente: todas las cifras de rendimiento provienen del autor y de una unica configuracion de hardware.
+- La cuantizacion Halo Trellis puede degradar la calidad respecto al checkpoint BF16; el autor ofrece Bf16Core como referencia, pero no publica una comparacion de calidad.
+- El repositorio completo ocupa 182,1 GB y contiene varias variantes; descargar el repo entero es innecesario y costoso.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/hstolte/Qwen3.8-Flash-Next-HTR
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Runtime vLLM-HTR (release v0.2.6): https://github.com/HawgAuto/vllm-htr/releases/tag/htr-v0.2.6
-- Repositorio del runtime: https://github.com/HawgAuto/vllm-htr
-- Historial de releases (documentación del repo): docs/RELEASES.md
-- Detalles de variantes (documentación del repo): docs/VARIANTS.md
-- Evidencia de cualificación v0.2.6: evidence/v0.2.6-release-qualification.json
+- Runtime vLLM HTR v0.3.0: https://github.com/HawgAuto/vllm-htr/releases/tag/htr-v0.3.0
+- Toolkit HTR v0.3.0: https://github.com/HawgAuto/HTR/releases/tag/v0.3.0
+- Notas de version v0.2.13: https://github.com/HawgAuto/vllm-htr/releases/tag/v0.2.13
+- Notas de version v0.2.9: https://github.com/HawgAuto/vllm-htr/releases/tag/v0.2.9
+- Modelo hermano ERNIE-5.5-Flash-Preview-HTR: https://huggingface.co/hstolte/ERNIE-5.5-Flash-Preview-HTR
 - Paper referenciado en los tags (arXiv:2406.11235): https://arxiv.org/abs/2406.11235

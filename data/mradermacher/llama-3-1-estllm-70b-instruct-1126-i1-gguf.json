@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Llama-3.1-EstLLM-70B-Instruct-1126-i1-GGUF",
+  "slug": "mradermacher-llama-3-1-estllm-70b-instruct-1126-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Llama-3.1-EstLLM-70B-Instruct-1126-i1-GGUF",
+  "created_at": "2026-12-03T11:27:29.000Z",
+  "updated_at": "2026-12-03T15:01:56.000Z",
+  "license": "llama3.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "et",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "et",
+    "en",
+    "base_model:tartuNLP/Llama-3.1-EstLLM-70B-Instruct-1126",
+    "base_model:quantized:tartuNLP/Llama-3.1-EstLLM-70B-Instruct-1126",
+    "license:llama3.1",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 70553706496,
+  "parameters_human": "70.55B",
+  "storage_bytes": 227086073792,
+  "storage_human": "227.1 GB",
+  "context_length": 131072,
+  "base_model": "tartuNLP/Llama-3.1-EstLLM-70B-Instruct-1126",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

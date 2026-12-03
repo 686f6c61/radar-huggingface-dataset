@@ -2,56 +2,57 @@
 
 ## Resumen
 
-DaisyRose-27B-ROCmFPX es una colección de cuantizaciones GGUF con formatos de peso específicos para GPU AMD (Vulkan y ROCm), publicada por el usuario Harsha001 a partir del modelo RadixArk/DaisyRose-27B. No se trata de un modelo nuevo, sino de una distribución de pesos optimizada para hardware AMD, incluyendo equipos con memoria unificada como Strix Halo. El modelo base es un ajuste fino por refuerzo (RL) de Qwen3.8-27B, un transformer denso de 27.320.697.863 parámetros con capacidad de entrada de imagen.
+DaisyRose-27B-ROCmFPX es una colección de cuantizaciones GGUF del modelo DaisyRose-27B de RadixArk, publicada por el usuario Harsha001. DaisyRose-27B es a su vez un fine-tune mediante aprendizaje por refuerzo de Qwen3.8-27B, un transformer denso de 27.320.697.863 parámetros con 64 capas que combina gated delta net con atención completa cada cuatro capas e incorpora entrada de imagen. El repositorio no contiene los pesos originales, sino versiones comprimidas pensadas para GPUs AMD (Vulkan y ROCm) y para hardware Strix Halo.
 
-La relevancia de esta ficha reside en el empaquetado: ofrece cuatro niveles de cuantización (Q8_0, Q6_K, Q4_0 con ROCmFP4 y IQ2_XXS) más un codificador visual F16 separado, con métricas de divergencia KL frente a BF16 publicadas por el autor. Esto permite a desarrolladores con GPU AMD evaluar el compromiso entre tamaño, calidad y encaje en memoria antes de descargar 78,7 GB de repositorio.
+La particularidad del proyecto es el uso de los formatos de pesos ROCmFPX, que añaden escalas por tensor (potencias de dos almacenadas como ficheros `.scale`) y requieren un fork específico de llama.cpp; no cargan en llama.cpp estándar. Se ofrecen cuatro niveles de compresión (8, 6, 4 y ~2 bits) más un codificador visual F16 separado, con el objetivo de que un modelo de 27B quepa en tarjetas de 32 GB, 24 GB e incluso 8 GB de VRAM.
 
-El modelo conserva la capa de predicción multi-token del original y emplea la plantilla de chat de Qwen3.8 con modo *thinking* activado por defecto. La licencia es Apache-2.0, lo que facilita su uso comercial, aunque las cuantizaciones ROCmFPX requieren un fork específico de llama.cpp y no cargan en la versión estándar.
+Es relevante ahora porque cubre un hueco práctico: inferencia de un modelo multimodal de 27B en GPUs AMD de consumo y en equipos Strix Halo, un segmento tradicionalmente mal atendido por los cuantizadores orientados a CUDA. El autor advierte de que las pruebas se han hecho solo en CPU y de que el soporte Vulkan/ROCm aún no se ha validado con este modelo.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 64 capas, gated delta net con atención completa cada cuarta capa; capa de predicción multi-token |
-| Parametros totales | 27.320.697.863 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la información proporcionada (los ejemplos de ejecución usan 32768 y 8192 tokens) |
-| Tipos de cuantizacion | Q8_0 ROCmFPX, Q6_K ROCmFPX, Q4_0 ROCmFP4 (STRIX_O8), IQ2_XXS; codificador visual F16 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso, 64 capas, gated delta net con atención completa cada cuarta capa; capa de predicción multi-token conservada; codificador visual para entrada de imagen |
+| Parámetros totales | 27.320.697.863 |
+| Parámetros activos | no aplica (modelo denso) |
+| Longitud de contexto | no especificada por el autor; los ejemplos de ejecución usan 32.768 tokens (Q6_K), 8.192 tokens (IQ2_XXS) y 4.096 tokens con visión en IQ2_XXS |
+| Tipos de cuantización | Q8_0 ROCmFPX (28,3 GB), Q6_K ROCmFPX (22,5 GB), Q4_0 ROCmFP4 con atención/salida en 8 bits ROCmFPX (19,2 GB), IQ2_XXS con salida Q3_K y embeddings Q4_K (7,7 GB); codificador visual F16 (0,9 GB) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (con escalas de tensor ROCmFPX; requiere fork de llama.cpp) |
+| Formato de pesos | GGUF (variantes ROCmFPX y ROCmFP4); requiere el fork ROCmFPX de llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DaisyRose-27B es un ajuste fino mediante aprendizaje por refuerzo de Qwen3.8-27B, según indica el autor de la cuantización. La arquitectura es un transformer denso de 64 capas que combina gated delta net con atención completa cada cuarta capa, e incorpora entrada de imagen a través de un codificador visual. Se mantiene la capa de predicción multi-token del modelo original en todos los ficheros publicados.
+El modelo base es un transformer denso de 27B parámetros y 64 capas que alterna capas de gated delta net con capas de atención completa cada cuatro capas, e incluye un codificador visual para entrada image-text-to-text. La capa de predicción multi-token del modelo original se conserva en todos los ficheros cuantizados. DaisyRose-27B se describe como un fine-tune por aprendizaje por refuerzo de Qwen3.8-27B; no se detallan en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si hubo DPO u otras etapas de alineamiento.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni los detalles del proceso de RL (por ejemplo, si se empleó RLHF, DPO u otra variante). La model card de esta distribución se centra en el proceso de cuantización: conversión a BF16 con `convert_hf_to_gguf.py`, cuantización con `llama-quantize` aplicando escalas de tensor ROCmFPX (una escala potencia de dos por tensor, almacenada como `.scale`) y uso de una importance matrix generada con `calibration_datav3` sobre los pesos BF16.
+El trabajo de este repositorio es exclusivamente de cuantización. El proceso consistió en convertir los pesos a BF16 con `convert_hf_to_gguf.py` y cuantizar después con `llama-quantize` activando las escalas de tensor ROCmFPX (una escala potencia de dos por tensor, almacenada aparte). Se generó una importance matrix a partir de `calibration_datav3` sobre los pesos BF16. Cada fichero se validó con una comprobación de chat greedy antes de subirse.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con plantilla de chat de Qwen3.8 y modo *thinking* activado por defecto.
-- Entrada de imagen (pipeline image-text-to-text) mediante el fichero `mmproj-DaisyRose-27B-F16.gguf`.
-- Razonamiento y respuesta a preguntas generales; el autor verificó con una comprobación greedy que el modelo responde "Paris" a la pregunta por la capital de Francia.
-- Predicción multi-token conservada del modelo original, orientada a decodificación especulativa interna.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en Hugging Face).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte explícito de tool calling o function calling: no disponible en la información proporcionada.
+- Generación de texto y conversación multi-turno con plantilla de chat de Qwen3.8.
+- Modo thinking activado por defecto en la plantilla de chat.
+- Entrada de imagen (image-text-to-text) mediante el codificador visual F16 opcional.
+- Razonamiento y respuesta conversacional; el autor no detalla capacidades específicas de código o matemáticas.
+- Predicción multi-token conservada en todos los ficheros, lo que habilita decodificación especulativa a nivel de modelo.
+- Soporte de tool calling y function calling: no confirmado en la información disponible.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas en la información disponible.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
 
-- Despliegue en estaciones de trabajo con GPU AMD de 24-32 GB: el fichero Q4_0 ROCmFP4 (19,2 GB) o el Q6_K (22,5 GB) permiten ejecutar un modelo de 27B con contexto moderado en tarjetas como RX 7900 XTX, usando el fork ROCmFPX de llama.cpp con backend Vulkan o ROCm.
-- Equipos con memoria unificada tipo Strix Halo (128 GB): el Q8_0 ROCmFPX (28,3 GB) ofrece la mayor fidelidad respecto a BF16 (KL 0,00025) y deja espacio para contexto largo y el codificador visual.
-- Asistentes conversacionales con entrada de imagen: combinando cualquier cuantización con `mmproj-DaisyRose-27B-F16.gguf` se habilita el análisis de imágenes junto con el diálogo de texto, útil para soporte técnico o accesibilidad.
-- Prototipado en GPU de 8 GB: el fichero IQ2_XXS (7,7 GB, con unos 7,0 GB en GPU) permite probar el modelo con contexto corto (unos 8K tokens) en tarjetas de gama baja, asumiendo la pérdida de calidad documentada (perplejidad 8,409 frente a 5,941 de BF16).
-- Evaluación comparativa de formatos de cuantización en hardware AMD: los datos de KL y coincidencia de token superior publicados permiten medir el impacto de cada formato antes de integrarlo en un pipeline.
-- Servicio local con `llama-server`: el ejemplo de la model card (`-ngl 99 -c 32768 --jinja`) sirve como base para exponer una API compatible con clientes OpenAI en infraestructura AMD propia.
-- Investigación sobre decodificación multi-token: al conservarse la capa de predicción multi-token, el modelo es adecuado para experimentos de decodificación especulativa en el ecosistema llama.cpp.
+- Inferencia local de un modelo multimodal de 27B en GPUs AMD: el fichero Q6_K ROCmFPX (22,5 GB) permite ejecutar el modelo con contexto de 32K en tarjetas de 24-32 GB usando el fork ROCmFPX con backend Vulkan o ROCm.
+- Despliegue en equipos Strix Halo: los ficheros Q8_0 (28,3 GB) y Q6_K (22,5 GB) están dimensionados para la memoria unificada de 32 GB de estas plataformas, lo que permite servir el modelo en un equipo compacto sin GPU dedicada.
+- Análisis de documentos con imagen y texto: añadiendo `mmproj-DaisyRose-27B-F16.gguf` el modelo procesa entradas image-text-to-text, útil para extracción de información de capturas, formularios o figuras.
+- Prototipado en tarjetas de 8 GB: el fichero IQ2_XXS (7,7 GB, con unos 7,0 GB en GPU) permite probar el modelo con contexto corto (~8K tokens) en hardware de gama baja, asumiendo la pérdida de calidad documentada.
+- Evaluación comparativa de formatos de cuantización en AMD: los datos de perplejidad y KL del autor permiten medir el compromiso calidad/tamaño de ROCmFPX frente a cuantizaciones estándar en el mismo backend.
+- Asistente conversacional con modo thinking: la plantilla de Qwen3.8 activa el razonamiento por defecto, adecuado para tareas de análisis que requieren cadena de pensamiento antes de responder.
+- Integración en pipelines de inferencia con llama-server: los ejemplos del autor muestran el despliegue como servidor HTTP con `--jinja`, lo que facilita su uso como endpoint compatible con clientes OpenAI.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de calidad de cuantización (divergencia KL frente a BF16 sobre 40 fragmentos de 512 tokens de wikitext-2, perplejidad y coincidencia del token más probable). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
+El autor publica métricas de fidelidad de cuantización (perplejidad sobre wikitext-2, divergencia KL frente a BF16 y coincidencia del token más probable), no benchmarks de tareas.
 
-| Build | Tamano | Perplejidad | KL a BF16 | Mismo token superior |
+| Build | Tamaño | Perplejidad | KL a BF16 | Mismo token top |
 |---|---:|---:|---:|---:|
 | BF16 (referencia, no publicado) | 54,6 GB | 5,941 | — | — |
 | Q8_0 ROCmFPX | 28,3 GB | 5,946 | 0,00025 | 99,3% |
@@ -62,41 +63,40 @@ El autor publica métricas de calidad de cuantización (divergencia KL frente a 
 | Q6_K estándar (comparación, no subido) | 22,4 GB | 5,940 | 0,0018 | 97,9% |
 | Q4_K_M estándar (comparación, no subido) | 16,8 GB | 5,942 | 0,014 | 94,6% |
 
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 28,3 GB (Q8_0), 22,5 GB (Q6_K), 19,2 GB (Q4_0 ROCmFP4), 7,7 GB (IQ2_XXS, de los cuales unos 7,0 GB van a GPU). El codificador visual F16 añade 0,9 GB.
-- GPU recomendadas: Strix Halo (memoria unificada de 128 GB) para todos los ficheros; GPU AMD de 32 GB para Q8_0 y Q6_K; GPU AMD de 24 GB para Q4_0 y Q6_K con contexto corto; GPU de 8 GB para IQ2_XXS.
-- Cabe en GPU de consumo: sí, en tarjetas AMD de 24 GB o más con los formatos ROCmFP4/ROCmFPX, y en GPU de 8 GB con IQ2_XXS. No se documenta compatibilidad con GPU NVIDIA para estos ficheros.
-- Opciones de despliegue: fork ROCmFPX de llama.cpp (rama `main`), compilado con backend Vulkan o ROCm/HIP; `llama-server` con `--jinja` y `--mmproj` para imagen. La versión estándar de llama.cpp no puede cargar los formatos ROCmFPX.
-- Latencia y throughput: no disponibles. El autor indica que las pruebas se hicieron solo en CPU y que Vulkan y ROCm aún no se han probado con este modelo.
+- VRAM estimada: 28,3 GB (Q8_0), 22,5 GB (Q6_K), 19,2 GB (Q4_0 ROCmFP4), 7,7 GB (IQ2_XXS, de los cuales ~7,0 GB en GPU); el codificador visual añade 0,9 GB.
+- GPUs recomendadas: tarjetas AMD de 32 GB (Q8_0 y Q6_K), AMD de 24 GB (Q4_0 y Q6_K con contexto corto), equipos Strix Halo con 32 GB de memoria unificada.
+- Cabe en GPU de consumo: sí, en el caso de IQ2_XXS en tarjetas de 8 GB, con contexto de ~8K tokens y el codificador visual en CPU (`--no-mmproj-offload`).
+- Opciones de despliegue: fork ROCmFPX de llama.cpp (rama `main`), compilado con Vulkan o ROCm/HIP; `llama-server` con `-ngl 99`, `--jinja` y, opcionalmente, `--mmproj`. llama.cpp estándar no puede cargar los ficheros ROCmFPX.
+- Latencia y throughput: no disponibles. El autor indica que solo se ha verificado en CPU y que Vulkan y ROCm no se han probado con este modelo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad de cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad | Notas |
 |---|---|---|---|---|---|
-| DaisyRose-27B-ROCmFPX (Q6_K) | 27,3B | No disponible | KL 0,0020; 98,0% mismo token | Apache-2.0 | GGUF con fork ROCmFPX |
-| DaisyRose-27B estándar (Q6_K) | 27,3B | No disponible | KL 0,0018; 97,9% mismo token | Apache-2.0 | GGUF estándar |
-| DaisyRose-27B estándar (Q4_K_M) | 27,3B | No disponible | KL 0,014; 94,6% mismo token; 16,8 GB | Apache-2.0 | GGUF estándar |
-| DaisyRose-27B-ROCmFPX (Q4_0) | 27,3B | No disponible | KL 0,019; 94,0% mismo token; 19,2 GB | Apache-2.0 | GGUF con fork ROCmFPX |
-
-La comparación se limita a variantes de cuantización del mismo modelo base, ya que la información proporcionada no incluye datos de rendimiento en tareas que permitan contrastar con otros modelos de tamaño similar.
+| DaisyRose-27B-ROCmFPX (este) | 27,3B denso | no especificado (ejemplos hasta 32K) | Apache-2.0 | GGUF ROCmFPX, requiere fork de llama.cpp | Optimizado para AMD y Strix Halo; multimodal |
+| RadixArk/DaisyRose-27B | 27,3B denso | no disponible | Apache-2.0 | Pesos originales en Hugging Face | Modelo base sin cuantizar |
+| Qwen/Qwen3.8-27B | 27B denso | no disponible | no disponible en la información | Pesos originales | Modelo del que deriva DaisyRose |
+| Cuantizaciones estándar Q8_0 / Q6_K / Q4_K_M de DaisyRose | 27,3B denso | no especificado | Apache-2.0 | GGUF estándar (llama.cpp) | Comparadas por el autor en la tabla de calidad; no subidas |
 
 ## Limitaciones y advertencias
 
-- El fichero IQ2_XXS pierde calidad de forma notable: perplejidad 8,409 frente a 5,941 de BF16 y solo 72,6% de coincidencia del token superior. El propio autor lo desaconseja salvo para GPU de 8 GB.
-- A 4 bits, el Q4_K_M estándar es más pequeño (16,8 GB) y más fiel a BF16 (KL 0,014) que el Q4_0 ROCmFP4 de esta distribución (19,2 GB, KL 0,019); la ventaja del formato ROCmFP4 es el uso de kernels específicos, cuyo rendimiento debe medirse en cada tarjeta.
-- Los pesos ROCmFPX no cargan en llama.cpp estándar: requieren el fork ROCmFPX, lo que limita la portabilidad y el soporte de herramientas del ecosistema.
-- Solo se han verificado en CPU; los backends Vulkan y ROCm no se han probado con este modelo, por lo que pueden aparecer fallos o comportamientos inesperados.
-- No hay información sobre sesgos, idiomas soportados ni tasas de alucinación del modelo base en la documentación proporcionada.
-- El modo *thinking* está activado por defecto en la plantilla de chat, lo que incrementa el consumo de tokens en producción si no se desactiva.
-- La licencia Apache-2.0 permite uso comercial, pero debe conservarse el aviso de licencia y la atribución a RadixArk y al equipo de Qwen; esta distribución no es un lanzamiento oficial.
-- El repositorio ocupa 78,7 GB, por lo que la descarga completa requiere planificación de almacenamiento.
+- El fichero IQ2_XXS pierde calidad de forma notable: perplejidad 8,409 frente a 5,941 de BF16, KL de 0,42 y solo 72,6% de coincidencia en el token top. El propio autor lo desaconseja salvo para tarjetas de 8 GB.
+- A 4 bits, el Q4_K_M estándar es más pequeño (16,8 GB) y más fiel a BF16 (KL 0,014) que el ROCmFP4 de este repositorio (19,2 GB, KL 0,019); la ventaja de ROCmFP4 es el diseño para los kernels ROCmFP4 de AMD, no la calidad.
+- Los ficheros ROCmFPX no cargan en llama.cpp estándar: requieren el fork ROCmFPX, lo que limita la portabilidad y el soporte de herramientas.
+- El autor solo ha verificado el funcionamiento en CPU; el rendimiento y la estabilidad en Vulkan y ROCm no están probados con este modelo.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible; son heredados del modelo base y de su fine-tune por RL.
+- Idiomas soportados no especificados; la validación del autor se limita a una pregunta en inglés.
+- No es una release oficial de RadixArk ni del equipo Qwen; el crédito del modelo corresponde a RadixArk y Qwen.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y del fork de runtime.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Harsha001/DaisyRose-27B-ROCmFPX
+- Repositorio Hugging Face: https://huggingface.co/Harsha001/DaisyRose-27B-ROCmFPX
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
-- Modelo Qwen original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Fork ROCmFPX de llama.cpp: https://github.com/HarshaVardhan3002/ROCmFPX
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen3.8-27B
+- Runtime ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Modelo destacado del autor (DeepSeek-V4.1-Flash en Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-StrixHalo-GGUF

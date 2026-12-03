@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "clickup/lumen-cutout-onnx",
+  "slug": "clickup-lumen-cutout-onnx",
+  "author": "clickup",
+  "url": "https://huggingface.co/clickup/lumen-cutout-onnx",
+  "created_at": "2026-11-30T12:45:37.000Z",
+  "updated_at": "2026-12-01T17:53:19.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "onnx",
+  "languages": [],
+  "tags": [
+    "onnx",
+    "background-removal",
+    "float32",
+    "int8",
+    "image-segmentation",
+    "base_model:subhashhhhhh/lumen-cutout",
+    "base_model:quantized:subhashhhhhh/lumen-cutout",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 278155488,
+  "storage_human": "278 MB",
+  "context_length": null,
+  "base_model": "subhashhhhhh/lumen-cutout",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "ClickUp™ | Maximize productivity • Software, AI, and humans converge",
+      "url": "https://clickup.com/",
+      "snippet": "One Workspace built to think and work ClickUp connects your work, knowledge, and conversations to AI that can find answers, take …Read more"
+    },
+    {
+      "title": "ClickUp™ | L’appli de tout votre travail",
+      "url": "https://clickup.com/fr-FR",
+      "snippet": "Les organisations ont économisé 92 400 heures avec ClickUp, réduisant le travail manuel et regagnant en productivité à grande …Read more"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://clickup.app.link/v4vtkbtqHib",
+      "snippet": "Built for teams of all sizes and industries, ClickUp is a powerful productivity platform that helps teams manage tasks, workflows, …Read more"
+    },
+    {
+      "title": "Présentation de ClickUp – ClickUp Help",
+      "url": "https://help.clickup.com/hc/fr-fr/sections/17038448141207-Pr%C3%A9sentation-de-ClickUp",
+      "snippet": "Introduction à ClickUp 4.0 ClickUp 4.0 introduit un Environnement de travail unifié qui connecte vos tâches, Documents, Discussion …Read more"
+    },
+    {
+      "title": "ClickUp",
+      "url": "https://msteams.clickup.com/production/",
+      "snippet": "For more info or for help integrating Microsoft Teams with your ClickUp Account click here . If you don't already have an account, …Read more"
+    }
+  ]
+}

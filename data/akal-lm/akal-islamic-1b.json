@@ -1,0 +1,83 @@
+{
+  "schema": 2,
+  "id": "akal-lm/Akal-Islamic-1B",
+  "slug": "akal-lm-akal-islamic-1b",
+  "author": "akal-lm",
+  "url": "https://huggingface.co/akal-lm/Akal-Islamic-1B",
+  "created_at": "2026-11-25T14:09:07.000Z",
+  "updated_at": "2026-11-25T16:38:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "id",
+    "ar"
+  ],
+  "tags": [
+    "gguf",
+    "islamic",
+    "fiqih",
+    "turats",
+    "shamela",
+    "gemma-3",
+    "llama-cpp",
+    "cpu-optimized",
+    "text-generation",
+    "id",
+    "ar",
+    "dataset:akal-lm/akal-islamic-sft",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 294,
+  "trending_score": 0,
+  "parameters": 999885952,
+  "parameters_human": "999.9M",
+  "storage_bytes": 4819208192,
+  "storage_human": "4.8 GB",
+  "context_length": 32768,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Spiruline Bio Française Artisanale | Akal - Producteur en Normandie",
+      "url": "https://akal-spiruline.com/",
+      "snippet": "Découvrez la spiruline bio française Akal, cultivée artisanalement en Normandie. Superaliment naturel, écologique et éthique pour …Read more"
+    },
+    {
+      "title": "Akal España | Akal",
+      "url": "https://www.akal.com/",
+      "snippet": "Presentación de LA VERDAD SOBRE GREGOR SAMSA, en Madrid 04-12-2026 / Barcelona Presentación de GRIETAS EN EL …Read more"
+    },
+    {
+      "title": "La Ferme Akal en Normandie | Visite & Production de Spiruline Bio",
+      "url": "https://akal-spiruline.com/la-ferme-akal/",
+      "snippet": "Chez Akal, la spiruline est cultivée et récoltée à taille humaine, dans le Nord du Pays d’Auge, à quelques kilomètres de la mer. Ici, …Read more"
+    },
+    {
+      "title": "AKAL - Restaurant (@akal.restaurant) • Instagram photos and videos",
+      "url": "https://www.instagram.com/akal.restaurant/",
+      "snippet": "23K Followers, 7 Following, 63 Posts - AKAL - Restaurant (@akal.restaurant) on Instagram: \"Bouskoura - Cité du cheval 🕛 De 9h à …Read more"
+    },
+    {
+      "title": "Akal Spiruline | Saint-Pierre-Azif - Facebook",
+      "url": "https://www.facebook.com/akalspiruline/",
+      "snippet": "Oct 22, 2026 · Pour une cure plus complète, vous pouvez l'associer à notre Phycocyanine : c'est la « synergie secrète » dont nous …Read more"
+    }
+  ]
+}

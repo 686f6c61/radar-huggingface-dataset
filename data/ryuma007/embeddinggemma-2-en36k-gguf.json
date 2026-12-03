@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "ryuma007/embeddinggemma-2-en36k-GGUF",
+  "slug": "ryuma007-embeddinggemma-2-en36k-gguf",
+  "author": "ryuma007",
+  "url": "https://huggingface.co/ryuma007/embeddinggemma-2-en36k-GGUF",
+  "created_at": "2026-12-02T13:55:03.000Z",
+  "updated_at": "2026-12-02T13:55:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "ggml",
+    "embeddings",
+    "embeddinggemma",
+    "vocab-trimmed",
+    "kiln",
+    "on-device",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "feature-extraction"
+  ],
+  "likes": 0,
+  "downloads_30d": 136,
+  "trending_score": 0,
+  "parameters": 155216920,
+  "parameters_human": "155.2M",
+  "storage_bytes": 96943008,
+  "storage_human": "97 MB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

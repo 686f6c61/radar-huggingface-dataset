@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "cipherxsnier/ocean-blue-blue5-gguf",
+  "slug": "cipherxsnier-ocean-blue-blue5-gguf",
+  "author": "cipherxsnier",
+  "url": "https://huggingface.co/cipherxsnier/ocean-blue-blue5-gguf",
+  "created_at": "2026-12-02T13:23:26.000Z",
+  "updated_at": "2026-12-02T13:25:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "ocean-blue",
+    "llama.cpp",
+    "code",
+    "qwen2.5",
+    "en",
+    "base_model:cipherxsnier/ocean-blue-blue5",
+    "base_model:quantized:cipherxsnier/ocean-blue-blue5",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 316,
+  "trending_score": 0,
+  "parameters": 7615616512,
+  "parameters_human": "7.62B",
+  "storage_bytes": 4683074144,
+  "storage_human": "4.7 GB",
+  "context_length": 32768,
+  "base_model": "cipherxsnier/ocean-blue-blue5",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

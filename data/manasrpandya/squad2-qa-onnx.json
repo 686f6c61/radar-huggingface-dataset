@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "manasrpandya/squad2-qa-onnx",
+  "slug": "manasrpandya-squad2-qa-onnx",
+  "author": "manasrpandya",
+  "url": "https://huggingface.co/manasrpandya/squad2-qa-onnx",
+  "created_at": "2026-11-28T14:50:58.000Z",
+  "updated_at": "2026-11-28T15:17:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "question-answering",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "roberta",
+    "question-answering",
+    "squad_v2",
+    "extractive",
+    "en",
+    "dataset:rajpurkar/squad_v2",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 37,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 286686679,
+  "storage_human": "287 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

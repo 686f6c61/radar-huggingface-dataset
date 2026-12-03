@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "BurakColakkadioglu/model-that-just-says-alba",
+  "slug": "burakcolakkadioglu-model-that-just-says-alba",
+  "author": "BurakColakkadioglu",
+  "url": "https://huggingface.co/BurakColakkadioglu/model-that-just-says-alba",
+  "created_at": "2026-11-29T08:00:33.000Z",
+  "updated_at": "2026-11-29T08:08:28.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 42,
+  "trending_score": 0,
+  "parameters": 36,
+  "parameters_human": "36",
+  "storage_bytes": 1112,
+  "storage_human": "1112 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

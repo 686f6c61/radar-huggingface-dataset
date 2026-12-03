@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kessenma/gemma4-e4b-german-tutor-v4-gguf",
+  "slug": "kessenma-gemma4-e4b-german-tutor-v4-gguf",
+  "author": "kessenma",
+  "url": "https://huggingface.co/kessenma/gemma4-e4b-german-tutor-v4-gguf",
+  "created_at": "2026-11-27T16:55:43.000Z",
+  "updated_at": "2026-11-27T17:33:36.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "de",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "german",
+    "language-learning",
+    "de",
+    "en",
+    "base_model:kessenma/gemma4-e4b-german-tutor-v4-4bit",
+    "base_model:quantized:kessenma/gemma4-e4b-german-tutor-v4-4bit",
+    "license:gemma",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 645,
+  "trending_score": 0,
+  "parameters": 7518069290,
+  "parameters_human": "7.52B",
+  "storage_bytes": 10517473728,
+  "storage_human": "10.5 GB",
+  "context_length": 131072,
+  "base_model": "kessenma/gemma4-e4b-german-tutor-v4-4bit",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

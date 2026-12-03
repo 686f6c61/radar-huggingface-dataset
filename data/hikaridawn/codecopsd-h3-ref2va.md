@@ -2,97 +2,105 @@
 
 ## Resumen
 
-CodecOPSD-H3-Ref2VA es un adaptador LoRA desarrollado por HikariDawn que se aplica sobre el modelo base MiniMaxAI/MiniMax-H3 Ref2VA para acelerar la generación de vídeo a partir de referencias (reference-to-video). El problema que aborda es el coste computacional creciente de los generadores secuenciales: cada imagen o vídeo de referencia se anexa a la secuencia de tokens de entrada, de modo que el coste crece abruptamente al añadir condiciones. CodecOPSD propone podar los tokens de condición redundantes mediante un códec de vídeo y entrenar un LoRA pequeño sobre los tokens conservados mediante autodestilación on-policy.
+CodecOPSD-H3-Ref2VA es un adaptador LoRA para el modelo de generacion de video MiniMax-H3 Ref2VA, desarrollado por el usuario HikariDawn (proyecto CodecOPSD). Su proposito es reducir el coste computacional de la generacion de video condicionada por referencias visuales (reference-to-video) mediante la poda de tokens de condicion redundantes usando un codec de video, seguida de un entrenamiento LoRA por autodestilacion on-policy sobre los tokens conservados.
 
-El resultado declarado por el autor es una reducción media de en torno al 70% de los tokens de condición en MiniMax-H3 Ref2VA con calidad prácticamente inalterada y un desenfoque (denoising) 1,87 veces más rápido, llegando hasta 8,4 veces en escenarios con más condiciones (tres vídeos de referencia, referencias de mayor resolución, más fotogramas y mayor tasa de descarte). En MiniMax-H3-Image la poda alcanza el 65% de los tokens de referencia con un denoising aproximadamente 2 veces más rápido.
+El problema que aborda es estructural en los generadores secuenciales: cada imagen o video de referencia se anade a la secuencia de tokens de entrada, de modo que el coste crece rapidamente con el numero de referencias, su resolucion y el numero de frames. CodecOPSD elimina de media alrededor del 70% de los tokens de condicion en MiniMax-H3 Ref2VA con una calidad practicamente inalterada, logrando un denoising 1,87 veces mas rapido en el caso medio y hasta 8,4 veces mas rapido en escenarios con mas condiciones.
 
-El repositorio ocupa 8,2 GB y contiene únicamente los pesos del adaptador, no el modelo base. Está etiquetado como `image-text-to-video`, con idioma inglés y licencia `minimax-h3-community-license-agreement`. Es relevante ahora porque ataca el cuello de botella práctico de los modelos de vídeo con múltiples referencias: el coste de tokens de condición, sin requerir reentrenar el modelo base.
+Es relevante ahora porque permite desplegar generacion de video con multiples referencias (identidad de personajes, escenarios, greybox) en hardware mas modesto o con menor latencia, sin reentrenar el modelo base. El repositorio ocupa 8,2 GB y se distribuye bajo la licencia comunitaria de MiniMax-H3.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adapter) sobre MiniMax-H3 Ref2VA; poda de tokens de condición mediante códec de vídeo + autodestilación on-policy |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre MiniMax-H3 Ref2VA, generador de video secuencial image-text-to-video |
+| Parametros totales | no disponible (adaptador LoRA; el modelo base MiniMax-H3 no reporta cifra en la informacion) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (depende del modelo base; el ejemplo del film usa hasta 279.552 tokens de entrada antes de poda) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | no disponible (repo de 8,2 GB; pesos del adaptador) |
+| Idiomas soportados | en (ingles) |
+| Licencia | minimax-h3-community-license-agreement (licencia "other") |
+| Formato de pesos | no disponible (repo de 8,2 GB; libreria minimax-h3) |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un adaptador LoRA, no de un modelo completo. La innovación central es CodecOPSD: un códec de vídeo que identifica y descarta tokens de condición redundantes en generadores secuenciales como MiniMax-H3 Ref2VA, y un LoRA pequeño entrenado sobre los tokens conservados mediante autodestilación on-policy. El modelo base es MiniMaxAI/MiniMax-H3, un generador secuencial que anexa cada referencia (imagen o vídeo) a la secuencia de entrada, lo que provoca un crecimiento del coste de tokens al aumentar las condiciones.
+El adaptador se aplica sobre MiniMax-H3 Ref2VA, un generador de video secuencial que concatena cada referencia visual (imagenes o videos) a la secuencia de tokens de entrada. CodecOPSD introduce una etapa de poda basada en codec de video que descarta los tokens de condicion redundantes antes del denoising, y posteriormente entrena un LoRA de bajo rango sobre los tokens conservados mediante autodestilacion on-policy (el modelo se usa como profesor de su propia salida podada). La innovacion clave es, por tanto, la combinacion de poda guiada por codec con destilacion on-policy, que permite mantener calidad con una fraccion de los tokens.
 
-El autor reporta que la poda elimina en torno al 70% de los tokens de condición con calidad casi inalterada y un denoising 1,87 veces más rápido, alcanzando hasta 8,4 veces con tres vídeos de referencia, referencias de mayor resolución, más fotogramas y mayor tasa de descarte. En el cortometraje de ejemplo, una generación de 768 x 1344 y 737 fotogramas pasó de 279.552 a 90.396 tokens (−68%) con 348,0 s de denoising en una B200. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+No se dispone en la informacion proporcionada de datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF/DPO ni detalles del proceso de destilacion mas alla de su denominacion. El autor reporta reducciones medias del ~70% de tokens de condicion en Ref2VA y del ~65% en MiniMax-H3-Image, con aceleraciones de denoising de 1,87x y ~2x respectivamente, y hasta 8,4x con mas condiciones (tres videos de referencia, referencias de mayor resolucion, mas frames y mayor tasa de poda).
 
 ## Capacidades
 
-- Generación de vídeo a partir de referencias (reference-to-video) sobre MiniMax-H3 Ref2VA.
-- Podado de tokens de condición redundantes con un códec de vídeo, reduciendo el coste de cómputo del denoising.
-- Aceleración del denoising de forma proporcional al número y tamaño de las condiciones.
-- Manejo de múltiples referencias: identidad (vistas frontal y trasera), escenas y fotogramas de inicio y fin, según el ejemplo del cortometraje.
-- Generación con audio en el ejemplo mostrado (el cortometraje incluye audio).
-- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multilingüe ni visión más allá de la propia generación de vídeo.
+- Generacion de video a partir de referencias visuales (reference-to-video), incluyendo imagenes de identidad de personajes y escenarios.
+- Generacion condicionada por video greybox (estructura de movimiento) combinada con imagenes de referencia.
+- Poda de tokens de condicion con codec de video, con tasas de descarte variables por referencia (del -13% al -70% en los ejemplos del film).
+- Aceleracion del denoising: 1,87x de media y hasta 8,4x con mas condiciones.
+- Generacion de video con audio (el ejemplo del short film incluye audio).
+- Soporte de resoluciones altas en los ejemplos (768 x 1344) y secuencias largas (hasta 737 frames en el ejemplo del film).
+- Capacidades multilingues limitadas al ingles segun la metadata del modelo.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso; es un modelo generativo de video, no un LLM de agentes.
 
 ## Casos de uso
 
-- Producción de cortometrajes con personajes recurrentes: el adaptador permite mantener la identidad de un personaje (mech frontal, trasero, monstruo) a lo largo de varias generaciones con una reducción de tokens del 53-65%, lo que abarata generar secuencias largas por partes.
-- Prototipado rápido de vídeo con múltiples referencias: al reducir el coste de tokens, se pueden iterar más generaciones con tres vídeos de referencia en el mismo presupuesto de cómputo, con hasta 8,4 veces menos tiempo de denoising.
-- Generación a alta resolución y muchos fotogramas: el ejemplo de 768 x 1344 y 737 fotogramas con 348,0 s en una B200 muestra su utilidad para clips largos de alta resolución.
-- Integración en pipelines de creación de contenido con greybox: el ejemplo usa vídeo greybox más imágenes como referencia, lo que encaja en flujos de previsualización y animación.
-- Investigación sobre eficiencia en generación de vídeo: sirve como referencia reproducible para estudiar poda de tokens de condición y destilación on-policy en generadores secuenciales.
-- Despliegue en entornos con GPU limitadas: al recortar tokens de condición, se reduce el tiempo de denoising y se hace viable generar con referencias múltiples donde el modelo base resultaría demasiado costoso.
+- Produccion de cortometrajes con consistencia de personajes: usar varias imagenes de referencia de identidad (frente y espalda del personaje) junto con referencias de escenario; la poda reduce el coste de mantener muchas referencias simultaneas, como demuestra el film "Robot versus Monster" generado en cinco pasadas sin post-edicion.
+- Previsualizacion animada (greybox a video): convertir un video de estructura de movimiento mas imagenes de referencia en video final; el ejemplo del film muestra greybox con -70% de tokens.
+- Generacion de video con multiples personajes: al podar tokens redundantes, es viable incluir varias referencias de identidad en una sola generacion sin que el coste de tokens se dispare.
+- Escenas de alta resolucion y larga duracion: el ejemplo de 768 x 1344 y 737 frames con 279.552 tokens reducidos a 90.396 (-68%) ilustra el uso en planos largos que de otro modo serian inviables en un solo paso.
+- Iteracion rapida en pipelines creativos: la aceleracion de denoising (1,87x-8,4x) permite reducir el tiempo por generacion en flujos de prueba y error con muchas variantes.
+- Despliegue en hardware limitado: al reducir la secuencia de condicion, se disminuye la memoria y el tiempo de atencion, lo que facilita ejecutar el modelo base en GPUs de menor capacidad que las necesarias sin poda.
+- Extension a generacion de imagen con referencias: el autor publica una variante CodecOPSD-H3-Image con ~65% de tokens eliminados y ~2x de aceleracion, aplicable a flujos de referencia-a-imagen.
 
 ## Benchmarks y rendimiento
 
-| Escenario | Base / referencia | Resultado con CodecOPSD |
-|---|---|---|
-| MiniMax-H3 Ref2VA (media) | — | ~70% de tokens de condición eliminados, calidad casi inalterada, denoising 1,87x más rápido |
-| MiniMax-H3 Ref2VA (más condiciones) | — | hasta 8,4x más rápido (tres vídeos de referencia, mayor resolución, más fotogramas, mayor tasa de descarte) |
-| MiniMax-H3-Image | — | ~65% de tokens de referencia eliminados, denoising ~2x más rápido |
-| Cortometraje, 768 x 1344, 737 fotogramas | 279.552 tokens | 90.396 tokens (−68%), 348,0 s de denoising en 1x B200 |
-| Parte 1, 141 fotogramas | 53,6k tokens | 18,9k tokens (−65%), 67,1 s |
-| Parte 2, 175 fotogramas | 64,9k tokens | 18,3k tokens (−72%), 82,1 s |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible; no aplican a un modelo generativo de video. Los datos de rendimiento reportados por el autor son operativos:
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al no tratarse de un modelo de lenguaje.
+| Metrica | Valor reportado |
+|---|---|
+| Reduccion media de tokens de condicion (Ref2VA) | ~70% |
+| Aceleracion de denoising media (Ref2VA) | 1,87x |
+| Aceleracion maxima con mas condiciones | hasta 8,4x |
+| Reduccion de tokens en MiniMax-H3-Image | ~65% |
+| Aceleracion de denoising en MiniMax-H3-Image | ~2x |
+| Ejemplo de film: tokens | 279.552 -> 90.396 (-68%) |
+| Ejemplo de film: tiempo de denoising | 348,0 s en 1x B200 |
+| Ejemplo parte 1: tokens y tiempo | 53,6k -> 18,9k (-65%), 67,1 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; el adaptador pesa 8,2 GB, pero requiere cargar el modelo base MiniMax-H3 Ref2VA, cuyo consumo no se detalla.
-- GPU recomendadas: el ejemplo del autor se ejecutó en 1x B200; no se documentan otras GPU.
-- ¿Cabe en GPU consumer? No disponible en la información proporcionada.
-- Opciones de despliegue: no disponible; la librería indicada es `minimax-h3` y existe un Space de demostración.
-- Latencia y throughput: 348,0 s de denoising para 737 fotogramas a 768 x 1344 en una B200; 67,1 s para 141 fotogramas y 82,1 s para 175 fotogramas en el cortometraje.
+- VRAM estimada para inferencia: no disponible de forma explicita; el adaptador ocupa 8,2 GB en disco y se suma al modelo base MiniMax-H3, cuyo peso no se detalla en la informacion.
+- GPU recomendadas: el autor reporta ejecucion en 1x B200 para el ejemplo del film (737 frames, 768 x 1344, 348,0 s de denoising). No se documentan otras GPU.
+- Cabe en GPU consumer: no disponible; no se aportan datos de ejecucion en RTX 4090 u otras consumer.
+- Opciones de despliegue: libreria `minimax-h3` (segun la metadata del repo); no se documentan vLLM, llama.cpp, Ollama ni TGI para este modelo.
+- Latencia y throughput: 348,0 s de denoising para 737 frames en 1x B200; 67,1 s para 141 frames en el ejemplo de la parte 1. No se reporta throughput en frames por segundo de forma agregada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tarea | Contexto / tokens | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| CodecOPSD-H3-Ref2VA | LoRA sobre MiniMax-H3 Ref2VA | Reference-to-video | Poda ~70% de tokens de condición | minimax-h3-community-license-agreement | Hugging Face (este repo) |
-| CodecOPSD-H3-Image | LoRA sobre MiniMax-H3-Image | Reference-to-image | Poda ~65% de tokens de referencia | no disponible | Hugging Face (repo del autor) |
-| MiniMax-H3 Ref2VA (base) | Modelo completo | Reference-to-video | Secuencia completa de referencias | no disponible | Hugging Face (MiniMaxAI) |
-
-No se dispone de datos de rendimiento comparativo con otras alternativas en la información proporcionada.
+| Modelo | Tipo | Tarea | Reduccion de tokens | Aceleracion | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| CodecOPSD-H3-Ref2VA (este) | LoRA sobre MiniMax-H3 Ref2VA | Reference-to-video | ~70% media | 1,87x (hasta 8,4x) | minimax-h3-community-license-agreement | Publico en HF |
+| CodecOPSD-H3-Image | LoRA sobre MiniMax-H3-Image | Reference-to-image | ~65% | ~2x | no disponible | Publico en HF |
+| CodecOPSD on Cosmos 3 Nano | LoRA sobre Cosmos 3 Nano | no disponible | no disponible | no disponible | no disponible | Anunciado, "coming soon" |
+| CodecOPSD on Qwen-Image 2.1 | LoRA sobre Qwen-Image 2.1 | no disponible | no disponible | no disponible | no disponible | Anunciado, "coming soon" |
+| CodecOPSD on FLUX 3 Image Klein | LoRA sobre FLUX 3 Image Klein | no disponible | no disponible | no disponible | no disponible | Anunciado, "coming soon" |
 
 ## Limitaciones y advertencias
 
-- Es un adaptador LoRA: requiere el modelo base MiniMax-H3 Ref2VA para funcionar; no es autónomo.
-- Solo se declara soporte de inglés (`en`).
-- Licencia `minimax-h3-community-license-agreement`: hay que revisar sus términos antes de uso comercial, ya que no es una licencia permisiva estándar.
-- La calidad se describe como "casi inalterada", pero la poda agresiva de tokens de condición puede degradar detalles en escenarios con muchas referencias o alta tasa de descarte; no se aportan métricas objetivas de calidad.
-- No se documentan sesgos, riesgo de alucinación visual ni limitaciones de contexto en la información disponible.
-- No se detallan requisitos mínimos de hardware ni opciones de cuantización, lo que dificulta planificar el despliegue.
-- El repositorio se actualizó por última vez el 2026-11-28; conviene verificar la vigencia del adaptador respecto al modelo base.
+- Licencia restrictiva: se rige por la minimax-h3-community-license-agreement, no es una licencia de codigo abierto permisiva; revisar condiciones antes de uso comercial.
+- Dependencia total del modelo base MiniMax-H3 Ref2VA: el adaptador no funciona de forma autonoma y hereda las limitaciones del modelo base.
+- Idiomas: la metadata declara unicamente ingles; no se documenta soporte multilingue.
+- Riesgo de degradacion con tasas de poda altas: el autor indica "casi sin cambios" de calidad, pero no se aportan metricas objetivas de fidelidad (FVD, CLIP score, etc.) en la informacion disponible.
+- Sesgos: no se documentan sesgos conocidos ni evaluaciones de sesgo en la model card.
+- Alucinacion visual: no se aportan datos sobre fidelidad a las referencias ni sobre artefactos en escenarios adversos.
+- Documentacion tecnica incompleta: no se detallan parametros del LoRA (rango, alpha), dataset de destilacion ni hiperparametros de entrenamiento.
+- Reproducibilidad: los tiempos de denoising reportados corresponden a 1x B200; el rendimiento en otro hardware no esta documentado.
+- No apto para tareas de texto, codigo o agentes: es un adaptador de generacion de video, no un LLM.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA
-- GitHub: https://github.com/Kiteretsu77/CodecOPSD
-- Página del proyecto: https://kiteretsu77.github.io/CodecOPSD_website/
-- Paper (arXiv): https://arxiv.org/abs/2611.31184
-- Demo (Space): https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA
-- Colección de modelos: https://huggingface.co/collections/HikariDawn/codecopsdopsd-6b04b49f98f5b4b68c5f7f9a
+- Modelo en Hugging Face: https://huggingface.co/HikariDawn/CodecOPSD-H3-Ref2VA
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Variante de imagen: https://huggingface.co/HikariDawn/CodecOPSD-H3-Image
+- Variante imagen: https://huggingface.co/HikariDawn/CodecOPSD-H3-Image
+- Demo Ref2VA: https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Ref2VA
+- Demo H3 Image: https://huggingface.co/spaces/HikariDawn/CodecOPSD-H3-Image
+- Repositorio GitHub: https://github.com/Kiteretsu77/CodecOPSD
+- Pagina del proyecto: https://kiteretsu77.github.io/CodecOPSD_website/
+- Paper (arXiv): https://arxiv.org/abs/2611.31184
+- Coleccion de modelos: https://huggingface.co/collections/HikariDawn/codecopsdopsd-6b04b49f98f5b4b68c5f7f9a

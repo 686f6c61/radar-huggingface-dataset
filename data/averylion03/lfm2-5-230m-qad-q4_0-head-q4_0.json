@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "AveryLion03/LFM2.5-230M-QAD-Q4_0-head-q4_0",
+  "slug": "averylion03-lfm2-5-230m-qad-q4_0-head-q4_0",
+  "author": "AveryLion03",
+  "url": "https://huggingface.co/AveryLion03/LFM2.5-230M-QAD-Q4_0-head-q4_0",
+  "created_at": "2026-12-02T17:11:43.000Z",
+  "updated_at": "2026-12-02T18:11:17.000Z",
+  "license": "liquidlfm",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 114,
+  "trending_score": 0,
+  "parameters": 296802048,
+  "parameters_human": "296.8M",
+  "storage_bytes": 373659712,
+  "storage_human": "374 MB",
+  "context_length": 128000,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

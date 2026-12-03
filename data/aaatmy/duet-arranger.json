@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "aaatmy/duet-arranger",
+  "slug": "aaatmy-duet-arranger",
+  "author": "aaatmy",
+  "url": "https://huggingface.co/aaatmy/duet-arranger",
+  "created_at": "2026-12-01T06:10:27.000Z",
+  "updated_at": "2026-12-01T09:32:06.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-classification",
+  "library": "onnx",
+  "languages": [
+    "zh",
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "lyrics",
+    "duet",
+    "karaoke",
+    "tabular-classification",
+    "zh",
+    "ja",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 126,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 979557,
+  "storage_human": "979557 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

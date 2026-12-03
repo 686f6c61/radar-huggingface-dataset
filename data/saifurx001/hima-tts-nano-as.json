@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "saifurx001/hima-tts-nano-as",
+  "slug": "saifurx001-hima-tts-nano-as",
+  "author": "saifurx001",
+  "url": "https://huggingface.co/saifurx001/hima-tts-nano-as",
+  "created_at": "2026-11-30T11:36:24.000Z",
+  "updated_at": "2026-11-30T11:36:55.000Z",
+  "license": "see-license-section",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "as"
+  ],
+  "tags": [
+    "safetensors",
+    "text-to-speech",
+    "assamese",
+    "hima-tts",
+    "as",
+    "dataset:SPRINGLab/IndicTTS_Assamese",
+    "base_model:Prahaladha/hima-tts-nano-hi",
+    "base_model:finetune:Prahaladha/hima-tts-nano-hi",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": 61854849,
+  "parameters_human": "61.9M",
+  "storage_bytes": 349440412,
+  "storage_human": "349 MB",
+  "context_length": null,
+  "base_model": "Prahaladha/hima-tts-nano-hi",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

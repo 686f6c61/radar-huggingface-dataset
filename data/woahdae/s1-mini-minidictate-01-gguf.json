@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "woahdae/s1-mini-minidictate-01-GGUF",
+  "slug": "woahdae-s1-mini-minidictate-01-gguf",
+  "author": "woahdae",
+  "url": "https://huggingface.co/woahdae/s1-mini-minidictate-01-GGUF",
+  "created_at": "2026-11-29T06:21:25.000Z",
+  "updated_at": "2026-11-29T06:22:42.000Z",
+  "license": "apache-2.0-with-s1-mini-naming-term",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "dictation",
+    "text-cleanup",
+    "qwen3",
+    "en",
+    "base_model:superwhisper/s1-mini",
+    "base_model:finetune:superwhisper/s1-mini",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 136,
+  "trending_score": 0,
+  "parameters": 596049920,
+  "parameters_human": "596.0M",
+  "storage_bytes": 396705216,
+  "storage_human": "397 MB",
+  "context_length": 40960,
+  "base_model": "superwhisper/s1-mini",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

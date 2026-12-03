@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 4,
-  "downloads_30d": 188,
+  "downloads_30d": 134,
   "trending_score": 0,
   "parameters": 26895998464,
   "parameters_human": "26.90B",
@@ -46,8 +46,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "beileng/rewrite2-27b-bf16",
+  "renamed_at": "2026-12-03T14:11:01.530Z",
   "benchmarks": [],
   "sources": [
     {

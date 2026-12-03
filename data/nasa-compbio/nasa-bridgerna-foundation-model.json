@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "nasa-compbio/NASA-BridgeRNA-Foundation-Model",
+  "slug": "nasa-compbio-nasa-bridgerna-foundation-model",
+  "author": "nasa-compbio",
+  "url": "https://huggingface.co/nasa-compbio/NASA-BridgeRNA-Foundation-Model",
+  "created_at": "2026-12-01T02:15:23.000Z",
+  "updated_at": "2026-12-01T07:23:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "biology",
+    "bulk-rna-seq",
+    "nasa",
+    "feature-extraction",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 68,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 183285632,
+  "storage_human": "183 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "NASA",
+      "url": "https://www.nasa.gov/",
+      "snippet": "2 days ago · NASA.gov brings you the latest news, images and videos from America's space agency, pioneering the future in space …Read more"
+    },
+    {
+      "title": "NASA",
+      "url": "https://www.nasa.gov/?m=0",
+      "snippet": "NASA+ Featured 2 min read NASA Science, Cargo Launch Aboard Northrop Grumman CRS-25 article4 days ago 6 min read …Read more"
+    },
+    {
+      "title": "NASA - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/NASA",
+      "snippet": "NASA traces its roots to the National Advisory Committee for Aeronautics (NACA). Although Dayton, Ohio, is considered the …Read more"
+    },
+    {
+      "title": "Eyes on the Solar System - NASA/JPL",
+      "url": "https://eyes.nasa.gov/apps/solar-system/",
+      "snippet": "Explore the 3D world of the Solar System. Learn about past and future missions."
+    },
+    {
+      "title": "NASA Science",
+      "url": "https://science.nasa.gov/",
+      "snippet": "1 day ago · NASA Science seeks to discover the secrets of space, the origins of the universe, search for life elsewhere, and protect …Read more"
+    }
+  ]
+}

@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "liquid",
     "lfm3",
     "d1",
@@ -22,12 +23,12 @@
     "macos",
     "image-text-to-text",
     "base_model:LiquidAI/d1-2B",
-    "base_model:finetune:LiquidAI/d1-2B",
+    "base_model:quantized:LiquidAI/d1-2B",
     "license:other",
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 104,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

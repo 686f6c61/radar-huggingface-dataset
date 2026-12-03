@@ -15,6 +15,7 @@
     "zh"
   ],
   "tags": [
+    "coreai",
     "gemma4",
     "apple-neural-engine",
     "ane",
@@ -28,7 +29,7 @@
     "en",
     "zh",
     "base_model:google/gemma-4-31B-it-qat-q4_0-unquantized",
-    "base_model:finetune:google/gemma-4-31B-it-qat-q4_0-unquantized",
+    "base_model:quantized:google/gemma-4-31B-it-qat-q4_0-unquantized",
     "license:apache-2.0",
     "region:us"
   ],
@@ -48,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "luokelabs/gemma-4-31B-it-CoreAI-ANE",
+  "renamed_at": "2026-12-03T19:40:44.247Z",
   "benchmarks": [],
   "sources": []
 }

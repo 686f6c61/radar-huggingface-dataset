@@ -47,7 +47,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 2521,
+  "downloads_30d": 2625,
   "trending_score": 0,
   "parameters": 31221488576,
   "parameters_human": "31.22B",
@@ -67,6 +67,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt-level Strict Accuracy",
+      "value": 0.77634
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Instruction-level Strict Accuracy",
+      "value": 0.842926
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "Accuracy",
+      "value": 0.722
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "Accuracy",
+      "value": 0.722
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Strict Match",
+      "value": 0.847612
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy",
+      "value": 0.849886
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Flexible Extract",
+      "value": 0.849886
+    },
+    {
+      "task": null,
+      "dataset": "GPQA Diamond",
+      "metric": "Accuracy",
+      "value": 0.313131
+    },
+    {
+      "task": null,
+      "dataset": "GPQA Diamond",
+      "metric": "Zero-shot Accuracy",
+      "value": 0.313131
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro",
+      "metric": "Accuracy",
+      "value": 0.583333
+    }
+  ],
   "sources": []
 }

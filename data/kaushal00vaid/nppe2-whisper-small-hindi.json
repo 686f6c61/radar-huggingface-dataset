@@ -1,0 +1,48 @@
+{
+  "schema": 2,
+  "id": "Kaushal00Vaid/nppe2-whisper-small-hindi",
+  "slug": "kaushal00vaid-nppe2-whisper-small-hindi",
+  "author": "Kaushal00Vaid",
+  "url": "https://huggingface.co/Kaushal00Vaid/nppe2-whisper-small-hindi",
+  "created_at": "2026-11-28T13:56:02.000Z",
+  "updated_at": "2026-11-28T16:28:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "hi"
+  ],
+  "tags": [
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "hi",
+    "base_model:zindagi-technologies/whisper-small-hindi",
+    "base_model:finetune:zindagi-technologies/whisper-small-hindi",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 35,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 1934002226,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": "zindagi-technologies/whisper-small-hindi",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

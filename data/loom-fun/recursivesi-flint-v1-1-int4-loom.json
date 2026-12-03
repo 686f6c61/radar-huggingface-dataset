@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "loom-fun/RecursiveSI-flint-v1.1-int4-loom",
+  "slug": "loom-fun-recursivesi-flint-v1-1-int4-loom",
+  "author": "loom-fun",
+  "url": "https://huggingface.co/loom-fun/RecursiveSI-flint-v1.1-int4-loom",
+  "created_at": "2026-12-03T18:26:26.000Z",
+  "updated_at": "2026-12-03T18:26:27.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "loom",
+    "loom-serve",
+    "safetensors",
+    "radeon-r9700",
+    "base_model:RecursiveSI/flint-v1.1-int4",
+    "base_model:finetune:RecursiveSI/flint-v1.1-int4",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "RecursiveSI/flint-v1.1-int4",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Log in to Loom | Loom",
+      "url": "https://www.loom.com/login",
+      "snippet": "Use Loom to record quick videos of your screen and cam. Explain anything clearly and easily – and skip the meeting. An essential …"
+    },
+    {
+      "title": "Free screen recorder for Mac and PC | Loom",
+      "url": "https://www.loom.com/",
+      "snippet": "Best free online screen recording tool with advanced video editing and video storage trusted by over 22 million people and easy …"
+    },
+    {
+      "title": "Moins mais mieux · Loom",
+      "url": "https://www.loom.fr/",
+      "snippet": "Venir en boutique Faire un retour Entretenir ses vêtements Travailler chez Loom Contact & FAQ"
+    },
+    {
+      "title": "Vêtements Homme · Loom",
+      "url": "https://www.loom.fr/fr-fr/collections/vestiaire-homme",
+      "snippet": "Vêtements homme de qualité, fabriqués au Portugal et en France."
+    },
+    {
+      "title": "Loom | Video Messaging for Work | Atlassian",
+      "url": "https://www.atlassian.com/software/loom",
+      "snippet": "Loom video messaging helps you communicate complex work with a simple visual recording experience."
+    }
+  ]
+}

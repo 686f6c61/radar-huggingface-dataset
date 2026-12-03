@@ -2,49 +2,49 @@
 
 ## Resumen
 
-KuroReflex-3B-i1-GGUF es una distribucion de cuantizaciones GGUF del modelo KuroReflex-3B, publicada por el usuario mradermacher en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una conversion y cuantizacion del checkpoint original de engenho-ai (KuroReflex-3B), orientada a su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles con el formato GGUF.
+KuroReflex-3B-i1-GGUF es una coleccion de cuantizaciones GGUF del modelo KuroReflex-3B, publicada por el usuario mradermacher bajo su conocido esquema de cuantizacion con imatrix (i1). El modelo original, alojado en el repositorio engenho-ai/KuroReflex-3B, es un modelo de 3.085.938.688 parametros (aproximadamente 3B) orientado a inferencia en el borde (edge-ai) y conversacion, con soporte declarado para portugues e ingles. Esta version GGUF no introduce cambios en la arquitectura ni en los pesos: es una conversion del checkpoint original a formatos cuantizados de llama.cpp para su uso en CPU y GPU de consumo.
 
-La model card del repositorio es extremadamente escasa: unicamente indica que se trata de cuantizaciones "weighted/imatrix" del modelo base, e incluye metadatos internos del proceso de cuantizacion (version 2 de quantize, tensor quantised, convert_type hf) y la lista completa de variantes generadas (Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, IQ1, IQ2, IQ3, IQ4, entre otras). No se documentan datos de entrenamiento, licencia, idiomas ni arquitectura del modelo original.
+La relevancia de esta publicacion reside en que permite ejecutar un modelo de 3B en hardware modesto, con un abanico de cuantizaciones que va desde 0,9 GB (IQ1_S) hasta 2,6 GB (Q6_K), cubriendo desde escenarios de extrema restriccion de memoria hasta calidad casi identica al modelo en punto flotante. El repositorio incluye ademas el fichero imatrix empleado para generar las cuantizaciones, lo que permite al usuario crear sus propias variantes.
 
-El dato de parametros totales reportado en la informacion disponible (1.680.588) es inconsistente con el nombre del modelo (3B), por lo que debe interpretarse con cautela: probablemente corresponda a un recuento parcial o erroneo y no al numero real de parametros del checkpoint. La relevancia de este repositorio radica en que permite ejecutar KuroReflex-3B en hardware de consumo mediante cuantizaciones de 1 a 6 bits, aunque la falta de documentacion limita seriamente su evaluacion previa a produccion.
+Conviene senalar que la model card del cuantizador no documenta la arquitectura interna, el contexto nativo ni los datos de entrenamiento del modelo base; esta informacion no esta disponible en los materiales proporcionados. La licencia declarada es qwen-research, heredada del modelo base Qwen2.5-3B-Instruct segun el enlace de licencia incluido en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: KuroReflex-3B de engenho-ai; arquitectura no documentada en la informacion disponible) |
-| Parametros totales | no disponible de forma fiable (el dato reportado, 1.680.588, es inconsistente con la denominacion "3B") |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base engenho-ai/KuroReflex-3B; sin detalle en la informacion proporcionada) |
+| Parametros totales | 3.085.938.688 (dato real de safetensors) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de pesos en formato HF/safetensors) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
+| Idiomas soportados | portugues (pt) e ingles (en) |
+| Licencia | qwen-research (other; enlace a la licencia de Qwen2.5-3B-Instruct) |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base KuroReflex-3B en los datos proporcionados. La model card del repositorio de cuantizaciones no describe si se trata de un transformer denso, un modelo MoE o una arquitectura hibrida, ni detalla el numero de capas, dimensiones ocultas o mecanismo de atencion.
+No se dispone de informacion sobre la arquitectura interna del modelo base KuroReflex-3B en los materiales proporcionados. Los tags del repositorio (engenho-ai, linha-kuro, fast-reflex, edge-ai) sugieren un diseno orientado a inferencia rapida en dispositivos de borde, pero no se documenta si se trata de un transformer denso, un modelo con atencion lineal, una variante hibrida o un MoE. El recuento de parametros (3.085.938.688) es coherente con un transformer denso de aproximadamente 3B, pero esta afirmacion no puede confirmarse con los datos disponibles.
 
-Respecto al entrenamiento, no se documentan el volumen de tokens, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica informacion tecnica disponible se refiere al proceso de cuantizacion: se generaron cuantizaciones ponderadas con matriz de importancia (imatrix), lo que suele mejorar la calidad en niveles bajos de bits (especialmente en variantes IQ), y se aplico el pipeline de conversion de Hugging Face a GGUF con la version 2 de la herramienta de cuantizacion.
+Tampoco se detallan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. La unica informacion tecnica concreta del repositorio es el proceso de cuantizacion: mradermacher ha generado las variantes i1 usando un fichero imatrix (importance matrix) derivado del modelo, lo que mejora la calidad de las cuantizaciones de baja precision respecto a las estaticas. El repositorio incluye tambien cuantizaciones estaticas en un repo hermano (mradermacher/KuroReflex-3B-GGUF). La etiqueta conversational indica que el modelo esta ajustado para dialogos multi-turno, aunque no se especifica el formato de prompt.
 
 ## Capacidades
 
-- Generacion de texto: no se documentan capacidades especificas mas alla de las inherentes a un modelo de lenguaje del que no se dispone de informacion detallada.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional: el tag conversational y la orientacion del modelo base apuntan a dialogos multi-turno, aunque no se documentan capacidades especificas de razonamiento, codigo o matematicas.
+- Soporte multilingue limitado a portugues e ingles segun la model card; no se declaran otros idiomas.
+- Inferencia en el borde: el tag edge-ai y el reducido tamano (3B) permiten ejecucion en dispositivos con recursos limitados.
+- Cuantizacion flexible: el repositorio ofrece 24 variantes de cuantizacion, desde IQ1_S (0,9 GB) hasta Q6_K (2,6 GB), lo que permite ajustar el equilibrio calidad/memoria.
+- Creacion de cuantizaciones propias: se incluye el fichero imatrix (0,1 GB) para generar variantes personalizadas.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware de consumo: las cuantizaciones Q2_K a Q4_K permiten ejecutar el modelo en GPUs con 4-8 GB de VRAM o en CPU mediante llama.cpp, lo que facilita pruebas locales sin infraestructura dedicada.
-- Prototipado rapido de aplicaciones de texto: al ser un GGUF de ~3B, puede integrarse en entornos de desarrollo para validar pipelines de generacion de texto antes de escalar a modelos mayores.
-- Inferencia en el borde (edge computing): las variantes IQ1 e IQ2 reducen el peso del modelo a un rango de aproximadamente 1-2 GB, adecuado para dispositivos con memoria muy limitada.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece mas de 20 variantes, lo que permite medir el impacto de la cuantizacion en la calidad de salida para un mismo modelo base.
-- Educacion e investigacion: util para estudiar el efecto de tecnicas imatrix en modelos pequenos y para reproducir experimentos de cuantizacion.
-- Integracion en herramientas de escritorio: compatible con frontends que consumen GGUF (llama.cpp, Ollama, LM Studio, koboldcpp), lo que permite incorporar el modelo a asistentes locales sin conexion.
-- No recomendado para produccion critica: la ausencia de licencia, idiomas y benchmarks documentados impide validar su idoneidad en escenarios comerciales o regulados.
+- Asistente conversacional en dispositivos de borde: con cuantizaciones Q4_K_M (2,0 GB) o IQ4_XS (1,8 GB) el modelo cabe en moviles, Raspberry Pi de gama alta o mini-PC sin GPU dedicada, permitiendo un chatbot local en portugues o ingles sin conexion.
+- Prototipado rapido de aplicaciones de chat: usar la variante Q4_K_S (1,9 GB) con llama.cpp u Ollama para validar flujos conversacionales antes de invertir en modelos mayores.
+- Despliegue en entornos con memoria muy restringida: la variante IQ1_M (1,0 GB) permite ejecutar el modelo en dispositivos con menos de 2 GB de RAM disponible, a costa de una calidad notablemente inferior.
+- Generacion de texto offline en portugues: el soporte nativo de pt lo hace adecuado para herramientas de redaccion o resumen en ese idioma en entornos sin acceso a la nube.
+- Educacion e investigacion: el modelo y sus cuantizaciones sirven como caso de estudio de tecnicas de cuantizacion con imatrix y de despliegue de LLM en el borde.
+- Integracion en pipelines de CI/CD para pruebas: al ser un GGUF ligero, puede incorporarse a tests automatizados de aplicaciones que consumen modelos locales sin requerir GPUs de datacenter.
+- Creacion de variantes propias: el fichero imatrix permite a equipos con requisitos especificos de tamano generar cuantizaciones a medida con llama.cpp.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de ~3B, las cuantizaciones Q4_K_M suelen ocupar en torno a 2 GB, las Q6_K en torno a 2,5-3 GB y las Q2_K en torno a 1-1,5 GB, aunque estos valores son estimaciones generales y no datos confirmados para este modelo.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar compatibilidad con GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores, pero no hay confirmacion en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: probable por el tamano declarado (3B), si bien no esta verificado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada para inferencia segun cuantizacion: IQ1_S ~0,9 GB; IQ2_M ~1,2 GB; IQ3_M ~1,6 GB; IQ4_XS ~1,8 GB; Q4_K_M ~2,0 GB; Q5_K_M ~2,3 GB; Q6_K ~2,6 GB. Anadir margen para el contexto y el runtime (tipicamente 0,5-1 GB adicionales).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM puede ejecutar las variantes Q4 y Q5; una RTX 3060, RTX 4060 o superior permite cargar el modelo completo en VRAM con contexto amplio. En A100 o H100 el modelo es trivial en terminos de memoria, pero no aprovecha su capacidad de computo.
+- GPU de consumo: si, cabe holgadamente en GTX 1650 (4 GB), RTX 3050, RTX 4060, RTX 4090 y similares. Las variantes IQ1 e IQ2 caben incluso en iGPUs con memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. El tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia estandar. No se documenta soporte de vLLM o TGI para esta variante GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| KuroReflex-3B-i1-GGUF | no disponible (denominado 3B) | no disponible | no disponible | GGUF | Hugging Face |
-| Modelos GGUF de ~3B de otros autores | ~3B | variable | variable | GGUF | Hugging Face |
-| Modelo base KuroReflex-3B (engenho-ai) | no disponible | no disponible | no disponible | safetensors (presumiblemente) | Hugging Face |
+| KuroReflex-3B-i1-GGUF | 3,09B | no disponible | qwen-research | GGUF (24 variantes) | Cuantizaciones i1 con imatrix; pt/en |
+| Qwen2.5-3B-Instruct | 3,09B | no disponible en esta ficha | qwen-research | safetensors, GGUF | Modelo base de referencia de la familia Qwen2.5; el enlace de licencia de KuroReflex apunta a este modelo |
+| mradermacher/KuroReflex-3B-GGUF | 3,09B | no disponible | qwen-research | GGUF (estaticas) | Variante estatica del mismo modelo, sin imatrix |
 
-No se dispone de informacion suficiente para establecer una comparativa tecnica rigurosa con alternativas concretas. Los modelos comparables dependerian de la arquitectura y licencia del modelo base, datos no documentados en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada. La comparacion se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta licencia, por lo que no puede confirmarse si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base (engenho-ai/KuroReflex-3B) antes de cualquier uso en produccion.
-- No se especifican idiomas soportados; el rendimiento en castellano es desconocido.
-- No hay benchmarks ni evaluaciones de calidad publicadas, ni para el modelo original ni para las cuantizaciones.
-- Las cuantizaciones de 1 y 2 bits (IQ1, IQ2) degradan notablemente la calidad de salida en modelos pequenos; su uso debe limitarse a escenarios donde el tamano sea el factor critico.
-- El dato de parametros totales reportado (1.680.588) es inconsistente con la denominacion "3B" y no debe usarse como referencia fiable.
-- Riesgo de alucinacion y sesgos: no evaluado en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- Al ser una cuantizacion de terceros, no hay garantia de que se hayan preservado todas las capacidades del modelo original.
+- La model card del cuantizador no documenta sesgos, datos de entrenamiento ni evaluaciones de seguridad del modelo base; no es posible evaluar riesgos de sesgo con la informacion disponible.
+- Riesgo de alucinacion inherente a los modelos de 3B, especialmente en las cuantizaciones de baja precision (IQ1, IQ2 y Q2_K), que degradan notablemente la calidad.
+- Las cuantizaciones por debajo de Q4 pierden calidad de forma apreciable; el propio autor advierte que IQ1_S es "for the desperate" y Q2_K_S es de "very low quality".
+- Soporte linguistico limitado a portugues e ingles; no se garantiza un comportamiento correcto en castellano u otros idiomas.
+- La licencia qwen-research puede imponer restricciones al uso comercial; es responsabilidad del usuario revisar los terminos enlazados en la model card antes de desplegar el modelo en produccion.
+- No se documenta la longitud de contexto nativa, lo que impide planificar aplicaciones que dependan de ventanas largas.
+- El repositorio tiene 0 likes y fue creado y actualizado el mismo dia (27 de noviembre de 2026), lo que sugiere una publicacion reciente y sin validacion comunitaria extensa.
+- El modelo base no incluye documentacion tecnica detallada en los materiales proporcionados; la trazabilidad de su entrenamiento es limitada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/KuroReflex-3B-i1-GGUF
 - Modelo base: https://huggingface.co/engenho-ai/KuroReflex-3B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/KuroReflex-3B-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#KuroReflex-3B-i1-GGUF
+- Licencia: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct/blob/main/LICENSE
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del cuantizador: https://www.nethype.de/

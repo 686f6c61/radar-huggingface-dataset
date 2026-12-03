@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "AMAImedia/Amazon-Ergo-1.1T-DSpark-BF16",
+  "slug": "amaimedia-amazon-ergo-1-1t-dspark-bf16",
+  "author": "AMAImedia",
+  "url": "https://huggingface.co/AMAImedia/Amazon-Ergo-1.1T-DSpark-BF16",
+  "created_at": "2026-12-02T06:53:15.000Z",
+  "updated_at": "2026-12-03T13:56:25.000Z",
+  "license": "amazon-ergo-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "ergo",
+    "text-generation",
+    "conversational",
+    "moe",
+    "coding",
+    "en",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 934,
+  "trending_score": 0,
+  "parameters": 1105550933760,
+  "parameters_human": "1105.55B",
+  "storage_bytes": 2222251170247,
+  "storage_human": "2222.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

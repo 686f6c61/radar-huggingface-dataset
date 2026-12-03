@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "opencsg/Agentic-27B-V2-W4A16",
+  "slug": "opencsg-agentic-27b-v2-w4a16",
+  "author": "opencsg",
+  "url": "https://huggingface.co/opencsg/Agentic-27B-V2-W4A16",
+  "created_at": "2026-11-30T00:49:29.000Z",
+  "updated_at": "2026-12-02T04:03:24.000Z",
+  "license": "opencsg-model-and-dataset-license",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "agent",
+    "agentic",
+    "tool-use",
+    "function-calling",
+    "quantized",
+    "qwen3.8",
+    "opencsg",
+    "w4a16",
+    "image-text-to-text",
+    "conversational",
+    "zh",
+    "en",
+    "arxiv:2609.04098",
+    "base_model:opencsg/Agentic-27B-V2",
+    "base_model:quantized:opencsg/Agentic-27B-V2",
+    "license:other",
+    "compressed-tensors",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 68,
+  "trending_score": 0,
+  "parameters": 27781427952,
+  "parameters_human": "27.78B",
+  "storage_bytes": 19479160863,
+  "storage_human": "19.5 GB",
+  "context_length": null,
+  "base_model": "opencsg/Agentic-27B-V2",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "OpenCSG - The CSG rendering library",
+      "url": "http://opencsg.org/",
+      "snippet": "Feb 8, 2026 · OpenCSG is a library that does image-based CSG rendering using OpenGL. It is written in C++ and supports most …Read more"
+    },
+    {
+      "title": "OpenCSG - Hybrid Huggingface+ ｜大模型开源社区与企业AI平台",
+      "url": "https://opencsg.com/",
+      "snippet": "Oct 27, 2026 · OpenCSG (开放传神) 打造 Hybrid Huggingface+ 大模型生态平台。 CSGHub提供企业级开源Huggingface私有化替 …Read more"
+    },
+    {
+      "title": "OpenCSG · GitHub",
+      "url": "https://github.com/OpenCSGs",
+      "snippet": "OpenCSG is an open-source and fair initiative established in 2023, dedicated to building an open community for LLMs. OpenCSG …Read more"
+    },
+    {
+      "title": "OpenCSG | Hybrid Huggingface+ ｜ Large Model Open Source …",
+      "url": "https://opencsg.io/",
+      "snippet": "OpenCSG builds a Hybrid Huggingface+ large model ecosystem platform. CSGHub provides an enterprise level open source …Read more"
+    },
+    {
+      "title": "OpenCSG",
+      "url": "https://opencsg.io/login",
+      "snippet": "Casdoor - An Identity and Access Management (IAM) / Single-Sign-On (SSO) platform with web UI supporting OAuth 2.0, OIDC, …Read more"
+    }
+  ]
+}

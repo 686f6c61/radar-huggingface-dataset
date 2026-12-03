@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "kriss/qwen3-4b-helpdesk-rules-lora",
+  "slug": "kriss-qwen3-4b-helpdesk-rules-lora",
+  "author": "kriss",
+  "url": "https://huggingface.co/kriss/qwen3-4b-helpdesk-rules-lora",
+  "created_at": "2026-12-03T15:52:43.000Z",
+  "updated_at": "2026-12-03T15:53:17.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "halo-competition",
+    "halo",
+    "lora",
+    "tool-use",
+    "agents",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 264309400,
+  "storage_human": "264 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Kriss (arme) — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Kriss_(arme)",
+      "snippet": "Kriss (arme) ... Le kriss, kris, ou keris (en javanais et en malais), est une arme blanche caractéristique du monde malais (Indonésie, …Read more"
+    },
+    {
+      "title": "Kriss (animatrice) — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Kriss_(animatrice)",
+      "snippet": "Corinne Gorse, dite Kriss (Kriss Graffiti, Laka, Kriss Crumble ou La Kriss), est une actrice, scénariste, productrice - animatrice de …Read more"
+    },
+    {
+      "title": "KRISS SINCLAIR - YouTube",
+      "url": "https://www.youtube.com/c/KrissSinclair/videos",
+      "snippet": "krisssinclairKrisssinclairtvKrisssinclairtvstarPrédictionsHumourRirePeople \"Kriss Sinclair\" Nom déposé à l'INPI N° National : 22 4 910 …Read more"
+    }
+  ]
+}

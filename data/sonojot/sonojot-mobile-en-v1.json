@@ -1,0 +1,124 @@
+{
+  "schema": 2,
+  "id": "SonoJot/sonojot-mobile-en-v1",
+  "slug": "sonojot-sonojot-mobile-en-v1",
+  "author": "SonoJot",
+  "url": "https://huggingface.co/SonoJot/sonojot-mobile-en-v1",
+  "created_at": "2026-12-01T14:14:35.000Z",
+  "updated_at": "2026-12-01T19:42:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnxruntime",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime",
+    "onnx",
+    "automatic-speech-recognition",
+    "speech",
+    "audio",
+    "int4",
+    "gptq",
+    "ctc",
+    "punctuation",
+    "itn",
+    "edge-asr",
+    "sonojot",
+    "en",
+    "dataset:openslr/librispeech_asr",
+    "dataset:edinburghcstr/ami",
+    "dataset:facebook/voxpopuli",
+    "dataset:speechcolab/loquaciousset",
+    "dataset:mozilla-foundation/common_voice_17_0",
+    "base_model:ibm-granite/granite-speech-5.0-470m-turboctc",
+    "base_model:quantized:ibm-granite/granite-speech-5.0-470m-turboctc",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 35,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 142608971,
+  "storage_human": "143 MB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-speech-5.0-470m-turboctc",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "OpenASR-7 (In-House Harness)",
+      "metric": "WER (7-set avg)",
+      "value": 7.12
+    },
+    {
+      "task": null,
+      "dataset": "OpenASR-7 (In-House Harness)",
+      "metric": "LibriSpeech test-clean WER",
+      "value": 2.14
+    },
+    {
+      "task": null,
+      "dataset": "OpenASR-7 (In-House Harness)",
+      "metric": "LibriSpeech test-other WER",
+      "value": 4.76
+    },
+    {
+      "task": null,
+      "dataset": "OpenASR-7 (In-House Harness)",
+      "metric": "AMI-IHM WER",
+      "value": 10.3
+    },
+    {
+      "task": null,
+      "dataset": "OpenASR-7 (In-House Harness)",
+      "metric": "VoxPopuli WER",
+      "value": 7.34
+    },
+    {
+      "task": null,
+      "dataset": "OpenASR-7 (In-House Harness)",
+      "metric": "Earnings-22 WER",
+      "value": 10.75
+    },
+    {
+      "task": null,
+      "dataset": "OpenASR-7 (In-House Harness)",
+      "metric": "GigaSpeech WER",
+      "value": 10.66
+    },
+    {
+      "task": null,
+      "dataset": "OpenASR-7 (In-House Harness)",
+      "metric": "SPGISpeech WER",
+      "value": 3.91
+    },
+    {
+      "task": null,
+      "dataset": "OpenASR-7 (In-House Harness)",
+      "metric": "EDACC-500 Accented WER",
+      "value": 18.29
+    },
+    {
+      "task": null,
+      "dataset": "OpenASR-7 (In-House Harness)",
+      "metric": "FLEURS-EN WER",
+      "value": 9.5
+    }
+  ],
+  "sources": []
+}

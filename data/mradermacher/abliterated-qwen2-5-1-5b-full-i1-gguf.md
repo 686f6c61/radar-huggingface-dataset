@@ -2,49 +2,51 @@
 
 ## Resumen
 
-`mradermacher/abliterated-Qwen2.5-1.5B-full-i1-GGUF` es una publicacion de pesos cuantizados en formato GGUF derivada del modelo `C4445654/abliterated-Qwen2.5-1.5B-full`, que a su vez es una variante "abliterated" (es decir, con las direcciones de rechazo eliminadas o atenuadas mediante tecnicas de edicion de pesos) del Qwen2.5-1.5B de Alibaba. El autor, mradermacher, es un generador prolifico de cuantizaciones GGUF para llama.cpp y otros runtimes compatibles, y en este caso publica una bateria de cuantizaciones con y sin imatrix ("i1" indica el uso de importance matrix).
+`mradermacher/abliterated-Qwen2.5-1.5B-full-i1-GGUF` es una coleccion de cuantizaciones GGUF generadas con imatrix (metodo i1) sobre el modelo `C4445654/abliterated-Qwen2.5-1.5B-full`, que a su vez es una version "abliterated" de Qwen2.5-1.5B-Instruct. El termino abliterated hace referencia a una tecnica de edicion de pesos que elimina la direccion de activacion asociada a las respuestas de rechazo, de modo que el modelo deja de negarse a responder ante ciertas peticiones. El resultado es un modelo conversacional de 1.543.714.304 parametros (aproximadamente 1,5 mil millones) sin los mecanismos de refusal del modelo original.
 
-El modelo base pertenece a la familia Qwen2.5, una arquitectura transformer decoder-only con atencion por ventanas deslizantes y contexto nativo de 32.768 tokens (caracteristica de la serie Qwen2.5 de 1,5B). El proceso "abliteration" modifica los pesos para reducir el comportamiento de rechazo aprendido en el alineamiento, lo que produce un modelo mas permisivo pero tambien mas propenso a generar contenido problematico.
+El modelo base subyacente es Qwen2.5-1.5B-Instruct, un transformer denso desarrollado por Alibaba Qwen, por lo que hereda su arquitectura, tokenizador y capacidades conversacionales. Esta publicacion concreta no aporta pesos nuevos: su valor esta en ofrecer un abanico amplio de cuantizaciones (desde IQ1_S de 0,5 GB hasta Q6_K de 1,4 GB) pensadas para ejecucion local en CPU y GPU de gama baja, con un fichero imatrix incluido para que el usuario pueda generar sus propias cuantizaciones.
 
-La relevancia de esta ficha es practica: ofrece un conjunto de cuantizaciones ligeras (desde Q2_K hasta Q6_K, incluyendo variantes IQ) que permiten ejecutar un modelo de 1,5B en hardware muy modesto, incluso en CPU o GPUs de gama baja, con un sesgo hacia usos de investigacion sobre alineamiento y generacion sin restricciones. El repositorio no incluye model card descriptiva, licencia declarada ni idiomas; los metadatos son minimos.
+Es relevante ahora porque permite desplegar un modelo conversacional pequeno, sin censura y con licencia Apache-2.0 en hardware muy modesto (incluso en Raspberry Pi o portatiles sin GPU dedicada), lo que resulta util para investigacion sobre alineamiento, estudios de refusal y prototipado de asistentes locales. La licencia Apache-2.0 facilita el uso comercial, aunque las implicaciones eticas del abliteration deben evaluarse con cuidado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5) |
-| Parametros totales | 1.020.404 (dato de safetensors del repo; el modelo base Qwen2.5-1.5B tiene ~1,5B parametros) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el Qwen2.5-1.5B base soporta 32.768 tokens) |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones generadas con llama.cpp; el modelo base se distribuye en safetensors) |
+| Arquitectura | Transformer denso (heredada de Qwen2.5-1.5B-Instruct) |
+| Parametros totales | 1.543.714.304 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-1.5B-Instruct soporta 32.768 tokens, pero este dato no se confirma en la ficha) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-IQ3_XXS, i1-Q2_K, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas fichero imatrix |
+| Idiomas soportados | en, fr (segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con fichero imatrix adicional) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-1.5B, un transformer decoder-only de Alibaba con atencion de tipo grouped-query y ventana deslizante, entrenado sobre un corpus multilingue amplio (el informe tecnico de Qwen2.5 reporta 18 billones de tokens para la familia completa, aunque la cifra exacta para el modelo de 1,5B no se detalla en la informacion disponible). El alineamiento del modelo original incluye fases de supervised fine-tuning y optimizacion por preferencias.
+La arquitectura es la de Qwen2.5-1.5B-Instruct: un transformer decoder-only denso con atencion por multi-head con RoPE, normalizacion RMSNorm y capas MLP con activacion SwiGLU. El modelo original fue entrenado por Alibaba Qwen sobre un corpus multilingue de varios billones de tokens, con fases de preentrenamiento, ajuste supervisado y optimizacion por preferencias (RLHF/DPO), aunque los detalles exactos de esos datos no se recogen en la informacion disponible para esta ficha.
 
-Sobre esa base se aplico "abliteration", una tecnica de edicion de pesos que identifica y proyecta fuera las direcciones del espacio de activaciones asociadas al rechazo, sin reentrenar. El resultado es un modelo que responde a peticiones que el original rechazaria, a costa de degradar parcialmente la coherencia y aumentar el riesgo de contenido danino. Las cuantizaciones publicadas por mradermacher emplean el pipeline de llama.cpp con importance matrix (imatrix) para las variantes "i1", lo que mejora la fidelidad respecto al modelo en precision completa en los niveles bajos de bits.
+La innovacion de esta publicacion es doble. Por un lado, la variante "abliterated" aplica una edicion de pesos que proyecta fuera la direccion de activacion responsable de las respuestas de rechazo, reduciendo drasticamente la tasa de refusal sin reentrenar. Por otro, `mradermacher` genera las cuantizaciones usando una matriz de importancia (imatrix) calculada sobre un corpus de calibracion, lo que mejora la calidad de las cuantizaciones de baja precision (IQ1, IQ2, IQ3) frente a las cuantizaciones estaticas equivalentes. La publicacion incluye tambien un fichero imatrix para que terceros puedan producir sus propias cuantizaciones con el mismo criterio.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y continuacion de contexto.
-- Razonamiento basico y respuesta a instrucciones heredadas del Qwen2.5-1.5B.
-- Generacion de codigo y matematicas a nivel de modelo pequeno (limitado por el tamano).
-- Soporte multilingue heredado del modelo base (idiomas exactos no declarados en el repo).
-- Ejecucion local en CPU y GPU mediante llama.cpp y runtimes compatibles con GGUF.
-- Comportamiento "uncensored": responde a peticiones que el modelo alineado rechazaria.
-- No se documenta soporte de tool calling, function calling, agentes ni vision en esta publicacion.
+- Generacion de texto conversacional multi-turno, heredada de Qwen2.5-1.5B-Instruct.
+- Razonamiento basico y respuesta a instrucciones en ingles y frances (idiomas declarados en la model card).
+- Generacion de codigo y matematicas a nivel de modelo pequeno (capacidad limitada por el tamano).
+- Ausencia de mecanismos de refusal: responde a peticiones que el modelo original rechazaria, lo que es el objetivo declarado de la variante abliterated.
+- Soporte de plantilla de chat conversacional (heredada de Qwen2.5-Instruct).
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
+- No se documenta modo thinking, vision ni audio.
+- Compatible con endpoints (tag `endpoints_compatible`), lo que sugiere integracion con infraestructura de inferencia estandar.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: comparar las respuestas del modelo abliterated frente al Qwen2.5-1.5B original para estudiar como se distribuyen las direcciones de rechazo y que capacidades se degradan tras la edicion de pesos.
-- Despliegue en hardware embebido o CPU: las cuantizaciones Q2_K a Q4_K permiten ejecutar un modelo de ~1,5B en dispositivos con 1-3 GB de RAM, util para prototipos de asistentes locales sin conexion.
-- Generacion creativa sin filtros: escritura de ficcion, guiones o dialogos donde el modelo alineado introduciria rechazos; el bajo coste computacional facilita iteracion rapida.
-- Pruebas de robustez y red teaming: usar la variante abliterated como modelo "atacante" o generador de casos adversarios en evaluaciones de moderacion.
-- Educacion y demostraciones de cuantizacion: el amplio conjunto de niveles (IQ1 a Q6_K) sirve para ilustrar el compromiso entre tamano, calidad y velocidad en llama.cpp.
-- Experimentos de destilacion o fine-tuning ligero: el modelo base de 1,5B es manejable para ajustes con LoRA en una unica GPU consumer, y la version abliterated puede servir como punto de partida para estudiar la recuperacion de capacidades.
+- Investigacion sobre alineamiento y refusal: el modelo permite estudiar como la eliminacion de la direccion de rechazo afecta a la distribucion de respuestas, comparando con el Qwen2.5-1.5B-Instruct original en experimentos controlados.
+- Prototipado de asistentes locales en hardware modesto: con cuantizaciones de 0,5 a 1,4 GB puede ejecutarse en portatiles sin GPU dedicada o en dispositivos tipo Raspberry Pi, sirviendo para validar flujos conversacionales antes de escalar a modelos mayores.
+- Generacion de texto creativo sin restricciones: util para escritura de ficcion, guiones o contenido donde el modelo original filtraria ciertos temas, con la salvaguarda de que el operador asume la responsabilidad editorial.
+- Educacion e investigacion en seguridad de IA: analisis de como modelos pequenos sin refusal manejan preguntas sensibles, para construir clasificadores o filtros externos en pipelines de moderacion.
+- Despliegue en entornos air-gapped: al ser GGUF y con licencia Apache-2.0, puede distribuirse en sistemas sin conexion para tareas de procesamiento de lenguaje natural internas.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio ofrece 24 variantes i1 mas el fichero imatrix, lo que permite medir el impacto de la precision en calidad y velocidad sobre el mismo modelo base.
+- Fine-tuning ligero y destilacion: el modelo abliterated puede servir como base para experimentos de LoRA o QLoRA donde se quiera partir de un modelo sin sesgo de refusal.
 
 ## Benchmarks y rendimiento
 
@@ -52,38 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada segun cuantizacion (aproximada para un modelo de ~1,5B): Q2_K ~0,8-1,0 GB; Q4_K_M ~1,1-1,3 GB; Q6_K ~1,5-1,7 GB; IQ1/IQ2 por debajo de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060) para las cuantizaciones bajas; A100/H100 no son necesarias y estarian infrautilizadas.
-- Cabe en GPU consumer: si, practicamente en todas las GPU modernas e incluso en iGPU con memoria unificada.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, text-generation-webui y servidores compatibles con GGUF (llama-cpp-python). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles en la informacion proporcionada; en CPU moderna se espera un rendimiento interactivo para un modelo de este tamano, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia: entre 0,5 GB (i1-IQ1_S) y 1,5 GB (i1-Q6_K) solo para los pesos; anadir entre 0,5 y 1 GB adicionales para el contexto KV cache segun longitud de contexto y batch.
+- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060) puede ejecutar las cuantizaciones Q4 y superiores con comodidad; las cuantizaciones IQ1 e IQ2 caben en GPUs integradas o en CPU.
+- Cabe en GPU consumer: si, en practicamente todas las GPU dedicadas de los ultimos 10 anos; tambien en CPU pura con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, text-generation-webui, y servidores compatibles con la API de OpenAI mediante llama.cpp server o vLLM (vLLM requiere conversion a otro formato, no soporta GGUF nativamente en todas sus versiones).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; en la practica, un modelo de 1,5B en Q4_K_M sobre una RTX 4090 puede superar los 100 tokens/s, y sobre CPU moderna de escritorio suele situarse en el rango de 10-30 tokens/s, pero estos valores son estimaciones generales y no datos medidos para esta publicacion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| abliterated-Qwen2.5-1.5B-full-i1-GGUF (este) | ~1,5B | no disponible | no disponible | GGUF | Variante abliterated cuantizada |
-| Qwen2.5-1.5B (original) | ~1,5B | 32.768 | Apache 2.0 (Qwen2.5) | safetensors, GGUF | Alineado, seguro, ampliamente soportado |
-| Llama 3.2 1B | ~1,2B | 128.000 | Llama 3.2 Community License | safetensors, GGUF | Alternativa ligera con contexto largo |
-| Gemma 2 2B | ~2,6B | 8.192 | Gemma Terms of Use | safetensors, GGUF | Mayor tamano, buen rendimiento en razonamiento |
+| abliterated-Qwen2.5-1.5B-full-i1-GGUF (este) | 1,54 B | no disponible | Apache-2.0 | GGUF | Variante sin refusal, cuantizaciones i1 con imatrix |
+| Qwen2.5-1.5B-Instruct | 1,54 B | 32.768 tokens (segun documentacion del modelo original) | Apache-2.0 | safetensors, GGUF | Modelo original con alineamiento y refusal |
+| Llama-3.2-1B-Instruct | 1,24 B | 128.000 tokens | Llama 3.2 Community License | safetensors, GGUF | Menor, contexto mayor, licencia mas restrictiva |
+| SmolLM2-1.7B-Instruct | 1,71 B | 8.192 tokens (ampliable) | Apache-2.0 | safetensors, GGUF | Alternativa pequena con licencia permisiva |
 
-La comparativa se basa en caracteristicas publicas de los modelos base; no se dispone de datos de benchmarks para esta variante abliterated.
+La comparacion de rendimiento en benchmarks no esta disponible en la informacion proporcionada; las diferencias principales entre estos modelos son la presencia o ausencia de refusal, el contexto soportado y la licencia.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration degrada la coherencia y puede aumentar las alucinaciones respecto al Qwen2.5-1.5B original.
-- Riesgo elevado de generar contenido danino, ofensivo o ilegal; no apto para produccion orientada al publico sin moderacion externa.
-- La licencia no esta declarada en el repositorio; la licencia del modelo base Qwen2.5 (Apache 2.0) no cubre necesariamente las modificaciones, por lo que el uso comercial queda en una zona juridica incierta.
-- Idiomas soportados no documentados; se heredan del modelo base pero sin garantia.
-- Contexto efectivo no verificado en esta publicacion; las cuantizaciones bajas (IQ1, IQ2) pueden degradar el seguimiento de instrucciones y la coherencia en contextos largos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por la comunidad.
-- No se documenta soporte de tool calling ni de agentes; no asumir capacidades de function calling.
-- El dato de parametros totales (1.020.404) parece corresponder a un recuento parcial y no al total real del modelo base; conviene verificar antes de dimensionar despliegues.
+- La eliminacion de refusal no elimina los sesgos del modelo original: sigue heredando los sesgos de Qwen2.5-1.5B-Instruct en genero, raza, religion y otros ejes.
+- Riesgo elevado de alucinacion, agravado por el tamano reducido (1,5B) y por la edicion de pesos, que puede degradar la coherencia en tareas de razonamiento complejo.
+- La abliteration puede reducir la calidad general del modelo en tareas benignas, ya que la edicion de pesos no es selectiva y afecta a representaciones internas mas alla del refusal.
+- Idiomas declarados limitados a ingles y frances; el rendimiento en castellano no esta documentado y probablemente sea inferior.
+- Aunque la licencia es Apache-2.0 y permite uso comercial, el operador asume la responsabilidad legal y etica del contenido generado sin filtros; en la UE esto puede chocar con obligaciones del AI Act para sistemas de proposito general.
+- Las cuantizaciones de muy baja precision (IQ1, IQ2) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- No se documenta soporte de tool calling, lo que limita su uso en pipelines de agentes que requieran function calling.
+- El repositorio pesa 19,1 GB en total por incluir todas las variantes; conviene descargar solo el fichero GGUF necesario.
+- No hay garantia de soporte a largo plazo: es una publicacion de un tercero (mradermacher) sobre un modelo derivado de otro tercero (C4445654), sin mantenimiento oficial de Alibaba Qwen.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/abliterated-Qwen2.5-1.5B-full-i1-GGUF
-- Modelo base de la cuantizacion: https://huggingface.co/C4445654/abliterated-Qwen2.5-1.5B-full
-- Familia Qwen2.5 (Alibaba): https://huggingface.co/Qwen/Qwen2.5-1.5B
-- llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp
-- Perfil del autor: https://huggingface.co/mradermacher
+- Modelo base (abliterated): https://huggingface.co/C4445654/abliterated-Qwen2.5-1.5B-full
+- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/abliterated-Qwen2.5-1.5B-full-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#abliterated-Qwen2.5-1.5B-full-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Modelo original Qwen2.5-1.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct

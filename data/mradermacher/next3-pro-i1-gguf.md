@@ -2,96 +2,94 @@
 
 ## Resumen
 
-next3-pro-i1-GGUF es una redistribución en formato GGUF del modelo next3-pro, publicada por el usuario mradermacher. El repositorio contiene un conjunto amplio de cuantizaciones (desde IQ1_S hasta Q6_K) generadas con el método de cuantización ponderada mediante matriz de importancia (imatrix), lo que permite ejecutar el modelo en hardware de consumo con pérdidas de calidad controladas según el nivel de compresión elegido. El modelo base tiene 26.895.998.464 parámetros (aproximadamente 26,9 mil millones), lo que lo sitúa en la franja de modelos densos de tamaño medio-grande.
+next3-pro es un modelo multimodal de tipo vision-language desarrollado por el proyecto lamapi (identificador `thelamapi` en Hugging Face). Se distribuye como modelo base `thelamapi/next3-pro` y esta orientado a tareas de codigo, razonamiento, uso de herramientas (tool-use) y contexto largo, segun las etiquetas declaradas por el autor. El repositorio que nos ocupa, `mradermacher/next3-pro-i1-GGUF`, no contiene el modelo original, sino una coleccion de cuantizaciones GGUF generadas por mradermacher a partir de los pesos originales, empleando tecnicas de imatrix para mejorar la calidad de los cuantizados de baja precision.
 
-La relevancia de esta ficha radica en que el repositorio es un artefacto de cuantización, no un modelo original: el autor de la cuantización no documenta arquitectura, datos de entrenamiento, licencia ni idiomas, y la model card se limita a metadatos técnicos del proceso de conversión. El modelo subyacente (thelamapi/next3-pro) tampoco aporta información sustancial en la documentación disponible. Cualquier evaluación rigurosa del modelo debe hacerse con cautela, ya que faltan datos verificables sobre su origen, licencia y rendimiento.
+El modelo cuenta con aproximadamente 26.896 millones de parametros (dato extraido de los pesos en safetensors del modelo base), lo que lo situa en la categoria de modelos de ~27B, un rango que permite despliegue en GPU de gama alta de consumo mediante cuantizacion agresiva. El repositorio GGUF ocupa 305,8 GB en total, lo que refleja la presencia de multiples variantes de cuantizacion (desde IQ1_S de 7,8 GB hasta Q6_K de 22,2 GB), no un unico conjunto de pesos.
 
-El repositorio fue creado el 27 de noviembre de 2026 y actualizado el mismo día, con un tamaño total de 81,2 GB, coherente con la suma de múltiples archivos de cuantización de un modelo de ~27B de parámetros. No consta pipeline declarado, ni descargas, ni likes en el momento de la consulta.
+La relevancia de esta ficha radica en que el modelo original no publica informacion tecnica detallada en la model card disponible (arquitectura, contexto, licencia o idiomas aparecen como "no disponible"), por lo que la evaluacion practica debe apoyarse en los metadatos y en las caracteristicas declaradas en las etiquetas. El modelo esta etiquetado como multimodal, con soporte para vision, contexto largo, razonamiento, codigo y tool-use, y con idiomas declarados ingles y turco. La fecha de creacion del repositorio (27 de noviembre de 2026) y el volumen de descargas (3.640) indican un interes moderado pero existente en la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo transformer multimodal de tipo vision-language segun etiquetas del autor) |
 | Parametros totales | 26.895.998.464 (~26,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
+| Parametros activos | no disponible (no se declara como MoE) |
+| Longitud de contexto | no disponible (etiqueta "long-context" sin cifra concreta) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
+| Idiomas soportados | ingles (en) y turco (tr) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones); modelo base presumiblemente safetensors |
-| Metodo de cuantizacion | ponderada con imatrix (importancia de pesos) |
-| Tamano del repositorio | 81,2 GB |
-| Tag de compatibilidad | endpoints_compatible |
-| Tag de caso de uso | conversational |
+| Formato de pesos | GGUF (cuantizaciones); pesos originales en safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base next3-pro: la model card del repositorio GGUF no describe si se trata de un transformer denso, un modelo MoE, híbrido o SSM, ni detalla la composición del dataset de entrenamiento, el número de tokens, ni si se aplicaron fases de RLHF, DPO o ajuste por preferencias. El único dato estructural verificable es el recuento de parámetros (26.895.998.464), que corresponde a un modelo denso de aproximadamente 27 mil millones de parámetros.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Las etiquetas del autor lo describen como multimodal y vision-language, lo que implica un componente de codificacion de imagenes conectado a un modelo de lenguaje, aunque no se especifica si se trata de un transformer denso, un hibrido o una variante con atencion lineal. El recuento de parametros (26,9B) corresponde a los pesos en safetensors del modelo base `thelamapi/next3-pro`, pero no se detalla la distribucion entre el codificador visual y el decodificador de lenguaje.
 
-La innovación técnica documentada en este repositorio es exclusivamente el proceso de cuantización: el autor indica el uso de cuantización ponderada mediante imatrix (matriz de importancia), una técnica que estima la sensibilidad de cada tensor a la cuantización y asigna más bits a los pesos críticos, mejorando la calidad frente a la cuantización uniforme a igual tamaño de archivo. Los metadatos internos indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma una conversión desde un checkpoint en formato Hugging Face. No hay información sobre decodificación especulativa, atención lineal ni otras optimizaciones de inferencia.
+En cuanto al entrenamiento, la model card cita los datasets `openai/gsm8k` y `google-research-datasets/mbpp` como parte del material de referencia, lo que sugiere un enfasis en razonamiento matematico (GSM8K) y generacion de codigo en Python (MBPP). No se especifica el numero de tokens de entrenamiento, la composicion completa del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones mas alla de la etiqueta "instruction-tuned". Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o mecanismos de atencion eficiente. Las cuantizaciones de este repositorio emplean imatrix (importance matrix) generada por mradermacher, lo que mejora la fidelidad de los cuantizados de baja precision respecto a los cuantizados estaticos, disponibles en el repositorio hermano `mradermacher/next3-pro-GGUF`.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` sugiere un ajuste orientado a diálogo, aunque no se detalla el formato de plantilla de chat.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el GGUF puede servirse mediante infraestructura compatible con endpoints de Hugging Face.
-- Cuantizaciones de rango amplio: permite desplegar el modelo desde ~7-8 GB (IQ1/IQ2) hasta ~22 GB (Q6_K), adaptándose a distintos presupuestos de memoria.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto y razonamiento: el modelo esta etiquetado como "reasoning" y entrenado con referencia a GSM8K, lo que indica capacidad para resolver problemas matematicos de varios pasos.
+- Generacion de codigo: la referencia a MBPP y la etiqueta "coding" apuntan a sintesis de codigo, probablemente centrada en Python.
+- Vision-language: el modelo es multimodal y procesa imagenes junto con texto; los ficheros mmproj (proyector multimodal) se distribuyen en el repositorio estatico `next3-pro-GGUF`, no en este.
+- Tool calling / function calling: la etiqueta "tool-use" indica soporte declarado para invocacion de herramientas, aunque no se documenta el formato exacto.
+- Razonamiento multi-paso y agentes: la combinacion de "reasoning" y "tool-use" sugiere uso en pipelines agenticos, sin detalle de protocolo.
+- Contexto largo: etiqueta "long-context" sin cifra publicada de ventana maxima.
+- Multilingue: ingles y turco declarados en la model card; no se declara castellano.
+- Ajuste por instrucciones: etiqueta "instruction-tuned", lo que implica formato conversacional.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo para chat local: con cuantizaciones Q4_K_M o IQ4_XS, un modelo de ~27B puede ejecutarse en GPUs con 16-24 GB de VRAM (RTX 4080, RTX 4090), permitiendo asistentes conversacionales locales sin depender de la nube.
-- Servicio de inferencia en CPU o híbrido CPU/GPU: las cuantizaciones IQ2/IQ3 reducen el modelo a rangos de 7-12 GB, viables en equipos con RAM abundante mediante llama.cpp, útil para prototipos y entornos sin GPU dedicada.
-- Evaluación comparativa de calidad por cuantización: el repositorio incluye más de veinte variantes, lo que permite medir empíricamente la degradación de calidad entre IQ1_S y Q6_K en tareas concretas antes de fijar una versión para producción.
-- Integración en pipelines compatibles con endpoints: el tag `endpoints_compatible` facilita servir el modelo a través de infraestructura estándar de Hugging Face para pruebas A/B de distintas cuantizaciones.
-- Fine-tuning o destilación posterior sobre el modelo base: al estar disponible el enlace al modelo original (thelamapi/next3-pro), es posible partir de los pesos sin cuantizar para tareas de ajuste, usando el GGUF solo para inferencia.
-- Investigación sobre cuantización con imatrix: el repositorio sirve como caso de estudio reproducible para analizar el impacto de la matriz de importancia en modelos de ~27B, comparando perplejidad y calidad generativa entre variantes.
+- Asistencia de codigo en Python: el modelo se ha entrenado con referencia a MBPP y esta etiquetado como "coding", por lo que es adecuado para autocompletado, generacion de funciones y explicacion de fragmentos de codigo en ese lenguaje; su tamano de ~27B permite ejecutarlo cuantizado en una sola GPU de 24 GB.
+- Razonamiento matematico asistido: la referencia a GSM8K sugiere uso en resolucion de problemas aritmeticos y algebraicos de varios pasos, util en herramientas educativas o de validacion de calculos.
+- Procesamiento de documentos con imagenes: al ser un modelo vision-language, puede extraer informacion de capturas, diagramas o formularios combinando el codificador visual con el decodificador de texto, siempre que se descargue el fichero mmproj del repositorio estatico.
+- Automatizacion con tool calling: la etiqueta "tool-use" permite integrarlo en agentes que invocan APIs o funciones externas, por ejemplo para consultar bases de datos o ejecutar comandos en un pipeline de automatizacion.
+- Despliegue local en estaciones de trabajo: las cuantizaciones i1-Q4_K_M (16,8 GB) e i1-Q5_K_M (19,4 GB) caben en GPU de consumo de 24 GB (RTX 3090, RTX 4090), lo que facilita prototipado sin infraestructura en la nube.
+- Traduccion y asistencia en turco e ingles: dado que la model card declara ambos idiomas, puede emplearse en tareas de traduccion o atencion al cliente bilingue en ese par linguistico, con la cautela de que no se declara castellano.
+- Investigacion sobre cuantizacion: el repositorio incluye 23 variantes de cuantizacion mas el fichero imatrix, lo que lo convierte en un banco de pruebas para estudiar la degradacion de calidad entre IQ1_S y Q6_K en un modelo de ~27B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni comparaciones numericas con otros modelos; solo se citan los datasets GSM8K y MBPP como material de referencia de entrenamiento, sin cifras de evaluacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización y modelo de ~26,9B parámetros):
-  - IQ1_S / IQ1_M: aproximadamente 6-8 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M / Q2_K: aproximadamente 8-11 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: aproximadamente 11-14 GB.
-  - IQ4_XS / small-IQ4_NL / Q4_0 / Q4_1 / Q4_K_S / Q4_K_M: aproximadamente 14-17 GB.
-  - Q5_K_S / Q5_K_M: aproximadamente 17-20 GB.
-  - Q6_K: aproximadamente 20-23 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 4080 / 4070 Ti Super (16 GB) para IQ3/IQ4; A100 40 GB o H100 para Q6_K con contexto largo y mayor paralelismo.
-- ¿Cabe en GPU de consumo? Sí: las cuantizaciones IQ1 a Q4 caben en GPUs de 8-16 GB; Q5 y Q6 requieren 20-24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con endpoints de Hugging Face. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requerirían los pesos originales en safetensors.
-- Latencia y throughput: no disponibles; dependen de la GPU, la cuantización y la longitud de contexto, y no hay mediciones publicadas en la información proporcionada.
+- VRAM estimada para inferencia: entre 8 y 10 GB para cuantizaciones IQ1/IQ2 (calidad muy degradada), 12-15 GB para IQ3, 16-17 GB para Q4_K_M, 19-20 GB para Q5_K_M y 22-23 GB para Q6_K, segun los tamanos de fichero publicados.
+- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) para Q4_K_M y Q5_K_M con contexto moderado; A100 40 GB o H100 para pesos de mayor precision y contexto largo; GPU de 12-16 GB solo admiten cuantizaciones IQ2/IQ3 con perdida notable de calidad.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 con Q4_K_M (16,8 GB) o Q5_K_M (19,4 GB); en GPUs de 12 GB solo con IQ2/IQ3.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, koboldcpp) para los ficheros GGUF; vLLM y TGI no consumen GGUF de forma nativa, por lo que para esos motores habria que usar los pesos safetensors del modelo base. Para vision es necesario descargar el fichero mmproj desde `mradermacher/next3-pro-GGUF`.
+- Latencia y throughput: no disponibles; no se publican mediciones de tokens por segundo ni de latencia por peticion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| next3-pro-i1-GGUF (este) | ~26,9B | no disponible | no disponible | GGUF (multi-cuant) | Cuantización imatrix de next3-pro; sin benchmarks ni documentación de origen |
-| next3-pro (base) | ~26,9B | no disponible | no disponible | safetensors (presumible) | Modelo original de thelamapi; sin model card sustancial |
-| Alternativas de ~27B densos (p. ej. Gemma 2 27B, Qwen2.5 32B) | 27-32B | 8K-128K según modelo | licencias abiertas conocidas | safetensors, GGUF | Disponibles con benchmarks publicados; comparación directa no posible por falta de datos del modelo evaluado |
+| next3-pro (este) | ~26,9B | no disponible | no disponible | GGUF / safetensors | Multimodal, en/tr, tool-use, long-context |
+| Alternativas de ~27B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de modelos comparables en la informacion proporcionada |
 
-No es posible establecer una comparación cuantitativa fiable con alternativas porque no se han publicado benchmarks ni especificaciones de contexto del modelo base en la información disponible.
+No se dispone de informacion suficiente para establecer una comparativa rigurosa con alternativas concretas: no se conocen los resultados de benchmarks del modelo ni las especificaciones verificables de modelos de la misma categoria y mismo rango de parametros dentro del material consultado.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no se documentan arquitectura, datos de entrenamiento, idiomas, sesgos ni evaluación, lo que impide auditar el modelo.
-- Licencia no disponible: no puede confirmarse el uso comercial; en ausencia de licencia explícita, debe asumirse riesgo legal y contactar con el autor del modelo base antes de cualquier despliegue en producción.
-- Riesgo de alucinación: no cuantificado; sin benchmarks de veracidad ni documentación de alineación, el riesgo es desconocido y potencialmente alto.
-- Sesgos: no documentados; al desconocerse la composición del dataset, no pueden evaluarse sesgos de género, idioma o dominio.
-- Idiomas: no declarados; no hay garantía de rendimiento fuera del idioma o idiomas de entrenamiento, presumiblemente inglés.
-- Degradación por cuantización: las variantes IQ1 e IQ2, aunque usen imatrix, implican pérdidas notables de calidad en modelos de este tamaño; para producción se recomienda Q4_K_M o superior.
-- Contexto desconocido: sin dato de longitud de contexto, no debe asumirse una ventana larga; conviene validar empíricamente el comportamiento en prompts extensos.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que reduce la validación comunitaria y el soporte disponible.
-- Trazabilidad limitada: el repositorio es una cuantización de terceros; los problemas de calidad deben atribuirse con cautela al modelo base o al proceso de conversión.
+- Ausencia de licencia declarada: la model card no especifica licencia, lo que impide determinar si el uso comercial esta permitido; es imprescindible contactar con el autor antes de un despliegue en produccion.
+- Idiomas limitados: solo se declaran ingles y turco; no hay soporte declarado de castellano, por lo que su uso en espanol no esta garantizado.
+- Contexto sin cifra: la etiqueta "long-context" no viene acompanada de una longitud maxima concreta, lo que impide dimensionar la ventana de forma fiable.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad ni tecnicas de mitigacion; como en cualquier LLM, la generacion de codigo y de razonamiento matematico debe validarse.
+- Sesgos desconocidos: no se publica informacion sobre composicion del dataset ni sobre evaluaciones de sesgo, por lo que no pueden caracterizarse.
+- Cuantizaciones de baja precision: las variantes IQ1 e IQ2 (7,8-10,5 GB) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- Vision incompleta en este repositorio: los ficheros mmproj necesarios para el procesamiento de imagenes no estan en este repositorio, sino en el estatico; un uso solo de texto no los requiere.
+- Falta de benchmarks publicados: no hay evidencia numerica de rendimiento frente a modelos comparables, lo que dificulta la seleccion frente a alternativas.
+- Modelo base poco documentado: la model card del modelo original no detalla arquitectura, entrenamiento ni evaluacion, lo que limita la confianza en entornos regulados.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/next3-pro-i1-GGUF
+- Repositorio GGUF (este): https://huggingface.co/mradermacher/next3-pro-i1-GGUF
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/next3-pro-GGUF
 - Modelo base: https://huggingface.co/thelamapi/next3-pro
-- Perfil del autor de la cuantización: https://huggingface.co/mradermacher
+- Pagina de descargas del autor: https://hf.tst.eu/model#next3-pro-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Dataset MBPP: https://huggingface.co/datasets/google-research-datasets/mbpp

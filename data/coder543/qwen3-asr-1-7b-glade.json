@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "automatic-speech-recognition",
     "base_model:Qwen/Qwen3-ASR-1.7B",
     "base_model:quantized:Qwen/Qwen3-ASR-1.7B",
@@ -19,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 647,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

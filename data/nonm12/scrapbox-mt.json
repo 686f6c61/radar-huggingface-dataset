@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "nonm12/ScrapBox-MT",
+  "slug": "nonm12-scrapbox-mt",
+  "author": "nonm12",
+  "url": "https://huggingface.co/nonm12/ScrapBox-MT",
+  "created_at": "2026-12-02T14:23:25.000Z",
+  "updated_at": "2026-12-02T14:27:51.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "zh",
+    "en",
+    "ru"
+  ],
+  "tags": [
+    "gguf",
+    "rust-game",
+    "translation",
+    "llama.cpp",
+    "zh",
+    "en",
+    "ru",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 119,
+  "trending_score": 0,
+  "parameters": 1791080448,
+  "parameters_human": "1.79B",
+  "storage_bytes": 1362416866,
+  "storage_human": "1.4 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

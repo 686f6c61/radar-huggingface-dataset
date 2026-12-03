@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "Copilot-AI/Crab-1.0-Claw-70M-q4_k_m",
+  "slug": "copilot-ai-crab-1-0-claw-70m-q4_k_m",
+  "author": "Copilot-AI",
+  "url": "https://huggingface.co/Copilot-AI/Crab-1.0-Claw-70M-q4_k_m",
+  "created_at": "2026-11-29T13:15:22.000Z",
+  "updated_at": "2026-11-29T13:16:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 170,
+  "trending_score": 0,
+  "parameters": 69967296,
+  "parameters_human": "70.0M",
+  "storage_bytes": 69543776,
+  "storage_human": "70 MB",
+  "context_length": 8192,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

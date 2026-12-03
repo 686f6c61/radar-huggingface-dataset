@@ -2,100 +2,106 @@
 
 ## Resumen
 
-Inkling-2-Mini es un modelo de lenguaje de 26.070 millones de parametros con arquitectura híbrida que combina bloques transformer con bloques recurrentes (arquitectura `inkling2_loop`, con 48 bloques físicos de los cuales 12 son recurrentes a 3 pasadas). El repositorio aquí descrito no contiene los pesos originales, sino un conjunto de cuantizaciones GGUF elaboradas por el usuario 1bit-MONSTER a partir del checkpoint `unsloth/Inkling-2-Mini`, pensadas para comparar calidad entre distintas asignaciones de bits de forma controlada.
+Inkling-2-Mini es un modelo de lenguaje de 26.070.385.152 parámetros (26,07 B) desarrollado por Thinking Machines, publicado bajo licencia Apache-2.0 y distribuido en el ecosistema Hugging Face a través de distintos repositorios derivados. Emplea una arquitectura de tipo MoE con bucles (looped MoE), según la documentación del cuantizador, lo que implica que solo una fracción de los parámetros se activa en cada paso de inferencia. El modelo base se encuentra en `thinkingmachines/Inkling-2-Mini`, y existe una variante de Unsloth (`unsloth/Inkling-2-Mini`) que sirve como punto de partida para muchas de las cuantizaciones.
 
-La relevancia de esta publicación es metodológica: todas las cuantizaciones derivan de una única conversión `q8_0` del checkpoint en bf16, de modo que la única variable entre ficheros es la asignación de precisión y no la cadena de conversión. El autor publica métricas de divergencia KL y de coincidencia top-1 frente a la referencia `q8_0`, lo que permite evaluar el compromiso calidad/tamaño con datos medidos en lugar de estimaciones.
+El repositorio analizado, `1bit-MONSTER/Inkling-2-Mini-GGUF-quants`, no contiene el modelo original sino un conjunto de cuantizaciones GGUF para su uso con llama.cpp y motores compatibles. El autor, 1bit-MONSTER, publica una familia de cinco repositorios que cubren distintas estrategias de cuantización (GGUF estándar, NVFP4/MXFP8 con kernels nativos "Loom", y ficheros de datos auxiliares), todos derivados de una única conversión `q8_0` del checkpoint bf16 original de 27,8 GB y 704 tensores, de modo que la única variable entre ficheros es la asignación de bits por tensor.
 
-El modelo base tiene 26.070.385.152 parámetros según los safetensors, con 16,31 B en expertos gate/up y 8,15 B en expertos down (el 94 % de todos los pesos). El repo GGUF ocupa 65,5 GB y se distribuye bajo licencia Apache 2.0.
+La relevancia de este repositorio es doble: por un lado, ofrece cuantizaciones GGUF medidas con métricas objetivas de divergencia (KLD) frente a los logits del modelo original en bf16, lo que permite elegir un fichero con criterio de calidad y no solo de tamaño; por otro, documenta explícitamente las limitaciones del motor de 1bit para esta arquitectura, que aún no tiene el placement HRX completo y ejecuta buena parte del grafo en CPU. El modelo está pensado para uso conversacional y despliegue en llama.cpp, con un rango de ficheros que va desde 16,28 GiB (Q4_K_M) hasta 25,91 GiB (Q8_0).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `inkling2_loop` (híbrida transformer + recurrente; 48 bloques físicos, 12 recurrentes a 3 pasadas) |
-| Parametros totales | 26.070.385.152 (26,07 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q5_K, alloc24 (expertos q8_0/q4_k mixto), Q4_K_M |
+| Arquitectura | MoE con bucles (looped MoE), según la model card del cuantizador |
+| Parámetros totales | 26.070.385.152 (26,07 B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (la evaluación KLD usa ventanas de 512 tokens, no implica contexto máximo) |
+| Tipos de cuantización | Q8_0, Q5_K, Q4_K_M, asignación mixta `alloc24`; además UD-Q4_K_XL de Unsloth referenciado como alternativa de 4 bits |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); checkpoint original con expertos NVFP4 (bloques 0-19) y MXFP8 (bloques 20-23) |
+| Licencia | Apache-2.0 (sujeta además a la Model Acceptable Use Policy de Thinking Machines) |
+| Formato de pesos | GGUF (llama.cpp); el repositorio también referencia ficheros NVFP4 y MXFP8 en repos hermanos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura denominada `inkling2_loop`, con 48 bloques físicos de los cuales 12 son recurrentes y se ejecutan a 3 pasadas. La distribución de pesos indica una estructura con expertos separados: 16,31 B de parámetros en las proyecciones gate/up de los expertos y 8,15 B en las proyecciones down, lo que suma el 94 % del total de pesos del modelo. El checkpoint original distribuye los expertos en precisión mixta: NVFP4 para los bloques 0-19 y MXFP8 para los bloques 20-23.
+La información disponible describe el modelo base como un MoE con bucles (looped MoE) de 26,07 B de parámetros. La distribución de pesos indicada en la model card es: 16,31 B en los expertos gate/up y 8,15 B en los expertos down, lo que suma el 94 % de todos los pesos del modelo. No se especifica el número de expertos, el número de expertos activos por token, la dimensión oculta ni la configuración de atención. Tampoco se detalla el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o ajuste por preferencias.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card del repositorio de cuantizaciones no documenta el proceso de entrenamiento del modelo base, solo el proceso de conversión a GGUF. La innovación técnica destacable documentada es la propia arquitectura recurrente con pasadas múltiples, que requiere un fork específico de llama.cpp para su carga.
+El detalle técnico más relevante que sí está documentado es el pipeline de cuantización: todas las cuantizaciones del repositorio descienden de una única conversión `q8_0` del checkpoint bf16 original (27,8 GB, 704 tensores), de modo que las comparaciones de calidad entre ficheros aíslan la asignación de bits y no mezclan efectos del pipeline. Además, el checkpoint original almacena los expertos en NVFP4 (y MXFP8 en las capas 20-23), y la referencia de calidad conserva el factor por experto NVFP4 en f32 tal y como lo guarda el checkpoint. La evaluación de divergencia se realiza con `llama-perplexity --kl-divergence` sobre 16 ventanas de 512 tokens de wikitext-2 (4.080 posiciones puntuadas) contra los logits completos del vocabulario (200.058 entradas) del modelo BF16 de referencia.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` del repositorio indica uso previsto para diálogo.
-- Razonamiento y generación de texto general: no hay documentación específica de capacidades por tarea en la información disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto conversacional: el repositorio está etiquetado como `conversational` y el modelo base se distribuye para uso de chat.
+- Razonamiento y matemáticas: no hay información específica publicada sobre capacidades de razonamiento o matemáticas en la documentación disponible.
+- Generación de código: no disponible en la información proporcionada.
+- Tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el campo de idiomas del repositorio está vacío.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` sugiere integración con infraestructura de despliegue estándar.
+- Capacidades multilingües: no disponible; el repositorio no declara idiomas soportados.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
+- Compatibilidad con endpoints: el repositorio incluye la etiqueta `endpoints_compatible`.
 
 ## Casos de uso
 
-- Evaluación comparativa de cuantizaciones: el repositorio está diseñado explícitamente para comparar calidad entre asignaciones de bits, ya que todos los ficheros derivan de una misma conversión `q8_0`. Un equipo de infraestructura puede medir el impacto real de bajar de 27,82 GB a 17,48 GB usando las métricas KLD y top-1 publicadas como referencia.
-- Despliegue en hardware con VRAM limitada: la variante `Q4_K_M` de 17,48 GB permite ejecutar un modelo de 26 B en GPUs de 24 GB, con una divergencia KL de 0,018668 frente a la referencia q8_0.
-- Despliegue de máxima fidelidad: la variante `Q8_0` de 27,82 GB sirve como referencia de calidad cuando se dispone de 32 GB o más de VRAM y se prioriza la fidelidad sobre el rendimiento.
-- Ajuste fino del compromiso calidad/tamaño: la variante `Q5_K` de 19,16 GB ofrece la mejor relación calidad/bytes del conjunto (KLD 0,006602, un 2,8× mejor que Q4_K_M por solo un 9,6 % más de tamaño), adecuada para producción con restricciones moderadas de memoria.
-- Investigación sobre asignación de precisión por capas: la variante `alloc24` (expertos q8_0 en los últimos 4 bloques y q4_k en los otros 20) permite estudiar empíricamente si merece la pena proteger determinadas capas, ya que el autor documenta que la asignación uniforme q5_k supera a esta estrategia manual en todas las métricas.
-- Integración en pipelines llama.cpp: todos los ficheros cargan en el fork de llama.cpp del repositorio, lo que permite usar la CLI (`llama-cli -m ... -ngl 99`) o el servidor compatible con la API de OpenAI para prototipos conversacionales.
+- Despliegue local en llama.cpp: el repositorio ofrece ficheros GGUF listos para cargar con llama.cpp y motores compatibles, lo que permite ejecutar el modelo en estaciones de trabajo sin depender de servicios en la nube. Es adecuado porque las cuantizaciones están medidas y documentadas con KLD.
+- Evaluación de calidad de cuantizaciones: el repositorio incluye métricas de divergencia por fichero (KLD medio y coincidencia top-1), lo que lo convierte en una referencia útil para comparar el impacto de distintas asignaciones de bits en un mismo modelo. Se usaría como banco de pruebas para decidir qué cuantización adoptar en producción.
+- Inferencia en GPU de 24 GB con contexto: el fichero Q5_K (17,84 GiB) está seleccionado explícitamente para caber en una tarjeta de 24 GB dejando espacio para contexto, con un KLD de 0,00651 y un top-1 del 97,13 %. Sirve para prototipado y despliegue en una única RTX 4090 o similar.
+- Servicio conversacional de baja concurrencia: al tratarse de un modelo de 26 B con cuantización de 4-5 bits, puede atender chats multi-turno en un servidor modesto, siempre que se acepte la latencia asociada a la ejecución parcial en CPU documentada para el motor de 1bit.
+- Investigación sobre cuantización de MoE: la distribución de pesos (94 % en expertos) y la publicación de ficheros de datos auxiliares (expertos MXFP8 byte-idénticos, atención re-cuantizada a NVFP4) permiten estudiar cómo afecta la cuantización selectiva de atención frente a expertos a la calidad final.
+- Integración en pipelines de evaluación con `llama-perplexity`: el repositorio documenta el comando exacto y la referencia de logits, lo que facilita reproducir las mediciones o extenderlas a otros corpus y posiciones.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de divergencia respecto a la referencia `q8_0` (PPL 8,9104 ± 0,587, medida con `llama-perplexity --kl-divergence -c 512 --chunks 8` y 14 hilos). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+La información disponible no incluye resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.). Sí se publican métricas de fidelidad de cuantización medidas con `llama-perplexity --kl-divergence` frente a los logits del modelo original en BF16, sobre 16 ventanas de 512 tokens de wikitext-2 (4.080 posiciones):
 
-| Fichero | Asignación | Tamaño | Mean KLD | RMS Δp | same top-p |
-|---|---|---|---|---|---|
-| Q8_0 | todos los tensores q8_0 (referencia) | 27,82 GB | 0 | 0 | 100 % |
-| Q5_K | expertos q5_k, resto q8_0 | 19,16 GB | 0,006602 ± 0,000246 | 1,665 ± 0,13 % | 96,618 ± 0,52 % |
-| alloc24 | expertos de los últimos 4 bloques q8_0, otros 20 bloques q4_k, resto q8_0 | 18,48 GB | 0,008648 ± 0,000326 | 1,906 ± 0,08 % | 95,490 ± 0,46 % |
-| Q4_K_M | Q4_K_M estándar de llama.cpp | 17,48 GB | 0,018668 ± 0,000626 | 2,990 ± 0,19 % | 93,725 ± 0,54 % |
+| Fichero | Tamaño (GiB) | KLD medio vs original | Coincidencia top-1 |
+|---|---|---|---|
+| `Inkling-2-Mini-Q8_0.gguf` | 25,91 | 0,00467 | 97,47 % |
+| `Inkling-2-Mini-Q5_K.gguf` (recomendado del repo) | 17,84 | 0,00651 | 97,13 % |
+| `alloc24` (asignación mixta) | 17,21 | 0,00823 | no disponible |
+| `Inkling-2-Mini-Q4_K_M.gguf` | 16,28 | no disponible | 94,90 % |
+| `UD-Q4_K_XL` de Unsloth (referencia externa) | 16,42 | no disponible | no disponible |
 
-Nota metodológica del autor: un `q4_k_m` construido desde f16 en lugar de desde `q8_0` midió 0,018843 ± 0,000561, lo que indica que la cadena de recuantización no añade degradación apreciable y que la diferencia entre filas se debe a la asignación de bits. En `Q4_K_M`, el tensor `ffn_down_exps` no es divisible por 256 para `q6_k` y cae a `q5_0`/`q8_0`; en `Q5_K`, las filas de expertos (ncols 1152 y 2304) sí son divisibles por 256 y ningún tensor cae a `q8_0`.
+El criterio de recomendación del autor es KLD medio ≤ 0,03 y coincidencia top-1 ≥ 95 %. Q4_K_M no alcanza el umbral de top-1 (94,90 %), mientras que Q5_K sí lo supera con margen. Para el motor Loom con kernels nativos, el autor reporta en el repositorio hermano 52-60 tok/s de decodificación con drafter y 2.085-2.094 tok/s de prefill a 16k tokens sobre Strix Halo, con un KLD medio de 0,004583; estas cifras corresponden al repositorio `Inkling-2-Mini-NVFP4-MXFP8-loom`, no a los GGUF de este repositorio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 17,5 GB (Q4_K_M) y 27,8 GB (Q8_0), más overhead de contexto y caché KV.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, Q4_K_M encaja en GPUs de 24 GB (RTX 3090/4090, A10G 24 GB); Q8_0 requiere 32 GB o más (A100 40 GB, H100, RTX 5090 si dispone de suficiente memoria).
-- Cabe en consumer GPU: Q4_K_M (17,48 GB) y alloc24 (18,48 GB) caben en GPUs de 24 GB; Q5_K (19,16 GB) también, con margen ajustado para contexto; Q8_0 no cabe en 24 GB.
-- Opciones de despliegue: exclusivamente el fork de llama.cpp del propio repositorio, ya que el modelo requiere la arquitectura `inkling2_loop` y el llama.cpp upstream no la lee. El tag `endpoints_compatible` sugiere compatibilidad con endpoints, pero no se detalla la infraestructura.
-- Latencia y throughput: no disponibles. El autor señala que la ruta de precisión nativa (checkpoint con expertos NVFP4/MXFP8) es más rápida en la tarjeta Loom, pero no publica cifras.
+- VRAM estimada para inferencia: entre 16,28 GiB (Q4_K_M) y 25,91 GiB (Q8_0) solo para los pesos; hay que añadir la memoria de contexto y las estructuras del runtime.
+- GPU recomendadas: para Q8_0 se necesita una GPU de 32 GB o más (A100 40 GB, H100, RTX A6000); para Q5_K y `alloc24` encajan tarjetas de 24 GB (RTX 4090, RTX 3090, A10G 24 GB); Q4_K_M es la opción de menor huella.
+- ¿Cabe en GPU de consumo? Sí: Q5_K (17,84 GiB) y Q4_K_M (16,28 GiB) caben en una RTX 4090 o RTX 3090 de 24 GB, dejando espacio para contexto; Q8_0 no cabe en 24 GB.
+- Opciones de despliegue: llama.cpp y motores compatibles con GGUF; el repositorio está etiquetado como `endpoints_compatible`. El autor menciona además su motor propio "1bit engine" con ruta llama.cpp y kernels Loom, pero advierte que el placement HRX para esta arquitectura está incompleto (issue engine#3491), por lo que hoy buena parte del grafo se ejecuta en CPU.
+- Latencia y throughput: no se publican cifras para los ficheros GGUF de este repositorio. Las cifras de 52-60 tok/s de decodificación y 2.085-2.094 tok/s de prefill a 16k corresponden al repositorio Loom con kernels nativos sobre Strix Halo y no son extrapolables a estos GGUF.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de benchmarks estándar que permitan una comparativa fiable con otros modelos. La única comparación documentada es interna, entre las propias cuantizaciones del repositorio:
+| Modelo | Parámetros | Contexto | Licencia | Formato / disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini (este repo, GGUF) | 26,07 B (MoE con bucles) | no disponible | Apache-2.0 | GGUF Q8_0 / Q5_K / Q4_K_M / alloc24 | KLD medido por fichero; ejecución parcial en CPU en el motor de 1bit |
+| Inkling-2-Mini (original, Thinking Machines) | 26,07 B | no disponible | Apache-2.0 | safetensors BF16 (27,8 GB) | Referencia de calidad; expertos en NVFP4 y MXFP8 en capas 20-23 |
+| Inkling-2-Mini UD-Q4_K_XL (Unsloth) | 26,07 B | no disponible | Apache-2.0 | GGUF (16,42 GiB) | Recomendado por el autor como mejor opción de 4 bits frente a su Q4_K_M |
+| Inkling-2-Mini NVFP4-MXFP8-loom (1bit-MONSTER) | 26,07 B | no disponible | Apache-2.0 | Loom + GGUF UD-Q4_K_XL + drafter DSpark | Opción por defecto del motor de 1bit; 52-60 tok/s en Strix Halo |
 
-| Variante | Tamaño | Mean KLD | same top-p | Licencia |
-|---|---|---|---|---|
-| Q8_0 (referencia) | 27,82 GB | 0 | 100 % | Apache 2.0 |
-| Q5_K | 19,16 GB | 0,006602 | 96,618 % | Apache 2.0 |
-| alloc24 | 18,48 GB | 0,008648 | 95,490 % | Apache 2.0 |
-| Q4_K_M | 17,48 GB | 0,018668 | 93,725 % | Apache 2.0 |
-
-Comparativa con modelos de la misma categoría (26 B, licencia permisiva): no disponible en la información proporcionada.
+No se dispone de datos para comparar con modelos de otros fabricantes de tamaño o categoría similar en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es la forma más rápida del modelo: la ruta de precisión nativa (expertos NVFP4 y MXFP8) mantiene la distribución de precisión publicada y es más rápida en la tarjeta Loom; estas cuantizaciones priorizan portabilidad y comparabilidad.
-- No es una referencia bf16: todas las métricas son relativas a la base `q8_0`, no al checkpoint bf16 original.
-- Requiere un fork específico de llama.cpp: el llama.cpp upstream no lee la arquitectura `inkling2_loop`. Cualquier actualización del fork puede romper la compatibilidad.
-- Idiomas soportados no documentados: el repositorio no declara idiomas, lo que impide garantizar calidad multilingüe.
-- Capacidades no documentadas: no hay información sobre tool calling, agentes, contexto máximo ni modo thinking, lo que limita la planificación en producción.
-- Riesgo de alucinación y sesgos: no evaluados en la información disponible; deben medirse antes de un despliegue real.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `unsloth/Inkling-2-Mini` y del checkpoint original, no documentadas aquí.
-- Repositorio sin adopción: 0 descargas y 0 likes en el momento de la consulta, sin validación externa de las métricas publicadas.
-- Ficheros de gran tamaño: el repo completo ocupa 65,5 GB, lo que exige planificar el almacenamiento y la descarga selectiva de variantes.
+- El placement HRX del motor de 1bit para esta arquitectura está incompleto (issue engine#3491), por lo que buena parte del grafo se ejecuta en CPU y el rendimiento en ese motor no es representativo del potencial del modelo.
+- Q4_K_M no alcanza el umbral de calidad declarado por el propio autor (top-1 del 94,90 % frente al 95 % exigido); para uso en producción con 4 bits, el autor recomienda UD-Q4_K_XL de Unsloth.
+- El modelo base almacena expertos en NVFP4 y MXFP8; las cuantizaciones GGUF convencionales no reproducen esa precisión, y la referencia de calidad conserva el factor NVFP4 en f32, lo que introduce una diferencia de base entre la referencia y los ficheros evaluados.
+- No se han publicado datos sobre sesgos, tasas de alucinación ni comportamiento multilingüe; el repositorio no declara idiomas soportados.
+- La licencia Apache-2.0 permite uso comercial, pero el uso del modelo está sujeto además a la Model Acceptable Use Policy de Thinking Machines, que puede imponer restricciones adicionales.
+- Las métricas de KLD se han medido sobre wikitext-2 en inglés con ventanas de 512 tokens; no informan sobre el comportamiento en contextos largos, en otros dominios ni en otros idiomas.
+- El repositorio tiene 0 likes y 3.165 descargas en el momento de la consulta; es una cuantización de terceros, no una publicación oficial de Thinking Machines.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-GGUF-quants
-- Modelo base: https://huggingface.co/unsloth/Inkling-2-Mini
-- Variante de precisión nativa (Loom): https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-loom
-- llama.cpp (fork requerido): no disponible en la información proporcionada
-- Paper, blog o demo oficial: no disponible en la información proporcionada
+- Repositorio analizado: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-GGUF-quants
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Variante de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini
+- Colección Inkling 2 de Thinking Machines: https://huggingface.co/collections/thinkingmachines/inkling-2
+- Colección de variantes de 1bit-MONSTER: https://huggingface.co/collections/1bit-MONSTER/inkling-2-variants-1bit-monster
+- Repo hermano Loom (NVFP4-MXFP8): https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-NVFP4-MXFP8-loom
+- Repo hermano Loom sin kernels nativos: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-loom
+- Repo hermano de atención NVFP4: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-NVFP4-attention
+- Repo hermano de expertos MXFP8: https://huggingface.co/1bit-MONSTER/Inkling-2-Mini-MXFP8-experts
+- Issue del motor sobre placement HRX: https://github.com/1bit-MONSTER/engine/issues/3491
+- Issue del motor con mediciones de calidad: https://github.com/1bit-MONSTER/engine/issues/3158
+- Issue del motor sobre atención NVFP4: https://github.com/1bit-MONSTER/engine/issues/3333
+- Política de uso aceptable: https://thinkingmachines.ai/model-acceptable-use-policy/

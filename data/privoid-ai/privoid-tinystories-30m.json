@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "Privoid-ai/Privoid-TinyStories-30M",
+  "slug": "privoid-ai-privoid-tinystories-30m",
+  "author": "Privoid-ai",
+  "url": "https://huggingface.co/Privoid-ai/Privoid-TinyStories-30M",
+  "created_at": "2026-11-28T10:58:04.000Z",
+  "updated_at": "2026-11-28T11:07:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "llama",
+    "text-generation",
+    "from-scratch",
+    "small-language-model",
+    "tiny-llm",
+    "tinystories",
+    "story-generation",
+    "pretraining",
+    "sentencepiece",
+    "privoid",
+    "en",
+    "dataset:roneneldan/TinyStories",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 345,
+  "trending_score": 0,
+  "parameters": 29893120,
+  "parameters_human": "29.9M",
+  "storage_bytes": 119714521,
+  "storage_human": "120 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Language modelling",
+      "dataset": "TinyStories V1 validation",
+      "metric": null,
+      "value": 0.4768
+    },
+    {
+      "task": "Language modelling",
+      "dataset": "TinyStories V2 validation (GPT-4)",
+      "metric": null,
+      "value": 0.3759
+    }
+  ],
+  "sources": []
+}

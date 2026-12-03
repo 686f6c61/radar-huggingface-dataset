@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "matrixportalx/Qwen3.5-4B-Turkce",
+  "slug": "matrixportalx-qwen3-5-4b-turkce",
+  "author": "matrixportalx",
+  "url": "https://huggingface.co/matrixportalx/Qwen3.5-4B-Turkce",
+  "created_at": "2026-11-27T12:50:07.000Z",
+  "updated_at": "2026-11-28T11:51:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "turkish",
+    "lora",
+    "distillation",
+    "roleplay",
+    "text-generation",
+    "tr",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:adapter:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 525,
+  "trending_score": 0,
+  "parameters": 4326350848,
+  "parameters_human": "4.33B",
+  "storage_bytes": 22688263424,
+  "storage_human": "22.7 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

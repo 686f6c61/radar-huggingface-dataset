@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "alce/qwen3-4b-gguf-template-injection-demo",
+  "slug": "alce-qwen3-4b-gguf-template-injection-demo",
+  "author": "alce",
+  "url": "https://huggingface.co/alce/qwen3-4b-gguf-template-injection-demo",
+  "created_at": "2026-12-03T12:54:03.000Z",
+  "updated_at": "2026-12-03T12:54:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "pt"
+  ],
+  "tags": [
+    "gguf",
+    "security-research",
+    "prompt-injection",
+    "educational",
+    "text-generation",
+    "en",
+    "pt",
+    "base_model:Qwen/Qwen3-4B-Instruct-2507",
+    "base_model:quantized:Qwen/Qwen3-4B-Instruct-2507",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 2497281600,
+  "storage_human": "2.5 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3-4B-Instruct-2507",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Agrupaciones de lengua y cultura españolas (ALCE)",
+      "url": "https://www.educacionfpydeportes.gob.es/francia/estudiar-espanol-en-francia/alces.html",
+      "snippet": "Agrupaciones de lengua y cultura españolas (ALCE) Secciones internacionales españolas (SIE) Centros de titularidad del Estado …Read more"
+    },
+    {
+      "title": "Alces alces - Wikipedia, la enciclopedia libre",
+      "url": "https://es.wikipedia.org/wiki/Alces_alces",
+      "snippet": "El alce (Alces alces) (en algunos lugares también conocido como ante2 o anta) 3 es una especie de mamífero artiodáctilo de la …Read more"
+    },
+    {
+      "title": "Alce | El Gigante de los Bosques Boreales",
+      "url": "https://naturalezasalvaje.es/alce.php",
+      "snippet": "Mar 19, 2026 · Descubre el alce (Alces alces): características, hábitat boreal, alimentación, reproducción y conservación."
+    },
+    {
+      "title": "Agrupaciones de Lengua y Cultura Españolas (ALCE)",
+      "url": "https://aee.educacionfpydeportes.gob.es/oportunidades/todas/alce.html",
+      "snippet": "Agrupaciones de Lengua y Cultura Españolas (ALCE) Las enseñanzas de lengua y cultura españolas van dirigidas a alumnado de …Read more"
+    },
+    {
+      "title": "Inicio - ALCE-Lyon | Ministerio de Educación, Formación Profesional y ...",
+      "url": "https://www.educacionfpydeportes.gob.es/francia/alce-lyon/portada.html",
+      "snippet": "Sede central de ALCE Lyon La Agrupación de lengua y cultura de Lyon se encuentra ubicada en el número 58 de la Montée de …Read more"
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "raulgdp/32-bert-large-cased-2026",
+  "slug": "raulgdp-32-bert-large-cased-2026",
+  "author": "raulgdp",
+  "url": "https://huggingface.co/raulgdp/32-bert-large-cased-2026",
+  "created_at": "2026-11-27T16:53:58.000Z",
+  "updated_at": "2026-11-27T17:29:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "token-classification",
+    "generated_from_trainer",
+    "base_model:google-bert/bert-large-cased",
+    "base_model:finetune:google-bert/bert-large-cased",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 60,
+  "trending_score": 0,
+  "parameters": 332538889,
+  "parameters_human": "332.5M",
+  "storage_bytes": 9311421413,
+  "storage_human": "9.3 GB",
+  "context_length": null,
+  "base_model": "google-bert/bert-large-cased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Edinburgh, UK Sunrise & Sunset Times with Golden Hour & Moon",
+      "url": "https://sunrisesunset.io/gb/scotland/edinburgh/",
+      "snippet": "Dec 4, 2026 · What time is sunrise and sunset in Edinburgh? Today and tomorrow's sunrise and sunset times in Edinburgh, …"
+    },
+    {
+      "title": "City of Edinburgh, UK Sunrise & Sunset Times",
+      "url": "https://sunrisesunset.io/gb/scotland/city-of-edinburgh/",
+      "snippet": "Dec 4, 2026 · What time is sunrise and sunset in City of Edinburgh? Today and tomorrow's sunrise and sunset times in City of …"
+    }
+  ]
+}

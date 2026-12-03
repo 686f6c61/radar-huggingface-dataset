@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "Softsasi/Kanban-1-Planner-GGUF",
+  "slug": "softsasi-kanban-1-planner-gguf",
+  "author": "Softsasi",
+  "url": "https://huggingface.co/Softsasi/Kanban-1-Planner-GGUF",
+  "created_at": "2026-11-30T18:33:18.000Z",
+  "updated_at": "2026-12-02T00:06:19.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "bn"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "ollama",
+    "qwen3",
+    "unsloth",
+    "kanban",
+    "structured-output",
+    "json",
+    "softsasi",
+    "bangladesh",
+    "open-weight",
+    "text-generation",
+    "en",
+    "bn",
+    "dataset:Softsasi/Kanban-1-Planner-Dataset",
+    "base_model:Qwen/Qwen3-14B",
+    "base_model:quantized:Qwen/Qwen3-14B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 453,
+  "trending_score": 0,
+  "parameters": 14768307200,
+  "parameters_human": "14.77B",
+  "storage_bytes": 9001753568,
+  "storage_human": "9.0 GB",
+  "context_length": 40960,
+  "base_model": "Softsasi/Kanban-1-Planner, Qwen/Qwen3-14B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Export v1 JSON Kanban Board Generation",
+      "dataset": "Kanban-1-Planner-Dataset",
+      "metric": "Validation Loss (Step 30)",
+      "value": 0.17946
+    }
+  ],
+  "sources": []
+}

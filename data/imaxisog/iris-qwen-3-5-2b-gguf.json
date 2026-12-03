@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "ImAXISOG/iris-qwen-3.5-2b-gguf",
+  "slug": "imaxisog-iris-qwen-3-5-2b-gguf",
+  "author": "ImAXISOG",
+  "url": "https://huggingface.co/ImAXISOG/iris-qwen-3.5-2b-gguf",
+  "created_at": "2026-11-30T10:22:02.000Z",
+  "updated_at": "2026-12-03T00:41:29.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "gguf",
+    "qwen3_5",
+    "qwen3.5",
+    "grammar",
+    "grammar-correction",
+    "writing",
+    "rewriting",
+    "tone",
+    "hindi",
+    "hinglish",
+    "on-device",
+    "lora",
+    "iris",
+    "llama.cpp",
+    "imatrix",
+    "text-generation",
+    "en",
+    "hi",
+    "base_model:Qwen/Qwen3.5-2B",
+    "base_model:finetune:Qwen/Qwen3.5-2B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 802,
+  "trending_score": 0,
+  "parameters": 1942653248,
+  "parameters_human": "1.94B",
+  "storage_bytes": 2460290497,
+  "storage_human": "2.5 GB",
+  "context_length": 262144,
+  "base_model": "Qwen/Qwen3.5-2B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "English Fix",
+      "dataset": "Iris blind test, English Fix (50 drafts)",
+      "metric": "accepted (%)",
+      "value": 74
+    },
+    {
+      "task": "Professional and Friendly",
+      "dataset": "Iris blind test, Professional and Friendly (100 answers)",
+      "metric": "would send (%)",
+      "value": 75
+    },
+    {
+      "task": "Shorter and Clearer",
+      "dataset": "Iris blind test, Shorter and Clearer (100 answers)",
+      "metric": "would send (%)",
+      "value": 62
+    },
+    {
+      "task": "Funny",
+      "dataset": "Iris blind test, Funny (50 answers)",
+      "metric": "would send (%)",
+      "value": 26
+    },
+    {
+      "task": "Hindi and Hinglish, Fix (into English)",
+      "dataset": "Iris blind test, Hindi and Hinglish, Fix (into English) (82 drafts)",
+      "metric": "accepted (%)",
+      "value": 49
+    },
+    {
+      "task": "Hindi and Hinglish, tones (into English)",
+      "dataset": "Iris blind test, Hindi and Hinglish, tones (into English) (120 answers)",
+      "metric": "would send (%)",
+      "value": 16
+    }
+  ],
+  "sources": []
+}

@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "Rumiii/bge-small-en-v1.5-instruction-aware",
+  "slug": "rumiii-bge-small-en-v1-5-instruction-aware",
+  "author": "Rumiii",
+  "url": "https://huggingface.co/Rumiii/bge-small-en-v1.5-instruction-aware",
+  "created_at": "2026-11-29T12:16:40.000Z",
+  "updated_at": "2026-11-29T14:05:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "bert",
+    "feature-extraction",
+    "sentence-similarity",
+    "information-retrieval",
+    "semantic-search",
+    "dense-retrieval",
+    "instruction-following",
+    "bge",
+    "embeddings",
+    "rag",
+    "en",
+    "dataset:InF-IR/InF-IR",
+    "base_model:BAAI/bge-small-en-v1.5",
+    "base_model:finetune:BAAI/bge-small-en-v1.5",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 47,
+  "trending_score": 0,
+  "parameters": 33360000,
+  "parameters_human": "33.4M",
+  "storage_bytes": 133462128,
+  "storage_human": "133 MB",
+  "context_length": null,
+  "base_model": "BAAI/bge-small-en-v1.5",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Instruction-Aware Constraint Retrieval",
+      "dataset": "InF-IR (MS MARCO Held-Out Split)",
+      "metric": "Constraint Accuracy",
+      "value": 0.9335
+    },
+    {
+      "task": "Instruction-Aware Constraint Retrieval",
+      "dataset": "InF-IR (MS MARCO Held-Out Split)",
+      "metric": "Positive Constraint Accuracy",
+      "value": 0.889
+    },
+    {
+      "task": "Instruction-Aware Constraint Retrieval",
+      "dataset": "InF-IR (MS MARCO Held-Out Split)",
+      "metric": "Polarity-Flipped Constraint Accuracy",
+      "value": 0.978
+    },
+    {
+      "task": "General Zero-Shot Retrieval",
+      "dataset": "NanoBEIR (NFCorpus, SciFact, FiQA-2018, ArguAna, SCIDOCS)",
+      "metric": "nDCG@10",
+      "value": 0.5252
+    }
+  ],
+  "sources": []
+}

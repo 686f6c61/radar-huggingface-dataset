@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "timm/emo_6m.in1k",
+  "slug": "timm-emo_6m-in1k",
+  "author": "timm",
+  "url": "https://huggingface.co/timm/emo_6m.in1k",
+  "created_at": "2026-12-01T15:51:11.000Z",
+  "updated_at": "2026-12-01T15:51:14.000Z",
+  "license": "unknown",
+  "license_family": "unknown",
+  "pipeline_tag": "image-classification",
+  "library": "timm",
+  "languages": [],
+  "tags": [
+    "timm",
+    "safetensors",
+    "image-classification",
+    "transformers",
+    "dataset:imagenet-1k",
+    "arxiv:2301.01146",
+    "license:unknown",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 89,
+  "trending_score": 0,
+  "parameters": 6192224,
+  "parameters_human": "6.2M",
+  "storage_bytes": 24794920,
+  "storage_human": "25 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "timm (PyTorch Image Models) - Hugging Face",
+      "url": "https://huggingface.co/timm",
+      "snippet": "timm RADIO v3/v4 ViT Encoders NVIDIA RADIO v3 & v4 weights ported to timm variable aspect / variable size NaFlexViT and …"
+    },
+    {
+      "title": "PyTorch Image Models - GitHub",
+      "url": "https://github.com/huggingface/pytorch-image-models",
+      "snippet": "Nov 3, 2026 · Py T orch Im age M odels (timm) is a collection of image models, layers, utilities, optimizers, schedulers, data-loaders / …"
+    },
+    {
+      "title": "Pytorch Image Models (timm) | timmdocs",
+      "url": "https://timm.fast.ai/",
+      "snippet": "Pytorch Image Models (timm) `timm` is a deep-learning library created by Ross Wightman and is a collection of SOTA computer …"
+    },
+    {
+      "title": "timm · PyPI",
+      "url": "https://pypi.org/project/timm/",
+      "snippet": "Py T orch Im age M odels (timm) is a collection of image models, layers, utilities, optimizers, schedulers, data-loaders / …"
+    },
+    {
+      "title": "pytorch-image-models/timm at main - GitHub",
+      "url": "https://github.com/huggingface/pytorch-image-models/tree/main/timm",
+      "snippet": "Including train, eval, inference, export scripts, and pretrained weights -- ResNet, ResNeXT, EfficientNet, NFNet, Vision Transformer …"
+    }
+  ]
+}

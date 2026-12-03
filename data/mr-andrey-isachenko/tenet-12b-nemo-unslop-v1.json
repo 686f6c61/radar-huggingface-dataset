@@ -46,7 +46,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 3411,
+  "downloads_30d": 3433,
   "trending_score": 0,
   "parameters": 12247782400,
   "parameters_human": "12.25B",
@@ -66,6 +66,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt-level Strict Accuracy",
+      "value": 0.55
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Instruction-level Strict Accuracy",
+      "value": 0.650794
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Strict Match",
+      "value": 0.35
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy",
+      "value": 0.35
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Flexible Extract",
+      "value": 0.775
+    },
+    {
+      "task": null,
+      "dataset": "EQ-Bench Creative Writing & Slop",
+      "metric": "Slop & Refusal Rate",
+      "value": 0
+    }
+  ],
   "sources": []
 }

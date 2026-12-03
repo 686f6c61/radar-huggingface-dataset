@@ -1,0 +1,85 @@
+{
+  "schema": 2,
+  "id": "kaisers/Inkling-2-Mini-Pi-Tuned-LoRA",
+  "slug": "kaisers-inkling-2-mini-pi-tuned-lora",
+  "author": "kaisers",
+  "url": "https://huggingface.co/kaisers/Inkling-2-Mini-Pi-Tuned-LoRA",
+  "created_at": "2026-11-29T11:21:21.000Z",
+  "updated_at": "2026-11-29T12:16:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "inkling2",
+    "pi-coding-agent",
+    "agentic-coding",
+    "concise-reasoning",
+    "mlx",
+    "apple-silicon",
+    "self-distillation",
+    "grpo",
+    "inkling-2-mini",
+    "text-generation",
+    "en",
+    "base_model:thinkingmachines/Inkling-2-Mini",
+    "base_model:adapter:thinkingmachines/Inkling-2-Mini",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 51,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 128508164,
+  "storage_human": "129 MB",
+  "context_length": null,
+  "base_model": "thinkingmachines/Inkling-2-Mini",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Kaiser's | Kaiserschmarrn, dessert autrichien",
+      "url": "https://kaisers-original.com/fr",
+      "snippet": "Découvrez le Kaiserschmarrn fraîchement caramélisé de Kaiser's et trouvez l’adresse la plus proche."
+    },
+    {
+      "title": "Kaiser — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Kaiser",
+      "snippet": "Il n'y avait que trois kaisers dans le Second Empire allemand. Ils appartenaient tous à la dynastie des Hohenzollern, qui, en tant que …"
+    },
+    {
+      "title": "Kaiserschmarrn — Wikipédia",
+      "url": "https://fr.m.wikipedia.org/wiki/Kaiserschmarrn",
+      "snippet": "Le Kaiserschmarrn ou Kaiserschmarren est un plat principal d'origine autrichienne sucré réalisé avec une pâte à crêpe allégée par …"
+    },
+    {
+      "title": "Kaiser - Wikipedia",
+      "url": "https://en.m.wikipedia.org/wiki/Kasier",
+      "snippet": "There were four kaisers of the Austrian Empire who all belonged to the Habsburg dynasty. They had an official list of crowns, titles, …"
+    },
+    {
+      "title": "Kaiser's – Kaiser'schmarrn",
+      "url": "https://kaisers-original.com/",
+      "snippet": "Kaiser's® – die erste und größte Kaiser'schmarrn-Kette. Mittlerweile in 3 Ländern. Das nächste Land folgt bald."
+    }
+  ]
+}

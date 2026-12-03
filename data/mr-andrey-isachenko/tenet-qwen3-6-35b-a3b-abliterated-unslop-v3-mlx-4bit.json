@@ -1,0 +1,135 @@
+{
+  "schema": 2,
+  "id": "mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-MLX-4bit",
+  "slug": "mr-andrey-isachenko-tenet-qwen3-6-35b-a3b-abliterated-unslop-v3-mlx-4bit",
+  "author": "mr-andrey-isachenko",
+  "url": "https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.6-35B-A3B-Abliterated-Unslop-v3-MLX-4bit",
+  "created_at": "2026-11-29T23:08:08.000Z",
+  "updated_at": "2026-12-01T04:14:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "mlx",
+  "languages": [
+    "en",
+    "zh",
+    "ru"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5_moe",
+    "apple-silicon",
+    "lmstudio",
+    "abliterated",
+    "uncensored",
+    "unslop",
+    "tenet",
+    "lancet",
+    "strata-mlx",
+    "conversational",
+    "text-generation",
+    "moe",
+    "mtp",
+    "speculative-decoding",
+    "vision",
+    "image-text-to-text",
+    "doi:10.5281/zenodo.24705758",
+    "en",
+    "zh",
+    "ru",
+    "dataset:mr-andrey-isachenko/Tenet-Contrast-TriAnchor",
+    "dataset:mr-andrey-isachenko/Tenet-Unslop-Arena-Bench",
+    "dataset:mr-andrey-isachenko/Tenet-Incident-SQL-RLVR",
+    "base_model:Qwen/Qwen3.6-35B-A3B",
+    "base_model:quantized:Qwen/Qwen3.6-35B-A3B",
+    "license:apache-2.0",
+    "model-index",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 106,
+  "trending_score": 0,
+  "parameters": 35107181936,
+  "parameters_human": "35.11B",
+  "storage_bytes": 22406774698,
+  "storage_human": "22.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.6-35B-A3B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt-level Strict Accuracy",
+      "value": 0.828096
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Instruction-level Strict Accuracy",
+      "value": 0.882494
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "Accuracy",
+      "value": 0.824
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "Accuracy",
+      "value": 0.824
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Strict Match",
+      "value": 0.943897
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy",
+      "value": 0.943139
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Flexible Extract",
+      "value": 0.943139
+    },
+    {
+      "task": null,
+      "dataset": "GPQA Diamond",
+      "metric": "Accuracy",
+      "value": 0.434343
+    },
+    {
+      "task": null,
+      "dataset": "GPQA Diamond",
+      "metric": "Zero-shot Accuracy",
+      "value": 0.434343
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro",
+      "metric": "Accuracy",
+      "value": 0.746032
+    }
+  ],
+  "sources": []
+}

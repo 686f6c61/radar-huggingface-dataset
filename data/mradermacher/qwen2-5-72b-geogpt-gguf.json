@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Qwen2.5-72B-GeoGPT-GGUF",
+  "slug": "mradermacher-qwen2-5-72b-geogpt-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Qwen2.5-72B-GeoGPT-GGUF",
+  "created_at": "2026-11-30T15:07:55.000Z",
+  "updated_at": "2026-11-30T18:01:00.000Z",
+  "license": "geogpt",
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "en",
+    "base_model:GeoGPT-Research-Project/Qwen2.5-72B-GeoGPT",
+    "base_model:quantized:GeoGPT-Research-Project/Qwen2.5-72B-GeoGPT",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 3681,
+  "trending_score": 0,
+  "parameters": 72706203648,
+  "parameters_human": "72.71B",
+  "storage_bytes": 520404532256,
+  "storage_human": "520.4 GB",
+  "context_length": 131072,
+  "base_model": "GeoGPT-Research-Project/Qwen2.5-72B-GeoGPT",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

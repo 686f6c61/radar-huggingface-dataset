@@ -2,55 +2,57 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Uncensored-NVFP4 es una versión cuantizada en NVFP4 y sometida a *abliteration* del modelo multimodal GLM-5.3-Flash de Z.ai (zai-org). Lo publica el usuario orcarouter en Hugging Face y combina tres transformaciones sobre el modelo base: cuantización de pesos a 4 bits en formato NVFP4 mediante compressed-tensors, eliminación de los mecanismos de rechazo (*abliteration*) para uso en *red teaming*, y empaquetado para inferencia con vLLM. El resultado es un modelo de 321.323 millones de parámetros totales con arquitectura MoE y pipeline image-text-to-text, es decir, acepta entradas de imagen y texto y genera texto.
+GLM-5.3-Flash-Uncensored-NVFP4 es una versión cuantizada a NVFP4 (4 bits de coma flotante con escalado por bloques) y "abliterada" del modelo zai-org/GLM-5.3-Flash, publicada por el usuario orcarouter en Hugging Face. Se trata de un modelo de lenguaje y visión de arquitectura MoE (Mixture of Experts) con 321.323.031.390 parámetros totales según los safetensors del repositorio, orientado a tareas de image-text-to-text, razonamiento, function calling y conversación. La modificación "uncensored" implica la eliminación o atenuación de los mecanismos de rechazo del modelo base, lo que lo hace relevante para equipos de red teaming y evaluación de seguridad de IA.
 
-La relevancia de esta ficha está en que se trata de un derivado no oficial: el modelo original pertenece a Z.ai, mientras que esta versión modifica tanto la precisión numérica como el comportamiento alineado del modelo. Por tanto, cualquier evaluación de calidad debe hacerse contra el GLM-5.3-Flash original, y cualquier uso en producción debe asumir que las salvaguardas del modelo base han sido deliberadamente eliminadas. La licencia declarada es MIT, heredada del modelo base, aunque el acceso al repositorio está restringido y requiere aceptar condiciones en Hugging Face.
+El modelo conserva las capacidades multimodales del original (procesamiento conjunto de imagen y texto) y añade soporte para decodificación especulativa mediante MTP (Multi-Token Prediction), según los tags del repositorio. La cuantización NVFP4 reduce el peso del modelo a aproximadamente 205,1 GB de repositorio, lo que permite su despliegue en infraestructura con GPUs Blackwell que soportan FP4 de forma nativa, o mediante vLLM con kernels de compressed-tensors.
 
-El modelo soporta únicamente inglés y chino según los metadatos, e incluye funcionalidades declaradas de *function calling*, razonamiento y *multi-token prediction* (MTP). Con 2.129 descargas y 114 likes en el momento de la consulta, es un artefacto de nicho orientado a investigadores de seguridad y a equipos que necesitan ejecutar un MoE grande en hardware con soporte FP4.
+Su publicación resulta relevante porque combina tres tendencias actuales: modelos MoE de gran escala con capacidades de visión, cuantización agresiva a 4 bits para reducir costes de inferencia, y variantes "abliterated" para investigación de alineamiento y seguridad. La licencia MIT y el acceso restringido (gated) condicionan su uso comercial y su distribución.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE transformer multimodal (tag `glm5_next`), con MTP |
-| Parámetros totales | 321.323.031.390 (≈321,3 B) |
+| Arquitectura | Transformer MoE (Mixture of Experts) con capacidades de visión; tag `glm5_next` |
+| Parámetros totales | 321.323.031.390 |
 | Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | NVFP4 (FP4, 4 bits) con compressed-tensors; tag `8-bit` en metadatos |
+| Tipos de cuantización | NVFP4 (FP4 con escalado por bloques), compressed-tensors; tag adicional `8-bit` |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM |
-| Pipeline | image-text-to-text (visión-lenguaje) |
+| Formato de pesos | safetensors (compressed-tensors / NVFP4) |
+| Pipeline | image-text-to-text |
 | Modelo base | zai-org/GLM-5.3-Flash |
 | Tamaño del repositorio | 205,1 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones |
+| Acceso | Restringido (gated), requiere aceptar condiciones |
+| Librería | transformers |
+| Descargas / likes | 2.622 / 119 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos (MoE) de la familia GLM-5, etiquetado como `glm5_next`, con capacidad multimodal de entrada (imagen y texto) y salida de texto. El modelo incorpora *multi-token prediction* (MTP), técnica que añade cabezas auxiliares para predecir varios tokens por paso y que suele emplearse tanto para acelerar la decodificación como para mejorar la señal de entrenamiento. No se dispone de información sobre el número de expertos, el ratio de activación, la dimensión oculta ni el número de capas en la información proporcionada.
+El modelo es una variante cuantizada del GLM-5.3-Flash de zai-org, que emplea una arquitectura MoE (Mixture of Experts) según los tags `moe` y `glm5_next`. La cuantización NVFP4 (formato de 4 bits con escalas compartidas por bloques, soportado por NVIDIA Blackwell y por la librería compressed-tensors) reduce el peso de los pesos originales, mientras que el tag `8-bit` sugiere que algunas capas o componentes pueden mantener mayor precisión. El repositorio incluye soporte para MTP (Multi-Token Prediction), lo que habilita decodificación especulativa para acelerar la generación.
 
-Respecto al entrenamiento, esta ficha no puede describir la composición del dataset, el número de tokens ni las etapas de alineación (RLHF/DPO) del modelo original, porque esos datos no están incluidos en la información disponible. Lo que sí es verificable es la cadena de transformaciones aplicadas por el publicador: cuantización a NVFP4 con compressed-tensors y *abliteration*, un procedimiento que típicamente identifica y modifica direcciones en el espacio de activaciones asociadas al rechazo para reducir la probabilidad de respuestas negativas. Esta modificación invalida las garantías de alineación del modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron fases de RLHF o DPO en el modelo base. La modificación "abliterated" y "uncensored" indica que se han alterado los pesos para eliminar direcciones de rechazo, una técnica habitual en la comunidad de investigación de alineamiento, pero no se documenta el método exacto empleado por el autor. Tampoco se detalla la innovación técnica específica de la arquitectura GLM-5.3-Flash más allá de su naturaleza MoE y multimodal.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento explícito (tag `reasoning`) y resolución de problemas multi-paso.
-- Comprensión de imágenes combinada con texto (image-text-to-text), incluyendo preguntas sobre el contenido visual.
-- *Function calling* / *tool calling* declarado en los metadatos.
-- Predicción multi-token (MTP) para decodificación acelerada.
-- Comportamiento sin censura (*uncensored*, *abliterated*): el modelo no aplica los filtros de rechazo del base, lo que lo hace apto para *red teaming* y análisis de seguridad.
-- Integración con vLLM y con el formato compressed-tensors para despliegue en GPU con soporte FP4.
-- No se declara soporte de audio ni de salida multimodal.
+- Razonamiento (tag `reasoning`) y resolución de problemas multi-paso.
+- Procesamiento de imagen y texto de forma conjunta (image-text-to-text): descripción de imágenes, respuesta a preguntas visuales y extracción de información de documentos.
+- Function calling / tool calling, según el tag `function-calling`, lo que permite integración con APIs y agentes.
+- Capacidades de agente y razonamiento multi-paso, adecuadas para pipelines automatizados.
+- Modo "uncensored": el modelo no aplica los rechazos habituales del modelo base, lo que permite generar contenido que el original bloquearía.
+- Soporte de decodificación especulativa mediante MTP para reducir latencia.
+- Multilingüe limitado a inglés y chino (no se declaran otros idiomas).
 
 ## Casos de uso
 
-- **Red teaming y evaluación de seguridad**: el modelo sirve para generar intentos adversariales y estudiar cómo responde un LLM sin salvaguardas, comparando su comportamiento con el GLM-5.3-Flash original para medir el efecto de la alineación. Es el caso de uso principal declarado en los tags (`ai-red-team`, `red-teaming`).
-- **Investigación sobre abliteration**: permite analizar qué capacidades se degradan y cuáles se preservan tras eliminar las direcciones de rechazo, con un modelo de 321 B como sujeto de estudio y una versión cuantizada que abarata la experimentación.
-- **Análisis de documentos con imágenes**: gracias al pipeline image-text-to-text, puede procesar capturas, diagramas o páginas escaneadas junto a instrucciones textuales; útil en pipelines de extracción de información donde se combinan OCR y razonamiento.
-- **Agentes con herramientas en entornos controlados**: el soporte de function calling permite construir agentes que consulten APIs internas o bases de datos en sandboxes de laboratorio, sin exposición a usuarios finales.
-- **Generación de código y tareas técnicas asistidas**: el modelo base GLM-5.3-Flash está orientado a tareas de razonamiento y código; esta versión hereda esas capacidades, aunque la cuantización FP4 puede introducir degradación que conviene medir antes de usarla en producción.
-- **Despliegue de un MoE grande en infraestructura FP4**: para equipos con GPU Blackwell que quieren evaluar el rendimiento de un modelo de 321 B cuantizado a 4 bits con vLLM, este repositorio ofrece pesos listos para cargar sin necesidad de cuantizar desde el original.
-- **Generación de datos sintéticos para entrenamiento**: en dominios donde el modelo base rechazaría ciertas peticiones, esta variante puede producir muestras que el modelo alineado no generaría, siempre dentro de un marco ético y legal.
+- Red teaming y evaluación de seguridad: el modelo, al estar "abliterated", permite a equipos de seguridad generar prompts adversarios y estudiar respuestas sin los filtros del modelo base, facilitando la identificación de vulnerabilidades en sistemas de moderación.
+- Investigación sobre alineamiento: comparar las respuestas del modelo censurado (GLM-5.3-Flash original) con las de esta variante permite analizar qué comportamientos se eliminan con la abliteración y cómo afecta a la coherencia general.
+- Asistencia multimodal en atención al cliente: al procesar imagen y texto, puede gestionar consultas con capturas de pantalla, fotos de productos o documentos escaneados, respondiendo en inglés o chino.
+- Automatización de flujos con agentes: gracias a function calling y razonamiento multi-paso, puede integrarse en pipelines que requieran llamadas a herramientas externas, como consultas a bases de datos o APIs de reservas.
+- Generación de código y explicaciones técnicas: aunque no se declara explícitamente en los tags, el razonamiento y el contexto conversacional permiten su uso en asistentes de programación, con la advertencia de que el contenido generado no pasa por filtros de seguridad.
+- Procesamiento de documentos con imágenes: extracción de información de facturas, formularios o capturas, combinando OCR implícito y razonamiento sobre el contenido visual.
+- Despliegue en infraestructura Blackwell: la cuantización NVFP4 permite servir el modelo en GPUs de nueva generación con menor huella de memoria que la versión FP16/BF16, reduciendo costes por token en entornos de producción a gran escala.
 
 ## Benchmarks y rendimiento
 
@@ -58,37 +60,35 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: con 321,3 B de parámetros en NVFP4 (4 bits), el peso de los pesos ronda los 160 GB, coherente con un repositorio de 205,1 GB que incluye metadatos y posibles tensores adicionales. A ello hay que sumar caché KV, activaciones y overhead del runtime; para contexto largo se recomienda planificar al menos 200-240 GB de memoria total.
-- **GPU recomendadas**: el formato NVFP4 requiere hardware con soporte nativo de FP4, es decir, GPUs NVIDIA Blackwell (B200, GB200, RTX 5090/5080 de la generación Blackwell). En GPUs Hopper o Ampere la cuantización NVFP4 no se ejecuta de forma nativa y requeriría de-cuantización, con la penalización de memoria correspondiente.
-- **Configuraciones multi-GPU**: un solo B200 (192 GB HBM3e) puede quedar justo; es previsible que se necesiten 2 GPUs Blackwell o más para contexto amplio y concurrencia.
-- **Consumer GPU**: no cabe en GPUs de consumo de generaciones anteriores (RTX 4090, 24 GB). Solo sería viable en una RTX 5090 con un solo usuario y contexto corto, y aun así el margen es muy ajustado.
-- **Despliegue**: vLLM es el runtime indicado por los tags (`vllm`, `compressed-tensors`); también transformers con el soporte correspondiente. llama.cpp y Ollama no están declarados y no hay evidencia de soporte para NVFP4 en esos runtimes.
-- **Latencia y throughput**: no disponible. Al ser un MoE, el throughput depende fuertemente del número de parámetros activos, dato que no se ha publicado en esta ficha.
+- VRAM estimada para inferencia: el repositorio ocupa 205,1 GB en NVFP4, por lo que se necesita al menos esa cantidad de memoria agregada; con overhead de KV cache y activaciones, se recomienda un mínimo de 240-256 GB de VRAM para contexto moderado.
+- GPU recomendadas: GPUs NVIDIA Blackwell (B200, GB200) con soporte nativo de FP4; también GPUs Hopper (H100/H200) si los kernels de compressed-tensors permiten decuantizar a FP8/BF16, aunque con mayor coste de memoria.
+- No cabe en GPUs de consumo (RTX 4090, 24 GB) ni en configuraciones de una sola GPU consumer; requiere múltiples GPUs o nodos.
+- Opciones de despliegue: vLLM (soporte de compressed-tensors y NVFP4), transformers con librería compressed-tensors; llama.cpp y Ollama no soportan NVFP4 de forma nativa, por lo que no son opciones viables sin conversión previa.
+- Latencia y throughput: no disponibles; el soporte de MTP puede reducir la latencia de decodificación, pero no se han publicado cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Cuantización | Acceso |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-Uncensored-NVFP4 (este) | 321,3 B (MoE) | no disponible | imagen+texto → texto | MIT | gated en HF, pesos NVFP4 |
-| zai-org/GLM-5.3-Flash (base) | 321,3 B (MoE) | no disponible | imagen+texto → texto | MIT | oficial de Z.ai |
-| Alternativas de tamaño comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GLM-5.3-Flash-Uncensored-NVFP4 (este) | 321,3 B (MoE) | no disponible | MIT | NVFP4 | Gated |
+| zai-org/GLM-5.3-Flash (base) | no disponible | no disponible | no disponible | BF16/FP16 (original) | no disponible |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación más directa es contra el propio modelo base: esta versión difiere en precisión (NVFP4 frente a los pesos originales), en comportamiento (sin salvaguardas) y en tamaño de repositorio (205,1 GB). No se dispone de datos de benchmarks ni de especificaciones de contexto para establecer comparaciones cuantitativas con otros modelos de la misma categoría.
+No se dispone de información sobre modelos comparables de la misma categoría (MoE multimodal de ~300 B) en la documentación proporcionada. La comparación más directa es con el modelo base zai-org/GLM-5.3-Flash, del que esta variante se diferencia por la cuantización NVFP4 y la modificación uncensored.
 
 ## Limitaciones y advertencias
 
-- **Ausencia de salvaguardas**: el *abliteration* elimina los mecanismos de rechazo del modelo base. No es apto para aplicaciones orientadas a usuarios finales sin una capa de moderación externa.
-- **Riesgo de alucinación**: inherente a los LLM y potencialmente agravado por la cuantización a 4 bits, que puede degradar la fidelidad en tareas de razonamiento largo.
-- **Degradación por cuantización**: NVFP4 reduce la precisión numérica; conviene validar la calidad frente al modelo base en las tareas concretas antes de cualquier uso serio.
-- **Idiomas limitados**: solo inglés y chino declarados; el rendimiento en castellano no está garantizado ni documentado.
-- **Sesgos**: no hay información publicada sobre la evaluación de sesgos de esta variante; al eliminar la alineación, es esperable una mayor exposición a contenido sesgado u ofensivo.
-- **Licencia**: MIT según los metadatos, pero el acceso es restringido y requiere aceptar condiciones en Hugging Face; verificar los términos del modelo base de Z.ai antes de un uso comercial.
-- **Soporte de hardware restringido**: el formato NVFP4 limita el despliegue a GPUs Blackwell; no hay evidencia de soporte en llama.cpp u Ollama.
-- **Datos incompletos**: no se publican parámetros activos, longitud de contexto ni benchmarks, lo que dificulta la planificación de capacidad.
-- **Naturaleza no oficial**: es un derivado de terceros, sin respaldo de Z.ai; los problemas de calidad o seguridad deben atribuirse al publicador, no al equipo del modelo base.
+- El modelo está "abliterated" y "uncensored": no aplica los filtros de seguridad del original, por lo que puede generar contenido dañino, ofensivo o ilegal. No es apto para aplicaciones de cara al público sin moderación externa.
+- Riesgo elevado de alucinación, especialmente en tareas de razonamiento y visión, sin que se hayan publicado evaluaciones que lo cuantifiquen.
+- Idiomas limitados a inglés y chino; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
+- Licencia MIT, pero el acceso es restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que puede limitar la redistribución y el uso comercial automatizado.
+- La cuantización NVFP4 puede degradar la calidad respecto al modelo base en tareas sensibles a la precisión numérica; no se han publicado comparativas de calidad.
+- El tamaño (321 B de parámetros, 205 GB en disco) exige infraestructura de múltiples GPUs, lo que limita su uso a organizaciones con recursos significativos.
+- No se documenta el proceso de abliteración ni sus efectos sobre la coherencia del modelo; puede haber degradación en tareas que dependían de los mecanismos de rechazo.
+- El tag `8-bit` junto a NVFP4 sugiere una mezcla de precisiones que puede complicar el despliegue y la reproducibilidad.
 
 ## Enlaces
 
-- [Modelo en Hugging Face](https://huggingface.co/orcarouter/GLM-5.3-Flash-Uncensored-NVFP4)
-- [Modelo base: zai-org/GLM-5.3-Flash](https://huggingface.co/zai-org/GLM-5.3-Flash)
-- [Perfil del publicador: orcarouter](https://huggingface.co/orcarouter)
+- Hugging Face: https://huggingface.co/orcarouter/GLM-5.3-Flash-Uncensored-NVFP4
+- Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

@@ -2,104 +2,106 @@
 
 ## Resumen
 
-AliceAI-Foundation-80B-A3B-NOESIS-BF16-GGUF es un repack y conjunto de cuantizaciones GGUF del modelo base `yandex/AliceAI-Foundation-80B-A3B-Base`, publicado por la organizacion AMAImedia en el marco de su plataforma NOESIS de doblaje automatico multilingue. El modelo original lo desarrolla Yandex y emplea una arquitectura hibrida poco habitual (`model_type: alice_ai`) que combina capas de Kimi Delta Attention, atencion con compuerta (gated attention), mezcla de expertos y Attention Residuals. Con 81.286.433.408 parametros totales y unos 3B activos por token, se situa en la categoria de modelos MoE de gran tamano y activacion dispersa.
+AliceAI-Foundation-80B-A3B-NOESIS-BF16-GGUF es una cuantización en formato GGUF del modelo base yandex/AliceAI-Foundation-80B-A3B-Base, publicada por AMAImedia dentro de su plataforma NOESIS de automatización de doblaje multilingüe. El modelo original lo desarrolla Yandex y es una arquitectura híbrida con mezcla de expertos (MoE) de 80 000 millones de parámetros totales, de los cuales solo 3000 millones se activan por token, lo que permite un coste de inferencia muy inferior al de un modelo denso de tamaño equivalente.
 
-La relevancia de este repositorio es practica: el autor ha consolidado los 49 shards originales de Yandex en cuatro ficheros safetensors de menos de 50 GB, verificados tensor a tensor (1307 tensores, SHA256, cero discrepancias), y ha generado una escalera de cuantizaciones GGUF desde F16 hasta Q2_K, incluida la cabeza MTP (multi-token prediction) en formato separado. Con 262.144 tokens de contexto y licencia Apache-2.0, el modelo resulta atractivo para cargas de trabajo de contexto largo en ruso e ingles.
+La arquitectura combina capas de atención lineal (KDA) con capas de atención con compuerta (Gated Attention) en un patrón repetido 12 veces, más una cabeza de predicción multi-token (MTP). El contexto declarado alcanza los 262 144 tokens, y el vocabulario es de 129 024 entradas. El modelo se entrenó desde cero, con un corpus reconstruido y verificaciones mediante entrenamientos independientes de 2 billones de tokens cada uno.
 
-La advertencia principal es de compatibilidad: al cierre del periodo documentado, llama.cpp upstream no dispone de grafo de inferencia para `alice_ai`, por lo que los GGUF requieren un runtime consciente de la arquitectura (Transformers 5.16.1 con `flash-linear-attention==0.5.0`, o una imagen vLLM adaptada). `llama-cli` estandar no es aplicable todavia.
+Esta ficha cubre la versión GGUF BF16 alojada por AMAImedia, no el modelo original. La relevancia actual reside en que ofrece pesos en formato GGUF de un MoE de 80B con contexto de 256K y licencia Apache 2.0, algo poco habitual en modelos de este tamaño, aunque conviene tener en cuenta que el autor de la cuantización no es el desarrollador original y que el modelo base es de preentrenamiento, no ajustado por instrucciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida `alice_ai`: Kimi Delta Attention + gated attention + MoE + Attention Residuals |
-| Parametros totales | 81.286.433.408 (80B) |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q4_K_M (recomendada), Q2_K (experimental); BF16 en safetensors |
-| Idiomas soportados | Ruso (ru), ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (BF16, 4 shards ≤50 GB) y GGUF (6 variantes) |
-| Hidden size | 2048 |
-| Vocabulario | 129.024 tokens (SentencePiece, `tokenizer.model`) |
-| Capas | 48, con patron 12 × (3 × (KDA → MoE) → 1 × (Gated Attention → MoE)) |
-| KDA | 32 cabeceras Q / 32 KV, head dim 128, kernel de convolucion 4 |
-| Gated attention | 16 cabeceras Q / 2 KV, head dim 256 |
-| MoE | 512 expertos, top-10 + 1 compartido, FFN de experto 512 |
-| MTP | 1 capa, publicada aparte (`mtp.safetensors`, 3,30 GB) |
-| Tamano del repo | 555,8 GB |
+| Arquitectura | Transformer híbrido con MoE; patrón 12 × (3 × (KDA → MoE) → 1 × (Gated Attention → MoE)) |
+| Parametros totales | 79 635 961 472 (≈80B) |
+| Parametros activos | 3B por token |
+| Longitud de contexto | 262 144 tokens |
+| Tipos de cuantizacion | BF16 (GGUF); no se detallan otras variantes en la informacion disponible |
+| Idiomas soportados | Ruso (ru) e inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo de 239,9 GB); el modelo base original en safetensors |
+| Dimensión oculta | 2048 |
+| Tamaño de vocabulario | 129 024 |
+| Número de capas | 48 |
+| Cabezas KDA | 32 query / 32 KV, dimensión 128, kernel de convolución 4 |
+| Cabezas Gated Attention | 16 query / 2 KV, dimensión de query 256 |
+| Expertos MoE | 512, top-K 10 + 1 experto compartido, dimensión intermedia 512 |
+| Capas MTP | 1 |
+| Etapa de entrenamiento | Preentrenamiento (modelo base, sin ajuste por instrucciones) |
+| Descargas (HF) | 3793 |
+| Likes (HF) | 6 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura `alice_ai` no es un transformer denso convencional. Intercala bloques de Kimi Delta Attention (una atencion lineal con estado recurrente y convolucion local de kernel 4) con bloques de atencion con compuerta, y cada uno de ellos va seguido de una capa MoE. El patron documentado es 12 repeticiones de tres bloques KDA→MoE seguidos de un bloque Gated Attention→MoE, lo que da las 48 capas totales. El componente MoE emplea 512 expertos con enrutamiento top-10 mas un experto compartido, y el FFN de cada experto tiene dimension 512, coherente con el hidden size de 2048. La inclusion de Attention Residuals y de una cabeza MTP de una capa apunta a un diseno orientado a decodificacion especulativa y a eficiencia en generacion larga.
+El modelo es autorregresivo y se entrenó desde cero. La columna vertebral alterna bloques de atención lineal KDA (con 32 cabezas de query y 32 de clave-valor, dimensión 128 y kernel de convolución 4) con bloques de Gated Attention (16 cabezas de query y solo 2 de clave-valor, dimensión de query 256), intercalados con capas MoE de 512 expertos, top-K de 10 más un experto compartido y dimensión intermedia de 512. La dimensión oculta es 2048 y hay 48 capas en total. Se añade una capa MTP (multi-token prediction) que puede habilitar decodificación especulativa.
 
-No se dispone en la informacion proporcionada de detalles sobre el volumen de tokens de entrenamiento, la composicion del corpus, ni si se aplicaron fases de RLHF o DPO. El modelo base es de tipo "Base", no instruct, lo que sugiere un entrenamiento principalmente de preentrenamiento sobre datos multilingues ruso-ingles, sin un ajuste conversacional declarado. El repositorio de AMAImedia no aporta informacion adicional sobre el proceso de entrenamiento del modelo original; unicamente documenta el proceso de repack y cuantizacion.
+Según la model card, Yandex reconstruyó el corpus de entrenamiento, seleccionó la arquitectura y los hiperparámetros, y preparó datos específicos para razonamiento complejo e interacción con herramientas. Las decisiones clave se validaron con entrenamientos independientes desde cero de 2 billones de tokens cada uno. No se especifica en la información disponible el número total de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO; al tratarse de un modelo base, es esperable que no las haya, pero no se confirma.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ruso e ingles, con ventana de contexto de 262.144 tokens.
-- Razonamiento y comprension de documentos largos gracias a la atencion hibrida KDA, que reduce el coste computacional del contexto extendido.
-- Prediccion multi-token (MTP) mediante la cabeza publicada aparte, orientada a decodificacion especulativa y a mayor throughput.
-- Capacidad de mezcla de expertos con 512 expertos, lo que permite especializacion interna por dominio sin activar el total de parametros.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles; el pipeline declarado es exclusivamente `text-generation`.
-- Capacidades multilingues limitadas a los idiomas declarados (ru, en); no se documentan otros.
+- Generación de texto autoregresiva en ruso e inglés.
+- Razonamiento matemático y de conocimiento factual, con especial énfasis declarado en conocimiento factual en ruso.
+- Generación y razonamiento sobre código, según la model card del modelo base.
+- Interacción con herramientas: el entrenamiento incluyó datos para tool calling, aunque al ser un modelo base requiere ajuste o prompting adecuado.
+- Contexto largo de hasta 262 144 tokens, útil para documentos extensos y conversaciones multi-turno.
+- Capacidad de predicción multi-token (MTP) que permite decodificación especulativa para acelerar la inferencia.
+- No se declaran capacidades de visión, audio ni modo de razonamiento explícito (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Doblaje automatico y localizacion audiovisual: el modelo se publica dentro de la plataforma NOESIS de doblaje multilingue, donde puede procesar guiones completos de episodios o peliculas en una sola ventana de 262.144 tokens, manteniendo coherencia de nombres, terminologia y estilo entre escenas.
-- Traduccion tecnica ruso-ingles de documentacion extensa: la ventana de contexto permite pasar manuales completos sin troceado, reduciendo perdidas de coherencia terminologica entre secciones.
-- Analisis de contratos y documentos legales: con 262K de contexto se pueden ingerir expedientes enteros y formular preguntas sobre clausulas cruzadas, algo inviable en modelos de 8K-32K sin recuperacion externa.
-- Generacion asistida de codigo y documentacion tecnica: aunque no se documenta un ajuste especifico para codigo, el modelo base puede emplearse en tareas de completado y explicacion de fragmentos, con la salvedad de que requiere validacion humana.
-- Investigacion sobre arquitecturas hibridas de atencion: el repositorio ofrece pesos BF16 verificados y cuantizaciones GGUF de referencia, utiles para reproducir experimentos sobre KDA, gated attention y enrutamiento MoE.
-- Procesamiento por lotes en servidores con multiples GPU: el repack en cuatro shards de menos de 50 GB facilita el despliegue en infraestructura con limites de tamano por fichero y la orquestacion en vLLM adaptado.
-- Fine-tuning sobre dominio especifico: la licencia Apache-2.0 y la disponibilidad de pesos BF16 permiten ajuste supervisado o LoRA sobre corpus propios, aunque el coste de infraestructura es elevado.
+- Doblaje y localización automatizada: el modelo se publica dentro de la plataforma NOESIS de doblaje multilingüe, donde puede generar y adaptar guiones en ruso e inglés manteniendo coherencia en diálogos largos gracias al contexto de 256K.
+- Procesamiento de documentos extensos en ruso: resumen, extracción de entidades y respuesta a preguntas sobre contratos, informes o expedientes de cientos de miles de tokens sin truncar.
+- Generación de código en pipelines internos: al ser un modelo base, se integraría tras un ajuste ligero o mediante prompting few-shot para tareas de autocompletado y generación de funciones.
+- Asistencia a la investigación en ruso: consulta sobre corpus factuales, apoyada en los benchmarks WikiWebFacts y HardMultiQA publicados por Yandex para evaluar conocimiento factual en ruso.
+- Chatbot de atención al cliente multi-turno: el contexto largo permite mantener historial extenso y referencias a conversaciones previas, con la salvedad de que requiere ajuste por instrucciones para un comportamiento conversacional fiable.
+- Traducción y adaptación de contenido entre ruso e inglés: el modelo cubre ambos idiomas de forma nativa, adecuado para localización de documentación técnica y subtítulos.
+- Experimentación en investigación sobre MoE y atención lineal: la combinación KDA + Gated Attention + MTP con solo 3B activos lo convierte en un banco de pruebas para estudiar eficiencia y decodificación especulativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card del modelo base incluye una tabla comparativa con Qwen3.5-35B-A3B-Base, GLM-4.5-Air-Base (106B-A12B), Nemotron-3-Super-120B-A12B-Base y DeepSeek-V4-Flash-Base (284B-A13B), medida con vLLM a temperatura 0. Sin embargo, en la información proporcionada la tabla aparece truncada y no se incluyen los valores numéricos de cada benchmark, por lo que no es posible reproducirlos sin inventar datos.
+
+No se han publicado resultados de benchmarks completos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16/F16: aproximadamente 160 GB solo para pesos, mas cache KV y overhead; requiere multiples GPU de 80 GB (por ejemplo, 4× H100 80GB o 4× A100 80GB).
-- Q8_0: alrededor de 85-90 GB de pesos; viable en 2× H100 80GB o 2× A100 80GB con margen ajustado.
-- Q6_K: aproximadamente 65-70 GB; cabe en una H100 80GB o en 2× RTX 4090 24GB con offload parcial.
-- Q4_K_M (recomendada): alrededor de 45-50 GB; viable en 2× RTX 4090 24GB o 1× A100 80GB con contexto moderado.
-- Q2_K: en torno a 25-30 GB; la unica variante que podria caber en una GPU consumer de 24 GB, con perdida de calidad significativa y marcada como experimental.
-- No cabe en GPU consumer de 8-16 GB en ninguna cuantizacion publicada.
-- Opciones de despliegue: Transformers 5.16.1 con `flash-linear-attention==0.5.0`, o imagen vLLM con soporte AliceAI. llama.cpp, Ollama y TGI no son compatibles con la arquitectura `alice_ai` en la fecha documentada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- El repo GGUF en BF16 ocupa 239,9 GB, por lo que la inferencia en BF16 requiere al menos ~240 GB de VRAM o memoria unificada; no cabe en ninguna GPU de consumo.
+- Para BF16 se necesitan configuraciones multi-GPU como 4× H100 80GB, 3× A100 80GB o 2× H200 141GB, o bien servidores con gran cantidad de RAM y CPU para offloading.
+- En GPU de consumo (RTX 4090 24GB, RTX 3090 24GB) solo sería viable con cuantizaciones más agresivas (Q4, Q2) y offloading parcial a RAM del sistema, no con esta versión BF16.
+- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM es el framework usado por Yandex para sus mediciones del modelo base (formato safetensors), no directamente sobre este GGUF.
+- No se dispone de datos de latencia ni throughput para esta cuantización concreta en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Notas |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato disponible |
 |---|---|---|---|---|
-| AliceAI-Foundation-80B-A3B (este) | 80B / ~3B | 262.144 | Apache-2.0 | Arquitectura hibrida KDA + gated attention + MoE; solo ru/en |
-| Modelos MoE de activacion dispersa de la misma clase | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificados en la informacion proporcionada |
-| Alternativas densas de ~70B | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificados en la informacion proporcionada |
+| AliceAI-Foundation-80B-A3B (este, vía NOESIS GGUF) | 80B / 3B | 262 144 | Apache 2.0 | GGUF BF16, safetensors (base) |
+| Qwen3.5-35B-A3B-Base | 35B / 3B | no disponible en la información | no disponible en la información | no disponible en la información |
+| GLM-4.5-Air-Base | 106B / 12B | no disponible en la información | no disponible en la información | no disponible en la información |
+| Nemotron-3-Super-120B-A12B-Base | 120B / 12B | no disponible en la información | no disponible en la información | no disponible en la información |
+| DeepSeek-V4-Flash-Base | 284B / 13B | no disponible en la información | no disponible en la información | no disponible en la información |
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa fiable con modelos alternativos concretos. Cualquier comparacion de rendimiento requeriria ejecutar los benchmarks sobre el mismo harness, algo que el repositorio no documenta.
+Los modelos comparables se toman de la propia tabla de la model card de Yandex. No se dispone de sus especificaciones completas ni de los resultados numéricos de benchmarks en la información proporcionada, por lo que la comparación de rendimiento no puede cuantificarse aquí.
 
 ## Limitaciones y advertencias
 
-- Incompatibilidad con llama.cpp upstream: los GGUF no se ejecutan en `llama-cli` ni en herramientas derivadas sin soporte explicito de `alice_ai`. Verificar el runtime antes de planificar el despliegue.
-- Modelo base, no instruct: no ha sido ajustado para seguir instrucciones ni para conversacion; requiere prompting cuidadoso o fine-tuning previo para uso en produccion.
-- Cobertura linguistica limitada a ruso e ingles; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Riesgo de alucinacion inherente a los modelos de lenguaje de gran tamano, agravado en tareas de traduccion o doblaje donde una terminologia incorrecta se propaga a toda la salida.
-- Cuantizaciones agresivas (Q2_K) marcadas como experimentales por el propio autor; la degradacion de calidad no esta cuantificada.
-- La cabeza MTP se distribuye como fichero separado; omitirla desactiva la decodificacion especulativa y reduce el throughput.
-- Sesgos conocidos: no documentados en la informacion proporcionada; cabe esperar los sesgos del corpus de preentrenamiento de Yandex, no auditados aqui.
-- Licencia Apache-2.0 permisiva para uso comercial, pero el modelo base subyacente y sus condiciones deben verificarse en el repositorio original de Yandex.
-- El repositorio es un repack de terceros, no una publicacion oficial de Yandex; la responsabilidad de validacion recae en el usuario.
-- El autor declara que las cuantizaciones de modelos de 9B o superiores requieren hardware alquilado (H200/Blackwell), lo que sugiere que la validacion se realizo en infraestructura externa y no en su equipo local.
+- Es un modelo base de preentrenamiento: no está ajustado por instrucciones ni alineado, por lo que puede generar continuaciones incoherentes o no seguir instrucciones sin un ajuste previo.
+- Riesgo de alucinación factual inherente a un modelo de lenguaje; el énfasis en conocimiento factual en ruso no elimina este riesgo.
+- Cobertura lingüística limitada a ruso e inglés; el rendimiento en castellano no está garantizado ni documentado.
+- La cuantización GGUF la publica un tercero (AMAImedia), no Yandex; puede introducir degradaciones respecto al modelo original en safetensors, y el autor no ofrece garantías de fidelidad.
+- La model card del repo incluye llamadas a donaciones y publicidad de la plataforma NOESIS; conviene separar el contenido técnico del promocional.
+- Licencia Apache 2.0 permite uso comercial, pero debe verificarse que la licencia del modelo base original sea efectivamente la misma y que no existan restricciones adicionales de Yandex.
+- El tamaño en BF16 (239,9 GB) hace inviable el despliegue en hardware de consumo sin cuantizaciones adicionales.
+- No se documentan sesgos específicos ni evaluaciones de seguridad en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/AMAImedia/AliceAI-Foundation-80B-A3B-NOESIS-BF16-GGUF
+- Repositorio Hugging Face de esta cuantización: https://huggingface.co/AMAImedia/AliceAI-Foundation-80B-A3B-NOESIS-BF16-GGUF
 - Modelo base original: https://huggingface.co/yandex/AliceAI-Foundation-80B-A3B-Base
-- Codigo del pipeline de repack y cuantizacion: https://huggingface.co/AMAImedia/AliceAI-Foundation-80B-A3B-NOESIS-BF16-GGUF/tree/main/code
-- Web de AMAImedia: https://www.amaimedia.com
-- X (Twitter) del autor: https://x.com/AMAImediacom
+- Artículo en Habr sobre el modelo: https://habr.com/ru/companies/yandex/articles/1083300/
+- Dataset WikiWebFacts: https://huggingface.co/datasets/yandex/WikiWebFacts
+- Dataset HardMultiQA: https://huggingface.co/datasets/yandex/HardMultiQA
+- Organización AMAImedia: https://www.amaimedia.com
+- Perfil X del autor de la cuantización: https://x.com/AMAImediacom
 - LinkedIn del autor: https://www.linkedin.com/in/ilia-bolotnikov
 - Telegram del autor: https://t.me/djbionicl

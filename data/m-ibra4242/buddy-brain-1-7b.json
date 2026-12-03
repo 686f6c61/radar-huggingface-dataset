@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "m-ibra4242/buddy-brain-1.7b",
+  "slug": "m-ibra4242-buddy-brain-1-7b",
+  "author": "m-ibra4242",
+  "url": "https://huggingface.co/m-ibra4242/buddy-brain-1.7b",
+  "created_at": "2026-11-29T18:50:01.000Z",
+  "updated_at": "2026-11-29T19:10:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "ar"
+  ],
+  "tags": [
+    "gguf",
+    "personal-finance",
+    "on-device",
+    "en",
+    "ar",
+    "base_model:Qwen/Qwen3-1.7B",
+    "base_model:quantized:Qwen/Qwen3-1.7B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 152,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 1107408736,
+  "storage_human": "1.1 GB",
+  "context_length": 40960,
+  "base_model": "Qwen/Qwen3-1.7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

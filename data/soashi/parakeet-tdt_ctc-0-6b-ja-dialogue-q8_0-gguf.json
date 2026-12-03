@@ -1,0 +1,43 @@
+{
+  "schema": 2,
+  "id": "SOashi/parakeet-tdt_ctc-0.6B-ja-dialogue-Q8_0.gguf",
+  "slug": "soashi-parakeet-tdt_ctc-0-6b-ja-dialogue-q8_0-gguf",
+  "author": "SOashi",
+  "url": "https://huggingface.co/SOashi/parakeet-tdt_ctc-0.6B-ja-dialogue-Q8_0.gguf",
+  "created_at": "2026-11-29T01:46:21.000Z",
+  "updated_at": "2026-11-29T01:51:48.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "base_model:dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue",
+    "base_model:quantized:dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 52,
+  "trending_score": 0,
+  "parameters": 619285606,
+  "parameters_human": "619.3M",
+  "storage_bytes": 661012608,
+  "storage_human": "661 MB",
+  "context_length": null,
+  "base_model": "dena-ai/parakeet-tdt_ctc-0.6b-ja-dialogue",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -27,8 +27,8 @@
     "base_model:finetune:XingChen-AGI/Xing4.0-29B-A4B",
     "region:us"
   ],
-  "likes": 4,
-  "downloads_30d": 25,
+  "likes": 3,
+  "downloads_30d": 22,
   "trending_score": 0,
   "parameters": 31215031088,
   "parameters_human": "31.22B",

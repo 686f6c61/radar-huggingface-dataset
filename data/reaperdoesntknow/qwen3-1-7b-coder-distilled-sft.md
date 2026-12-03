@@ -2,52 +2,54 @@
 
 ## Resumen
 
-Qwen3-1.7B-Coder-Distilled-SFT es un modelo de lenguaje causal de aproximadamente 2.000 millones de parametros (1,7B nominales) desarrollado por reaperdoesntknow (Convergent Intelligence LLC, Research Division). Se construye sobre Qwen/Qwen3-1.7B mediante un pipeline de dos etapas: primero una destilacion de conocimiento desde Qwen3-Coder-30B-A3B-Instruct para establecer una base de razonamiento STEM estructurado, y despues un ajuste supervisado (SFT) sobre aproximadamente 54.607 pares de inferencia logica.
+Qwen3-1.7B-Coder-Distilled-SFT es un modelo de lenguaje causal de aproximadamente 2.031 millones de parametros (1.7B nominales) desarrollado por el autor independiente reaperdoesntknow, vinculado al laboratorio Convergent Intelligence LLC. Se construye sobre Qwen/Qwen3-1.7B mediante un pipeline de dos etapas: primero una destilacion de conocimiento desde Qwen3-Coder-30B-A3B-Instruct para transferir patrones de razonamiento estructurado, y despues un ajuste supervisado (SFT) sobre problemas de inferencia logica formal.
 
-El objetivo declarado es activar y hacer explicita la estructura de razonamiento secuencial, seguimiento de estado y descomposicion composicional que el profesor Coder transfiere durante la destilacion, aplicandola a logica proposicional formal. La hipotesis del autor es que el modelo no aprende logica desde cero, sino que aflora patrones latentes adquiridos en la etapa STEM.
+El objetivo declarado es obtener un razonador compacto capaz de resolver derivaciones STEM (matematicas, fisica, ingenieria) y problemas de logica proposicional con cadenas de razonamiento explicitas, apto para despliegue en entornos con recursos limitados (edge). La hipotesis del autor es que la estructura de descomposicion aprendida del profesor Coder sirve como base latente para el razonamiento logico secuencial, que el SFT posterior hace explicita.
 
-Es relevante por su enfoque en modelos pequenos orientados a edge y por documentar de forma detallada el pipeline de destilacion (funcion de perdida mixta con ponderacion de prueba y divergencia KL). Su contexto de entrenamiento es notablemente corto (1024 tokens) y esta pensado principalmente para tareas de razonamiento STEM y logica en ingles.
+El modelo emplea la arquitectura Qwen3 (transformer causal con RoPE y GQA) y se distribuye bajo licencia Apache 2.0 en formato safetensors, con un tamano de repositorio de 4.1 GB. Esta orientado exclusivamente al idioma ingles y su ventana de contexto de entrenamiento es de 1024 tokens, una limitacion notable frente a otros modelos de su familia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3 (causal LM, RoPE, GQA) |
-| Parametros totales | 2.031.739.904 (~2B) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | Qwen3 (transformer causal, RoPE, GQA) |
+| Parametros totales | 2.031.739.904 (~2B, 1.7B nominales) |
+| Parametros activos | no aplica (modelo denso, no MoE) |
 | Longitud de contexto | 1024 tokens (entrenamiento) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors, presumiblemente bf16/fp32) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | no disponible (solo se documenta safetensors en bf16) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer causal denso basado en Qwen3, con Rotary Position Embeddings (RoPE) y Grouped Query Attention (GQA). El entrenamiento se divide en dos etapas. La primera es una destilacion de conocimiento desde Qwen3-Coder-30B-A3B-Instruct (un MoE de 30B con 3B activos) sobre 6.122 muestras de chain-of-thought STEM en 12 dominios (fisica, algebra lineal, ecuaciones diferenciales, electromagnetismo, matematicas, ingenieria, mecanica clasica y teorica, calculo avanzado, fisica moderna, fisiologia y biologia molecular), provenientes de datasets de 0xZee. La funcion de perdida combina Proof-Weighted Cross-Entropy (55%, con peso 2,5x a 1,5x sobre tokens de derivacion) y divergencia KL de destilacion (45%, temperatura T=2.0 escalada por T²). Se entreno 1 epoca con batch efectivo de 8, learning rate 1.5e-5 a 1e-6 (coseno) y precision bf16.
+El modelo parte de Qwen3-1.7B, un transformer causal denso con embeddings rotatorios (RoPE) y atencion con query grouping (GQA). Sobre esa base se aplica un pipeline en dos etapas. La primera etapa realiza destilacion de conocimiento desde Qwen3-Coder-30B-A3B-Instruct (un MoE de 30B con 3B activos) usando 6.122 muestras de chain-of-thought STEM repartidas en 12 dominios (fisica con 2.254 muestras, algebra lineal con 667, ecuaciones diferenciales con 636, electromagnetismo con 580, matematicas con 576, ingenieria con 574, mecanica clasica con 343, mecanica teorica con 307, calculo avanzado con 268, fisica moderna con 177, fisiologia con 114 y biologia molecular con 71). La funcion de perdida combina Cross-Entropy ponderada por prueba (55% del peso, con factor de 2.5 a 1.5 sobre tokens de derivacion) y divergencia KL de destilacion (45%, temperatura T=2.0 escalada por T²). Se entrena 1 epoca con 5.815 muestras efectivas, batch efectivo de 8, learning rate de 1.5e-5 a 1e-6 con decaimiento coseno y precision bf16.
 
-La segunda etapa es un SFT sobre KonstantinDob/logic_inference_dataset, con aproximadamente 54.607 pares instruccion-respuesta derivados de 5.491 problemas unicos de inferencia logica (split IID, formato LOGICINFERENCE), que cubren logica proposicional, implicacion logica e inferencia formal. Se uso 1 epoca, batch efectivo de 8, learning rate 5e-6 (mas bajo para preservar el backbone), gradient checkpointing y bf16.
+La segunda etapa aplica SFT sobre KonstantinDob/logic_inference_dataset, un corpus de aproximadamente 54.607 pares instruccion-respuesta derivado del paper LogicInference de Santiago Ontañón (Google Research), usando solo el split IID con formato LOGICINFERENCEe (primero la inferencia logica, luego la respuesta final). Se parte de 5.491 problemas unicos de inferencia. Se entrena 1 epoca con batch efectivo de 8, learning rate de 5e-6 (inferior al de la etapa 1 para preservar el backbone), gradient checkpointing activado y precision bf16. El formato de prompt de la etapa 1 sigue la plantilla "Solve the following problem carefully and show a rigorous derivation" con secciones Problem, Proof y Final Answer; el de la etapa 2 usa "### Instruction" y "### Response".
 
 ## Capacidades
 
-- Generacion de texto y razonamiento causal en ingles.
-- Razonamiento STEM con cadenas de pensamiento: derivaciones matematicas, fisica, ingenieria, algebra lineal y ecuaciones diferenciales.
-- Inferencia logica formal: logica proposicional, implicacion y reglas de inferencia con premisas explicitas.
-- Descomposicion composicional y seguimiento de estado, heredados del profesor Coder.
-- Generacion de codigo (capacidad heredada del profesor Coder, aunque no es el foco del SFT final).
-- Tool calling / function calling: no disponible (no documentado en la model card).
-- Soporte de agentes y multi-step reasoning: no disponible (no documentado).
-- Capacidades multilingues: limitadas al ingles.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Generacion de texto y razonamiento con cadenas de pensamiento explicitas (chain-of-thought) en dominios STEM.
+- Resolucion de derivaciones matematicas, fisicas, de ingenieria y de biologia, con formato de prueba paso a paso.
+- Inferencia logica formal: logica proposicional, implicacion logica y reglas de inferencia con premisas explicitas.
+- Razonamiento multi-paso y seguimiento de estado (state tracking) derivado del profesor Coder.
+- Generacion de codigo y tareas de programacion (heredadas del profesor Coder, aunque no son el foco del SFT).
+- Conversacion multi-turno basica (tag "conversational").
+- Orientado a despliegue en edge por su tamano reducido.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes: no documentado de forma explicita; el modelo no incluye un modo de agente ni herramientas integradas.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Multilingue: no; solo ingles.
 
 ## Casos de uso
 
-- Resolucion de problemas de fisica y matematicas con derivacion paso a paso: el modelo fue destilado especificamente sobre CoT STEM y puede generar derivaciones estructuradas con respuesta final, adecuado para asistentes de estudio o generacion de material docente.
-- Verificacion de inferencias logicas formales: dado un conjunto de premisas y una conclusion, el modelo aplica reglas de inferencia antes de dar la respuesta, util en herramientas de ensenanza de logica o validacion de argumentos.
-- Generacion de explicaciones tecnicas para documentacion STEM: puede producir explicaciones detalladas de conceptos de ingenieria o calculo con estructura de prueba.
-- Preprocesado de razonamiento en pipelines de datos: util como generador de cadenas de razonamiento sinteticas para aumentar datasets de entrenamiento de modelos mayores.
-- Despliegue en dispositivos edge o entornos con recursos limitados: con ~2B parametros y licencia Apache 2.0, es viable en GPU de consumo y en CPUs con cuantizacion, para tareas de razonamiento acotadas.
-- Prototipado rapido de asistentes de resolucion de problemas en ingles: su tamano permite iteracion rapida en experimentacion academica o pruebas de concepto.
-- Tutor automatico de logica proposicional: gestiona instrucciones con formato LOGICINFERENCE y produce inferencias explicitas, adecuado para entornos educativos de logica formal.
+- Tutoria STEM automatizada: el modelo puede generar derivaciones paso a paso de problemas de calculo, algebra lineal o fisica gracias a su entrenamiento sobre 6.122 muestras CoT en 12 dominios, adecuado para asistentes educativos que requieren explicar el razonamiento y no solo la respuesta.
+- Verificacion de demostraciones matematicas: con su formato de salida "Proof / Final Answer" puede integrarse en pipelines de revision de ejercicios donde se necesite comprobar la validez de una derivacion, aunque con supervision humana dado el riesgo de alucinacion.
+- Razonamiento logico en sistemas expertos: los 54.607 pares de inferencia logica formal permiten usarlo para resolver problemas de logica proposicional, entailment y deduccion con premisas, util en motores de reglas o validacion de argumentos.
+- Generacion de codigo asistida en entornos con recursos limitados: al derivar de un profesor Coder y pesar ~2B parametros, puede ejecutarse en portatiles o dispositivos edge para autocompletado y generacion de fragmentos, aunque su contexto de 1024 tokens limita el tamano de los archivos que maneja.
+- Prototipado rapido de razonadores compactos: sirve como base para experimentos de destilacion o SFT adicionales en investigacion, dado que es Apache 2.0 y su tamano permite iterar en una sola GPU consumer.
+- Clasificacion y extraccion con razonamiento: para tareas que requieren justificar la decision (por ejemplo, deducir la categoria de un caso a partir de reglas), el modelo produce la cadena de inferencia antes de la respuesta, lo que facilita la auditoria.
+- Educacion en fisica e ingenieria: resolucion de problemas de mecanica clasica, electromagnetismo o ecuaciones diferenciales con explicacion intermedia, apto para plataformas de ejercicios autoevaluables.
 
 ## Benchmarks y rendimiento
 
@@ -55,42 +57,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4-5 GB en bf16/fp16 para los ~2B parametros, sin contar overhead de activaciones y cache KV.
-- En cuantizacion de 8 bits: aproximadamente 2-3 GB de VRAM.
-- En cuantizacion de 4 bits: aproximadamente 1,5-2 GB de VRAM.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para bf16 (RTX 3060, RTX 4060, RTX 4090, A100, H100). Cabe holgadamente en GPU de consumo.
-- Cabe en GPU consumer: si, en RTX 3060/4060/4090 y modelos superiores; tambien en GPUs integradas o CPU con cuantizacion.
-- Opciones de despliegue: transformers (documentado en la model card), llama.cpp, Ollama y vLLM (compatible con text-generation-inference segun tags). GGUF no se distribuye oficialmente, requeriria conversion.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia en bf16: aproximadamente 4,1 GB solo para pesos, mas overhead de activaciones y cache KV (estimacion practica de 5-6 GB en bf16).
+- En cuantizacion de 8 bits: alrededor de 2,1 GB de pesos; en 4 bits, alrededor de 1,1 GB (estimaciones teoricas a partir del numero de parametros; el autor no publica cuantizaciones oficiales).
+- GPU recomendadas: cabe con holgura en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090; tambien en A100, H100 y L4 para despliegue en servidor.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con 6 GB o mas en bf16, y en GPUs de 4 GB con cuantizacion de 4 bits.
+- Opciones de despliegue: transformers (libreria oficial del repo), text-generation-inference (tag text-generation-inference y endpoints_compatible), y previsiblemente llama.cpp/Ollama si se generan pesos GGUF (no publicados por el autor).
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Qwen3-1.7B-Coder-Distilled-SFT | ~2B | 1024 (entrenamiento) | Apache 2.0 | Razonamiento STEM + logica |
-| Qwen/Qwen3-1.7B (base) | ~2B | mayor (no especificado en la informacion) | Apache 2.0 | Proposito general |
-| Qwen/Qwen3-Coder-30B-A3B-Instruct (profesor) | 30B (3B activos) | no disponible | no disponible | Codigo y razonamiento |
+| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3-1.7B-Coder-Distilled-SFT | ~2B | 1024 (entrenamiento) | Apache 2.0 | Razonamiento STEM + logica | Hugging Face |
+| Qwen/Qwen3-1.7B (base) | 1.7B | no disponible en esta ficha | Apache 2.0 | Modelo general | Hugging Face |
+| Qwen/Qwen3-Coder-30B-A3B-Instruct | 30B (3B activos) | no disponible en esta ficha | Apache 2.0 | Codigo y agente | Hugging Face |
+| Modelos logicos de ~1-2B (p. ej. derivados de LogicInference) | ~1-2B | no disponible | variable | Inferencia logica | no disponible |
 
-La comparacion cuantitativa de rendimiento no esta disponible. Frente al modelo base Qwen3-1.7B, este modelo anade especializacion en razonamiento STEM y logica a costa de un contexto de entrenamiento reducido (1024 tokens) y foco en ingles. Frente al profesor de 30B, ofrece un tamano mucho menor apto para edge, a cambio de menor capacidad general.
+La comparativa de rendimiento cuantitativo no esta disponible: el autor no publica benchmarks frente a la base ni frente a otros modelos. Frente a Qwen3-1.7B, este modelo anade especializacion en CoT STEM e inferencia logica a costa de un contexto de entrenamiento corto (1024 tokens) y de un posible olvido de capacidades generales por el SFT estrecho.
 
 ## Limitaciones y advertencias
 
-- Contexto de entrenamiento muy limitado (1024 tokens), lo que restringe tareas que requieran ventanas largas o conversaciones multi-turno extensas.
-- Entrenado unicamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Riesgo de alucinacion en derivaciones y respuestas finales, especialmente fuera de los dominios STEM cubiertos en el entrenamiento.
-- Sesgos conocidos: no documentados en la model card, pero heredables del modelo base y de los datasets de destilacion.
-- Datasets de entrenamiento de tamano reducido (6.122 muestras STEM y ~54.607 pares de logica), lo que puede limitar la generalizacion.
-- No hay datos publicados de benchmarks, evaluaciones de seguridad ni pruebas de robustez.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; el modelo se distribuye tal cual.
-- No documenta soporte de tool calling ni de agentes, por lo que no es recomendable para pipelines que dependan de esas capacidades sin validacion previa.
-- El modelo base Qwen3-1.7B puede tener su propio modo de razonamiento; la model card no especifica si se preserva o modifica dicho comportamiento.
+- Riesgo de alucinacion: al ser un modelo pequeno entrenado con SFT estrecho, puede generar derivaciones plausibles pero incorrectas, especialmente fuera de los dominios de entrenamiento.
+- Contexto muy limitado: 1024 tokens de entrenamiento restringen conversaciones largas, documentos extensos y codigo de gran tamano; no es adecuado para tareas de contexto largo.
+- Solo ingles: no soporta castellano ni otros idiomas de forma fiable, lo que limita su uso en produccion multilingue.
+- Sesgos: no se documentan evaluaciones de sesgo; al derivar de Qwen3 y de datasets academicos, puede heredar sesgos de esos corpus, no cuantificados.
+- Olvido catastrofico potencial: el SFT sobre logica y STEM puede degradar capacidades generales o de codigo del modelo base; no hay evaluacion publicada que lo descarte.
+- Datos de entrenamiento reducidos: 5.815 muestras efectivas en la etapa 1 y una sola epoca en cada etapa, lo que sugiere poca cobertura y posible sobreajuste a los formatos de prompt exactos.
+- Formato de prompt sensible: el modelo espera plantillas concretas ("Solve the following problem..." y "### Instruction / ### Response"); usarlo con otros formatos puede degradar la calidad.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni soporte; conviene validar en el dominio objetivo antes de produccion.
+- No hay cuantizaciones oficiales ni pesos GGUF publicados; el despliegue en edge requiere conversion manual.
+- Fecha de creacion y actualizacion en el repositorio (2026) poco habitual; verificar la integridad de los pesos antes de usarlo en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT
+- Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Profesor de destilacion: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
+- Profesor Coder: https://huggingface.co/Qwen/Qwen3-Coder-30B-A3B-Instruct
 - Dataset de inferencia logica: https://huggingface.co/datasets/KonstantinDob/logic_inference_dataset
-- Paper LogicInference: https://openreview.net/pdf?id=HAGeIS_Lcg9
-- Datasets STEM de 0xZee: https://huggingface.co/0xZee
-- Organizacion del autor: https://convergentintel.com
+- Paper LogicInference (Ontañón, Google Research): https://openreview.net/pdf?id=HAGeIS_Lcg9
+- Datasets STEM de 0xZee (ejemplo): https://huggingface.co/0xZee
+- Convergent Intelligence LLC: https://convergentintel.com

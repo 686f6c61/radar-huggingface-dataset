@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/StreamAPD-8B-GGUF",
+  "slug": "mradermacher-streamapd-8b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/StreamAPD-8B-GGUF",
+  "created_at": "2026-12-03T16:53:32.000Z",
+  "updated_at": "2026-12-03T16:53:58.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 576388336,
+  "parameters_human": "576.4M",
+  "storage_bytes": 1911320768,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

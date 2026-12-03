@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "Skriller0208/Crop-Weed-Classifier",
+  "slug": "skriller0208-crop-weed-classifier",
+  "author": "Skriller0208",
+  "url": "https://huggingface.co/Skriller0208/Crop-Weed-Classifier",
+  "created_at": "2026-12-01T08:51:28.000Z",
+  "updated_at": "2026-12-01T08:51:43.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "tensorboard",
+    "yolov8",
+    "object-detection",
+    "agriculture",
+    "weed-detection",
+    "dataset:Skriller0208/Crop-Weed-Classifier",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 188,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 40748316,
+  "storage_human": "41 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Crop Weed Classifier (Auto_Label, validation split)",
+      "metric": null,
+      "value": 0.935
+    },
+    {
+      "task": null,
+      "dataset": "Crop Weed Classifier (Auto_Label, validation split)",
+      "metric": null,
+      "value": 0.821
+    },
+    {
+      "task": null,
+      "dataset": "Crop Weed Classifier (Auto_Label, validation split)",
+      "metric": null,
+      "value": 0.931
+    },
+    {
+      "task": null,
+      "dataset": "Crop Weed Classifier (Auto_Label, validation split)",
+      "metric": null,
+      "value": 0.72
+    }
+  ],
+  "sources": []
+}

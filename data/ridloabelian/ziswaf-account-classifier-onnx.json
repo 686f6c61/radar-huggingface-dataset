@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "ridloabelian/ziswaf-account-classifier-onnx",
+  "slug": "ridloabelian-ziswaf-account-classifier-onnx",
+  "author": "ridloabelian",
+  "url": "https://huggingface.co/ridloabelian/ziswaf-account-classifier-onnx",
+  "created_at": "2026-12-02T03:11:52.000Z",
+  "updated_at": "2026-12-02T04:41:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "onnx",
+    "safetensors",
+    "ziswaf-tfidf-linear",
+    "islamic-finance",
+    "sharia-accounting",
+    "waqf",
+    "zakat",
+    "psak-412",
+    "psak-109",
+    "indonesian",
+    "text-classification",
+    "id",
+    "dataset:ridloabelian/indonesian-ziswaf-standards",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 78,
+  "trending_score": 0,
+  "parameters": 2312,
+  "parameters_human": "2312",
+  "storage_bytes": 57271,
+  "storage_human": "57271 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Your personal account - impots.gouv.fr",
+      "url": "https://www.impots.gouv.fr/international-particulier/your-personal-account",
+      "snippet": "Jun 19, 2017 · The impots.gouv.fr website provides two simple ways for you to log in to your personal account : using your …Read more"
+    }
+  ]
+}
