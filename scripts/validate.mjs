@@ -7,6 +7,11 @@
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
+/** Mismo slugify que el exportador del radar (backend/src/lib/store.ts). */
+function authorSlug(author) {
+  return String(author).replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
+}
+
 const ROOT = new URL('..', import.meta.url).pathname;
 const DATA = join(ROOT, 'data');
 
@@ -119,7 +124,10 @@ for (const file of jsonFiles) {
   // Coherencia ruta <-> contenido
   const parts = rel.split('/');
   const authorDir = parts[parts.length - 2];
-  if (doc.author && doc.author.toLowerCase() !== authorDir.toLowerCase()) {
+  // La carpeta es el autor pasado por el mismo slugify que el exportador
+  // del radar: simbolos a guiones, sin guiones en los extremos y en
+  // minusculas (el autor "-1" vive en data/1/)
+  if (doc.author && authorSlug(doc.author) !== authorDir.toLowerCase()) {
     fail(`${rel}: author "${doc.author}" no coincide con el directorio`);
   }
   if (doc.id && !rel.endsWith('.json')) fail(`${rel}: extension rara`);
