@@ -5,7 +5,7 @@
   "author": "1bit-MONSTER",
   "url": "https://huggingface.co/1bit-MONSTER/Qwen3.8-27B-Q4_0-H32-GGUF",
   "created_at": "2026-09-28T10:18:06.000Z",
-  "updated_at": "2026-12-01T18:47:19.000Z",
+  "updated_at": "2026-12-02T02:35:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 159,
+  "downloads_30d": 637,
   "trending_score": 0,
   "parameters": 27320697856,
   "parameters_human": "27.32B",

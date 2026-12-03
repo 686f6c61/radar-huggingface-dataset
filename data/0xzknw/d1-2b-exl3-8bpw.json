@@ -5,7 +5,7 @@
   "author": "0xzknw",
   "url": "https://huggingface.co/0xzknw/d1-2B-EXL3-8bpw",
   "created_at": "2026-11-18T16:13:05.000Z",
-  "updated_at": "2026-12-01T21:37:37.000Z",
+  "updated_at": "2026-12-03T00:56:07.000Z",
   "license": "lfm-open-license-v1.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 54,
+  "downloads_30d": 66,
   "trending_score": 0,
   "parameters": 1354003456,
   "parameters_human": "1.35B",

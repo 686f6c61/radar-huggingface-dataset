@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 225,
+  "downloads_30d": 223,
   "trending_score": 0,
   "parameters": 117299712,
   "parameters_human": "117.3M",
@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "DZER-Studios/Vexion-gpt-nano-wpe",
+  "renamed_at": "2026-12-03T04:41:10.700Z",
   "benchmarks": [],
   "sources": []
 }

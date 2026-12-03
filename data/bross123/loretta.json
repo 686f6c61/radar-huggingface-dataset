@@ -5,7 +5,7 @@
   "author": "BRoss123",
   "url": "https://huggingface.co/BRoss123/LoRetta",
   "created_at": "2026-07-16T03:09:58.000Z",
-  "updated_at": "2026-11-22T05:07:34.000Z",
+  "updated_at": "2026-12-03T00:27:56.000Z",
   "license": "dinov3-license",
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -17,7 +17,6 @@
     "image-registration",
     "remote-sensing",
     "geolocalization",
-    "arxiv:2608.04106",
     "license:other",
     "region:us"
   ],

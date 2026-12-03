@@ -12,6 +12,7 @@
   "library": null,
   "languages": [],
   "tags": [
+    "coreai",
     "core-ai",
     "apple-silicon",
     "ane",
@@ -22,7 +23,7 @@
     "on-device",
     "text-classification",
     "base_model:convaiinnovations/laya-multilingual",
-    "base_model:finetune:convaiinnovations/laya-multilingual",
+    "base_model:quantized:convaiinnovations/laya-multilingual",
     "license:apache-2.0",
     "region:us"
   ],

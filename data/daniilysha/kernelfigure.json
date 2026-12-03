@@ -5,7 +5,7 @@
   "author": "Daniilysha",
   "url": "https://huggingface.co/Daniilysha/kernelfigure",
   "created_at": "2026-10-29T14:31:03.000Z",
-  "updated_at": "2026-10-29T19:45:59.000Z",
+  "updated_at": "2026-11-26T15:46:48.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -19,7 +19,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

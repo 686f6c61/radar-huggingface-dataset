@@ -29,8 +29,6 @@
     "multi-node",
     "gated",
     "conversational",
-    "base_model:Blackfrost-Research/Qwen3.8-2.4T-A95B-DERISKED-BF16",
-    "base_model:quantized:Blackfrost-Research/Qwen3.8-2.4T-A95B-DERISKED-BF16",
     "license:other",
     "endpoints_compatible",
     "8-bit",
