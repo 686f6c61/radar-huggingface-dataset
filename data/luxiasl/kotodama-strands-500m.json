@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "LuxiaSL/kotodama-strands-500m",
+  "slug": "luxiasl-kotodama-strands-500m",
+  "author": "LuxiaSL",
+  "url": "https://huggingface.co/LuxiaSL/kotodama-strands-500m",
+  "created_at": "2026-12-01T03:37:52.000Z",
+  "updated_at": "2026-12-01T03:38:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "kotodama",
+    "strands",
+    "attention-residuals",
+    "muon",
+    "base-model",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 5,
+  "downloads_30d": 253,
+  "trending_score": 0,
+  "parameters": 679282470,
+  "parameters_human": "679.3M",
+  "storage_bytes": 6582763324,
+  "storage_human": "6.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

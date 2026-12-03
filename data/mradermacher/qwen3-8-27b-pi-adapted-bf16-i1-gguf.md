@@ -2,96 +2,102 @@
 
 ## Resumen
 
-Qwen3.8-27B-pi-adapted-bf16-i1-GGUF es una cuantización en formato GGUF, generada con calibración imatrix, del modelo prithivMLmods/Qwen3.8-27B-pi-adapted-bf16, un fine-tuning de la familia Qwen3.8 de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones). El trabajo de cuantización lo firma mradermacher, un publicador habitual de cuantizaciones GGUF de terceros, no el autor original del modelo base. El modelo base incorpora las etiquetas mtp, grpo, async-grpo, lora, agents, harbor, openenv y pi, lo que sugiere un ajuste orientado a agentes y entornos de ejecución de herramientas, aunque la model card no documenta el proceso de entrenamiento con detalle.
+`mradermacher/Qwen3.8-27B-pi-adapted-bf16-i1-GGUF` es una distribucion de cuantizaciones GGUF, generadas con imatrix, del modelo `prithivMLmods/Qwen3.8-27B-pi-adapted-bf16`. No se trata de un modelo entrenado desde cero por mradermacher, sino de un artefacto de conversion y compresion pensado para ejecutar el modelo base en entornos con recursos limitados mediante llama.cpp y derivados (Ollama, LM Studio, etc.). El modelo base, segun los metadatos disponibles, es un transformer de 27.320.697.856 parametros (aproximadamente 27,3 mil millones) afinado sobre la familia Qwen3 y adaptado con tecnicas de RL (GRPO y async-GRPO) y LoRA para tareas de agentes.
 
-La relevancia práctica de esta publicación es que permite ejecutar un modelo de 27B en hardware de consumo o en servidores modestos: el repositorio ofrece 15 cuantizaciones que van desde i1-Q2_K (11,3 GB) hasta i1-Q6_K (22,5 GB), además del fichero imatrix de 0,1 GB para generar cuantizaciones propias. El repositorio completo ocupa 220,5 GB, pero el usuario solo necesita descargar el fichero de la cuantización elegida.
+La relevancia de esta publicacion es practica: ofrece un abanico de cuantizaciones que van desde los 11,3 GB (i1-Q2_K) hasta los 22,5 GB (i1-Q6_K), lo que permite desplegar un modelo de 27B en GPUs de consumo con VRAM suficiente. El repositorio incluye ademas el fichero imatrix empleado para generar las cuantizaciones, lo que facilita reproducir o crear variantes propias. La licencia declarada es Apache 2.0 y el autor del modelo base lo etiqueta como modelo de vision, aunque los ficheros mmproj residen en el repositorio estatico hermano.
 
-La licencia es Apache 2.0, lo que facilita el uso comercial. La información disponible es escasa en cuanto a arquitectura interna, datos de entrenamiento y benchmarks: la model card se limita a la lista de cuantizaciones y a notas genéricas sobre el formato GGUF, sin resultados de evaluación ni detalles del ajuste. El idioma declarado es únicamente inglés.
+La informacion publica es escasa en cuanto a arquitectura interna, contexto y datos de entrenamiento del modelo base; esta ficha refleja unicamente lo verificable en los metadatos y la model card del repositorio de cuantizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de la familia Qwen3.8; la model card no detalla la arquitectura) |
-| Parametros totales | 27.320.697.856 (27,3 B) |
+| Arquitectura | Transformer (familia Qwen3, segun el identificador del modelo base); detalles internos no disponibles |
+| Parametros totales | 27.320.697.856 (27,3B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con calibración imatrix: i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (también existe una variante estática en el repositorio -GGUF) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas imatrix) |
+| Idiomas soportados | en (segun model card); resto no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base); fichero imatrix incluido para recalibrar |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors/bf16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Por el nombre y la familia (Qwen3.8, 27B) se trata presumiblemente de un transformer decoder-only, pero la model card no confirma capa de atención, número de capas ni dimensiones ocultas. Tampoco se especifica si emplea Mixture of Experts: con 27,3 B de parámetros totales y sin campo de parámetros activos, lo más probable es que sea un modelo denso.
+El repositorio es una salida de cuantizacion, no un entrenamiento. El modelo base `prithivMLmods/Qwen3.8-27B-pi-adapted-bf16` se presenta como un transformer de aproximadamente 27,3B parametros derivado de la familia Qwen3, con adaptaciones orientadas a agentes: las etiquetas de la model card mencionan GRPO, async-GRPO, LoRA, `harness-adapter`, `openenv`, `harbor` y `pi`. Esto sugiere un ajuste fino con aprendizaje por refuerzo sobre entornos de agente y un adaptador LoRA fusionado en el checkpoint bf16. Los datasets citados son `harness-hub/scale800-harbor` y `harness-hub/termgrade-train-harbor`, ambos orientados a evaluacion y entrenamiento de agentes en entornos tipo harbor.
 
-Las etiquetas del modelo base (grpo, async-grpo, lora, agents, harbor, openenv, pi, mtp) apuntan a un ajuste fino con GRPO (Group Relative Policy Optimization) y su variante asíncrona, adaptadores LoRA y entrenamiento sobre los datasets harness-hub/scale800-harbor y harness-hub/termgrade-train-harbor, orientados a tareas de agente y evaluación de terminal. La etiqueta mtp podría indicar multi-token prediction, y pi, un entorno o framework de agentes. No se documenta el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La cuantización de mradermacher emplea calibración imatrix (importancia de pesos) para mejorar la calidad de las cuantizaciones de baja precisión; la model card indica quantize_version 2, output_tensor_quantised 1 y convert_type hf.
+Las cuantizaciones de este repositorio se han generado con la herramienta de mradermacher en version 2, con cuantizacion de tensores de salida activada (`output_tensor_quantised: 1`) y usando un fichero imatrix derivado del propio modelo. Las variantes `i1-*` son cuantizaciones ponderadas por importancia (imatrix), que en tamanos equivalentes suelen superar a las cuantizaciones estaticas `Q*_K`. El autor indica que las cuantizaciones estaticas estan en el repositorio hermano `Qwen3.8-27B-pi-adapted-bf16-GGUF`, y que los ficheros `mmproj` (proyector multimodal) residen alli, no en este repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la etiqueta conversational.
-- Orientación a agentes y uso de herramientas: las etiquetas agents, harbor, openenv y pi sugieren entrenamiento para entornos de ejecución de tareas y terminal.
-- Razonamiento multi-paso y ajuste por refuerzo: presencia de grpo y async-grpo en las etiquetas del modelo base.
-- Posible soporte de multi-token prediction (etiqueta mtp), aunque no se detalla su implementación.
-- Compatibilidad con text-generation-inference (TGI) y transformers, según las etiquetas de librería.
-- Capacidad de visión: la model card de mradermacher indica que es un modelo de visión y que los ficheros mmproj, si existen, están en el repositorio estático; no se confirma que esta cuantización incluya proyector multimodal.
-- Capacidades multilingües: no disponibles; el único idioma declarado es inglés.
-- Tool calling / function calling: no documentado explícitamente, aunque las etiquetas de agentes lo hacen plausible; no hay confirmación en la información disponible.
+- Generacion de texto conversacional en ingles, segun la etiqueta de idioma de la model card.
+- Capacidades de agente: las etiquetas `agents`, `harbor`, `openenv`, `harness-adapter` y `pi` apuntan a un ajuste especifico para tareas de agente y uso de herramientas en entornos simulados.
+- Entrenamiento con RL (GRPO y async-GRPO) y LoRA, lo que sugiere optimizacion para tareas con recompensa verificable.
+- Soporte multimodal declarado por el autor de la cuantizacion ("This is a vision model"), con ficheros `mmproj` en el repositorio estatico; no se detalla que modalidades cubre.
+- Compatibilidad con `text-generation-inference` (etiqueta presente) y con `transformers`.
+- No se documentan explicitamente tool calling, function calling, modo thinking ni capacidades multilingues mas alla del ingles.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de 27B en una estación de trabajo: con la cuantización i1-Q4_K_M (17,1 GB) se puede ejecutar en una GPU de 24 GB o en CPU con llama.cpp, lo que permite experimentar con un modelo grande sin infraestructura de centro de datos.
-- Prototipado de agentes autónomos: el ajuste con GRPO y las etiquetas harbor/openenv indican entrenamiento para tareas de agente; se usaría como política de un agente que ejecuta comandos y evalúa resultados en un entorno controlado.
-- Evaluación de modelos en pipelines de CI: al estar disponible en GGUF y con licencia Apache 2.0, se puede integrar en pruebas automatizadas de calidad de generación sin coste de licencia.
-- Generación de texto conversacional en inglés: para asistentes de documentación técnica o chat interno donde el contexto y los requisitos de hardware estén acotados.
-- Investigación sobre cuantización: el fichero imatrix y las 15 variantes permiten estudiar la degradación de calidad entre Q2_K y Q6_K sobre un mismo modelo base, útil para trabajos de compresión.
-- Fine-tuning posterior sobre la cuantización: aunque el GGUF no es el formato ideal para entrenar, el modelo base en bf16 (prithivMLmods/Qwen3.8-27B-pi-adapted-bf16) sirve para ajustes con LoRA y luego recuantizar con el imatrix proporcionado.
-- Servicio de inferencia con TGI: la etiqueta text-generation-inference sugiere compatibilidad con el servidor de Hugging Face para despliegues con batching continuo, aunque el formato GGUF se sirve mejor con llama.cpp o vLLM (soporte GGUF experimental).
+- Despliegue local de un modelo de 27B en una unica GPU de consumo: con la cuantizacion i1-Q4_K_M (17,1 GB) cabe en GPUs de 24 GB como la RTX 4090 o la RTX 3090, permitiendo inferencia privada sin depender de la nube.
+- Prototipado de agentes en entornos simulados: el ajuste con GRPO y las etiquetas `harbor`/`openenv` lo hacen adecuado para experimentar con bucles de agente y recompensas verificables antes de escalar a modelos mayores.
+- Evaluacion de harness de agentes: dado que el modelo base se entreno sobre `harness-hub/scale800-harbor` y `termgrade-train-harbor`, sirve como referencia para comparar el rendimiento de distintos disenos de harness.
+- Investigacion en RL para LLMs: al estar disponible en bf16 (modelo base) y en multiples cuantizaciones, permite reproducir experimentos de GRPO con requisitos de hardware moderados.
+- Servicio de generacion de texto en ingles con latencia controlada: la cuantizacion i1-Q4_K_S (15,9 GB) ofrece un equilibrio razonable entre calidad y velocidad para APIs internas.
+- Creacion de cuantizaciones propias: el repositorio incluye el fichero imatrix (0,1 GB), de modo que un equipo puede generar variantes con otros metodos o tamanos sin recalcular la matriz de importancia.
+- Experimentacion multimodal limitada: si se descargan los ficheros `mmproj` del repositorio estatico, puede probarse el pipeline de vision declarado por el autor, aunque no hay documentacion detallada al respecto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de la cuantización no incluye MMLU, HumanEval, GSM8K ni comparaciones con otros modelos, y tampoco se aportan métricas de perplejidad por cuantización más allá del gráfico genérico enlazado por el autor.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según cuantización (tamaño del fichero, sin contar overhead de contexto): i1-Q2_K 11,3 GB; i1-Q3_K_S 12,4 GB; i1-IQ3_S 12,9 GB; i1-IQ3_M 13,1 GB; i1-Q3_K_M 13,8 GB; i1-Q3_K_L 15,0 GB; i1-IQ4_XS 15,6 GB; i1-Q4_0 15,9 GB; i1-Q4_K_S 15,9 GB; i1-Q4_K_M 17,1 GB; i1-Q4_1 17,4 GB; i1-Q5_K_S 19,1 GB; i1-Q5_K_M 19,7 GB; i1-Q6_K 22,5 GB.
-- GPU recomendadas: para Q4_K_M o superiores, una RTX 4090 (24 GB) o RTX 3090 (24 GB) permite cargar el modelo completo en VRAM con contexto moderado; para Q5 y Q6 conviene una A6000 (48 GB), A100 (40/80 GB) o H100 (80 GB) si se necesita contexto largo o batching.
-- ¿Cabe en GPU de consumo? Sí: las cuantizaciones Q3 e IQ3 (12-15 GB) caben en tarjetas de 16 GB como la RTX 4060 Ti 16 GB o la RTX 4080; las Q4 caben en 24 GB. Las Q2 (11,3 GB) pueden ejecutarse en 12 GB con contexto reducido.
-- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, koboldcpp) para GGUF; vLLM con soporte GGUF experimental para mayor throughput; TGI si se convierte a safetensors; el repositorio estático -GGUF contiene los ficheros mmproj para uso multimodal si el modelo base los requiere.
-- Latencia y throughput: no disponibles. No se aportan mediciones de tokens por segundo ni de latencia por petición.
+- VRAM estimada de inferencia segun cuantizacion (tamano del fichero, sin contar overhead de contexto ni KV cache):
+  - i1-Q2_K: 11,3 GB
+  - i1-IQ3_S: 12,9 GB
+  - i1-Q3_K_M: 13,8 GB
+  - i1-IQ4_XS: 15,6 GB
+  - i1-Q4_K_S: 15,9 GB
+  - i1-Q4_K_M: 17,1 GB
+  - i1-Q5_K_M: 19,7 GB
+  - i1-Q6_K: 22,5 GB
+- GPU recomendadas: para las cuantizaciones Q4 y Q5, una RTX 4090 (24 GB) o RTX 3090 (24 GB) son suficientes; para Q6_K conviene una GPU de 24 GB con margen ajustado o una A6000 (48 GB). Para bf16 completo (modelo base) se necesitan del orden de 55 GB solo en pesos, por lo que se requiere A100 80 GB, H100 80 GB o multi-GPU.
+- Cabe en GPU de consumo: si, en modelos con 16-24 GB de VRAM usando cuantizaciones Q3 a Q5; las variantes Q2 e IQ3 pueden caber en GPUs de 12-16 GB con contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-inference (etiqueta presente) y cualquier runtime compatible con GGUF. Para el modelo base en bf16, transformers y vLLM (si el modelo base lo soporta; no confirmado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen3.8-27B-pi-adapted-bf16-i1-GGUF (este) | 27,3 B | no disponible | Apache 2.0 | GGUF (15 cuants) | Cuantización imatrix de un fine-tuning orientado a agentes |
-| prithivMLmods/Qwen3.8-27B-pi-adapted-bf16 (base) | 27,3 B | no disponible | Apache 2.0 | safetensors/bf16 | Modelo original sin cuantizar; requiere ~55 GB en bf16 |
-| mradermacher/Qwen3.8-27B-pi-adapted-bf16-GGUF (estático) | 27,3 B | no disponible | Apache 2.0 | GGUF estático | Misma base, cuantización sin imatrix; incluye mmproj para visión |
-| Modelos Qwen3.8 de otros tamaños | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+No se dispone de datos de benchmarks del modelo base, por lo que la comparativa se limita a caracteristicas estructurales.
 
-La comparación con alternativas de la misma categoría (otros modelos de ~27B en GGUF) no puede completarse con datos verificables a partir de la información disponible; se indica "no disponible" para evitar cifras inventadas.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-pi-adapted-bf16 (este, via GGUF) | 27,3B | no disponible | Apache 2.0 | GGUF, safetensors (base) | Ajuste para agentes con GRPO; vision declarada |
+| Qwen2.5-32B-Instruct | 32,5B | 131.072 tokens | Apache 2.0 | safetensors, GGUF | Alternativa consolidada de tamano similar con contexto largo documentado |
+| Gemma 2 27B | 27B | 8.192 tokens | Gemma license | safetensors, GGUF | Mismo orden de parametros; licencia mas restrictiva |
+| Mistral Small 3 (24B) | 24B | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Ligeramente menor, con contexto documentado |
+
+Los datos de los modelos alternativos provienen de conocimiento general y no de la informacion proporcionada en esta busqueda; deben verificarse en sus respectivas model cards.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos, pero al ser un ajuste con GRPO sobre datasets específicos de agentes (harbor, termgrade) puede heredar sesgos de esas distribuciones y comportamientos sobreajustados a tareas de terminal.
-- Riesgo de alucinación: no cuantificado; no hay evaluaciones publicadas de fidelidad ni de tasa de alucinación.
-- Idioma: solo se declara inglés; el rendimiento en castellano no está verificado y probablemente sea inferior.
-- Longitud de contexto: no disponible; planificar despliegues con contexto conservador hasta verificarla empíricamente.
-- Las cuantizaciones de baja precisión (Q2_K, Q3) degradan la calidad; el propio autor recomienda IQ3_XXS o IQ3_S frente a Q2_K y Q3_K_S. Para producción se recomienda Q4_K_M o superior.
-- La cuantización la realiza un tercero (mradermacher), no el autor del modelo base; posibles diferencias de comportamiento respecto al bf16 original no están documentadas.
-- Visión: la model card indica que es un modelo de visión, pero los ficheros mmproj están en el repositorio estático, no en este; verificar antes de asumir capacidades multimodales.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base y de los datasets de entrenamiento (harness-hub/scale800-harbor, harness-hub/termgrade-train-harbor) por si imponen restricciones adicionales.
-- El repositorio ocupa 220,5 GB; descargar solo el fichero de la cuantización necesaria para evitar consumo innecesario de disco y ancho de banda.
+- La model card del repositorio de cuantizaciones no documenta sesgos, alucinacion ni limitaciones del modelo base; se desconoce su comportamiento fuera de los entornos de agente para los que fue ajustado.
+- El unico idioma declarado es el ingles (`en`); no hay evidencia de soporte multilingue.
+- La longitud de contexto no esta disponible, lo que impide planificar despliegues con ventanas largas sin verificacion previa.
+- El ajuste con GRPO sobre entornos `harbor`/`openenv` puede producir comportamiento sobreajustado a esos formatos de prompt y degradar el rendimiento en conversacion generica.
+- El modelo se presenta como vision model, pero los ficheros `mmproj` estan en otro repositorio; un despliegue solo con este repositorio no tendra capacidad multimodal.
+- Las cuantizaciones de baja calidad (Q2_K, Q3_K_S) degradan notablemente la perplejidad; el propio autor recomienda IQ3_XXS o IQ3_XS frente a Q3_K_S.
+- Aunque la licencia es Apache 2.0, conviene verificar la licencia del modelo base y de los datasets de entrenamiento antes de uso comercial, ya que los metadatos no detallan su procedencia completa.
+- El repositorio ocupa 220,5 GB en total; descargar todas las cuantizaciones es innecesario y costoso en almacenamiento.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta cuantización): https://huggingface.co/mradermacher/Qwen3.8-27B-pi-adapted-bf16-i1-GGUF
-- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Qwen3.8-27B-pi-adapted-bf16-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.8-27B-pi-adapted-bf16-i1-GGUF
 - Modelo base: https://huggingface.co/prithivMLmods/Qwen3.8-27B-pi-adapted-bf16
-- Página de descargas del autor: https://hf.tst.eu/model#Qwen3.8-27B-pi-adapted-bf16-i1-GGUF
-- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de tipos de cuantización: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Qwen3.8-27B-pi-adapted-bf16-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen3.8-27B-pi-adapted-bf16-i1-GGUF
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
 - Dataset de entrenamiento: https://huggingface.co/datasets/harness-hub/scale800-harbor
 - Dataset de entrenamiento: https://huggingface.co/datasets/harness-hub/termgrade-train-harbor

@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-FP8 es una compilación abliterada (dirección de rechazo eliminada) y cuantizada a block-FP8 del modelo denso Qwen3.8-27B de Qwen (Alibaba), publicada por orcarouter. Se trata de un modelo nativo visión-lenguaje de 27.781.427.952 parámetros (aproximadamente 27,8 B) con atención híbrida (Gated DeltaNet lineal combinada con atención completa), control flexible de razonamiento, soporte de tool calling y una cabeza de decodificación especulativa MTP. El contexto declarado alcanza los 262K tokens.
+Qwen3.8-27B-Uncensored-FP8 es una compilación cuantizada y "abliterada" (eliminación de la dirección de rechazo) del modelo Qwen/Qwen3.8-27B de Alibaba Qwen, publicada por el usuario orcarouter bajo licencia Apache 2.0. Se trata de un modelo denso de 27.781.427.952 parámetros (unos 27,8B) con arquitectura de atención híbrida (Gated DeltaNet lineal combinada con atención completa), capacidades nativas de visión-lenguaje y una cabeza de decodificación especulativa MTP (Multi-Token Prediction). El contexto declarado alcanza los 262.144 tokens.
 
-El interés técnico de esta build es doble. Por un lado, elimina la dirección de rechazo del flujo residual mediante abliteración, de modo que el modelo deja de negarse a peticiones que el original rechazaría. Por otro, se recuantiza siguiendo el esquema FP8 exacto del checkpoint oficial Qwen/Qwen3.8-27B-FP8, lo que permite servirlo con la misma ruta de kernels de vLLM y conservar contexto, herramientas, razonamiento y MTP. El repositorio ocupa 30,9 GB y acumula más de 54.000 descargas y 1.900 likes.
+El proceso de abliteración ortogonaliza la dirección de rechazo fuera del flujo residual, de modo que el modelo deja de negarse a peticiones dañinas, poco éticas u ofensivas que el modelo base rechazaría. Posteriormente se recuantiza al mismo esquema block-FP8 E4M3 del build oficial Qwen3.8-27B-FP8, lo que permite servirlo con la misma ruta de kernels de vLLM sin cambios en la infraestructura.
 
-Es relevante ahora porque combina tres tendencias del ecosistema abierto: builds de investigación sin alineación de seguridad para interpretabilidad y red teaming, cuantización FP8 con bloques para despliegue eficiente en vLLM, y modelos densos multimodales de tamaño medio con contexto muy largo. El acceso está restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar.
+Su relevancia es doble: por un lado, ofrece a la comunidad de seguridad e interpretabilidad un modelo de 27B con capacidades de razonamiento, tool calling y visión, pero sin alineamiento de seguridad, útil para estudiar mecanismos de rechazo, red-teaming y evaluaciones de robustez. Por otro lado, su formato FP8 y su compatibilidad con vLLM lo hacen desplegable en infraestructura de producción estándar, aunque el autor restringe explícitamente su uso a investigación legítima y desaconseja el despliegue directo a usuarios finales.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer denso con atención híbrida: Gated DeltaNet (atención lineal) + atención completa; cabeza MTP de decodificación especulativa |
-| Parámetros totales | 27.781.427.952 (≈27,8 B) |
+| Parámetros totales | 27.781.427.952 (≈27,8B) |
 | Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 262K tokens |
-| Tipos de cuantización | Block-FP8 E4M3 (esquema idéntico al de Qwen/Qwen3.8-27B-FP8); no se documentan otras variantes en esta build |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Apache 2.0 (heredada del modelo base) |
-| Formato de pesos | safetensors (librería transformers; compatible con vLLM) |
+| Longitud de contexto | 262.144 tokens (262K) |
+| Tipos de cuantización | Block FP8 E4M3 (esquema idéntico al de Qwen3.8-27B-FP8); pesos en safetensors |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (block-FP8); tamaño del repo 30,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de aproximadamente 27,8 B de parámetros que sustituye parte de las capas de atención por Gated DeltaNet, un mecanismo de atención lineal con estado recurrente con compuertas, manteniendo capas de atención completa. Esta hibridación reduce el coste de memoria y cómputo en contextos largos (hasta 262K tokens) frente a un transformer de atención completa puro. Incluye además una cabeza MTP (multi-token prediction) que actúa como decodificador especulativo, acelerando la generación al proponer varios tokens por paso y verificarlos en paralelo. El pipeline declarado es image-text-to-text, es decir, el modelo procesa imágenes y texto de forma nativa.
+El modelo base Qwen3.8-27B emplea una arquitectura transformer densa con atención híbrida: capas de Gated DeltaNet (atención lineal con estado recurrente) combinadas con capas de atención completa, lo que reduce el coste computacional en contextos largos manteniendo la calidad de recuperación de información. Incorpora además una cabeza MTP (Multi-Token Prediction) que actúa como mecanismo de decodificación especulativa, acelerando la generación al proponer varios tokens por paso. El pipeline declarado es image-text-to-text, lo que confirma su naturaleza nativa de visión-lenguaje.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible: no se detallan el volumen de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Respecto a esta build concreta, la innovación documentada es el proceso de abliteración (ortogonalización de la dirección de rechazo en el flujo residual) seguido de una recuantización a block-FP8 E4M3 que replica el esquema del checkpoint FP8 oficial, con el objetivo de mantener la misma ruta de kernels en vLLM y preservar las capacidades de herramientas, razonamiento y decodificación especulativa.
+Sobre el entrenamiento del modelo base no se proporciona en la información disponible el número de tokens, la composición del dataset ni si hubo fases de RLHF o DPO. Lo que sí se documenta es el proceso de esta compilación concreta: primero se aplica abliteración ortogonalizando la dirección de rechazo del flujo residual, y después se recuantiza a block-FP8 E4M3 replicando exactamente el esquema del build oficial FP8 de Qwen. El autor indica que se preservan las capacidades de tool calling, razonamiento y la cabeza MTP tras la cuantización.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento (thinking) controlable de forma flexible.
-- Comprensión de imágenes y texto (image-text-to-text): descripción, extracción de información y razonamiento sobre contenido visual.
-- Generación de código y matemáticas, con soporte de razonamiento multi-paso.
-- Tool calling / function calling para integración en pipelines y agentes.
-- Decodificación especulativa MTP, que acelera la inferencia en despliegues compatibles con vLLM.
-- Multilingüe limitado a inglés y chino según la model card.
-- Capacidad de cumplir peticiones que el modelo base rechazaría, como consecuencia directa de la abliteración.
-- Contexto largo de 262K tokens para conversaciones y documentos extensos.
+- Generación de texto y razonamiento multi-paso, con control flexible del modo "thinking" (razonamiento extendido).
+- Comprensión de imágenes y texto (pipeline image-text-to-text): descripción, respuesta a preguntas visuales y razonamiento sobre imágenes.
+- Tool calling / function calling, con compatibilidad declarada con endpoints de estilo OpenAI.
+- Capacidades de agente y razonamiento multi-paso orientadas a flujos automatizados.
+- Decodificación especulativa mediante cabeza MTP, que acelera la inferencia.
+- Multilingüe limitado a inglés (en) y chino (zh).
+- Comportamiento sin rechazo (abliterado): cumple peticiones que el modelo base rechazaría, incluidas las dañinas o ilegales.
+- Cuantización block-FP8 con ruta de kernels compatible con vLLM.
 
 ## Casos de uso
 
-- Investigación en interpretabilidad y mecanismos de rechazo: comparar las activaciones y respuestas del modelo abliterado frente al Qwen3.8-27B original para localizar y caracterizar la dirección de rechazo en el flujo residual.
-- Red teaming y evaluación de robustez: generar intentos de jailbreak, prompts adversarios y contenido dañino controlado para entrenar y validar clasificadores de moderación y filtros de seguridad propios.
-- Análisis de documentos largos con imágenes: informes, contratos o expedientes de hasta 262K tokens combinando OCR implícito y razonamiento sobre tablas y figuras, gracias a la ventana de contexto y a la entrada multimodal.
-- Agentes con tool calling en entornos aislados: prototipos de automatización que encadenan llamadas a funciones y razonamiento multi-paso, servidos con vLLM aprovechando la ruta de kernels FP8 y la cabeza MTP.
-- Evaluación de cuantización FP8: medir la degradación de calidad y el throughput de block-FP8 E4M3 frente al checkpoint en BF16 en tareas de razonamiento, código y visión.
-- Generación de datos sintéticos para investigación: producir corpus de texto e imagen-texto sin las restricciones de rechazo del modelo original, siempre en entornos controlados y con revisión posterior.
-- Estudio comparativo de decodificación especulativa: cuantificar la ganancia de latencia de la cabeza MTP con distintos tamaños de lote y longitudes de contexto en vLLM.
+- Investigación en interpretabilidad y mecanismos de rechazo: comparar las activaciones y respuestas de este build con las de Qwen3.8-27B original para localizar y caracterizar la dirección de rechazo en el flujo residual.
+- Red-teaming y evaluaciones de robustez: usar el modelo como generador de ataques o de contenido adversario en entornos controlados, aprovechando su ausencia de guardarraíles y su contexto de 262K para mantener conversaciones multi-turno complejas.
+- Estudios de alineación y seguridad: medir cómo cambia la tasa de cumplimiento ante prompts dañinos tras la abliteración, con el modelo base como control.
+- Evaluación de cuantización FP8: al replicar el esquema exacto de Qwen3.8-27B-FP8, sirve para comparar la degradación de calidad entre el original BF16, el FP8 oficial y este build abliterado en la misma infraestructura vLLM.
+- Procesamiento de documentos largos con imágenes: gracias a sus 262K tokens de contexto y su naturaleza visión-lenguaje, puede analizar informes extensos con figuras en un solo pase, útil en pipelines de investigación documental.
+- Automatización con tool calling en laboratorio: integrar el modelo en agentes que invocan APIs y herramientas para tareas de análisis, con la salvedad de que requiere capas de moderación propias antes de cualquier exposición a usuarios.
+- Generación de datos sintéticos para entrenamiento: producir corpus diversos sin las restricciones del modelo base, siempre bajo supervisión y con filtrado posterior.
 
 ## Benchmarks y rendimiento
 
@@ -54,42 +54,43 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos block-FP8 E4M3, el peso del modelo ronda los 28 GB; el repositorio completo ocupa 30,9 GB. Añadiendo caché KV para contexto largo, un despliegue práctico requiere del orden de 40-48 GB de VRAM en configuraciones conservadoras, y más si se busca el contexto máximo de 262K tokens.
-- GPU recomendadas: H100 (80 GB) y A100 (80 GB) para contexto largo y lotes grandes; L40S (48 GB) o A6000 Ada (48 GB) para despliegues con contexto moderado.
-- GPU de consumo: una RTX 4090 (24 GB) no permite cargar los pesos FP8 completos en una sola tarjeta; sería necesario repartir el modelo entre varias GPU o recurrir a cuantizaciones adicionales no documentadas en esta build.
-- Opciones de despliegue: vLLM es la vía prevista, al replicar el esquema FP8 del checkpoint oficial y conservar la ruta de kernels; la librería declarada es transformers. No se documentan integraciones con llama.cpp, Ollama ni TGI para esta build.
-- Latencia y throughput: no disponibles en la información proporcionada. La cabeza MTP está pensada para reducir la latencia de decodificación, pero no se aportan cifras.
+- VRAM estimada para inferencia: los pesos block-FP8 ocupan aproximadamente 30,9 GB (tamaño del repo), por lo que se necesita al menos ~32 GB de VRAM solo para pesos, más memoria para caché KV y activaciones; con contexto de 262K la caché KV crece de forma significativa y exige GPUs de mayor capacidad o paralelismo tensorial.
+- GPU recomendadas: H100 (80 GB) o A100 (80 GB) para contexto largo; para contextos moderados, GPUs de 48 GB como L40S o A6000 pueden ser suficientes.
+- GPU de consumo: no cabe en GPUs consumer de 24 GB (RTX 4090) en FP8 con contexto largo; sería necesario recurrir a cuantizaciones adicionales no incluidas en este repo o a offloading.
+- Opciones de despliegue: vLLM es la ruta recomendada por el autor (misma ruta de kernels que Qwen3.8-27B-FP8); también es compatible con transformers. No se documenta soporte de llama.cpp u Ollama para este formato FP8.
+- Latencia y throughput: no disponibles en la información proporcionada; la cabeza MTP está pensada para mejorar el throughput mediante decodificación especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Acceso | Notas |
-|---|---|---|---|---|---|---|
-| orcarouter/Qwen3.8-27B-Uncensored-FP8 | ≈27,8 B (denso) | 262K | Imagen-texto | Apache 2.0 | Gated | Abliterado, block-FP8 E4M3, MTP |
-| Qwen/Qwen3.8-27B | ≈27,8 B (denso) | 262K | Imagen-texto | Apache 2.0 | No disponible en la información | Modelo base con alineación de seguridad intacta |
-| Qwen/Qwen3.8-27B-FP8 | ≈27,8 B (denso) | 262K | Imagen-texto | Apache 2.0 | No disponible en la información | Cuantización FP8 oficial; mismo esquema de kernels |
+| Modelo | Parámetros | Contexto | Visión | Licencia | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-Uncensored-FP8 (este) | 27,8B denso | 262K | Sí | Apache 2.0 | Abliterado, block-FP8, MTP, acceso restringido (gated) |
+| Qwen/Qwen3.8-27B (base) | 27,8B denso | 262K | Sí | Apache 2.0 | Alineado con rechazo; referencia de calidad |
+| Qwen/Qwen3.8-27B-FP8 (oficial) | 27,8B denso | 262K | Sí | Apache 2.0 | Mismo esquema FP8, con alineamiento de seguridad intacto |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+No se dispone en la información proporcionada de datos de benchmarks que permitan comparar el rendimiento efectivo entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- La alineación de seguridad ha sido sustancialmente eliminada: el modelo cumplirá peticiones dañinas, ilegales u ofensivas que el original rechazaría, y no tiene salvaguardas integradas significativas.
-- Riesgo elevado de usos indebidos: la propia model card restringe su uso a investigación legítima (interpretabilidad, seguridad de IA, red teaming, evaluación de robustez) y desaconseja explícitamente el despliegue a usuarios finales o en producción sin capas propias de moderación.
-- Riesgo de alucinación: no se documentan evaluaciones de fidelidad; como todo modelo generativo, puede producir afirmaciones incorrectas con aparente seguridad, especialmente en contexto largo.
-- Idiomas: solo inglés y chino declarados; el rendimiento en castellano no está garantizado ni evaluado.
-- Licencia: Apache 2.0 permite uso comercial, pero esa permisividad no exime de responsabilidad legal ni de las obligaciones de moderación aplicables al despliegue.
-- Acceso restringido (gated): es necesario aceptar condiciones en Hugging Face, lo que añade fricción a pipelines automatizados.
-- Sesgos: no se documentan análisis de sesgo; la abliteración puede alterar también comportamientos no relacionados con el rechazo, y no se aportan evaluaciones de regresión de capacidades.
-- Compatibilidad: al fijarse al esquema FP8 del checkpoint oficial, el rendimiento óptimo depende de vLLM; otras rutas de inferencia no están documentadas y podrían no soportar la arquitectura híbrida o la cabeza MTP.
+- Ausencia de guardarraíles: el modelo cumple peticiones dañinas, ilegales u ofensivas; no debe exponerse a usuarios finales sin capas propias de moderación y prevención de abuso.
+- Riesgo elevado de alucinación y de contenido sensible, agravado por la eliminación del rechazo.
+- Sesgos: no se documentan sesgos específicos, pero al derivar de un modelo entrenado principalmente en inglés y chino, su cobertura cultural y lingüística es limitada.
+- Idiomas: solo inglés y chino; el rendimiento en castellano no está garantizado.
+- Licencia Apache 2.0 permite uso comercial, pero el autor restringe explícitamente el uso a investigación legítima y declina toda responsabilidad por daños derivados de su uso.
+- Acceso restringido: requiere aceptar condiciones en Hugging Face antes de la descarga.
+- La cuantización FP8 puede introducir degradación de calidad respecto al modelo base en tareas sensibles; no se han publicado métricas que lo cuantifiquen.
+- El contexto de 262K implica un coste de memoria KV considerable; en producción conviene limitar la longitud efectiva o usar técnicas de compresión de caché.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Cuantización FP8 oficial del base: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
-- Sitio web de OrcaRouter: https://www.orcarouter.ai
+- Build FP8 oficial: https://huggingface.co/Qwen/Qwen3.8-27B-FP8
+- Sitio del autor: https://www.orcarouter.ai
 - Catálogo de modelos: https://www.orcarouter.ai/models
 - Ficha del modelo en OrcaRouter: https://www.orcarouter.ai/models/qwen/qwen3.8-27b
-- GitHub de la organización: https://github.com/Continuum-AI-Corp
+- Plataforma OrcaPod: https://www.orcarouter.ai/pod
+- GitHub del autor: https://github.com/Continuum-AI-Corp
 - Discord: https://discord.gg/yAh6Tex6kx
 - X (Twitter): https://x.com/OrcaRouter
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

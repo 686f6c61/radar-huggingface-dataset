@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Unlimited-OCR es un modelo vision-language desarrollado por Baidu, especializado en el parseo de documentos e imágenes a texto estructurado (OCR de largo alcance). Se presenta como una evolución de DeepSeek-OCR, con el objetivo declarado de dar un paso más allá en el "one-shot long-horizon parsing", es decir, procesar documentos completos de una sola pasada sin fragmentación. El modelo está publicado en Hugging Face bajo licencia MIT y ha acumulado más de 5,6 millones de descargas y 5.020 likes, lo que indica una adopción notable en la comunidad.
+Unlimited-OCR es un modelo de visión-lenguaje especializado en extracción de texto y parseo estructurado de documentos, desarrollado por Baidu. Se presenta como una evolución de DeepSeek-OCR y está orientado a lo que el autor denomina "parseo de largo horizonte en un solo paso" (*one-shot long-horizon parsing*): procesar documentos completos, incluyendo PDF multipágina, en una única pasada de inferencia sin fragmentar el contenido. El modelo tiene 3.336.106.240 parámetros (aproximadamente 3,3 mil millones) y se distribuye bajo licencia MIT, lo que permite uso comercial sin restricciones adicionales.
 
-Arquitectura y tamaño: se trata de un modelo de 3.336.106.240 parámetros (aproximadamente 3,3 mil millones), distribuidos en un repositorio de 6,8 GB en formato safetensors. La model card no detalla explícitamente la arquitectura interna (transformer denso, MoE o híbrida), pero el pipeline declarado es `image-text-to-text` y requiere `trust_remote_code=True`, lo que sugiere componentes personalizados más allá del transformer estándar. El contexto de generación configurado en los ejemplos de inferencia es de 32.768 tokens (`max_length=32768`).
+La relevancia del modelo radica en su adopción temprana: acumula más de 5 millones de descargas y casi 5.000 likes en Hugging Face en pocos meses desde su publicación en junio de 2026, y cuenta con soporte de los principales ecosistemas de inferencia (Transformers, vLLM, SGLang, ModelScope y ms-swift para entrenamiento). Está etiquetado como multilingüe y su pipeline es `image-text-to-text`, con soporte de contexto de hasta 32.768 tokens según los ejemplos de inferencia de la model card.
 
-Su relevancia actual reside en la combinación de tres factores: licencia permisiva (MIT) para uso comercial, soporte de inferencia en vLLM y SGLang (además de Transformers), y capacidad de procesar múltiples páginas o PDFs completos en una sola llamada mediante `infer_multi`. Esto lo posiciona como una alternativa práctica para pipelines de digitalización documental a escala.
+El modelo se publicó junto con un artículo en arXiv y una demo en Hugging Face Spaces, y Baidu lo ofrece también como servicio en Baidu Cloud. Su enfoque en OCR de documentos largos lo posiciona como alternativa práctica a pipelines tradicionales de OCR por página, al tiempo que mantiene un tamaño lo bastante contenido como para desplegarse en hardware relativamente modesto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | vision-language con código personalizado (`trust_remote_code`); arquitectura interna no detallada en la model card |
+| Arquitectura | Vision-language transformer (detalles internos no disponibles) |
 | Parametros totales | 3.336.106.240 (~3,3 mil millones) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 32.768 tokens en generación (`max_length=32768` en los ejemplos); ventana de entrada no especificada |
-| Tipos de cuantizacion | no disponible en la model card; pesos publicados en safetensors (bfloat16 recomendado) |
-| Idiomas soportados | multilingüe (etiqueta `multilingual`); lista concreta de idiomas no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | 32.768 tokens en los ejemplos de inferencia (`max_length=32768`) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, `torch_dtype=torch.bfloat16` en el ejemplo oficial) |
+| Idiomas soportados | multilingüe (lista concreta no disponible) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repositorio de 6,8 GB) |
+| Formato de pesos | safetensors (repo de 6,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna más allá de clasificarlo como modelo vision-language para `image-text-to-text` con código personalizado. Los ejemplos de inferencia revelan un diseño orientado a la resolución adaptativa: el modo `gundam` usa `base_size=1024`, `image_size=640` y `crop_mode=True` para imágenes individuales, mientras que el modo `base` usa `image_size=1024` sin recorte y es el único válido para múltiples páginas o PDFs. Esta separación sugiere un mecanismo de tiles o crops para imágenes de alta resolución.
+La información disponible no detalla la arquitectura interna más allá de clasificarlo como modelo de visión-lenguaje con pipeline `image-text-to-text`, código personalizado (`trust_remote_code=True`) y una interfaz de inferencia propia (`model.infer` e `model.infer_multi`). La model card describe dos configuraciones de procesamiento de imagen para una sola página: `gundam` (`base_size=1024`, `image_size=640`, `crop_mode=True`) y `base` (`base_size=1024`, `image_size=1024`, `crop_mode=False`), mientras que el procesamiento multipágina y de PDF utiliza únicamente `base` con `image_size=1024`. Esta separación sugiere un mecanismo de recorte (*crop*) para imágenes de alta resolución y una ruta de resolución fija para lotes de páginas.
 
-El modelo se presenta explícitamente como una continuación del trabajo de DeepSeek-OCR ("aiming to push Deepseek-OCR one step further"), lo que sitúa su linaje técnico en la familia de modelos OCR basados en vision-language con compresión de tokens visuales. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal. Sí se documenta el uso de `no_repeat_ngram_size=35` con ventanas de n-gramas de 128 (imagen única) o 1024 (multipágina) para controlar la repetición en salidas largas.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Tampoco se documentan innovaciones como decodificación especulativa o atención lineal. El autor sitúa el modelo como un paso más allá de DeepSeek-OCR y menciona como línea de trabajo relacionada Unlimited-SVG, un modelo multimodal que redibuja imágenes como SVG editable con 0,5 mil millones de parámetros activos. Para los detalles técnicos completos es necesario consultar el artículo de arXiv referenciado (2606.23050).
 
 ## Capacidades
 
-- Parseo de documentos a texto estructurado: conversión de imágenes de documentos en salida textual, con modos diferenciados para imagen única y multipágina.
-- Procesamiento multipágina y de PDFs: la función `infer_multi` acepta listas de imágenes (páginas) y procesa el documento completo en una sola pasada; los PDFs se convierten a imágenes con PyMuPDF antes del parseo.
-- Resolución adaptativa: modo `gundam` (crops a 640 px) para imágenes individuales y modo `base` (1024 px) para lotes multipágina.
-- Generación de texto largo: configuración de hasta 32.768 tokens de salida, adecuada para documentos extensos.
-- Multilingüe: etiqueta `multilingual` en la model card; la lista concreta de idiomas no está disponible.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-step: no disponible en la información proporcionada.
-- Capacidades especiales (thinking mode, visión, audio): visión (entrada de imagen); no se documentan otras.
-- Despliegue en servidores de inferencia: soporte oficial de vLLM (receta y Docker dedicados) y SGLang (rueda local).
-- Entrenamiento con ms-swift: soporte añadido el 2026-07-21 para fine-tuning.
+- Extracción de texto y parseo estructurado de documentos a partir de imágenes (`prompt='<image>document parsing.'`).
+- Parseo multipágina en una sola invocación mediante `infer_multi`, con soporte de listas de imágenes.
+- Procesamiento de PDF completo convirtiendo páginas a imágenes con PyMuPDF (300 DPI en el ejemplo oficial) y pasándolas al modo multipágina.
+- Generación de resultados guardables en disco (`save_results=True`, `output_path`).
+- Control de repeticiones mediante `no_repeat_ngram_size` y `ngram_window`, ajustable según el modo (ventana de 128 para una página, 1024 para multipágina).
+- Soporte multilingüe según la etiqueta `multilingual` de la model card.
+- Integración con tooling de despliegue: Transformers, vLLM (con receta e imágenes Docker oficiales), SGLang y Baidu Cloud.
+- Entrenamiento y ajuste fino mediante ms-swift.
+- Capacidades de agente, function calling, visión general, audio o modo de razonamiento explícito: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Digitalización masiva de archivos PDF: convertir lotes de PDFs escaneados a texto mediante `pdf_to_images` (PyMuPDF a 300 DPI) y `infer_multi`, procesando cada documento completo en una sola llamada. Adecuado por su capacidad multipágina y su contexto de 32.768 tokens.
-- Extracción de datos de facturas y formularios: parsear documentos administrativos a texto estructurado para alimentar sistemas de contabilidad o ERP, aprovechando el modo `gundam` con crops para capturar detalles de alta resolución.
-- Procesamiento de documentación técnica y manuales: convertir manuales de cientos de páginas a texto indexable para motores de búsqueda internos o bases RAG, usando el modo `base` multipágina.
-- Archivo y preservación digital: digitalizar fondos documentales históricos o administrativos con licencia MIT, sin restricciones de uso comercial ni de volumen.
-- Pipelines de ingestión documental en producción: desplegar el modelo con vLLM (imágenes Docker `unlimited-ocr` y `unlimited-ocr-cu129` para Hopper) o SGLang para servir la API de OCR a otros servicios internos con throughput controlado.
-- Extracción de texto de capturas y documentos en aplicaciones móviles o web: usar el modo `gundam` de imagen única para procesar capturas de pantalla o fotos de documentos con resolución limitada.
-- Enriquecimiento de datasets para entrenamiento: usar el modelo como anotador automático de imágenes documentales para generar pares imagen-texto a gran escala, dado su volumen de descargas y su licencia permisiva.
-- Investigación en OCR y visión documental: servir como baseline reproducible (pesos safetensors, paper en arXiv, soporte en Transformers, vLLM y SGLang) para comparar nuevas técnicas de parseo.
+- Digitalización masiva de archivos PDF: el modelo procesa documentos completos página a página en una sola llamada (`infer_multi`), lo que reduce la orquestación necesaria frente a pipelines que invocan un OCR por página. Adecuado para fondos documentales, expedientes y archivos históricos escaneados.
+- Extracción de datos de facturas y albaranes: con el modo `gundam` (`image_size=640`, `crop_mode=True`) se puede priorizar velocidad en documentos de estructura conocida, generando texto estructurado que después se parsea a JSON en el backend.
+- Procesamiento de documentación técnica y manuales: la ventana de 32.768 tokens permite cubrir documentos de varias páginas manteniendo coherencia entre secciones, útil para bases de conocimiento internas.
+- Automatización de back office en banca y seguros: extracción de contratos y formularios escaneados con licencia MIT, sin coste de licencia por uso comercial, integrable en flujos internos.
+- Indexación para búsqueda y RAG: el texto extraído de PDFs puede alimentar un pipeline de recuperación aumentada; el modelo actúa como etapa de conversión documento-a-texto antes del chunking y la vectorización.
+- Digitalización de documentación multilingüe: al estar etiquetado como multilingüe, encaja en organizaciones con corpus en varios idiomas, aunque la lista exacta de idiomas no está publicada y conviene validarla empíricamente.
+- Despliegue en infraestructura propia con vLLM o SGLang: las imágenes Docker oficiales (`vllm/vllm-openai:unlimited-ocr` y la variante `cu129` para Hopper) permiten servir el modelo como endpoint compatible con la API de OpenAI para integrarlo en aplicaciones existentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni métricas específicas de OCR (como precisión de caracteres o de palabras). Tampoco se proporcionan datos de latencia o throughput.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 3,3 mil millones de parámetros en bfloat16, los pesos ocupan aproximadamente 6,7 GB; sumando activaciones, buffers de imagen y caché KV para 32.768 tokens, se recomienda un mínimo de 16 GB de VRAM y 24 GB para operar con holgura en modo multipágina.
-- GPU recomendadas: A100 (40/80 GB) o H100 para despliegue en producción y lotes grandes; RTX 4090 (24 GB) es viable para inferencia individual y lotes moderados.
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y, con cuantización (no documentada oficialmente), potencialmente en GPUs de 16 GB como RTX 4080 o 4060 Ti; la model card solo valida bfloat16.
-- Opciones de despliegue: Transformers (probado con torch 2.10.0, CUDA 12.9, transformers 4.57.1, Python 3.12.3); vLLM con receta oficial y Docker (`vllm/vllm-openai:unlimited-ocr` para CUDA 13.0 y `unlimited-ocr-cu129` para Hopper); SGLang con rueda local y `kernels==0.11.7`; entrenamiento con ms-swift. No se documenta soporte de llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: con 3,3 mil millones de parámetros en bfloat16, los pesos ocupan aproximadamente 6,7 GB; el repo completo pesa 6,8 GB. A ello hay que sumar la caché KV para contextos de hasta 32.768 tokens y las activaciones de imagen, por lo que se recomienda un margen adicional. No se dispone de cifras oficiales de VRAM pico.
+- GPU recomendadas: el ejemplo oficial se ha probado con CUDA 12.9 y las imágenes Docker de vLLM cubren CUDA 13.0 (por defecto) y CUDA 12.9 para GPUs Hopper. No se especifican modelos de GPU concretos en la documentación disponible.
+- GPU de consumo: por tamaño de pesos, el modelo debería caber en GPUs de consumo con 16 GB o más de VRAM en bfloat16, y con menos margen si se cuantiza, aunque no hay confirmación oficial de estos escenarios.
+- Opciones de despliegue: Transformers (versión 4.57.1 en el ejemplo), vLLM (receta oficial e imágenes Docker), SGLang (rueda local y `kernels==0.9.0`), ModelScope y Baidu Cloud. También es compatible con entrenamiento vía ms-swift.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formatos | Despliegue |
-|---|---|---|---|---|---|
-| Unlimited-OCR (Baidu) | ~3,3 mil millones | 32.768 tokens de generación | MIT | safetensors | Transformers, vLLM, SGLang |
-| DeepSeek-OCR | no disponible | no disponible | no disponible | no disponible | no disponible |
-| Otros modelos OCR vision-language de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Baidu Unlimited-OCR | ~3,3 mil millones | 32.768 tokens (en ejemplos) | MIT | OCR y parseo de documentos multipágina; soporte vLLM, SGLang y Transformers |
+| DeepSeek-OCR | no disponible en la información proporcionada | no disponible | no disponible | Referencia directa que Unlimited-OCR dice superar; datos no verificados en esta ficha |
+| Unlimited-SVG (Baidu) | 0,5 mil millones activos | no disponible | no disponible | Modelo relacionado de Baidu para redibujar imágenes como SVG editable; tarea distinta |
 
-La única comparación explícita en la información disponible es con DeepSeek-OCR, del que Unlimited-OCR se declara evolución, pero no se aportan datos de parámetros, contexto ni benchmarks del modelo de referencia. No hay datos suficientes para comparar rendimiento con alternativas.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Arquitectura interna no documentada: requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; conviene auditar el código antes de desplegarlo en entornos sensibles.
-- Idiomas no especificados: la etiqueta `multilingual` no viene acompañada de una lista concreta; el rendimiento por idioma no está validado en la información disponible.
-- Sin benchmarks publicados: no hay métricas objetivas de precisión OCR, lo que dificulta estimar la calidad frente a alternativas sin una evaluación propia.
-- Riesgo de repetición en salidas largas: los ejemplos usan `no_repeat_ngram_size=35` con ventanas de n-gramas grandes (hasta 1024), lo que sugiere que el modelo puede entrar en bucles sin ese control; es un parámetro crítico en producción.
-- Restricciones de modo: el modo multipágina y PDF solo admite `image_size=1024`; el modo `gundam` con crops está limitado a imagen única.
-- Conversión de PDF externa: el modelo no procesa PDFs directamente; hay que convertirlos a imágenes con PyMuPDF, lo que añade dependencia y consumo de disco.
-- Licencia MIT: permisiva para uso comercial, pero sin garantías; revisar las dependencias (PyMuPDF tiene licencia AGPL en algunas configuraciones) antes de distribuir.
-- Sin datos de sesgo ni de alucinación: la model card no documenta evaluaciones de sesgo ni tasas de error por tipo de documento.
+- La model card no publica la lista concreta de idiomas soportados; la etiqueta `multilingual` es genérica y debe validarse con muestras reales antes de usarla en producción con idiomas específicos.
+- No hay información sobre sesgos del modelo ni sobre la composición del dataset de entrenamiento, lo que impide evaluar riesgos de sesgo documental o lingüístico.
+- Como todo modelo generativo aplicado a OCR, existe riesgo de alucinación: puede generar texto plausible que no aparece en la imagen, especialmente en documentos degradados o con tablas complejas. Se recomienda validación posterior en flujos críticos.
+- El modo multipágina y PDF solo admite `image_size=1024`; el modo `gundam` con recorte está limitado a una sola imagen.
+- La decodificación requiere parámetros anti-repetición (`no_repeat_ngram_size=35`) con ventanas distintas según el caso; una configuración incorrecta puede degradar la salida.
+- El uso requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene revisar y fijar la revisión del modelo.
+- La licencia MIT permite uso comercial, pero no se documentan garantías ni condiciones adicionales más allá de las estándar de dicha licencia.
+- No se dispone de cifras oficiales de latencia, throughput ni VRAM pico, por lo que el dimensionamiento de infraestructura debe hacerse con pruebas propias.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/baidu/Unlimited-OCR
+- Modelo en Hugging Face: https://huggingface.co/baidu/Unlimited-OCR
 - Repositorio GitHub: https://github.com/baidu/Unlimited-OCR
-- Paper arXiv: https://arxiv.org/abs/2606.23050
+- Artículo arXiv: https://arxiv.org/abs/2606.23050
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/baidu/Unlimited-OCR
-- Receta vLLM: https://recipes.vllm.ai/baidu/Unlimited-OCR
-- ModelScope: https://modelscope.cn/models/PaddlePaddle/Unlimited-OCR
-- Documentación Baidu Cloud: https://cloud.baidu.com/doc/OCR/s/fmr1p39gb
-- ms-swift (entrenamiento): https://github.com/modelscope/ms-swift
-- DeepSeek-OCR (modelo de referencia): https://github.com/deepseek-ai/DeepSeek-OCR
-- Twitter de Baidu: https://x.com/Baidu_Inc
+- Receta de vLLM: https://recipes.vllm.ai/baidu/Unlimited-OCR
+- Modelo en ModelScope: https://modelscope.cn/models/PaddlePaddle/Unlimited-OCR
+- Documentación en Baidu Cloud: https://cloud.baidu.com/doc/OCR/s/fmr1p39gb
+- Proyecto relacionado Unlimited-SVG: https://github.com/baidu/Unlimited-SVG/
+- Repositorio de referencia DeepSeek-OCR: https://github.com/deepseek-ai/DeepSeek-OCR
+- Comunidad ms-swift: https://github.com/modelscope/ms-swift
+- Comunidad vLLM: https://github.com/vllm-project/vllm
+- Cuenta de X de Baidu: https://x.com/Baidu_Inc

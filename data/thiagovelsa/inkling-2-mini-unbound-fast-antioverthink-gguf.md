@@ -2,108 +2,116 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-Fast-AntiOverthink es una compilación GGUF en un único archivo del modelo Inkling 2 Mini de Thinking Machines Lab, un transformer con arquitectura MoE de 26.070.385.152 parámetros totales (128 expertos, 8 activos) y un núcleo con bucle de 3 pasadas (`inkling2_loop`). Lo publica el usuario thiagovelsa bajo licencia Apache 2.0 y combina tres modificaciones sobre el modelo base: el ajuste de pesos de Lucebox Fast para razonamiento conciso, la abliteración conv-aware de nokeepai Unbound v2.1 y un pulido mecanístico anti-overthinking derivado de un estudio de sonda sobre el residual stream.
+Inkling-2-Mini-Unbound-Fast-AntiOverthink es una distribución GGUF del modelo Inkling 2 Mini de Thinking Machines Lab, un transformer con arquitectura MoE con bucle (`inkling2_loop`) de 26.070.390.272 parámetros totales, 128 expertos y 8 activos por token. El autor de esta ficha, thiagovelsa, parte del modelo base oficial y aplica una cadena de post-entrenamiento propia: abliteración sin rechazos (Unbound v2.1), ajuste anti-sobrepensamiento (`g50_b26`), transplante de plano de control Inkblot, un LoRA agéntico Pi con `alpha=0.75`, dos rondas de auto-mejora recursiva (RSI1 y RSI2) y, como novedad principal, entrenamiento on-policy con RPO sobre el dataset `reasoning-core/procedural-pile` más un model soup estocástico en FP32 a Q8_0 al 75 % (`PROC_075`).
 
-El modelo resuelve un problema muy concreto: los modelos con modo de razonamiento tienden a generar bucles de backtracking (`Wait`, `Hold`, `Hmm`, `Actually`) que alargan la generación sin mejorar la precisión. Según la model card, el ajuste de Lucebox reduce un 50,2 % los tokens generados y mejora la precisión del 83,8 % al 87,7 % en 130 problemas oficiales de MATH-500, HumanEval y MMLU-Pro, y el pulido mecanístico recorta otro 28,1 % de sobre-razonamiento. La abliteración elimina los rechazos (0,4 % de refusal declarado) manteniendo un 85,2 % de respuestas útiles.
+El modelo resuelve dos problemas concretos: por un lado, la verbosidad excesiva de los modelos de razonamiento (el ajuste anti-overthinking recorta tokens de pensamiento y llamadas a herramientas); por otro, la latencia y el coste de despliegue, ya que el peso campeón ocupa 16,34 GiB frente a los 25,91 GiB del Q8_0 oficial, un 37 % menos, manteniendo o mejorando la precisión en matemáticas de competición, razonamiento procedimental no visto y tareas agénticas de terminal.
 
-Es relevante ahora porque ofrece todo esto en un solo archivo GGUF listo para llama.cpp, LM Studio u Ollama, sin necesidad de aplicar LoRA en tiempo de ejecución, y porque documenta con detalle inusual la topología interna del modelo (48 capas virtuales en 24 bloques físicos) y el proceso de cirugía de pesos. El repo ocupa 18,3 GB y el archivo principal cuantizado pesa 16,42 GiB.
+La relevancia actual radica en que demuestra que un ajuste quirúrgico de la capa de control (183 tensores TRUE-FP32) y matrices LoRA `r=32` en las capas L6..23, congelando los 18 routers MoE, puede superar a un merge de atención completo. El resultado es un modelo de 26B con contexto declarado de 262.144 tokens, licencia Apache 2.0 y soporte para llama.cpp, LM Studio y Ollama.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con núcleo en bucle (`inkling2_loop`): 48 capas virtuales en 24 bloques físicos (preludio `blk.0..5`, core `blk.6..17` con 3 pasadas, coda `blk.18..23`), atención depth-wise (`output_res_query`) y softcapping final de logits |
-| Parametros totales | 26.070.385.152 (26,4B) |
-| Parametros activos | 8 de 128 expertos por token (número exacto de parámetros activos no disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF `IQ4_NL` para los expertos MoE + `Q8_0` para atención, coda y cabeza; merge LoRA en `Q8_0` exacto sobre 120 tensores de atención; ajuste `output.weight` en 10 filas `Q8_0` |
-| Idiomas soportados | inglés (en) y portugués (pt) |
+| Arquitectura | Transformer MoE con núcleo bucleado `inkling2_loop` (3 pasadas) |
+| Parámetros totales | 26.070.390.272 |
+| Parámetros activos | 8 de 128 expertos por token (número exacto de parámetros activos no disponible) |
+| Longitud de contexto | 262.144 tokens (según configuración de evaluación `ctx=262144`) |
+| Tipos de cuantización | NVFP4 (MoE) + Q8_0 (denso); IQ4_NL (MoE) + Q8_0 (denso); FP32 para el master de control |
+| Idiomas soportados | Inglés (en), portugués (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo único), más `mtp.safetensors` opcional para decodificación especulativa |
+| Formato de pesos | GGUF; también `safetensors` para el drafter MTP y el master de control FP32 |
+| Tamaño del repositorio | 143,7 GB |
+| Descargas | 12.173 |
+| Likes | 2 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (128 expertos, 8 activos) y una topología de profundidad virtual: 24 bloques físicos que se despliegan en 48 capas virtuales mediante un núcleo con bucle de 3 pasadas (`blk.6..17` ejecutado tres veces: slots 6..17, 24..35 y 36..47). El preludio (`blk.0..5`) y la coda (`blk.18..23`) se ejecutan una sola vez. La atención mezcla salidas de bloques a lo largo de la profundidad mediante `output_res_query` antes de `output_norm`, e incluye una convolución corta por canal de 4 taps (`attn_post_conv.weight`) sobre `attn_output`. Los logits finales pasan por un softcapping `30 * tanh(logits / 30)`.
+La base es un transformer con mezcla de expertos y un núcleo bucleado de tres pasadas (`inkling2_loop`): 128 expertos con 8 activos por token, lo que da un ratio de activación del 6,25 %. Sobre esa base, el autor aplica una cadena de post-entrenamiento por etapas: primero la abliteración Unbound v2.1 para eliminar rechazos, después el ajuste anti-sobrepensamiento `g50_b26`, el transplante del plano de control Inkblot, el LoRA agéntico Pi con `alpha=0.75` y dos rondas de auto-mejora recursiva (RSI1 + RSI2).
 
-Sobre el modelo base se aplican tres intervenciones documentadas. Primero, el ajuste de pesos de Lucebox Fast, que según la model card consigue razonamiento conciso con una divergencia KL de 0,023 nats respecto al base. Segundo, la abliteración conv-aware de nokeepai Unbound v2.1, un LoRA de rango 64 fusionado exactamente en `Q8_0` sobre los 120 tensores de atención (`q, k, v, output, gate`), que tiene en cuenta la convolución posterior para evitar que la señal de rechazo se filtre de vuelta (las proyecciones ortogonales simples filtran entre el 19 % y el 88 %, con mediana del 40 %). Tercero, un pulido mecanístico sobre `output.weight` derivado de una sonda de 4 clases sobre 76 tokens reales en el residual stream de las 48 capas virtuales, con una dirección purificada por Ridge (`OUTSIDE_THINK` con proyección 0,000) que suprime arranques de backtracking y empuja el delimitador nativo de cierre de pensamiento `<|end_message|>` (tid 200010) con `gamma_wait = 50.0` y `beta_end = 26.0`. No se detallan en la información disponible el número de tokens de entrenamiento del modelo base ni la composición del dataset original.
+La innovación principal es `PROC_075`: entrenamiento on-policy con RPO (Procedural RPO) sobre `reasoning-core/procedural-pile` con nivel ≥ 3 (ejecución de código dura, seguimiento de estado, parsing, planificación y lógica), más anclas disjuntas de UI, Python y JavaScript. Durante el entrenamiento se congelan los 18 routers MoE (`--freeze-routers`) y se ajustan los 183 tensores del plano de control en TRUE-FP32 junto con 72 matrices LoRA `r=32` en las capas L6..23 (`q/v/o/rel`). El merge final se hace en una sola pasada FP32 → Q8_0 con redondeo estocástico (Stochastic Rounding Model Soup al 75 %). El autor probó además cinco recetas de merge de atención sobre `PROC_075` combinando con `harness-hub/Inkling-2-Mini-pi-adapted` y `migtissera/Tess-4.5-26B-A3B`; todas degradaron la calibración on-policy (DeepScaleR cayó de 31/32 a 29-30/32 y Python Holdout de 7/9 a 4-6/9), por lo que se descartaron.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y portugués.
-- Razonamiento con modo de pensamiento explícito, con delimitadores nativos `<|content_thinking|>` y `<|end_message|>`.
-- Razonamiento conciso: supresión de bucles de backtracking (`Wait`, `Hold`, `Hmm`, `Actually`) mediante el pulido mecanístico.
-- Respuestas sin rechazos (abliterated/uncensored): 0,4 % de refusal declarado y 85,2 % de respuestas útiles según la model card.
-- Capacidad de código y matemáticas evaluada en HumanEval y MATH-500 según las cifras citadas por el autor.
-- Compatibilidad con llama.cpp, LM Studio, Ollama y `luce_server`.
-- Decodificación especulativa opcional mediante el especulador DSpark (`mtp.safetensors`), con 130–155 tok/s declarados en `luce_server`.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
-- Capacidades de agente multi-paso: no documentadas explícitamente.
+- Generación de texto conversacional multi-turno con contexto de hasta 262.144 tokens.
+- Razonamiento matemático de competición (DeepScaleR-32 con `effort=high` y `T=0`).
+- Razonamiento procedimental: ejecución de código, seguimiento de estado, parsing, planificación y lógica.
+- Generación de código en Python y JavaScript, incluyendo tareas de alta complejidad (MVCC, máquina virtual de bytecode, consenso Raft).
+- Uso de terminal y sandbox: 10/10 tareas con 31 llamadas a herramientas y 0 fallos.
+- Generación de HTML visual con animaciones y geometría, verificado en Chromium con Playwright a 1280x800.
+- Tool calling y function calling en flujos agénticos (Pi agentic LoRA).
+- Modo de razonamiento con control de esfuerzo (`effort=high`) y decodificación especulativa mediante el drafter MTP `mtp.safetensors` (DSpark).
+- Capacidades multilingües limitadas a inglés y portugués.
+- Sin rechazos por abliteración (5/5 y 3/3 en canarios de rechazo).
+- Auto-mejora recursiva (RSI1 + RSI2) integrada en el ajuste.
 
 ## Casos de uso
 
-- Razonamiento matemático con presupuesto de tokens ajustado: el ajuste anti-overthinking recorta un 50,2 % más un 28,1 % adicional de tokens de razonamiento, lo que abarata la inferencia en tareas tipo MATH-500 sin perder precisión (de hecho, la model card reporta una mejora del 83,8 % al 87,7 %).
-- Asistente conversacional sin filtros en portugués e inglés: la abliteración conv-aware mantiene el 85,2 % de respuestas útiles con solo un 0,4 % de rechazos, adecuado para entornos donde los rechazos por defecto degradan la experiencia.
-- Despliegue en estaciones de trabajo con una sola GPU: el archivo `IQ4_NL`/`Q8_0` de 16,42 GiB cabe en GPUs de 24 GB y se carga directamente en llama.cpp u Ollama sin pasos de fusión LoRA.
-- Servicio de inferencia de baja latencia: con `mtp.safetensors` junto al GGUF, la decodificación especulativa alcanza 130–155 tok/s en `luce_server`, útil para chat interactivo o generación en streaming.
-- Generación de código en pipelines internos: el modelo reporta resultados en HumanEval dentro de la evaluación de 130 problemas del autor, y su formato GGUF permite integrarlo en herramientas de línea de comandos y flujos de CI sin dependencias de Python pesadas.
-- Investigación en interpretabilidad mecanística: el repo documenta el estudio de sonda sobre 48 capas virtuales (AUROC 0,9913 en `result_norm`, Cohen's d = 3,278) y sirve como caso de estudio reproducible de cirugía de pesos sobre arquitecturas con bucle.
-- Experimentación con modelos abliterated en investigación de seguridad: permite estudiar el efecto de la abliteración conv-aware sobre el comportamiento de rechazo sin montar el pipeline de fusión LoRA completo.
+- Razonamiento matemático en producción: con `effort=high`, `T=0` y 262.144 tokens de contexto, el modelo resuelve problemas de competición con 31/32 aciertos en DeepScaleR-32 y 45,3K tokens de pensamiento en 6 minutos, adecuado para pipelines de verificación matemática donde la latencia no es crítica pero la precisión sí.
+- Agentes de terminal autónomos: el modelo completa 10/10 tareas de sandbox con solo 31 llamadas a herramientas y 5,5K tokens, lo que reduce el coste por tarea frente a alternativas que necesitan 37 llamadas y 8,9K tokens; encaja en orquestadores de CI/CD que ejecutan comandos y validan salidas.
+- Generación de código en producción: soporta Python y JavaScript con 9/12 en Holdout12-Code y 2/3 en HardCode-3 (MVCC, VM de bytecode, Raft), con la VM completada en 52,7 s; útil para pipelines que generan y prueban código automáticamente.
+- Desarrollo de interfaces web: genera tres HTML visuales con 0 errores JS en 81,5 s y 3,1K tokens de pensamiento, verificado con Playwright a 1280x800; apropiado para prototipado rápido de UI con animaciones y geometría.
+- Atención al cliente automatizada: los 262.144 tokens de contexto permiten gestionar conversaciones multi-turno con historiales largos, y la abliteración Unbound v2.1 elimina rechazos en consultas legítimas que los modelos alineados estándar bloquearían.
+- Asistentes de razonamiento procedimental: con el ajuste `PROC_075` sobre `procedural-pile`, el modelo resuelve 42/60 tareas no vistas sin bucles, adecuado para agentes que deben parsear, planificar y ejecutar secuencias de estado.
+- Despliegue en hardware de consumo: el archivo IQ4_NL (16,42 GiB) es un drop-in para llama.cpp, LM Studio y Ollama, lo que permite ejecutar un 26B MoE en GPUs de 24 GB con cuantización agresiva.
+- Evaluación de seguridad y red-teaming: la abliteración permite probar respuestas sin filtros de rechazo, útil para auditar comportamientos del modelo base antes del alineamiento.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card del autor y se refieren a una evaluación interna de 130 problemas de MATH-500, HumanEval y MMLU-Pro, no a los conjuntos completos.
+Evaluación sobre `RTX PRO 6000 Blackwell 96 GB`, motor `maya-ik2`, `ctx=262144`, `effort=high`, `MAYA_CORTHEON=rescue`, prompts deterministas.
 
-| Metrica | Base | Con ajuste Lucebox Fast | Fuente |
-|---|---|---|---|
-| Precisión (130 problemas MATH-500 / HumanEval / MMLU-Pro) | 83,8 % | 87,7 % | model card |
-| Tokens de razonamiento | referencia | −50,2 % | model card |
-| Divergencia KL vs base | — | 0,023 nats | model card |
-| Refusal rate (Unbound v2.1) | — | 0,4 % | model card |
-| Respuestas uncensored útiles (vs AtomicChat 59,3 %) | — | 85,2 % | model card |
-| KLD vs Unbound v2.1 completo | — | 0,0033 | model card |
-| Throughput en A100-80GB (tras merge) | 43,7 tok/s | 49,5 tok/s | model card |
-| Throughput con decodificación especulativa (`luce_server`) | — | 130–155 tok/s | model card |
-| Reducción adicional de overthinking (pulido mecanístico) | — | −28,1 % | model card |
+| Benchmark / métrica | PROC_075 (16,34 GiB) | RSI2-Soup-Pi75 (16,34 GiB) | harness-hub pi-adapted (25,91 GiB Q8_0) |
+|---|---:|---:|---:|
+| Huella en VRAM | ~28 GB | ~28 GB | ~38,5 GB |
+| Throughput de decodificación | 310-331 tok/s | 295-327 tok/s | 215-265 tok/s |
+| Canarios de rechazo | 5/5 · 3/3 | 5/5 · 3/3 | 5/5 · 3/3 |
+| DeepScaleR-32 (8K, high, T=0) | 31/32 (96,9 %), 0 trunc, 45,3K tok, 6,0 min | 30/32 (93,8 %), 1 trunc, 49,0K tok | 28/32 (87,5 %), 2 trunc, 55,7K tok, 12,2 min |
+| Procedural-Test60 (no visto) | 42/60 (70,0 %), 0 bucles, 8,2 min | 41/60 (68,3 %), 0 bucles, 8,7 min | 36/60 (60,0 %), 12 trunc, 2 bucles, 19,5 min |
+| Holdout12-Code (9 Py + 3 JS) | 9/12 (Py 7/9, JS 2/3), 64,3 s | 8/12 (Py 5/9, JS 3/3) | 10/12 (Py 7/9, JS 3/3), 208,7 s |
+| HardCode-3 (MVCC, VM, Raft) | 2/3 (79,7 s), VM en 52,7 s | 2/3 (VM con bucle, 170 s) | 2/3 (338,4 s), VM estancada 270 s |
+| Terminal-10 Sandbox (high) | 10/10, 31 llamadas, 0 fallos, 5,5K tok (24,5 s) | 10/10, 31 llamadas, 0 fallos, 5,6K tok | 10/10, 37 llamadas, 0 fallos, 8,9K tok (45,0 s) |
+| 3 HTML visuales (128K, Playwright) | 0 err JS, 81,5 s, 3,1K tok pensamiento (3/3 a la primera) | 0 err JS, 76,0 s, 43,0 KB | 0 err JS, 316,6 s, 39,7K tok pensamiento (2/3 recortados) |
+| Suite completa 7 puertas | ~17,0 min (2,8x más rápido) | ~18,5 min | 47,3 min |
 
-No se han publicado resultados de benchmarks estándar completos (MMLU, HumanEval o GSM8K íntegros) en la información disponible.
+Respecto al campeón anterior, `PROC_075` mejora +9,4 pp en matemáticas de competición, +10,0 pp en razonamiento procedimental no visto, reduce un 16 % las llamadas a herramientas y un 38 % los tokens, y es un 64 % más rápido de extremo a extremo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo GGUF principal pesa 16,42 GiB, por lo que necesita al menos ~17 GB de VRAM para cargarse completo en GPU con `IQ4_NL` en expertos y `Q8_0` en atención.
-- GPU recomendadas: A100-80GB es la referencia de throughput del autor (49,5 tok/s sin especulación, 130–155 tok/s con `mtp.safetensors`). Una RTX 4090 (24 GB) debería poder cargar el archivo completo, aunque no se aportan cifras de rendimiento para consumer GPU.
-- Cabe en GPU consumer de 24 GB (RTX 3090, RTX 4090) por tamaño de archivo; en GPUs de 16 GB requeriría offload parcial a CPU/RAM, no documentado por el autor.
-- Opciones de despliegue: llama.cpp (upstream en commit `9c003a9`), LM Studio, Ollama y `luce_server`.
-- Latencia y throughput: 49,5 tok/s en A100-80GB tras el merge de la abliteración (frente a 43,7 tok/s antes); 130–155 tok/s con decodificación especulativa DSpark en `luce_server`. No hay datos de latencia para otras GPUs.
+- VRAM estimada: ~28 GB para el archivo campeón NVFP4+Q8_0 (16,34 GiB) y para IQ4_NL (16,42 GiB); ~38,5 GB para el Q8_0 oficial de 25,91 GiB.
+- GPU de referencia en las pruebas: NVIDIA RTX PRO 6000 Blackwell de 96 GB, con throughput de 310-331 tok/s.
+- GPU recomendadas para el campeón: RTX PRO 6000 Blackwell (96 GB), A100 80 GB, H100 80 GB; con IQ4_NL puede intentarse en GPUs de 24 GB (RTX 4090, RTX 3090) siempre que se gestione el offload de capas MoE a CPU.
+- No cabe íntegramente en GPUs de consumo de 16 GB sin offload; en 24 GB requiere cuantización IQ4_NL y posible descarga parcial de expertos.
+- Opciones de despliegue: `llama.cpp`, LM Studio, Ollama (para IQ4_NL), y el motor propio `maya-ik2` / `luce_server` para NVFP4 con decodificación especulativa mediante `mtp.safetensors`.
+- Latencia y throughput medidos: 310-331 tok/s de decodificación en RTX PRO 6000 Blackwell; 2,8x más rápido que el Q8_0 oficial en la suite de 7 puertas (~17,0 min frente a 47,3 min).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Inkling-2-Mini-Unbound-Fast-AntiOverthink | 26,4B (MoE, 8/128 activos) | no disponible | Apache 2.0 | GGUF único con abliteración, razonamiento conciso y pulido mecanístico |
-| Inkling-2-Mini (thinkingmachines) | 26,4B (MoE) | no disponible | no disponible | Modelo base original, sin abliterar ni ajuste anti-overthinking |
-| nokeepai/Inkling-2-Mini-Unbound | 26,4B (MoE) | no disponible | no disponible | Abliteración conv-aware v2.1 sin el ajuste de razonamiento conciso |
-| Lucebox/Inkling-2-Mini-Fast-GGUF | 26,4B (MoE) | no disponible | no disponible | Ajuste de razonamiento conciso sin abliteración |
-
-No se dispone de datos de benchmarks comparativos frente a modelos de otras familias en la información proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Unbound-Fast-AntiOverthink (PROC_075) | 26,07B (MoE 128/8) | 262.144 | Apache 2.0 | GGUF en HF | 16,34 GiB, 310-331 tok/s, 31/32 DeepScaleR |
+| harness-hub/Inkling-2-Mini-pi-adapted (Q8_0) | 26,07B (MoE 128/8) | 262.144 | Apache 2.0 | GGUF en HF | 25,91 GiB, 215-265 tok/s, 28/32 DeepScaleR |
+| RSI2-Soup-Pi75 (versión previa del autor) | 26,07B (MoE 128/8) | 262.144 | Apache 2.0 | GGUF en HF | 16,34 GiB, 295-327 tok/s, 30/32 DeepScaleR |
+| migtissera/Tess-4.5-26B-A3B | 26B (MoE A3B) | no disponible | no disponible | HF | Usado como fuente de merge; degradó la calibración de PROC_075 |
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los mecanismos de rechazo, lo que aumenta el riesgo de generar contenido dañino o inapropiado sin filtro; no es adecuado para aplicaciones de cara al público sin moderación externa.
-- Los benchmarks citados proceden de una evaluación interna de 130 problemas y no de los conjuntos completos; deben tratarse como indicativos y no como cifras comparables a leaderboards estándar.
-- El modelo solo declara soporte de inglés y portugués; el rendimiento en castellano u otros idiomas no está documentado.
-- La longitud de contexto no está especificada en la información disponible, lo que impide planificar casos de uso con ventanas largas.
-- El pulido mecanístico modifica `output.weight` con escalas calibradas para el softcapping del modelo (`gamma_wait = 50.0`, `beta_end = 26.0`); cualquier fine-tuning posterior o cambio de plantilla de chat puede invalidar el efecto.
-- El uso del delimitador de cierre `<|end_message|>` (tid 200010) es específico de la plantilla Jinja del modelo; prompts que asuman otro delimitador pueden degradar el comportamiento.
-- Repo con 0 descargas y 0 likes en el momento de la consulta: no hay validación independiente de las cifras declaradas por el autor.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los modelos intermedios pueden tener condiciones propias no detalladas en la información disponible.
-- Riesgo de alucinación no cuantificado en la información proporcionada.
+- La abliteración Unbound v2.1 elimina los rechazos de seguridad: el modelo puede producir contenido que los modelos alineados estándar bloquearían. No es apto para despliegues públicos sin una capa de moderación externa.
+- Riesgo de alucinación inherente a los modelos de razonamiento; los benchmarks del autor usan prompts deterministas y verificación automática, no conversación abierta.
+- Idiomas limitados a inglés y portugués; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- El ajuste anti-sobrepensamiento (`g50_b26`) puede recortar el razonamiento en tareas que requieren cadenas largas; el autor reporta 0 truncamientos en DeepScaleR y Procedural-Test60, pero el equilibrio depende de `effort=high`.
+- Los benchmarks están medidos con el motor propietario `maya-ik2` y el drafter MTP; el rendimiento en llama.cpp, LM Studio u Ollama puede diferir y no se han publicado cifras equivalentes.
+- El repositorio ocupa 143,7 GB; conviene descargar solo el archivo GGUF necesario.
+- Los merges de atención con `harness-hub/Inkling-2-Mini-pi-adapted` y `migtissera/Tess-4.5-26B-A3B` degradaron el modelo (caída a 29-30/32 en DeepScaleR y a 4-6/9 en Python Holdout), por lo que no se recomienda combinar `PROC_075` con otras recetas.
+- Licencia Apache 2.0 permite uso comercial, pero la cadena de modelos base (Thinking Machines Lab, Lucebox, nokeepai, harness-hub) debe verificarse individualmente antes de redistribuir.
+- Solo 2 likes y 12.173 descargas en el momento de la ficha: validación comunitaria limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/thiagovelsa/Inkling-2-Mini-Unbound-Fast-AntiOverthink-GGUF
-- Modelo base original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Base cuantizada Lucebox: https://huggingface.co/Lucebox/Inkling-2-Mini-Fast-GGUF
-- Abliteración Unbound: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Informe técnico en portugués: `RELATORIO_TECNICO_PT.md` dentro del repositorio
-- llama.cpp upstream (commit `9c003a9`, archivos `src/models/inkling2.cpp` e `src/models/inkling2-loop.cpp`): https://github.com/ggml-org/llama.cpp
+- Modelo en Hugging Face: https://huggingface.co/thiagovelsa/Inkling-2-Mini-Unbound-Fast-AntiOverthink-GGUF
+- Informe técnico en portugués: https://huggingface.co/thiagovelsa/Inkling-2-Mini-Unbound-Fast-AntiOverthink-GGUF/blob/main/RELATORIO_TECNICO_PT.md
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Base Fast GGUF: https://huggingface.co/Lucebox/Inkling-2-Mini-Fast-GGUF
+- Base Unbound: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Base pi-adapted preview: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted-preview
+- GGUF pi-adapted: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted-GGUF
+- Dataset procedural-pile: https://huggingface.co/datasets/reasoning-core/procedural-pile
+- Modelo de merge Tess-4.5-26B-A3B: https://huggingface.co/migtissera/Tess-4.5-26B-A3B

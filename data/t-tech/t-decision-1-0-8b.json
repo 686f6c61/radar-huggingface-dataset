@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "t-tech/T-Decision-1-0.8B",
+  "slug": "t-tech-t-decision-1-0-8b",
+  "author": "t-tech",
+  "url": "https://huggingface.co/t-tech/T-Decision-1-0.8B",
+  "created_at": "2026-11-30T09:07:51.000Z",
+  "updated_at": "2026-12-01T05:01:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen3_5",
+    "decision-model",
+    "classification",
+    "reranking",
+    "vision",
+    "ru",
+    "en",
+    "base_model:Qwen/Qwen3.5-0.8B",
+    "base_model:finetune:Qwen/Qwen3.5-0.8B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 5,
+  "downloads_30d": 39,
+  "trending_score": 0,
+  "parameters": 1107265600,
+  "parameters_human": "1.11B",
+  "storage_bytes": 2737613180,
+  "storage_human": "2.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-0.8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

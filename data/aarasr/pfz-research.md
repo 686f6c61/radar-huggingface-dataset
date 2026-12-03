@@ -2,49 +2,48 @@
 
 ## Resumen
 
-AaraSR/pfz-research es un repositorio publicado en Hugging Face por el usuario AaraSR bajo licencia Apache 2.0. La model card asociada se limita a declarar la licencia y no incluye ninguna descripcion funcional, arquitectonica ni de uso, por lo que no es posible determinar con rigor que tipo de artefacto contiene (pesos de un modelo de lenguaje, un adaptador, un conjunto de datos o material de investigacion auxiliar).
+`AaraSR/pfz-research` es un repositorio de Hugging Face publicado por el usuario AaraSR bajo licencia Apache 2.0, con un tamano de repositorio de 0,1 GB y la etiqueta de libreria `keras`. A pesar de su denominacion como modelo, la model card disponible indica explicitamente que se trata de un repositorio de investigacion que no contiene pesos preentrenados: los ficheros `.keras` esperados no estan almacenados en el repositorio, sino que el usuario debe aportar los suyos propios o descargarlos mediante una herramienta de linea de comandos del propio proyecto (`python -m pfz fetch-checkpoints --model st_unet`).
 
-El repositorio no registra descargas ni interacciones y no tiene pipeline de inferencia declarado, lo que sugiere que se trata de una publicacion reciente o de un artefacto de investigacion sin difusion. La fecha de creacion y de ultima actualizacion coinciden (25 de noviembre de 2026), sin que se hayan publicado revisiones posteriores.
+La informacion disponible sugiere un proyecto de investigacion orientado a segmentacion de imagenes medicas o similar, a juzgar por el identificador `st_unet` (probablemente "spatio-temporal U-Net" o "swin-transformer U-Net") que aparece en el comando de descarga. Sin embargo, no se proporcionan detalles sobre arquitectura, parametros, contexto, datos de entrenamiento ni capacidades del modelo en la informacion accesible.
 
-Por todo ello, esta ficha se limita a documentar los metadatos disponibles y marca explicitamente como "no disponible" cualquier dato tecnico que no figure en la informacion proporcionada. No debe interpretarse como una evaluacion de capacidades del modelo.
+El repositorio no incluye pipeline declarado, no especifica idiomas soportados y no cuenta con likes ni documentacion tecnica mas alla de las instrucciones de gestion de checkpoints. Cualquier evaluacion tecnica del modelo resulta imposible con los datos disponibles, ya que el propio autor declara que ningun checkpoint ha sido subido al repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (el identificador `st_unet` sugiere una U-Net, sin confirmar) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | `.keras` (esperados, no incluidos en el repositorio) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo: la model card no describe si se trata de un transformer, una mezcla de expertos (MoE), un modelo de espacio de estados o una arquitectura hibrida. Tampoco se indica el numero de parametros, la longitud de contexto nativa ni la existencia de mecanismos adicionales como atencion lineal o decodificacion especulativa.
+No se dispone de informacion sobre la arquitectura del modelo. La unica referencia tecnica es el identificador `st_unet` que aparece en el comando de descarga de checkpoints, lo que podria corresponder a una variante de U-Net, pero no hay confirmacion ni documentacion al respecto. El repositorio utiliza la libreria Keras y el formato de pesos `.keras`, propio de Keras 3.
 
-En cuanto al entrenamiento, no consta el volumen de tokens utilizados, la composicion del corpus, la aplicacion de tecnicas de alineacion como RLHF o DPO, ni procesos de ajuste supervisado. La unica informacion tecnica verificable es la licencia Apache 2.0 declarada en los metadatos y en la propia model card.
+Tampoco se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de alineacion (RLHF, DPO). El fichero `manifest.json` del repositorio lista los nombres esperados de los checkpoints, pero los campos `sha256` y `size_bytes` aparecen como `null` hasta que el usuario ejecute `python -m pfz manifest` sobre sus propios ficheros, lo que confirma que no se ha publicado ningun peso verificado.
 
 ## Capacidades
 
-- No se documenta ninguna capacidad en la informacion disponible: no hay referencia a generacion de texto, razonamiento, codigo, matematicas o vision.
-- No se indica soporte de tool calling ni de function calling.
-- No se indica soporte para flujos de agentes o razonamiento multi-paso.
-- No se especifican capacidades multilingues ni idiomas cubiertos.
-- No se mencionan modos especiales (thinking mode, vision, audio) ni otros artefactos asociados.
+- No se documentan capacidades especificas del modelo en la informacion disponible.
+- No se confirma soporte de generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No se confirma soporte de tool calling ni function calling.
+- No se confirma soporte de agentes ni razonamiento multi-paso.
+- No se confirman capacidades multilingues.
+- El unico indicio funcional es el identificador `st_unet`, que podria asociarse a tareas de segmentacion, sin confirmacion.
 
 ## Casos de uso
 
-- Evaluacion interna de artefactos de investigacion: el repositorio podria emplearse como punto de partida para inspeccionar los pesos o ficheros publicados, siempre que el equipo verifique previamente su contenido real antes de integrarlo en cualquier pipeline.
-- Reproduccion de experimentos academicos: si el autor publica documentacion complementaria, el repositorio podria servir para replicar resultados, aunque en la informacion disponible no se enlaza ningun paper ni script de evaluacion.
-- Prototipado exploratorio en entornos controlados: dado que no hay datos de rendimiento, cualquier uso requeriria una evaluacion propia con conjuntos de validacion especificos del dominio.
-- Base para ajuste fino (fine-tuning): al estar bajo Apache 2.0, los artefactos podrian reutilizarse y modificarse, pero la ausencia de especificaciones impide estimar requisitos de computo o calidad esperada.
-- Integracion en pipelines de investigacion con trazabilidad estricta: solo tendria sentido si el equipo documenta internamente la procedencia y el contenido de los ficheros.
-- Docencia y formacion: puede utilizarse como ejemplo de publicacion minima en Hugging Face, ilustrando la diferencia entre un repositorio con model card completa y uno sin ella.
-
-En todos los casos, la falta de especificaciones obliga a realizar una auditoria tecnica previa del contenido del repositorio antes de cualquier uso en produccion.
+- No es posible definir casos de uso concretos sin informacion sobre la tarea, las entradas y las salidas del modelo.
+- El repositorio esta planteado como plantilla de investigacion para que el usuario aporte sus propios checkpoints, no como un modelo listo para produccion.
+- Cualquier aplicacion practica requeriria primero obtener los pesos mediante `python -m pfz fetch-checkpoints` desde un repositorio externo, que no se especifica.
+- No se dispone de informacion sobre el dominio de aplicacion (posiblemente imagen medica, dado el identificador `st_unet`, pero sin confirmar).
+- No se recomienda su uso en produccion sin documentacion adicional del autor.
+- No se dispone de ejemplos de integracion en pipelines existentes.
 
 ## Benchmarks y rendimiento
 
@@ -52,27 +51,28 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, al desconocerse el tamano del modelo y el formato de pesos.
+- VRAM estimada para inferencia: no disponible.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no determinable con los datos actuales.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se confirma que el repositorio contenga pesos inferibles.
-- Latencia y throughput estimados: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: el repositorio usa Keras y formato `.keras`; se desconoce si es compatible con vLLM, llama.cpp, Ollama o TGI (probablemente no, al no ser un modelo de lenguaje).
+- Latencia y throughput: no disponible.
+- El tamano del repositorio (0,1 GB) no refleja el tamano real del modelo, ya que no contiene pesos.
 
 ## Comparativa con modelos similares
 
-No disponible: al no conocerse la categoria, el tamano ni las capacidades del artefacto, no es posible establecer una comparacion fundamentada con alternativas.
+No disponible. No se dispone de informacion suficiente sobre el modelo (parametros, tarea, rendimiento) para establecer una comparacion con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay descripcion de arquitectura, datos de entrenamiento ni evaluacion, lo que impide validar el modelo antes de usarlo.
-- Riesgo de que el repositorio no contenga un modelo de lenguaje utilizable (podria alojar datos, scripts o artefactos parciales).
-- Sin datos de sesgo, alucinacion o robustez: no es posible estimar el comportamiento en produccion.
-- Sin informacion sobre idiomas: no se puede garantizar cobertura multilingue ni calidad en castellano.
-- La licencia Apache 2.0 permite uso comercial y modificacion, pero no exime de verificar la procedencia y los derechos de los datos subyacentes, que no se documentan.
-- Cero descargas y cero interacciones: no existe evidencia externa de uso ni de validacion por parte de la comunidad.
-- Recomendacion: tratar el repositorio como material sin verificar y realizar una auditoria de contenido (ficheros, tamanos, hashes) antes de cualquier integracion.
+- El repositorio no contiene los pesos del modelo; el autor indica explicitamente que "no checkpoint has been uploaded anywhere by this repository".
+- No hay model card tecnica, ni paper, ni documentacion de arquitectura o entrenamiento.
+- No se especifican idiomas soportados, lo que impide evaluar su idoneidad multilingue.
+- No se declara el pipeline ni la tarea, por lo que no se puede verificar su funcionamiento.
+- La licencia Apache 2.0 permite uso comercial, pero la ausencia de pesos y documentacion hace inviable cualquier uso en produccion.
+- Riesgo elevado de confusion: el nombre del repositorio sugiere un modelo, pero su contenido es una plantilla de gestion de checkpoints.
+- No se puede evaluar el riesgo de sesgo o alucinacion sin conocer la tarea y los datos de entrenamiento.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AaraSR/pfz-research
-- No se han encontrado en la busqueda web papers, blogs, repositorios de codigo ni demos adicionales asociados a este modelo.
+- No se han encontrado otros enlaces (papers, blogs, repositorios de codigo o demos) en la informacion proporcionada.

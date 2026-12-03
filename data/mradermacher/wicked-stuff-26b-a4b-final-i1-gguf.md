@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Wicked-Stuff-26B-A4B-Final-i1-GGUF es una colección de cuantizaciones GGUF, generadas con imatrix (importance matrix), del modelo ReadyArt/Wicked-Stuff-26B-A4B-Final. El trabajo de cuantización lo firma mradermacher, un publicador habitual de versiones GGUF de modelos abiertos para su uso con llama.cpp y derivados. El modelo subyacente es un ajuste fino orientado a roleplay conversacional y narrativa adulta, con contenido explícito, horror y violencia, y se distribuye bajo licencia Apache 2.0.
+Wicked-Stuff-26B-A4B-Final-i1-GGUF es la versión cuantizada en formato GGUF del modelo Wicked-Stuff-26B-A4B-Final, desarrollado originalmente por ReadyArt y cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 25.230 millones de parámetros totales, orientado a generación de texto conversacional con énfasis en roleplay, contenido para adultos (NSFW/ERP), horror y violencia, según los tags declarados por el autor. La nomenclatura "A4B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 4.000 millones de parámetros activos, aunque este dato no está confirmado explícitamente en la información disponible.
 
-El interés técnico de esta ficha reside en el formato: el repositorio ofrece una batería muy amplia de cuantizaciones (desde IQ1_S de 8,4 GB hasta Q6_K de 22,7 GB) sobre un modelo de aproximadamente 25.230 millones de parámetros totales. El sufijo "A4B" del nombre sugiere una arquitectura de mezcla de expertos con unos 4.000 millones de parámetros activos, aunque la model card no documenta explícitamente esa configuración, por lo que debe tratarse como una inferencia a partir del nombre y no como un dato confirmado.
+El modelo está publicado bajo licencia Apache 2.0 y solo declara soporte para inglés. Su relevancia radica en que ofrece una alternativa cuantizada (con quants desde ~8,4 GB hasta ~22,7 GB) que permite ejecutar un modelo de 26B en hardware de consumo mediante llama.cpp y derivados, manteniendo las capacidades conversacionales del modelo base. La model card indica además que se trata de un modelo con capacidades de visión, cuyos ficheros mmproj se alojan en el repositorio de quants estáticos.
 
-La relevancia práctica es doble: por un lado, permite ejecutar un modelo de 25B en hardware de consumo gracias a las cuantizaciones bajas; por otro, ilustra el flujo habitual de publicación de GGUFs con imatrix, que mejora la calidad de las cuantizaciones de baja precisión respecto a las estáticas. El modelo está etiquetado únicamente para inglés y marcado como no apto para todas las audiencias.
+La cuantización utiliza el método i1 (imatrix) de mradermacher, que aplica una matriz de importancia para preservar mejor la calidad en tasas de compresión agresivas. El repositorio ocupa 301 GB e incluye 24 variantes de cuantización, desde IQ1_S hasta Q6_K, además del fichero imatrix para generar quants propios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE con ~4B activos; no confirmado en la model card) |
-| Parametros totales | 25.233.142.046 (~25,2B) |
-| Parametros activos | no disponible (~4B según el sufijo "A4B", sin confirmar) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), segun la nomenclatura "A4B"; detalles exactos no disponibles |
+| Parametros totales | 25.233.142.046 (~25,23 B) |
+| Parametros activos | ~4 B (inferido de "A4B"; no confirmado en la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas i1/imatrix) |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (más fichero imatrix para generar cuantizaciones propias) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (metodo i1/imatrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La model card del repositorio de cuantización no aporta detalles sobre la arquitectura interna del modelo base ni sobre su proceso de entrenamiento: no se documentan número de tokens, composición del dataset, ni si hubo RLHF, DPO u otras fases de alineamiento. El nombre "Wicked-Stuff-26B-A4B-Final" apunta a un transformer de mezcla de expertos con aproximadamente 25B parámetros totales y unos 4B activos por token, patrón habitual en modelos tipo Qwen3-MoE o similares, pero esta información no está confirmada en la documentación disponible.
+La información disponible no detalla la arquitectura interna más allá de la nomenclatura del modelo base ("26B-A4B"), que convencionalmente indica un modelo MoE de ~26.000 millones de parámetros totales con ~4.000 millones activos por token. No se especifican el número de expertos, la estrategia de enrutamiento, la longitud de contexto nativa ni la composición del dataset de entrenamiento. Tampoco se documentan fases de RLHF, DPO u otras técnicas de alineación.
 
-La innovación técnica documentada en este repositorio es la cuantización con imatrix (importance matrix): mradermacher genera una matriz de importancia a partir de datos de calibración y la usa para ponderar la cuantización, lo que en la práctica mejora la perplejidad de las cuantizaciones de baja precisión frente a las cuantizaciones estáticas equivalentes. El repositorio incluye además el fichero imatrix (0,2 GB) para que terceros puedan generar sus propias cuantizaciones. Existe una colección paralela de cuantizaciones estáticas en mradermacher/Wicked-Stuff-26B-A4B-Final-GGUF.
+La contribución técnica de esta ficha concreta es la cuantización i1 (imatrix) realizada por mradermacher sobre el modelo base de ReadyArt. Este método calcula una matriz de importancia a partir de datos de calibración y la usa para ponderar la cuantización, lo que mejora la retención de calidad frente a quants estáticos del mismo tamaño. La model card indica que se trata de un modelo con capacidad de visión y que los ficheros mmproj, si existen, se encuentran en el repositorio de quants estáticos (Wicked-Stuff-26B-A4B-Final-GGUF).
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno orientada a roleplay.
-- Narrativa de ficción adulta, con contenido erótico explícito (ERP).
-- Ficción de terror y descripción de violencia, según las etiquetas del autor.
-- Modo instruct/conversacional, pensado para diálogo y no para tareas de razonamiento formal.
-- Capacidad multilingüe: no disponible; el modelo está etiquetado solo para inglés.
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes o razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Generación de texto conversacional multi-turno, con especial orientación a roleplay y narrativa interactiva.
+- Contenido para adultos explícito (NSFW, ERP, erótico) según los tags del autor.
+- Temáticas de horror y violencia explícita.
+- Comportamiento "unaligned": el autor declara explícitamente que el modelo no está alineado con filtros de seguridad convencionales.
+- Capacidad de visión declarada en la model card (ficheros mmproj en el repositorio estático), aunque no se detallan las capacidades concretas.
+- Soporte de instrucciones (tag "instruct") y uso conversacional.
+- No se documenta soporte de tool calling, function calling ni razonamiento agéntico multi-paso.
+- Multilingüismo: solo inglés declarado.
 
 ## Casos de uso
 
-- Roleplay conversacional de larga duración: el modelo está ajustado específicamente para mantener personajes y tono en diálogos multi-turno; las cuantizaciones Q4_K_M y Q5_K_M ofrecen el mejor equilibrio entre coherencia y tamaño para sesiones extensas en una sola GPU de consumo.
-- Escritura asistida de ficción adulta: útil para autores que necesitan generar borradores de escenas explícitas o de terror con un modelo local, sin depender de APIs externas y con control total sobre los datos.
-- Generación de narrativa de terror y violencia estilizada: las etiquetas del autor indican ajuste para este género; se puede usar en prototipos de videojuegos narrativos o ficción interactiva.
-- Investigación sobre alineamiento y modelos "unaligned": el modelo está etiquetado como "unaligned", lo que lo hace útil como caso de estudio para medir cómo responden modelos sin restricciones de seguridad a prompts sensibles en entornos controlados.
-- Despliegue local en hardware de consumo: con la cuantización IQ1_S (8,4 GB) o IQ2_M (10,5 GB) cabe en GPUs de 12 GB; con Q4_K_M (16,9 GB) en GPUs de 24 GB como la RTX 4090.
-- Generación de datos sintéticos para ajuste fino: se puede usar para producir corpus de diálogo de dominio específico (ficción, terror, roleplay) que luego sirvan para entrenar o evaluar otros modelos, siempre que la licencia Apache 2.0 y las políticas de uso lo permitan.
-- Experimentación con cuantizaciones imatrix: el fichero imatrix incluido permite a investigadores generar sus propias cuantizaciones y comparar la degradación de calidad entre tipos IQ y K.
+- Roleplay conversacional de larga duración: el modelo está entrenado y etiquetado específicamente para mantener personajes y narrativa multi-turno, lo que lo hace adecuado para aplicaciones de ficción interactiva y juegos de rol por texto.
+- Narrativa de terror y ficción oscura: los tags de horror y violencia indican un ajuste hacia atmósferas y contenido explícito, útil para generación de relatos y guiones de género.
+- Ficción erótica asistida: orientado a escritura de contenido adulto, un nicho donde los modelos alineados suelen rechazar la tarea.
+- Simulación de personajes en entornos privados: despliegue local con llama.cpp u Ollama para aplicaciones de rol sin dependencia de API externa, aprovechando la licencia Apache 2.0.
+- Investigación sobre alineación y seguridad: sirve como caso de estudio de modelo "unaligned" para analizar comportamientos, sesgos y riesgos en entornos controlados de laboratorio.
+- Prototipado de chatbots temáticos para audiencias adultas: con las salvaguardas legales y de edad adecuadas, puede integrarse en plataformas de entretenimiento para adultos.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 24 variantes, lo que permite estudiar el impacto de la compresión en calidad conversacional con hardware limitado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos + overhead de contexto):
-  - IQ1_S (8,4 GB): ~10 GB con contexto moderado.
-  - IQ2_M (10,5 GB): ~12 GB.
-  - IQ3_M (12,5 GB): ~14-15 GB.
-  - IQ4_XS (14,0 GB): ~16 GB.
-  - Q4_K_M (16,9 GB): ~19-20 GB.
-  - Q5_K_M (19,2 GB): ~22 GB.
-  - Q6_K (22,7 GB): ~25-26 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 4080/4070 Ti Super (16 GB) para IQ4_XS o Q4_K_S; GPUs de 12 GB (RTX 3060 12 GB, RTX 4070) para IQ2_M o IQ3_S; A100/H100 para despliegues concurrentes con contexto largo.
-- Cabe en GPU de consumo: sí, en todas las cuantizaciones hasta Q5_K_M en una RTX 4090; las cuantizaciones IQ1/IQ2 caben en GPUs de 8-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, text-generation-webui; vLLM y TGI no soportan GGUF de forma nativa (requieren el modelo en safetensors).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (según tamaño del quant):
+  - IQ1_S (~8,4 GB): cabe en GPUs de 8-10 GB con contexto corto.
+  - IQ2_M (~10,5 GB) / Q2_K (~10,7 GB): GPUs de 12 GB (RTX 3060 12 GB, RTX 4070).
+  - IQ3_M (~12,5 GB) / Q3_K_M (~13,4 GB): GPUs de 16 GB (RTX 4060 Ti 16 GB, RTX 4080).
+  - IQ4_XS (~14,0 GB) / Q4_K_M (~16,9 GB): GPUs de 16-24 GB (RTX 4090, A5000).
+  - Q5_K_M (~19,2 GB) / Q6_K (~22,7 GB): GPUs de 24 GB (RTX 3090, RTX 4090, A10G, L4 en multi-GPU).
+- GPU recomendadas: RTX 3060 12 GB para quants bajos; RTX 4090 o A100 40 GB para quants altos con contexto extendido.
+- Cabe en GPU de consumo: sí, desde IQ1_S en adelante; los quants Q4_K_M y superiores requieren 16-24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, llama-cpp-python y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI si la arquitectura MoE es compatible.
+- Latencia y throughput: no disponibles. Al ser un MoE con ~4 B activos (según nomenclatura), el throughput debería ser superior al de un denso de 26 B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Wicked-Stuff-26B-A4B-Final-i1-GGUF | ~25,2B totales (~4B activos, sin confirmar) | no disponible | apache-2.0 | GGUF (i1) | Cuantizaciones imatrix; solo inglés; contenido adulto |
-| Wicked-Stuff-26B-A4B-Final-GGUF (mradermacher) | ~25,2B | no disponible | apache-2.0 | GGUF (estáticas) | Misma base, cuantizaciones estáticas sin imatrix |
-| ReadyArt/Wicked-Stuff-26B-A4B-Final | ~25,2B | no disponible | apache-2.0 | safetensors | Modelo original sin cuantizar |
-| Qwen3-30B-A3B (referencia de categoría) | ~30B totales, ~3B activos | 32K-128K según variante | apache-2.0 | safetensors, GGUF | MoE generalista, multilingüe; no especializado en roleplay adulto |
+| Wicked-Stuff-26B-A4B-Final-i1-GGUF | ~25,2 B (MoE, ~4 B activos) | no disponible | Apache 2.0 | GGUF | Orientado a roleplay NSFW/ERP, solo inglés |
+| Modelo base ReadyArt/Wicked-Stuff-26B-A4B-Final | ~25,2 B | no disponible | Apache 2.0 | safetensors | Version sin cuantizar del mismo modelo |
+| Quants estaticos mradermacher/Wicked-Stuff-26B-A4B-Final-GGUF | ~25,2 B | no disponible | Apache 2.0 | GGUF | Misma base, cuantizacion estatica e incluye mmproj de vision |
 
-La comparación con modelos generalistas de la misma categoría (MoE de ~25-30B con pocos parámetros activos) es limitada porque la model card no publica benchmarks ni contexto. La ventaja diferencial de esta ficha es la disponibilidad de cuantizaciones imatrix muy agresivas (hasta IQ1_S) que permiten ejecución en GPUs pequeñas.
+No se dispone de información sobre modelos alternativos comparables de la misma categoría (roleplay NSFW sin alinear) con datos verificables de parámetros, contexto o rendimiento en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido explícito: el modelo está etiquetado como nsfw, explicit, adult-content y not-for-all-audiences; no es apto para entornos sin control de edad ni para aplicaciones de cara al público general.
-- Modelo "unaligned": no ha pasado por un proceso de alineamiento de seguridad documentado, por lo que puede producir contenido dañino, violento o sexual sin filtros; requiere moderación externa en cualquier despliegue.
-- Riesgo de alucinación: no hay datos de evaluación; en modelos de roleplay es habitual la inconsistencia factual y la deriva de personaje en conversaciones largas.
-- Idiomas: solo inglés etiquetado; el rendimiento en castellano no está garantizado ni evaluado.
-- Contexto: no documentado; no se debe asumir una ventana larga sin verificación empírica.
-- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales sobre material adulto; la responsabilidad recae en el desplegador.
-- Las cuantizaciones IQ1 e IQ2 degradan notablemente la calidad; el propio autor las marca como "for the desperate" o "mostly desperate".
-- El repositorio ocupa 301 GB; la descarga selectiva de una sola cuantización es imprescindible para un uso práctico.
+- Contenido explícito: el modelo está diseñado para generar material NSFW, erótico, de horror y violencia; no es apto para uso general ni para audiencias no adultas.
+- Modelo "unaligned": no incorpora filtros de seguridad convencionales, por lo que puede producir contenido ofensivo, ilegal o dañino sin restricción. Requiere salvaguardas externas en cualquier despliegue.
+- Riesgo elevado de alucinación: no se documentan evaluaciones de fidelidad factual; el enfoque en ficción y roleplay sugiere baja fiabilidad para tareas de precisión.
+- Idioma: solo inglés declarado; el rendimiento en castellano no está garantizado ni evaluado.
+- Contexto: la longitud de contexto no está publicada, lo que impide planificar aplicaciones que dependan de ventanas largas.
+- Licencia Apache 2.0: permite uso comercial, pero el contenido generado puede infringir normativas locales sobre material adulto, violencia o difamación; la responsabilidad recae en el desplegador.
+- Capacidad de visión: declarada pero no documentada; los mmproj están en otro repositorio y su funcionamiento no está verificado.
+- Sin benchmarks: no hay métricas publicadas que permitan comparar su calidad objetivamente.
+- Fecha de creación futura (2026): verificar la vigencia y procedencia del repositorio antes de usarlo en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Wicked-Stuff-26B-A4B-Final-i1-GGUF
 - Modelo base: https://huggingface.co/ReadyArt/Wicked-Stuff-26B-A4B-Final
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Wicked-Stuff-26B-A4B-Final-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#Wicked-Stuff-26B-A4B-Final-i1-GGUF
-- Guía de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Quants estáticos (incluye mmproj): https://huggingface.co/mradermacher/Wicked-Stuff-26B-A4B-Final-GGUF
+- Página de overview de mradermacher: https://hf.tst.eu/model#Wicked-Stuff-26B-A4B-Final-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de quants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantización: https://gist.github.com/Artefact2

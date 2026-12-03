@@ -2,76 +2,100 @@
 
 ## Resumen
 
-MOSS-TTS es un modelo de síntesis de voz (text-to-speech) de código abierto desarrollado por el equipo OpenMOSS en colaboración con MOSI.AI. Forma parte de la familia MOSS-TTS, un conjunto de modelos orientados a la generación de voz y sonido de alta fidelidad y expresividad para escenarios reales, que incluye además variantes para diálogo, diseño de voces, síntesis en tiempo real y efectos de sonido. Este modelo concreto, MOSS-TTS, es el buque insignia de la familia y está diseñado para producción, con capacidades como clonación de voz zero-shot, generación de voz larga y control fino sobre pinyin, fonemas y duración.
+MOSS-TTS es el modelo insignia de la familia MOSS-TTS, desarrollada por MOSS AI y OpenMOSS para generación de voz de alta fidelidad. Se trata de un modelo de text-to-speech de 8.490 millones de parámetros (8B) construido sobre la arquitectura propietaria `MossTTSDelay`, que combina un transformer autorregresivo con predicción paralela multi-cabeza de tokens RVQ (Residual Vector Quantization) mediante un esquema de planificación por retardos (delay-pattern scheduling). El modelo resuelve el problema de sintetizar voz natural, expresiva y estable en producciones largas, manteniendo coherencia de hablante y precisión fonética en 21 idiomas.
 
-Con 8.489.841.664 parámetros (aproximadamente 8,5 mil millones), MOSS-TTS emplea una arquitectura denominada MossTTSDelay, basada en predicción RVQ paralela con programación de retardo (delay-pattern scheduling). Soporta 20 idiomas, incluidos chino, inglés, español, francés, alemán, japonés y otros, y se distribuye bajo licencia Apache 2.0. Su relevancia actual radica en que aborda problemas comunes en TTS como la estabilidad en textos largos, la precisión de pronunciación y el cambio de estilo entre contenidos, manteniendo una calidad de audio alta y una latencia adecuada para despliegues reales.
+Su relevancia actual radica en tres factores: licencia Apache 2.0 plenamente permisiva para uso comercial, soporte de clonación de voz zero-shot de alta calidad y control granular sobre pinyin, fonemas y duración. Además, forma parte de un ecosistema de cinco modelos especializados (TTS, TTSD para diálogo, VoiceGenerator, TTS-Realtime y SoundEffect) que pueden encadenarse en pipelines de producción completos, desde la generación de voz hasta agentes conversacionales de baja latencia con un TTFB de 180 ms.
 
-## Especificaciones tecnicas
+El modelo está publicado en Hugging Face con pesos en safetensors (17 GB de repositorio) y código personalizado (`custom_code`), lo que implica que requiere cargar código del repositorio para la inferencia. Con 4.186 descargas y 444 likes en el momento de la consulta, se posiciona como una alternativa open source de referencia frente a soluciones cerradas de síntesis de voz.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MossTTSDelay (multi-head parallel RVQ prediction con delay-pattern scheduling) |
-| Parametros totales | 8.489.841.664 (8,5 B) |
-| Parametros activos | no aplicable (no es MoE) |
+| Arquitectura | `MossTTSDelay`: transformer autorregresivo con predicción paralela multi-cabeza de RVQ y planificación por delay-pattern |
+| Parámetros totales | 8.489.841.664 (≈8,49B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | zh, en, de, es, fr, ja, it, he, ko, ru, fa, ar, pl, pt, cs, da, sv, hu, el, tr (20 idiomas) |
+| Tipos de cuantización | no disponible en la información proporcionada |
+| Idiomas soportados | zh, en, de, es, fr, ja, it, he, ko, ru, fa, ar, pl, pt, cs, da, sv, hu, el, tr (21 idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (con `custom_code`) |
+| Pipeline | text-to-speech |
+| Tamaño del repositorio | 17,0 GB |
+| Fecha de creación | 2026-02-06 |
+| Última actualización | 2026-11-28 |
 
 ## Arquitectura y entrenamiento
 
-MOSS-TTS utiliza la arquitectura MossTTSDelay, que se basa en la predicción paralela de múltiples cabezas de cuantización residual vectorial (RVQ) con una programación de retardo. Este mecanismo permite equilibrar la estabilidad en contextos largos, la velocidad de inferencia y la preparación para producción, según la documentación oficial. La arquitectura está pensada para manejar entradas de texto y generar secuencias de códecs de audio, con un enfoque en la coherencia a lo largo de decenas de minutos de habla.
+MOSS-TTS se basa en `MossTTSDelay`, una arquitectura diseñada para priorizar estabilidad en contextos largos, velocidad de inferencia y madurez para producción. El mecanismo central es la predicción paralela multi-cabeza de tokens RVQ con planificación por retardos: en lugar de predecir secuencialmente cada código del códec de audio, el modelo emite simultáneamente varias cabezas cuyos tokens se desplazan temporalmente según un patrón de delay predefinido. Esto permite generar audio de alta calidad con un número reducido de pasos autorregresivos, mejorando el throughput sin sacrificar fidelidad.
 
-No se han publicado detalles específicos sobre el conjunto de datos de entrenamiento, el número de tokens utilizados ni si se emplearon técnicas de alineación como RLHF o DPO. La información disponible indica que el modelo se entrenó como parte de un sistema unificado con otros miembros de la familia (MossTTSLocal y MossTTSRealtime), pero no se proporcionan cifras concretas sobre el volumen de datos ni la composición del corpus.
+La familia incluye otras dos arquitecturas complementarias bajo el mismo marco de entrenamiento y evaluación: `MossTTSLocal`, que emplea bloques RVQ sincronizados en tiempo con un depth transformer para sistemas orientados a streaming, y `MossTTSRealtime`, que modela contexto multi-turno (texto previo y acústica del usuario) para síntesis incremental en agentes de voz. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de voz de alta fidelidad con clonación de voz zero-shot, sin necesidad de muestras de referencia extensas.
-- Síntesis de habla larga (long-form speech) con estabilidad durante decenas de minutos, evitando degradaciones de calidad o pérdida de coherencia.
-- Control fino sobre la pronunciación mediante pinyin y fonemas, así como sobre la duración de los segmentos.
-- Soporte multilingüe y de cambio de código (code-switching), lo que permite alternar entre idiomas dentro de una misma frase.
-- Expresividad y variación de estilo, adaptándose al contenido del texto.
-- Integración con otros modelos de la familia para tareas más complejas, como diálogo multi-hablante (MOSS-TTSD), diseño de voces (MOSS-VoiceGenerator), síntesis en tiempo real (MOSS-TTS-Realtime) y efectos de sonido (MOSS-SoundEffect), aunque estas capacidades corresponden a modelos separados.
+- Síntesis de voz de alta fidelidad con clonación zero-shot a partir de audio de referencia.
+- Generación de habla larga y estable (decenas de minutos) manteniendo coherencia de hablante.
+- Control fino de pronunciación mediante pinyin, fonemas y duración.
+- Síntesis multilingüe y code-switching entre los 21 idiomas soportados.
+- Soporte de diálogo multi-hablante y role-play (a través del modelo hermano MOSS-TTSD).
+- Diseño de voces y estilos a partir de prompts de texto sin referencia de audio (MOSS-VoiceGenerator).
+- Síntesis en tiempo real con contexto multi-turno (MOSS-TTS-Realtime, TTFB de 180 ms).
+- Generación de efectos de sonido y ambientes (MOSS-SoundEffect).
+- No se documenta soporte de tool calling ni function calling: es un modelo TTS, no un LLM conversacional.
 
 ## Casos de uso
 
-- Narración de audiolibros y podcasts: el modelo puede generar voz continua y estable durante largos períodos, manteniendo un tono natural y expresivo, ideal para producir contenido de audio extenso sin cortes ni degradación.
-- Asistentes de voz y agentes conversacionales: combinado con un modelo de lenguaje, MOSS-TTS puede sintetizar respuestas en tiempo real con baja latencia (el modelo hermano MOSS-TTS-Realtime alcanza un TTFB de 180 ms), aunque este caso se cubre mejor con la variante Realtime.
-- Doblaje y localización de contenido audiovisual: su soporte multilingüe y de code-switching permite generar voces en varios idiomas con coherencia, útil para doblar vídeos, series o cursos.
-- Accesibilidad: conversión de texto a voz para personas con discapacidad visual o dificultades de lectura, con opciones de control de pronunciación para nombres propios o términos técnicos.
-- Creación de contenido educativo: generación de material de audio para e-learning, con la posibilidad de ajustar la duración y el énfasis de ciertas frases mediante el control de fonemas y pinyin.
-- Clonación de voz para aplicaciones personalizadas: gracias a la clonación zero-shot, se puede replicar la voz de un usuario con una muestra breve, útil en asistentes personalizados o sistemas de identificación de voz.
+- **Audiolibros y narración larga**: el modelo mantiene estabilidad de voz durante decenas de minutos, lo que lo hace adecuado para sintetizar capítulos completos sin deriva de timbre ni artefactos acumulados.
+- **Doblaje y localización multilingüe**: con 21 idiomas y code-switching, permite generar una misma locución en varios idiomas conservando el perfil de voz clonado, útil en pipelines de localización de vídeo.
+- **Atención al cliente con voz sintética**: integrado con un LLM, puede producir respuestas habladas naturales; para baja latencia conviene combinarlo con MOSS-TTS-Realtime (TTFB de 180 ms).
+- **Clonación de voz para accesibilidad**: personas con pérdida de habla pueden preservar su timbre mediante clonación zero-shot a partir de muestras de referencia.
+- **Producción de pódcast y contenido editorial**: el control de duración y fonemas permite ajustar la cadencia al guion y garantizar pronunciaciones correctas de nombres propios y términos técnicos.
+- **Videojuegos y experiencias interactivas**: combinado con MOSS-SoundEffect y MOSS-VoiceGenerator, permite generar voces de personajes y ambientes sin actores ni grabaciones.
+- **Asistentes de voz en tiempo real**: el modelo realtime modela el contexto de turnos anteriores, manteniendo coherencia de voz y respuesta en conversaciones multi-turno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La documentación menciona que MOSS-TTSD (modelo hermano) superó a modelos propietarios como Doubao y Gemini 2.5-pro en evaluaciones subjetivas, y que MOSS-VoiceGenerator supera a otros modelos de diseño de voz en ratings de arena, pero no se ofrecen métricas numéricas concretas para MOSS-TTS en tareas estándar como MMLU, HumanEval o GSM8K (que no aplican a TTS). Tampoco se incluyen mediciones objetivas de calidad de audio (p. ej., MOS) en la información proporcionada.
+No se han publicado resultados de benchmarks en la información disponible.
+
+La model card menciona que MOSS-TTSD v1.0 logró "rendimiento líder en métricas objetivas" y superó a modelos cerrados como Doubao y Gemini 2.5-pro en evaluaciones subjetivas, y que MOSS-VoiceGenerator supera a otros modelos de diseño de voz en ratings de arena. Sin embargo, no se proporcionan cifras concretas (MMLU, WER, MOS, etc.) para MOSS-TTS en la información disponible.
 
 ## Requisitos de hardware
 
-- No se dispone de información oficial sobre requisitos de VRAM para inferencia.
-- El tamaño de los pesos en safetensors es de aproximadamente 17 GB, lo que sugiere que una GPU con al menos 24 GB de memoria (por ejemplo, RTX 4090, A100 40 GB) sería necesaria para cargar el modelo en precisión FP16, aunque esta es una estimación orientativa y no un dato oficial.
-- No se especifican GPUs recomendadas ni opciones de despliegue concretas (vLLM, llama.cpp, etc.).
-- Dado que es un modelo de TTS, podría ejecutarse en servidores con aceleración GPU, pero se recomienda consultar la documentación del proyecto en GitHub para obtener directrices actualizadas.
+- **VRAM estimada para inferencia**: con 8,49B parámetros en fp16 se requieren aproximadamente 17 GB solo para pesos, más overhead de activaciones y códecs; en cuantización de 8 bits bajaría a ~8,5 GB y en 4 bits a ~4,3 GB (estimación teórica, no confirmada por el autor).
+- **GPU recomendadas**: A100 40/80 GB, H100, L40S o RTX 6000 Ada para fp16 sin compromisos. En consumer, una RTX 4090 (24 GB) puede alojar el modelo en fp16 ajustadamente; RTX 3090/4080 con cuantización.
+- **Cabe en consumer GPU**: sí, con cuantización, en GPUs de 16-24 GB.
+- **Opciones de despliegue**: el modelo requiere `custom_code` (código propio del repositorio), por lo que no es plug-and-play con vLLM o TGI estándar. El repositorio de GitHub de OpenMOSS/MOSS-TTS documenta el flujo de inferencia; no se confirma soporte de llama.cpp u Ollama en la información disponible.
+- **Latencia y throughput**: no disponibles para MOSS-TTS. Para el modelo hermano MOSS-TTS-Realtime se reporta TTFB de 180 ms y 377 ms desde la primera frase del LLM hasta el primer byte de audio.
 
 ## Comparativa con modelos similares
 
-No se dispone de comparativas publicadas con otros modelos de síntesis de voz en la información proporcionada. Aunque existen alternativas de código abierto como VITS, Tacotron 2 o Bark, no se han facilitado datos objetivos (calidad de audio, latencia, tamaño) que permitan una comparación rigurosa. La documentación de MOSS-TTS menciona que su familia supera a modelos propietarios en ciertas evaluaciones subjetivas, pero sin cifras concretas.
+| Modelo | Parámetros | Idiomas | Licencia | Clonación zero-shot | Disponibilidad |
+|---|---|---|---|---|---|
+| MOSS-TTS | 8,49B | 21 | Apache 2.0 | Sí | Hugging Face, ModelScope |
+| MOSS-TTSD (hermano) | no disponible | no disponible | no disponible | no disponible | Hugging Face, GitHub |
+| MOSS-TTS-Realtime (hermano) | no disponible | no disponible | no disponible | no disponible | Hugging Face, GitHub |
+| Alternativas cerradas (Doubao, Gemini 2.5-pro) | no disponible | no disponible | propietaria | no disponible | API |
+
+No se dispone en la información proporcionada de parámetros, contexto ni benchmarks de modelos de terceros comparables (p. ej. otros TTS open source de la misma categoría). La comparación con Doubao y Gemini 2.5-pro solo se menciona de forma cualitativa para el modelo hermano MOSS-TTSD.
 
 ## Limitaciones y advertencias
 
-- No se han documentado sesgos específicos, pero como modelo entrenado con datos web, podría reflejar sesgos presentes en los corpus de habla.
-- Riesgo de alucinación en la pronunciación de nombres propios o términos poco frecuentes, a pesar del control de pinyin y fonemas.
-- La longitud de contexto no está especificada; aunque el modelo está diseñado para habla larga, no se conoce el límite exacto de tokens de entrada.
-- La licencia Apache 2.0 permite uso comercial, pero se deben revisar los términos de la documentación del proyecto para posibles restricciones adicionales.
-- Para producción, es recomendable validar la calidad de la síntesis en el idioma y dominio específicos, ya que el rendimiento puede variar entre los 20 idiomas soportados.
+- **Riesgo de uso malicioso de clonación de voz**: la clonación zero-shot facilita suplantación de identidad; es responsabilidad del desplegador implementar consentimiento y detección de deepfakes.
+- **Sesgos de datos**: no se documenta la composición del dataset ni la distribución por idioma, género o acento, por lo que pueden existir sesgos de representación no cuantificados.
+- **Alucinación acústica**: como todo TTS autorregresivo, puede generar artefactos (ruidos, palabras espurias, prosodia anómala) ante entradas fuera de distribución o textos muy largos.
+- **Idiomas de bajos recursos**: aunque se listan 21 idiomas, no se especifica la calidad relativa por idioma; los de menor presencia en el dataset pueden presentar peor pronunciación.
+- **Restricciones de licencia**: Apache 2.0 permite uso comercial, pero el modelo incluye `custom_code`, cuyo cumplimiento de la licencia debe verificarse en el repositorio.
+- **Dependencia de código personalizado**: no es compatible con runtimes estándar sin adaptación, lo que complica el despliegue en infraestructuras existentes.
+- **Contexto no especificado**: se desconoce la longitud máxima de texto o audio manejable por llamada, dato crítico para producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/OpenMOSS-Team/MOSS-TTS
+- ModelScope: https://modelscope.cn/collections/OpenMOSS-Team/MOSS-TTS
 - Repositorio GitHub: https://github.com/OpenMOSS/MOSS-TTS
-- Paper arXiv: https://arxiv.org/abs/2603.18090
-- Colección en ModelScope: https://modelscope.cn/collections/OpenMOSS-Team/MOSS-TTS
-- Blog de MOSI: https://mosi.cn/#models
-- Demo en AIStudio: https://studio.mosi.cn
-- Documentación de API: https://studio.mosi.cn/docs/moss-tts
+- Paper (arXiv): https://arxiv.org/abs/2603.18090
+- Web oficial MOSS AI: https://www.moss-ai.com/models/moss-tts
+- Documentación API MOSS: https://platform.moss.cn/en/docs/scenarios/single-voice
+- Repositorio MOSS-TTSD: https://github.com/OpenMOSS/MOSS-TTSD
+- Twitter/X: https://x.com/Open_MOSS
+- Discord: https://discord.gg/fvm5TaWjU3

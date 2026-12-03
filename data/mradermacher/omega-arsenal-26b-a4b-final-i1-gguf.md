@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Omega-Arsenal-26B-A4B-Final-i1-GGUF es la versión cuantizada en formato GGUF del modelo Omega-Arsenal-26B-A4B-Final, publicado por el usuario ReadyArt y cuantizado por mradermacher, un perfil conocido por generar cuantizaciones GGUF de modelos de la comunidad. El modelo base es un transformer de aproximadamente 25.230 millones de parámetros (25,23 B) según los pesos en safetensors, con un esquema de nombres "A4B" que sugiere arquitectura de mezcla de expertos (MoE) con unos 4.000 millones de parámetros activos, aunque este dato no está confirmado en la información disponible.
+Omega-Arsenal-26B-A4B-Final-i1-GGUF es una cuantizacion en formato GGUF del modelo base ReadyArt/Omega-Arsenal-26B-A4B-Final, publicada por el usuario mradermacher, conocido por distribuir versiones cuantizadas de modelos abiertos. El modelo original es un modelo de lenguaje conversacional de aproximadamente 25.230 millones de parametros (segun los pesos en safetensors), disenado especificamente para roleplay, narrativa adulta y contenido explicito, con etiquetas que incluyen NSFW, ERP, horror y violencia.
 
-El modelo está orientado explícitamente a contenido para adultos: roleplay, narrativa erótica, terror y violencia, con etiquetas como "nsfw", "explicit", "unaligned" y "not-for-all-audiences". No es un modelo de propósito general alineado, sino una variante de rol conversacional en inglés, sin datos publicados sobre entrenamiento, benchmarks ni contexto máximo. Su relevancia radica en que ofrece una alternativa local y cuantizada para aplicaciones de ficción interactiva y narrativa madura, con licencia Apache 2.0 y un abanico amplio de cuantizaciones desde 8,4 GB hasta 22,7 GB.
+La nomenclatura "A4B" sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 4.000 millones de parametros activos, aunque esta informacion no se confirma de forma explicita en la model card disponible. El modelo esta entrenado principalmente en ingles y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial con las condiciones habituales de atribucion.
 
-La ficha describe tanto el modelo base como las cuantizaciones i1 (imatrix) publicadas por mradermacher, que incluyen desde IQ1_S hasta Q6_K, además de una versión estática en otro repositorio. No hay información sobre pipeline, idiomas distintos del inglés ni resultados de evaluación.
+La relevancia de esta ficha radica en que se trata de una cuantizacion practica (imatrix y estatica) que permite ejecutar un modelo de 26B en hardware de consumo mediante llama.cpp y derivados, algo inviable con los pesos originales en precision completa. El repositorio acumula mas de 8.200 descargas, lo que indica interes en la comunidad de roleplay y generacion creativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (probablemente MoE; no confirmado en la informacion disponible) |
-| Parametros totales | 25.233.142.046 (25,23 B) |
-| Parametros activos | no disponible (el nombre "A4B" sugiere ~4 B activos, sin confirmar) |
+| Arquitectura | Transformer (presuntamente MoE, segun nomenclatura A4B; no confirmado en la model card) |
+| Parametros totales | 25.233.142.046 (aprox. 25,2B) |
+| Parametros activos | no disponible (la nomenclatura A4B sugiere ~4B activos, sin confirmacion oficial) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; ademas version estatica en repositorio aparte |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (imatrix y estaticas) |
 | Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones) y safetensors en el modelo base |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. El nombre "26B-A4B" y el tamaño de 25,23 B de parámetros apuntan a un transformer con mezcla de expertos (MoE), donde "A4B" indicaría aproximadamente 4.000 millones de parámetros activos por token, pero este extremo no está confirmado en la model card ni en los metadatos. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o fine-tuning supervisado.
+No se dispone de informacion detallada sobre la arquitectura interna ni el proceso de entrenamiento en la model card proporcionada. La nomenclatura del modelo base ("26B-A4B") es consistente con un transformer de tipo mezcla de expertos (MoE) con aproximadamente 26.000 millones de parametros totales y unos 4.000 millones activos por token, un patron habitual en modelos como Mixtral o Qwen-MoE. Sin embargo, esta interpretacion no se confirma explicitamente en la documentacion disponible.
 
-La única información técnica relevante es la relativa al proceso de cuantización: mradermacher ha generado cuantizaciones ponderadas con imatrix (i1) a partir del modelo base, incluyendo un fichero imatrix independiente de 0,2 GB para que otros usuarios puedan crear sus propias cuantizaciones. Se ofrece también una colección de cuantizaciones estáticas en un repositorio separado. Las etiquetas del modelo ("unaligned", "roleplay", "ERP", "Erotic", "Horror", "Violence") indican un ajuste fino orientado a narrativa adulta y conversación de rol, presumiblemente mediante fine-tuning sobre el modelo base, aunque no se documenta el proceso.
+Respecto al entrenamiento, la model card unicamente indica que el modelo esta orientado a roleplay, contenido explicito, horror y violencia, y que se trata de un modelo "unaligned". No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion publicada por mradermacher emplea archivos imatrix (importance matrix) para mejorar la calidad de las cuantizaciones de baja precision, y se ofrecen tanto variantes i1 (imatrix) como estaticas en un repositorio separado.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a roleplay multi-turno.
-- Narrativa explícita para adultos: contenido erótico, terror y violencia, según las etiquetas del autor.
-- Modo instructivo y conversacional ("instruct", "conversational").
-- Estilo "unaligned": menor rechazo a contenido sensible o explícito que los modelos alineados convencionales.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta capacidad multilingüe más allá del inglés.
-- No se documentan capacidades de visión, audio ni modo "thinking".
-- Compatible con endpoints (etiqueta "endpoints_compatible") y con la librería transformers.
+- Generacion de texto conversacional multi-turno orientada a roleplay y narrativa.
+- Contenido adulto explicito (ERP, erotica) y tematicas maduras como horror y violencia.
+- Modo instruct y conversacional, segun las etiquetas del modelo.
+- Capacidad de vision: la model card indica explicitamente "This is a vision model", con archivos mmproj disponibles en el repositorio estatico.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la metadata.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Ficción interactiva para adultos: el modelo puede sostener conversaciones de rol multi-turno con personajes y tramas maduras, aprovechando su ajuste específico para ERP y narrativa explícita.
-- Escritura asistida de narrativa de terror y violencia: útil para autores que necesitan generar borradores de escenas explícitas o violentas sin las restricciones de modelos alineados.
-- Motores de rol en videojuegos indie: integrable vía llama.cpp u Ollama en un servidor local para generar diálogos de personajes NPC con contenido maduro, con cuantizaciones Q4_K_M de 16,9 GB que caben en GPUs de 24 GB.
-- Prototipado de chatbots de personaje: la licencia Apache 2.0 permite uso comercial y modificación, lo que facilita desplegar asistentes de rol en productos de nicho para adultos.
-- Investigación sobre alineación y contenido: sirve como caso de estudio de modelo "unaligned" para analizar comportamiento, sesgos y límites de seguridad en modelos abiertos.
-- Generación de guiones y diálogos para audiolibros o podcasts de ficción madura: el modelo puede producir texto en inglés con tono narrativo consistente, aunque requiere revisión humana por riesgo de alucinación.
-- Despliegue local en estaciones de trabajo: las cuantizaciones IQ2/IQ3 (9-14 GB) permiten ejecución en GPUs consumer de 12-16 GB para experimentación sin conexión.
+- Roleplay conversacional de larga duracion: el modelo esta afinado especificamente para mantener personajes y tramas en conversaciones multi-turno, lo que lo hace adecuado para plataformas de entretenimiento interactivo con contenido adulto.
+- Escritura creativa de ficcion adulta: generacion de narrativa erotica, terror y violencia explicita para autores que necesiten asistencia en generacion de borradores.
+- Motores de videojuegos narrativos para adultos: integracion como backend de dialogo en videojuegos con clasificacion por edades, aprovechando su tolerancia a contenido maduro y su formato GGUF para despliegue local.
+- Investigacion sobre modelos "unaligned": estudio de comportamientos de modelos sin alineamiento estricto para analisis de seguridad, sesgos y filtros de contenido.
+- Despliegue local en hardware de consumo: las cuantizaciones i1-Q4_K_M (16,9 GB) e i1-Q4_K_S (15,6 GB) permiten ejecutar el modelo en GPUs de 16-24 GB de VRAM mediante llama.cpp, util para prototipado sin infraestructura en la nube.
+- Generacion de contenido para comunidades de rol por texto: Discord bots o foros que requieran un modelo permisivo con tematicas adultas y capacidad de mantener coherencia en sesiones largas.
+- Experimentacion con vision (si se usa el mmproj): analisis de imagenes en contextos narrativos o de roleplay, aunque la informacion sobre esta capacidad es limitada.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +54,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin KV cache): desde ~8,4 GB (i1-IQ1_S) hasta ~22,7 GB (i1-Q6_K); las cuantizaciones recomendadas Q4_K_M (~16,9 GB) y Q5_K_M (~19,2 GB) requieren GPUs de 24 GB para dejar margen a contexto y caché.
-- GPU recomendadas: RTX 3090/4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40/80 GB o H100 para Q6_K con contextos largos; GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti Super 16 GB) para cuantizaciones IQ2/IQ3.
-- Cabe en GPU consumer: sí, en RTX 3090/4090 con Q4_K_M o Q5_K_M; en GPUs de 12 GB con IQ2_M (~10,5 GB) o IQ3_XS (~11,7 GB).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con transformers, vLLM o TGI si se dispone de VRAM suficiente (superior a 50 GB en FP16).
-- Latencia y throughput: no disponibles; dependerán del hardware y de la cuantización elegida. Al ser un MoE con ~4 B activos (si se confirma), el throughput esperado sería superior al de un denso de 25 B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia segun cuantizacion:
+  - i1-IQ1_S / i1-IQ1_M: 8,4-8,8 GB (calidad muy degradada, solo para pruebas).
+  - i1-IQ2_XXS a i1-IQ2_M: 9,4-10,5 GB.
+  - i1-IQ3_XXS a i1-IQ3_M: 11,4-12,5 GB.
+  - i1-IQ4_XS: 14,0 GB.
+  - i1-Q4_K_S / i1-Q4_K_M: 15,6-16,9 GB (recomendadas para equilibrio calidad/velocidad).
+  - i1-Q5_K_M: 19,2 GB.
+  - i1-Q6_K: 22,7 GB (calidad practicamente equivalente a Q6_K estatica).
+- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4_K_M a Q6_K; RTX 4080/4070 Ti Super (16 GB) para Q4_K_S con offloading parcial; A100/H100 para despliegues en produccion con contexto largo.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con Q6_K, y en GPUs de 16 GB con Q4_K_S o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, KoboldCpp; vLLM y TGI no soportan GGUF de forma nativa (requeririan el modelo base en safetensors).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La comparativa con alternativas de rol para adultos (por ejemplo, variantes fine-tuned de Mistral o Llama) requeriría datos de benchmarks y contexto que no están disponibles.
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Omega-Arsenal-26B-A4B-Final-i1-GGUF | 25,23 B (MoE, ~4 B activos sin confirmar) | no disponible | Apache 2.0 | GGUF | Orientado a rol adulto, solo inglés |
-| Alternativas de rol adulto | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables |
+| Omega-Arsenal-26B-A4B-Final-i1-GGUF | 25,2B (MoE presunto) | no disponible | Apache 2.0 | GGUF | Roleplay adulto, ingles, cuantizaciones imatrix |
+| ReadyArt/Omega-Arsenal-26B-A4B-Final | 25,2B | no disponible | Apache 2.0 | safetensors | Modelo base sin cuantizar |
+| mradermacher/Omega-Arsenal-26B-A4B-Final-GGUF | 25,2B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas del mismo modelo |
+| Alternativas de roleplay NSFW (generico) | variable | variable | variable | variable | No disponible comparativa concreta en la informacion proporcionada |
+
+No se dispone de datos de rendimiento comparativo con otros modelos de roleplay adulto en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido explícito: el modelo está diseñado para generar material NSFW, erótico, violento y de terror; no es apto para menores ni para entornos sin control de contenido.
-- Sesgos conocidos: no documentados, pero al ser un fine-tuning "unaligned" sobre datos de rol, es probable que reproduzca estereotipos de género y violencia presentes en la narrativa de entrenamiento; se recomienda auditoría previa.
-- Riesgo de alucinación: alto en un modelo conversacional sin benchmarks publicados; no debe usarse como fuente de información factual.
-- Limitaciones de idioma: solo inglés; el rendimiento en castellano no está garantizado.
-- Longitud de contexto: no disponible; no se debe asumir una ventana larga sin verificación empírica.
-- Licencia: Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales sobre material adulto; la responsabilidad recae en el desplegador.
-- Falta de transparencia: no hay model card detallada del modelo base, ni datos de entrenamiento, ni evaluación de seguridad; el uso en producción requiere pruebas propias.
-- Tamaño del repositorio: 301 GB en total, lo que implica descargas grandes si se quieren varias cuantizaciones; conviene descargar solo el fichero GGUF necesario.
-- Etiqueta "not-for-all-audiences": muchos proveedores de inferencia bloquean este tipo de modelos; verificar políticas de la plataforma antes de desplegar.
+- Contenido explicito y potencialmente perturbador: el modelo esta etiquetado como NSFW, con tematicas de erotismo, horror y violencia; no es apto para uso general ni para menores.
+- Modelo "unaligned": no ha pasado por procesos estrictos de alineamiento, por lo que puede generar contenido ofensivo, sesgado o inapropiado sin filtros.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede inventar hechos, especialmente fuera de contextos narrativos.
+- Idioma: solo ingles documentado; el rendimiento en castellano no esta garantizado.
+- Contexto: no se especifica la longitud de contexto soportada, lo que limita la planificacion de despliegues con ventanas largas.
+- Licencia Apache 2.0: permite uso comercial, pero el contenido generado puede infringir normativas locales sobre material adulto; el despliegue debe cumplir con la legislacion aplicable.
+- Cuantizaciones de muy baja precision (IQ1, IQ2) degradan notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
+- La capacidad de vision no esta confirmada en detalle; los archivos mmproj se encuentran en el repositorio estatico, pero su funcionamiento no se documenta.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizaciones i1): https://huggingface.co/mradermacher/Omega-Arsenal-26B-A4B-Final-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones imatrix): https://huggingface.co/mradermacher/Omega-Arsenal-26B-A4B-Final-i1-GGUF
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Omega-Arsenal-26B-A4B-Final-GGUF
 - Modelo base: https://huggingface.co/ReadyArt/Omega-Arsenal-26B-A4B-Final
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Omega-Arsenal-26B-A4B-Final-GGUF
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Omega-Arsenal-26B-A4B-Final-i1-GGUF
+- Pagina de conveniencia del autor: https://hf.tst.eu/model#Omega-Arsenal-26B-A4B-Final-i1-GGUF
 - README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

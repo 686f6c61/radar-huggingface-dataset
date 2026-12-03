@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 165,
+  "downloads_30d": 167,
   "trending_score": 0,
   "parameters": 61148555411,
   "parameters_human": "61.15B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FangZhangTNS/Qwen3.8-Flash-Next-ZH-Writing-RP-K128-W3A16",
+  "renamed_at": "2026-12-03T05:49:01.930Z",
   "benchmarks": [],
   "sources": []
 }

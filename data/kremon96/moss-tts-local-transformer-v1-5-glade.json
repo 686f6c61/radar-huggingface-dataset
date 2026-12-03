@@ -45,9 +45,9 @@
   ],
   "tags": [
     "mlx",
+    "coreai",
     "moss_tts_local",
     "glade",
-    "coreai",
     "apple-silicon",
     "neural-engine",
     "moss-tts",
@@ -91,7 +91,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 94,
+  "downloads_30d": 95,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

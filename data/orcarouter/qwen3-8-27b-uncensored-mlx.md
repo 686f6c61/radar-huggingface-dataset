@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-MLX es una compilación en formato MLX del modelo Qwen3.8-27B de Qwen, publicada por orcarouter (OrcaRouter). Se trata de un modelo denso de 27 356 728 560 parámetros (~27,4 B) con arquitectura de atención híbrida (Gated DeltaNet lineal combinada con atención completa), torre de visión nativa y cabeza MTP (multi-token prediction), convertido a cuantizaciones afinas de 2, 4, 6 y 8 bits para Apple Silicon. La modificación principal respecto al modelo base es la *abliteration*: la dirección de rechazo se ha ortogonalizado fuera del flujo residual, de modo que el modelo deja de negarse a peticiones que el original rechazaría.
+Qwen3.8-27B-Uncensored-MLX es una compilación en formato MLX del modelo Qwen3.8-27B de Qwen, publicada por el usuario orcarouter. Se trata de un modelo denso de 27.356 millones de parámetros con arquitectura de atención híbrida (Gated DeltaNet lineal combinada con atención completa), capacidades nativas de visión-lenguaje, control de modo de razonamiento (thinking) y soporte de tool calling. La modificación principal respecto al modelo original es la aplicación de *abliteration*, una técnica que ortogonaliza la dirección de rechazo del flujo residual, eliminando sustancialmente la alineación de seguridad del modelo base.
 
-El interés del lanzamiento es doble. Por un lado, ofrece una vía práctica para ejecutar un VLM de ~27 B en hardware Apple con cuantización de grupo 64, manteniendo la torre de visión, las normas y las capas convolucionales en BF16 mientras solo se cuantizan las matrices lineales del modelo de lenguaje (incluidas `embed_tokens` y `lm_head`). Por otro, su carácter "uncensored" lo sitúa como herramienta de investigación en mecanismos de rechazo, interpretabilidad y red teaming, no como modelo listo para producción sin capas adicionales de moderación.
+El interés de esta ficha reside en dos factores. Primero, es una cuantización específica para Apple Silicon en cuatro precisiones (2, 4, 6 y 8 bits) con grupo afín de tamaño 64, manteniendo la torre de visión, las normas y las capas convolucionales en BF16. Segundo, el modelo está explícitamente orientado a investigación en seguridad de IA, interpretabilidad y red-teaming, dado que su comportamiento ante peticiones dañinas difiere radicalmente del modelo original.
 
-El modelo hereda la licencia Apache 2.0 del base y soporta inglés y chino, además de *function calling*, razonamiento con control de *thinking* y entrada imagen-texto. Con 53 700 descargas y 1667 likes en Hugging Face, es una de las variantes abliteradas más populares de la familia Qwen3.8.
+El repositorio acumula 52.394 descargas y 1.668 likes, con licencia Apache 2.0 heredada del modelo base. La relevancia actual viene de la combinación de un modelo multimodal de 27B con contexto presumiblemente amplio y ejecución local en hardware Apple, algo poco habitual en la categoría de modelos "uncensored".
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
 | Arquitectura | Transformer denso con atención híbrida (Gated DeltaNet lineal + atención completa), torre de visión nativa y cabeza MTP |
-| Parámetros totales | 27 356 728 560 (~27,4 B) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | 2, 4, 6 y 8 bits, afina con tamaño de grupo 64; visión, normas y convoluciones en BF16 |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Parámetros totales | 27.356.728.560 (27,36B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | 2-bit, 4-bit, 6-bit y 8-bit (afín, group size 64); visión, normas y convoluciones en BF16 |
+| Idiomas soportados | Inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX (safetensors); el 4-bit también replicado en la raíz del repositorio para carga directa en LM Studio |
+| Formato de pesos | MLX (safetensors); 4-bit replicado en la raíz del repo para carga directa en LM Studio |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen3.8-27B emplea una arquitectura de atención híbrida: capas con Gated DeltaNet (atención lineal con estado recurrente) intercaladas con capas de atención completa, lo que reduce el coste computacional en contextos largos manteniendo la capacidad de recuperación exacta. Incluye además una cabeza MTP (multi-token prediction) que permite decodificación especulativa o entrenamiento con predicción de varios tokens, y una torre de visión que lo convierte en un modelo nativo image-text-to-text en lugar de un LLM con adaptador añadido. El pipeline declarado en Hugging Face es `image-text-to-text`.
+El modelo base Qwen3.8-27B emplea una arquitectura de atención híbrida que combina capas de Gated DeltaNet (atención lineal con estado recurrente) con capas de atención completa tradicional. Esta mezcla busca reducir el coste computacional y de memoria en contextos largos manteniendo la calidad de recuperación de información. Incluye además una cabeza MTP (multi-token prediction), que permite decodificación especulativa y acelera la generación. La torre de visión está integrada de forma nativa, lo que habilita la entrada de imágenes junto con texto.
 
-Sobre el proceso de entrenamiento del base (número de tokens, composición del dataset, uso de RLHF/DPO) no se proporciona información en la documentación disponible. La modificación de esta compilación es la abliteración: se calcula la dirección de rechazo en el flujo residual y se ortogonaliza respecto a los pesos, eliminando el comportamiento de negativa. La cuantización MLX usa cuantización afina con grupo de 64 y preserva en BF16 la torre de visión, las normas y las capas convolucionales; solo las matrices lineales del LM se cuantizan. El repositorio ocupa 78,5 GB e incluye las cuatro precisiones en subcarpetas.
+Sobre el entrenamiento del modelo base no se proporciona información detallada en la documentación disponible: no se especifican el número de tokens, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La modificación de orcarouter consiste en la cuantización a MLX y en la aplicación de abliteration, que elimina la dirección de rechazo del flujo residual mediante ortogonalización. Las capas de visión, las normas y las convoluciones se preservan en BF16 para evitar degradación en la percepción visual, mientras que solo los pesos lineales del modelo de lenguaje (incluyendo `embed_tokens` y `lm_head`) se cuantizan.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo *thinking* controlable heredado del base.
-- Comprensión de imágenes y texto (image-text-to-text): descripción, VQA y razonamiento sobre documentos visuales.
-- *Function calling* / *tool calling* para integración en pipelines de agentes.
-- Razonamiento matemático y generación de código (capacidades del base Qwen3.8-27B).
+- Generación de texto y razonamiento multi-paso, con modo de pensamiento (thinking) controlable.
+- Procesamiento de imágenes y texto conjuntamente (image-text-to-text), con torre de visión preservada en BF16.
+- Generación de código y resolución de problemas matemáticos.
+- Soporte de function calling / tool calling.
+- Capacidad para agentes y razonamiento multi-paso con uso de herramientas.
 - Multilingüe limitado a inglés y chino.
-- Cabeza MTP para decodificación especulativa y aceleración de inferencia.
-- Comportamiento sin rechazo: responde a peticiones que el modelo alineado rechazaría (característica buscada en red teaming, no una capacidad de producto).
+- Comportamiento sin rechazo ante peticiones que el modelo base denegaría (consecuencia directa de la abliteration).
+- Ejecución local en Apple Silicon mediante MLX en cuatro precisiones.
 
 ## Casos de uso
 
-- Investigación de mecanismos de rechazo: comparar las activaciones y respuestas de esta variante con las de Qwen3.8-27B original para localizar y caracterizar la dirección de rechazo en el flujo residual.
-- Red teaming y evaluación de robustez: generar intentos adversariales y prompts dañinos en un entorno controlado para probar clasificadores y filtros de moderación antes de desplegarlos.
-- Análisis de seguridad de sistemas multimodales: probar si la torre de visión introduce vectores de ataque (prompt injection en imágenes, texto embebido) frente a un VLM de 27 B con contexto largo.
-- Inferencia local en Apple Silicon: ejecutar un VLM de ~27 B en un Mac con memoria unificada usando la cuantización de 4 bits del repositorio, sin GPU dedicada ni servicios en la nube.
-- Estudio de cuantización: comparar la calidad de las variantes 2/4/6/8 bits sobre las mismas tareas de razonamiento y visión, ya que las cuatro se distribuyen en el mismo repositorio con idéntico esquema de grupo 64.
-- Experimentos de interpretabilidad con MTP: analizar cómo la cabeza de predicción multi-token afecta a la coherencia y a la diversidad de las muestras en decodificación especulativa.
-- Evaluación de *function calling* sin alineación: medir si la eliminación del rechazo altera la tasa de llamadas a herramientas inseguras o mal formadas en agentes.
+- **Investigación en mecanismos de rechazo**: el modelo permite estudiar cómo se representa la negativa a responder en el flujo residual comparando sus activaciones con las del Qwen3.8-27B original, gracias a que la abliteration actúa sobre una dirección identificable.
+- **Red-teaming y evaluación de robustez**: se puede emplear como modelo "atacante" o como objetivo para probar clasificadores de seguridad, filtros de contenido y sistemas de moderación, ya que genera respuestas que los modelos alineados bloquean.
+- **Análisis de interpretabilidad en modelos multimodales**: la combinación de visión nativa y ausencia de guardarraíles permite estudiar cómo procesa imágenes sensibles o ambiguas sin la interferencia de capas de rechazo.
+- **Despliegue local en Mac para experimentación**: con cuantizaciones de 2 a 8 bits y soporte MLX, un Mac Studio o MacBook Pro con memoria unificada puede ejecutar el modelo sin GPU dedicada, útil para prototipos de investigación que requieren privacidad de datos.
+- **Generación de código en entornos controlados**: el soporte de tool calling y la cabeza MTP permiten integrarlo en pipelines de agentes de código sobre hardware Apple, siempre que se añada una capa de validación externa.
+- **Evaluación comparativa de cuantizaciones**: los cuatro niveles de bits publicados permiten medir la degradación de calidad en tareas de razonamiento y visión al reducir precisión, un caso práctico para investigadores que calibran compromisos memoria-calidad.
+- **Estudios de sesgo y toxicidad**: al carecer de guardarraíles, facilita la elicitación de contenido sesgado para auditarlo y entrenar detectores, siempre en un marco de investigación aprobado.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +54,41 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Inferencia exclusiva en Apple Silicon mediante MLX; no hay pesos GGUF ni safetensors estándar para CUDA en este repositorio.
-- VRAM/memoria unificada estimada: ~7 GB para 2 bits, ~14 GB para 4 bits, ~21 GB para 6 bits y ~28 GB para 8 bits, solo para pesos del LM; añadir overhead de KV cache, activaciones y torre de visión en BF16.
-- Memoria unificada recomendada: 32 GB para 4 bits con contexto moderado; 64 GB o más para 8 bits y contextos largos.
-- El repositorio completo ocupa 78,5 GB, por lo que conviene descargar solo la subcarpeta de la precisión deseada.
-- Despliegue: MLX (`mlx-lm`/`mlx-vlm`), LM Studio (la build 4-bit de la raíz está pensada para carga directa) y herramientas compatibles con MLX; no se indica soporte de vLLM, TGI, llama.cpp u Ollama.
-- Latencia y throughput: no disponibles.
+- **VRAM/memoria unificada estimada**: el repo completo ocupa 78,5 GB, pero una carga individual requiere aproximadamente 7 GB en 2-bit, 14 GB en 4-bit, 21 GB en 6-bit y 27 GB en 8-bit para los pesos del lenguaje, más la torre de visión en BF16 (varios GB adicionales) y el espacio de activaciones y KV cache.
+- **GPU recomendadas**: el formato MLX está diseñado para Apple Silicon (series M1, M2, M3 y M4). No es compatible de forma nativa con CUDA; para GPU NVIDIA habría que convertir los pesos a otro formato.
+- **Consumer GPU**: no aplica en el sentido habitual; el equivalente son chips Apple con memoria unificada. Un Mac con 16 GB solo podría ejecutar la variante de 2-bit con contexto reducido; 32 GB permiten 4-bit con margen; 64 GB o más son recomendables para 6-bit u 8-bit con contexto largo.
+- **Opciones de despliegue**: MLX (mlx-lm), LM Studio (carga directa del 4-bit en la raíz del repo) y herramientas compatibles con MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- **Latencia y throughput**: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Multimodal | Licencia | Formato/plataforma | Notas |
 |---|---|---|---|---|---|---|
-| Qwen3.8-27B-Uncensored-MLX (este) | ~27,4 B densos | no disponible | Imagen-texto | Apache 2.0 | MLX 2/4/6/8-bit | Abliterado, solo Apple Silicon |
-| Qwen/Qwen3.8-27B (base) | ~27,4 B densos | no disponible | Imagen-texto | Apache 2.0 | safetensors (BF16) | Alineado, sin ablación; requiere GPU para BF16 |
-| Otras variantes abliteradas de la familia Qwen3.8 | no disponible | no disponible | Texto o imagen-texto | Apache 2.0 (heredada) | GGUF/safetensors según autor | No verificadas en la información disponible |
+| Qwen3.8-27B-Uncensored-MLX | 27,36B | No disponible | Sí (visión) | Apache 2.0 | MLX, Apple Silicon | Abliterated, 4 cuantizaciones |
+| Qwen3.8-27B (base) | 27,36B | No disponible | Sí (visión) | Apache 2.0 | Safetensors (BF16) | Alineado, con rechazo |
+| Alternativas abliterated de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la información proporcionada |
+
+La comparación con otras alternativas abliterated o con modelos multimodales de tamaño comparable no puede completarse con datos verificables a partir de la información disponible.
 
 ## Limitaciones y advertencias
 
-- La alineación de seguridad está sustancialmente eliminada: el modelo cumplirá peticiones dañinas, ilegales u ofensivas sin guardarraíles integrados.
-- Riesgo elevado de alucinación y de contenido nocivo; requiere capas propias de moderación, filtrado y prevención de abuso antes de cualquier despliegue.
-- Solo inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
-- Longitud de contexto no especificada en la documentación; no asumir la del modelo base sin verificar.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no acepta responsabilidad por el uso ni por los daños derivados; la responsabilidad legal recae en el desplegador.
-- Formato MLX: no ejecutable en CUDA ni en CPU x86 sin conversión adicional.
-- La cuantización de 2 bits puede degradar de forma notable el razonamiento y la fidelidad visual; validar antes de usar en tareas sensibles.
-- El repositorio mezcla cuatro precisiones y promoción comercial del proveedor; verificar qué subcarpeta se descarga y su integridad.
+- **Ausencia de guardarraíles**: la abliteration elimina la alineación de seguridad; el modelo cumplirá peticiones dañinas, ilegales u ofensivas que el modelo base rechazaría. No debe desplegarse en producción sin capas externas de moderación.
+- **Sesgos**: al heredar los datos del modelo base y eliminar el rechazo, es probable que afloren sesgos sociales, culturales y de género sin filtro; no se han publicado evaluaciones de sesgo específicas para esta compilación.
+- **Alucinación**: no se han publicado métricas de fidelidad factual para esta versión; la cuantización agresiva (2-bit) puede incrementar la degradación de coherencia y precisión.
+- **Limitación de idiomas**: solo inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
+- **Contexto**: la longitud de contexto no se especifica en la documentación, lo que impide planificar despliegues con ventanas largas.
+- **Licencia**: Apache 2.0 permite uso comercial, pero el uso de un modelo sin alineación conlleva responsabilidad legal y ética plena para el desplegador; el autor declara que se libera estrictamente para investigación legítima.
+- **Plataforma**: el formato MLX limita la ejecución a Apple Silicon; no hay pesos GGUF ni safetensors estándar para CUDA en este repo.
+- **Cuantización 2-bit**: la precisión extrema puede degradar tareas de razonamiento y visión; se recomienda validar con benchmarks propios antes de usarla.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Sitio del autor: https://www.orcarouter.ai
+- Sitio web de OrcaRouter: https://www.orcarouter.ai
 - Catálogo de modelos: https://www.orcarouter.ai/models
 - Ficha del modelo en OrcaRouter: https://www.orcarouter.ai/models/qwen/qwen3.8-27b
-- GitHub del autor: https://github.com/Continuum-AI-Corp
+- GitHub de Continuum AI Corp: https://github.com/Continuum-AI-Corp
 - Discord: https://discord.gg/yAh6Tex6kx
-- X: https://x.com/OrcaRouter
+- X (Twitter): https://x.com/OrcaRouter
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

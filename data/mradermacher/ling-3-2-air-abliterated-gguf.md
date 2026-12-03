@@ -2,79 +2,108 @@
 
 ## Resumen
 
-Ling-3.2-air-abliterated-GGUF es una cuantización estática en formato GGUF del modelo Ling-3.2-air-abliterated, publicada por el usuario mradermacher. El modelo base es una variante "abliterated" (es decir, con las capas de rechazo neutralizadas mediante una técnica de edición de pesos) de Ling-3.2-air, un modelo de lenguaje de la familia Ling desarrollada por InclusionAI (Ant Group). Esta publicación concreta no es un modelo nuevo, sino un artefacto de despliegue: pesos cuantizados listos para su uso en llama.cpp y entornos compatibles con GGUF.
+Ling-3.2-air-abliterated-GGUF es la versión cuantizada en formato GGUF del modelo Ling-3.2-air-abliterated, un modelo de lenguaje de tipo Mixture of Experts (MoE) con 127.486.405.600 parámetros totales, derivado a su vez del modelo Ling-3.2-air mediante la técnica de abliteration (eliminación de la dirección de rechazo en el espacio de activaciones). La cuantización la publica mradermacher, un conocido empaquetador de modelos en GGUF, y el modelo base abliterado lo publica el usuario mrfakename. La relevancia de esta ficha radica en que permite ejecutar un modelo de gran tamaño en hardware de consumo mediante cuantización agresiva (desde Q2_K hasta Q8_0), con licencia MIT y soporte multimodal (archivos mmproj).
 
-El dato más relevante de la ficha es el tamaño: el repositorio de safetensors del modelo base declara 434.248.944 parámetros (aproximadamente 434 millones), lo que lo sitúa en la categoría de modelos pequeños, aptos para ejecución en CPU y GPU de consumo. El repositorio GGUF ocupa 1,5 GB, coherente con un modelo de ese orden de magnitud en cuantizaciones mixtas.
+El modelo está etiquetado como "lucid", "moe", "abliterated" y "uncensored", y está pensado para conversación y despliegue local. La información pública disponible es escasa: la model card del repositorio GGUF es una plantilla estándar de mradermacher centrada en los archivos de cuantización, sin detalles sobre arquitectura interna, datos de entrenamiento, longitud de contexto o benchmarks. Por tanto, muchos campos de esta ficha se marcan como "no disponible" conforme a la política de no inventar datos.
 
-La relevancia de esta ficha es doble: por un lado, documenta una variante sin censura de un modelo pequeño de la familia Ling; por otro, sirve como ejemplo de la cadena de publicación típica de mradermacher, que convierte modelos en safetensors a GGUF con un conjunto estándar de cuantizaciones (Q2_K a Q8_0, IQ4_XS y f16). La información disponible sobre el modelo base es escasa, por lo que muchos campos de esta ficha se marcan como no disponibles.
+El interés técnico principal es la combinación de un modelo MoE de ~127 mil millones de parámetros con cuantizaciones que van de 46,6 GB (Q2_K) a 135,7 GB (Q8_0), lo que lo sitúa en el rango de servidores con múltiples GPU o estaciones de trabajo de gama alta, no en el de una GPU de consumo individual.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Ling-3.2-air; arquitectura no confirmada en la informacion proporcionada) |
-| Parametros totales | 434.248.944 (dato real de safetensors del modelo base) |
-| Parametros activos | no disponible (no se confirma que sea MoE) |
+| Arquitectura | Mixture of Experts (MoE), según etiqueta del autor; detalles internos no disponibles |
+| Parámetros totales | 127.486.405.600 (~127,5 mil millones) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (inglés, según la model card) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (cuantizado); modelo base en safetensors |
+| Tamaño del repositorio | 866,6 GB |
+| Modelo base | mrfakename/Ling-3.2-air-abliterated |
+| Biblioteca | transformers |
+| Descargas | 4.789 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Ling-3.2-air en los datos proporcionados. Por el nombre y la familia (Ling, de InclusionAI), se trata presumiblemente de un transformer decoder-only, pero este dato no está confirmado en la información disponible. Tampoco se conocen el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF, DPO o similares.
+La información disponible confirma que se trata de un modelo de arquitectura Mixture of Experts (etiqueta "moe" en la model card) con aproximadamente 127,5 mil millones de parámetros totales. No se dispone de datos sobre el número de expertos, el número de parámetros activos por token, la dimensión oculta, el número de capas ni el mecanismo de atención. Tampoco hay información sobre la longitud de contexto nativa ni sobre innovaciones técnicas como decodificación especulativa o atención lineal.
 
-La única innovación técnica documentada en esta publicación es el proceso de cuantización: mradermacher genera cuantizaciones estáticas (quantize_version 2, output_tensor_quantised 1) a partir de los pesos en formato Hugging Face (convert_type hf), con un conjunto de cuantizaciones que va desde Q2_K hasta Q8_0, además de f16 e IQ4_XS. La variante "abliterated" del modelo base implica una modificación de pesos orientada a eliminar el comportamiento de rechazo, aunque el método exacto de abliteración no se detalla en la información disponible.
+Respecto al entrenamiento, no se han publicado en la información disponible los detalles del dataset, el número de tokens, la composición de los datos ni si hubo fases de RLHF, DPO u otras técnicas de alineación. Lo que sí se sabe es que el modelo base (mrfakename/Ling-3.2-air-abliterated) es una variante "abliterated" del modelo Ling-3.2-air, lo que implica una modificación post-entrenamiento orientada a eliminar la dirección de rechazo en las activaciones, reduciendo la tendencia del modelo a negarse a responder. Esta técnica no es un reentrenamiento completo, sino una intervención sobre los pesos que altera el comportamiento de rechazo sin cambiar la arquitectura ni el conocimiento subyacente.
 
 ## Capacidades
 
-- Generación de texto: capacidades genéricas de modelado de lenguaje, sin datos específicos publicados.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (los idiomas no están declarados).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Comportamiento sin censura: el sufijo "abliterated" indica que el modelo base ha sido modificado para reducir los rechazos, aunque no se documenta el alcance ni la eficacia de esa modificación.
+- Generación de texto conversacional en inglés, según la etiqueta "conversational" del repositorio.
+- Capacidad multimodal: el repositorio incluye archivos mmproj (mmproj-Q8_0 y mmproj-f16), lo que indica soporte de entrada de imágenes en el modelo base, aunque no se detalla el alcance de esta capacidad.
+- Comportamiento "uncensored": la abliteration reduce los rechazos, lo que puede ser útil en investigación sobre alineación y en aplicaciones creativas, pero también incrementa el riesgo de generar contenido inapropiado.
+- No se dispone de información sobre soporte de tool calling, function calling, agentes o razonamiento multi-paso.
+- No se dispone de información sobre capacidades matemáticas o de generación de código específicas.
+- Idiomas: la model card solo declara inglés; no hay evidencia de capacidades multilingües.
 
 ## Casos de uso
 
-- Despliegue en entornos con recursos limitados: con ~434 millones de parámetros y cuantizaciones desde Q2_K, el modelo puede ejecutarse en CPU o en GPU de gama baja, lo que lo hace adecuado para prototipos locales y pruebas de concepto sin infraestructura dedicada.
-- Investigación sobre abliteración: útil para estudiar cómo afecta la eliminación de capas de rechazo al comportamiento del modelo en tareas de generación libre, comparando las versiones original y abliterated.
-- Generación de texto asistida en local: integrable en llama.cpp u Ollama para tareas de redacción, resumen o completado en entornos de escritorio, siempre que se validen los resultados.
-- Filtrado y clasificación de texto: modelos pequeños de este orden se usan habitualmente para tareas de etiquetado y clasificación de baja latencia, aunque no hay datos publicados que confirmen su rendimiento en estas tareas.
-- Evaluación de cuantizaciones: el repositorio ofrece un abanico amplio de cuantizaciones (Q2_K a Q8_0, IQ4_XS), lo que permite estudiar la degradación de calidad según el nivel de compresión en un modelo de este tamaño.
-- Base para fine-tuning ligero: al ser un modelo pequeño, puede servir como punto de partida para ajustes con LoRA en tareas específicas, aunque la licencia no confirmada obliga a verificar los términos antes de usarlo en producción.
+- Investigación sobre alineación y seguridad: el modelo abliterado permite estudiar cómo la eliminación de la dirección de rechazo afecta al comportamiento del modelo en comparación con el original, útil para equipos que investigan mecanismos de seguridad en LLM.
+- Despliegue local en estaciones de trabajo con múltiples GPU: las cuantizaciones Q4_K_M (77,1 GB) y Q5_K_M (90,6 GB) permiten ejecutar el modelo en configuraciones de 2-4 GPU de 24-48 GB, adecuado para prototipado sin depender de APIs externas.
+- Generación creativa sin restricciones de contenido: para escritura de ficción, guiones o contenido editorial donde los rechazos del modelo estándar resultan un obstáculo, el modelo abliterado ofrece menor fricción, siempre con revisión humana.
+- Experimentación con modelos MoE de gran escala: permite a investigadores comparar el rendimiento de un MoE de ~127,5 mil millones de parámetros cuantizado frente a modelos densos de tamaño similar en tareas de razonamiento y generación.
+- Evaluación de cuantizaciones: el repositorio ofrece desde Q2_K hasta Q8_0, lo que permite medir la degradación de calidad por nivel de cuantización en un modelo MoE grande, un caso de uso metodológico relevante.
+- Procesamiento de documentos con imágenes: gracias a los archivos mmproj, puede emplearse en tareas de descripción de imágenes o extracción de información visual, aunque sin datos publicados sobre su precisión en estas tareas.
+- Chatbot de propósito general en inglés para entornos controlados: con la licencia MIT, puede integrarse en productos internos sin restricciones de uso comercial, siempre que se asuma la falta de salvaguardas del modelo abliterado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa, un modelo de ~434 millones de parámetros en Q4_K_M ocuparía del orden de 250-300 MB, y en f16 alrededor de 870 MB, aunque estas cifras son estimaciones y no datos publicados.
-- GPU recomendadas: no disponibles; por tamaño, cualquier GPU con al menos 1-2 GB de VRAM libre podría alojarlo en cuantizaciones bajas.
-- GPU de consumo: sí, previsiblemente cabe en tarjetas de consumo como RTX 3060, RTX 4060 o superiores, e incluso en iGPU con suficiente memoria compartida, aunque no hay confirmación oficial.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; vLLM y TGI no se confirman para este artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada según cuantización (tamaño de archivo, más overhead de contexto y KV cache):
+  - Q2_K: ~46,6 GB
+  - Q3_K_S: ~55,2 GB
+  - Q3_K_M: ~60,9 GB
+  - Q3_K_L: ~66,1 GB
+  - IQ4_XS: ~68,6 GB
+  - Q4_K_S: ~72,5 GB
+  - Q4_K_M: ~77,1 GB
+  - Q5_K_S: ~88,0 GB
+  - Q5_K_M: ~90,6 GB
+  - Q6_K: ~104,9 GB (dividido en 3 partes)
+  - Q8_0: ~135,7 GB (dividido en 3 partes)
+  - mmproj-Q8_0: ~0,7 GB; mmproj-f16: ~1,0 GB (suplemento multimodal)
+- GPU recomendadas: para Q4_K_M se necesitan al menos 2 GPU de 48 GB (A100 80GB, L40S, RTX 6000 Ada) o 4 GPU de 24 GB (RTX 4090, A10G). Para Q2_K cabría en 2 GPU de 24 GB con contexto reducido. No cabe en una única GPU de consumo.
+- No es viable en una GPU de consumo individual (RTX 4090 de 24 GB) salvo con cuantizaciones extremas no incluidas en este repositorio y contexto muy limitado.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio) por el formato GGUF; el modelo base en safetensors puede servirse con vLLM o TGI, aunque el repositorio GGUF está orientado a llama.cpp.
+- Latencia y throughput: no disponibles. Al ser un MoE, el throughput dependerá del número de parámetros activos, dato no publicado.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de rendimiento ni de especificaciones completas de modelos comparables de la misma familia o tamaño en la información proporcionada, por lo que no es posible establecer una comparativa rigurosa.
+| Modelo | Parámetros totales | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Ling-3.2-air-abliterated-GGUF (este) | ~127,5 mil millones (MoE) | no disponible | MIT | GGUF | Abliterado, multimodal (mmproj), cuantizaciones Q2-Q8 |
+| Ling-3.2-air (original, no abliterado) | no disponible | no disponible | no disponible | safetensors | Modelo base sin modificar; conserva salvaguardas |
+| mrfakename/Ling-3.2-air-abliterated | ~127,5 mil millones (MoE) | no disponible | MIT | safetensors | Versión abliterada sin cuantizar, origen de este GGUF |
+| mradermacher/Ling-3.2-air-abliterated-i1-GGUF | ~127,5 mil millones (MoE) | no disponible | MIT | GGUF (imatrix) | Cuantizaciones ponderadas con imatrix, alternativa de mayor calidad |
+
+No se dispone de datos de benchmarks para comparar el rendimiento real frente a estas alternativas. La comparativa se limita a parámetros, formato y licencia.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo base (mrfakename/Ling-3.2-air-abliterated) antes de cualquier despliegue en producción.
-- Idiomas no declarados: se desconoce el soporte multilingüe real y la calidad en castellano.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de este tamaño; no hay evaluaciones publicadas que lo cuantifiquen.
-- Sesgos: no documentados; al ser una variante abliterated, puede presentar sesgos y comportamientos menos filtrados que la versión original.
-- Contexto: longitud de contexto no disponible, lo que impide planificar su uso en tareas de contexto largo.
-- Artefacto derivado: esta publicación es una cuantización de un modelo de terceros; los errores o problemas del modelo base se heredan.
-- Sin métricas de calidad: no hay benchmarks que permitan comparar la degradación introducida por cada cuantización.
+- Modelo abliterado: la eliminación de la dirección de rechazo reduce las salvaguardas de seguridad. Puede generar contenido sensible, ofensivo o inapropiado sin filtros, lo que exige supervisión humana en cualquier despliegue en producción.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; al ser un modelo conversacional sin datos de benchmarks, se desconoce su tasa de alucinación.
+- Idiomas: solo se declara inglés; no hay evidencia de buen rendimiento en castellano ni en otros idiomas.
+- Contexto: se desconoce la longitud de contexto nativa, lo que impide garantizar el rendimiento en conversaciones largas o documentos extensos.
+- Licencia MIT: permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo ni sobre el cumplimiento normativo en aplicaciones sensibles.
+- Tamaño: con 127,5 mil millones de parámetros, el despliegue requiere hardware de gama alta; las cuantizaciones bajas (Q2_K, Q3_K) degradan la calidad de forma notable.
+- Información escasa: la model card no documenta arquitectura interna, datos de entrenamiento ni parámetros activos, lo que dificulta evaluar su idoneidad para tareas específicas.
+- Multimodalidad: la presencia de archivos mmproj sugiere soporte de visión, pero no se documenta su alcance ni su precisión.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Ling-3.2-air-abliterated-GGUF
-- Modelo base (abliterated): https://huggingface.co/mrfakename/Ling-3.2-air-abliterated
-- Familia Ling (InclusionAI): no disponible en la información proporcionada.
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Ling-3.2-air-abliterated-GGUF
+- Modelo base abliterado: https://huggingface.co/mrfakename/Ling-3.2-air-abliterated
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Ling-3.2-air-abliterated-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Ling-3.2-air-abliterated-GGUF
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

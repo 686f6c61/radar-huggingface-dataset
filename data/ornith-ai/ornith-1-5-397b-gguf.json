@@ -44,29 +44,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "ornith-ai/Ornith-1.5-397B · Hugging Face",
-      "url": "https://huggingface.co/ornith-ai/Ornith-1.5-397B",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
-    },
-    {
-      "title": "Ornith-1.5: From Self-Scaffolding to Self-Improvement",
-      "url": "https://ornith.ai/ornith_1_5.html",
-      "snippet": "Ornith-1.5 spans three model scales: 397B MoE, 35B MoE and 9B dense. Designed for strong general-purpose intelligence across reasoning, agentic, and coding tasks, Ornith-1.5 achieves state-of-the-art performance among open-source models of comparable size across a broad range of benchmarks."
+      "title": "Ornith AI",
+      "url": "https://ornith.ai/",
+      "snippet": "Ornith-1.0 is a self-improving family of open-source models specially for agentic coding tasks. Ornith-1.0 spans the full spectrum, …"
     },
     {
       "title": "Ornith AI - Open-Source Agentic Coding Models",
       "url": "https://ornith.online/",
-      "snippet": "Ornith AI guide for self-scaffolding open-source coding models: model sizes, VRAM, benchmarks, local setup, use cases, and agentic coding workflows."
+      "snippet": "Ornith AI guide for self-scaffolding open-source coding models: model sizes, VRAM, benchmarks, local setup, use cases, and …"
     },
     {
-      "title": "ornith-ai/Ornith-1.0-397B at main - Hugging Face",
-      "url": "https://huggingface.co/ornith-ai/Ornith-1.0-397B/tree/main",
-      "snippet": "We&#x27;re on a journey to advance and democratize artificial intelligence through open source and open science."
+      "title": "Ornith-1.5 - a ornith-ai Collection - Hugging Face",
+      "url": "https://huggingface.co/collections/ornith-ai/ornith-15",
+      "snippet": "Aug 19, 2026 · ornith-ai/Ornith-1.5-35B-A3B-FP8 ... ornith-ai/Ornith-1.5-397B-FP8 ... ornith-ai/Ornith-1.5-9B-NVFP4 ... ornith-ai/Ornith …"
     },
     {
-      "title": "Ornith AI",
-      "url": "https://ornith.ai/",
-      "snippet": "Ornith-1.0 is a self-improving family of open-source models specially for agentic coding tasks. Ornith-1.0 spans the full spectrum, from compact 9B Dense models suitable for edge device deployment to 397B MoE frontier-scale models optimized for maximum performance, with variants including 9B Dense, 31B Dense, 35B MoE, and 397B MoE."
+      "title": "Ornith 1.0, l'IA open source qui dépasse Claude Opus 4.7",
+      "url": "https://www.it-connect.fr/ornith-1-0-ia-open-source-qui-depasse-claude-opus-4-7/",
+      "snippet": "Jul 3, 2026 · Le 25 juin 2026, la société DeepReinforce a mis en ligne Ornith-1.0, une famille de modèles d'IA open source pensée …"
+    },
+    {
+      "title": "Ornith-1.0: Self-Scaffolding LLMs for Agentic Coding",
+      "url": "https://ornith.ai/ornith_1_0.html",
+      "snippet": "Introducing Ornith-1.0, a self-improving family of open-source models specially for agentic coding tasks."
     }
   ]
 }

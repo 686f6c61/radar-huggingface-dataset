@@ -5,7 +5,7 @@
   "author": "SpeechAntiSpoofingBenchmarks",
   "url": "https://huggingface.co/SpeechAntiSpoofingBenchmarks/XLSR-Conformer-TCM-DF",
   "created_at": "2026-11-01T22:59:08.000Z",
-  "updated_at": "2026-12-01T23:26:30.000Z",
+  "updated_at": "2026-12-02T23:59:30.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 78,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": 321215526,
   "parameters_human": "321.2M",

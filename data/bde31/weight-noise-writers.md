@@ -2,48 +2,50 @@
 
 ## Resumen
 
-Weight-noise writers es una colección de seis modelos GGUF derivados de google/gemma-4-31B-it mediante la inyección de ruido gaussiano con semilla en sus tensores de pesos cuantizados. El autor, bde31, los construye como artefactos de investigación para estudiar si la atribución de autoría (stylometry) es capaz de distinguir entre "escritores" que comparten arquitectura y datos de entrenamiento pero difieren únicamente en una perturbación controlada de sus pesos. No son modelos de propósito general: están degradados deliberadamente.
+Weight-noise writers es una colección de modelos derivados de Gemma 4 31B it (y otros modelos base) a los que se les ha inyectado ruido gaussiano con semilla en los pesos, de forma que cada copia se convierte en un "escritor" distinto. El objetivo es la investigación en estilometría y atribución de autoría: se generan poemas con cada variante y se analiza si las diferencias de estilo permiten identificar qué modelo (qué semilla de ruido) los escribió. Lo desarrolla el usuario bde31 y se publica bajo una licencia mixta (Apache 2.0 para la mayoría de archivos, EXAONE NC para la carpeta EXAONE).
 
-La relevancia es metodológica. Al fijar el modelo base, la cuantización (Q8_0 de Unsloth) y el procedimiento de perturbación, el autor aísla la variable "identidad de escritor" y permite medir hasta qué punto las técnicas de estilometría detectan diferencias que no provienen de datos de entrenamiento distintos. El corpus de poemas generados por cada variante se publica por separado en el dataset bde31/weight-noise-writers-poems.
+El modelo principal de la ficha es la variante sobre Gemma 4 31B it en cuantización Q8_0 GGUF, con 33.063.614.784 parámetros totales y un repositorio de 862,5 GB que incluye múltiples carpetas y semillas. Los modelos están degradados deliberadamente: no son aptos para uso general, sino para experimentos controlados de perturbación de pesos y análisis forense de texto.
 
-Cada archivo se reconstruye de forma determinista a partir de su semilla y su sigma (0.14), y el autor verifica la reproducibilidad comparando el SHA-256 del GGUF regenerado con el registrado en el momento de la generación de los poemas. El modelo base es un Gemma 4 de 31B parámetros en formato instruction-tuned, aunque la ficha no aporta detalles adicionales sobre arquitectura interna, contexto o composición del entrenamiento.
+La relevancia actual reside en que ofrece un banco de pruebas reproducible (semillas, sigmas y hashes documentados) para estudiar cómo pequeñas perturbaciones en los pesos de un LLM se traducen en señales estilométricas detectables, un problema abierto en atribución de autoría y detección de modelos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer (heredada de google/gemma-4-31B-it; detalles no disponibles) |
-| Parametros totales | 31B (heredados del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (derivada de Gemma 4 31B it; no se detalla en la información disponible) |
+| Parametros totales | 33.063.614.784 (variante principal sobre Gemma 4 31B it) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (GGUF); tensores pequeños en F32 sin modificar |
-| Idiomas soportados | no disponible (el modelo base es multilingue; la model card solo menciona poemas en coreano) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Tipos de cuantizacion | Q8_0 y BF16 en los modelos base; los archivos liberados son GGUF (Q8_0 en la mayoría de carpetas) |
+| Idiomas soportados | no disponible (la model card menciona poemas en coreano entre las etiquetas, pero no se especifica el conjunto de idiomas soportados) |
+| Licencia | Apache 2.0 para los archivos fuera de `EXAONE-4.5-33B/`; EXAONE AI Model License Agreement 1.2 - NC (solo investigación y educación, sin uso comercial) para `EXAONE-4.5-33B/` |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la del modelo base google/gemma-4-31B-it, sin cambios estructurales. La intervención consiste en sumar a cada uno de los 411 tensores cuantizados W un término sigma · sd(W) · E, donde E es ruido normal estándar fijado por la semilla y el nombre del tensor, y posteriormente recuantizar a Q8_0. Los 422 tensores pequeños en F32 se dejan intactos. Con sigma = 0.14, la perturbación es proporcional a la desviación típica de cada tensor, lo que garantiza una magnitud relativa homogénea en toda la red.
+Los modelos no se entrenan desde cero: son copias de modelos base (Gemma 4 31B it, Gemma 4 12B it, Qwen3.5-27B y EXAONE-4.5-33B) a las que se añade ruido gaussiano con semilla directamente sobre los pesos. En la carpeta `main15/` se parte de Gemma 4 31B it en Q8_0 GGUF (cuantización de Unsloth) y se generan seis variantes `K1.gguf` a `K6.gguf` con sigma 0,14 y semillas 910301 a 910306; además hay variantes con sigma 0,17 (`L4.gguf`, semilla 910304) y sigma 0,20 (`M3.gguf`, semilla 910303). El resto de carpetas replica el esquema K1–K6 con sigma 0,14 sobre otros modelos base.
 
-No hay entrenamiento adicional, RLHF ni DPO: los seis "escritores" (K1 a K6) se generan con semillas 910301 a 910306 y el mismo sigma. La reproducibilidad es un requisito de diseño y se valida mediante SHA-256. El autor no documenta en la información disponible el número de tokens, la composición del dataset ni detalles del proceso de instruction tuning del base.
+El procedimiento, las semillas y los hashes SHA-256 están documentados en el repositorio de dataset `bde31/weight-noise-writers-poems` (archivos `models/`, `docs/02_noise.md` y `docs/03_released_models.md`). Existe además un preregistro (`PREREG_gemma-4-12b_sigma0.07.md`) para un nivel de ruido sigma 0,07 sobre Gemma 4 12B, subido antes de escribir ningún poema a ese nivel, cuyos modelos no se han publicado. No se detalla en la información disponible si hubo ajuste fino adicional, RLHF o DPO; la única modificación declarada es la inyección de ruido.
 
 ## Capacidades
 
-- Generación de texto y poesía en el idioma del prompt, con estilo diferenciado entre variantes por efecto de la perturbación.
-- Generación creativa multilingüe heredada del base (la model card solo ejemplifica con coreano).
-- Capacidad de instruction following heredada de Gemma 4 31B it, aunque degradada por el ruido.
-- No se documenta soporte de tool calling, function calling, agentes ni modos de razonamiento explícito.
-- No se documenta visión, audio ni otras modalidades.
-- Adecuado como sujeto de experimentos de estilometría y atribución de autoría.
+- Generación de texto y poesía: es el uso previsto, con poemas generados por cada variante y recogidos en el dataset asociado.
+- Estilometría y atribución de autoría: cada semilla produce un estilo distinguible, lo que permite estudiar la trazabilidad de textos generados.
+- Perturbación controlada de pesos: banco de pruebas reproducible para investigación sobre robustez y degradación de LLMs.
+- Ejecución con llama.cpp: los archivos GGUF se ejecutan como el modelo base.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse mediante infraestructura de endpoints estándar.
+- Capacidades multilingües: no disponible (la etiqueta `korean` sugiere poemas en coreano, pero no se documenta el alcance multilingüe).
+- Tool calling, agentes, visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Investigación en estilometría: comparar las distribuciones de rasgos estilísticos (longitud de verso, riqueza léxica, puntuación) de los poemas de K1–K6 para evaluar la sensibilidad de los clasificadores de autoría ante perturbaciones mínimas de pesos.
-- Estudio de robustez de atribución de autoría: entrenar un clasificador con los poemas del dataset y medir su accuracy frente a un baseline de modelos con fine-tuning real, aislando el efecto de la varianza de pesos.
-- Análisis de sensibilidad a la cuantización: comparar la salida de cada GGUF Q8_0 con la del base sin perturbar para cuantificar el impacto del ruido frente al de la propia cuantización.
-- Reproducibilidad y procedencia de modelos: usar los SHA-256 publicados como caso práctico de verificación de artefactos derivados en pipelines de MLOps.
-- Docencia en interpretabilidad: demostrar de forma tangible cómo una perturbación gaussiana pequeña y controlada altera el comportamiento generativo sin reentrenar.
-- Generación de corpus controlados: producir poemas con "voces" fijas y reproducibles para experimentos que requieran múltiples autores sintéticos con un único modelo base.
+- Investigación en atribución de autoría: comparar los poemas de K1–K6 y entrenar clasificadores estilométricos que identifiquen la semilla de ruido, evaluando hasta qué punto el estilo es una huella del modelo.
+- Estudio de perturbación de pesos: medir cómo sigma 0,14, 0,17 y 0,20 afectan a la coherencia y al estilo, usando las variantes `L4` y `M3` como puntos de comparación dentro de `main15/`.
+- Detección de texto generado por LLM: usar el corpus de poemas como conjunto etiquetado para evaluar detectores y estudiar falsos positivos entre variantes del mismo modelo base.
+- Reproducibilidad metodológica: replicar el experimento con otras semillas siguiendo el preregistro y los hashes documentados, para validar resultados de estilometría.
+- Análisis forense de modelos: estudiar si dos copias degradadas del mismo modelo base conservan rastros comunes que permitan rastrear su origen (Gemma 4 31B it, Qwen3.5-27B, EXAONE-4.5-33B).
+- Docencia y formación en evaluación de LLM: emplear variantes deliberadamente degradadas para ilustrar límites de coherencia y sesgos de evaluación sin exponer modelos de producción.
+- Comparación entre familias de modelos base: al replicar el esquema K1–K6 sobre cuatro modelos base distintos, permite analizar si la huella estilométrica depende de la arquitectura o del ruido aplicado.
 
 ## Benchmarks y rendimiento
 
@@ -51,36 +53,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un GGUF Q8_0 de 31B ocupa aproximadamente 31–33 GB en disco y requiere un tamaño similar en memoria o VRAM para carga completa.
-- GPU recomendadas para carga completa: A100 40/80 GB, H100, L40S 48 GB, RTX 6000 Ada 48 GB.
-- Consumer GPU: no cabe en GPUs de 24 GB (RTX 3090/4090) sin offloading parcial a RAM; con offloading puede ejecutarse en llama.cpp a costa de latencia.
-- Despliegue: llama.cpp (formato nativo); también compatible con Ollama y otros runners que acepten GGUF, aunque la model card solo menciona llama.cpp.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: para la variante principal de 33,06 mil millones de parámetros en Q8_0 GGUF, se requiere del orden de 33–36 GB solo para los pesos, más overhead de contexto; el tamaño exacto por archivo no se detalla en la información disponible.
+- GPU recomendadas: A100 80 GB o H100 para servir la variante de 31B con contexto amplio; en GPUs de 48 GB (A6000, L40S) cabe en Q8_0 con contexto moderado.
+- GPU de consumo: una RTX 4090 (24 GB) no permite cargar la variante de 31B en Q8_0; haría falta cuantización menor (no publicada en esta información) o descarga parcial a CPU.
+- Despliegue: llama.cpp es el runtime indicado por el autor; también es compatible con endpoints estándar según las etiquetas. vLLM, TGI u Ollama no se mencionan en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Proposito | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Uso previsto |
 |---|---|---|---|---|---|
-| weight-noise-writers (K1–K6) | 31B | no disponible | Investigacion en estilometria | Apache 2.0 | GGUF Q8_0 |
-| google/gemma-4-31B-it | 31B | no disponible | Uso general instruction-tuned | Gemma license (segun base) | safetensors, GGUF |
-| Unsloth Q8_0 de Gemma 4 31B it | 31B | no disponible | Base cuantizada sin perturbar | Gemma license | GGUF Q8_0 |
-| Fine-tunes de autoría sobre LLM (genericos) | variable | variable | Atribucion de autoria via entrenamiento | variable | variable |
+| weight-noise-writers (main15, sobre Gemma 4 31B it) | 33,06 B | no disponible | GGUF Q8_0 | Apache 2.0 (fuera de EXAONE) | Investigación en estilometría |
+| Gemma 4 31B it (modelo base) | 31 B (aprox., según nombre) | no disponible | safetensors, GGUF | licencia de Google (no detallada aquí) | Uso general |
+| Qwen3.5-27B (modelo base de otra carpeta) | 27 B (aprox., según nombre) | no disponible | GGUF Q8_0 | Apache 2.0 (según la model card) | Uso general |
+| EXAONE-4.5-33B (modelo base de otra carpeta) | 33 B (aprox., según nombre) | no disponible | GGUF Q8_0 | EXAONE AI Model License 1.2 - NC | Investigación y educación, sin uso comercial |
 
-La comparativa directa con fine-tunes de autoría no es homogénea: weight-noise-writers no entrena, solo perturba, por lo que su interés es como control experimental más que como alternativa funcional.
+La comparación directa de rendimiento no es posible porque no hay benchmarks publicados para estas variantes; además, están degradadas a propósito, por lo que no son alternativas funcionales a los modelos base.
 
 ## Limitaciones y advertencias
 
-- Modelos degradados a propósito: la calidad de generación es inferior a la del base y no deben usarse en producción.
-- El ruido gaussiano con sigma 0.14 puede producir salidas incoherentes, repeticiones o fallos de instruction following.
-- Sesgos: heredados del base Gemma 4 31B it; no se documenta mitigación específica.
-- Riesgo de alucinación: elevado por la perturbación de pesos y por la naturaleza creativa de la tarea.
-- Idiomas: la model card solo ejemplifica con coreano; el resto de coberturas lingüísticas no está verificado.
-- Licencia: Apache 2.0 declarada por el autor, pero el modelo base Gemma tiene su propia licencia; conviene revisar los términos de Gemma antes de cualquier uso derivado.
-- Solo se publican seis variantes (K1–K6); el autor indica que añadirá más, por lo que el conjunto es incompleto y puede cambiar.
-- No hay scripts, documentación completa ni análisis enlazados en la información disponible, lo que limita la reproducibilidad externa más allá de los SHA-256.
+- Los modelos están degradados deliberadamente mediante ruido en los pesos; no deben usarse en producción ni como sustitutos de los modelos base.
+- Riesgo elevado de incoherencia y alucinación por la perturbación aplicada, especialmente en las variantes con sigma 0,17 y 0,20.
+- La carpeta `EXAONE-4.5-33B/` está bajo licencia NC: solo investigación y educación, prohibido el uso comercial.
+- Los archivos fuera de esa carpeta heredan la licencia Apache 2.0 de sus modelos base, pero la model card advierte de que los nombres de los modelos base solo indican el origen de los pesos.
+- El repositorio ocupa 862,5 GB; conviene descargar solo las carpetas necesarias.
+- No se documentan idiomas soportados, longitud de contexto ni sesgos específicos; la evaluación debe hacerse empíricamente.
+- El preregistro de sigma 0,07 sobre Gemma 4 12B corresponde a modelos no publicados; no deben confundirse con los archivos disponibles.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/bde31/weight-noise-writers
-- Dataset de poemas: https://huggingface.co/datasets/bde31/weight-noise-writers-poems
-- Modelo base: https://huggingface.co/google/gemma-4-31B-it
+- Dataset de poemas y documentación: https://huggingface.co/datasets/bde31/weight-noise-writers-poems
+- Licencia EXAONE (copia en el repositorio): `EXAONE-4.5-33B/LICENSE`
+- Preregistro sigma 0,07: `PREREG_gemma-4-12b_sigma0.07.md` (raíz del repositorio)
+- Documentación del procedimiento: `docs/02_noise.md` y `docs/03_released_models.md` del repositorio de dataset
+- Cita: `CITATION.cff` del repositorio de dataset

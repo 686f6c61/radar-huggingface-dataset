@@ -2,109 +2,113 @@
 
 ## Resumen
 
-Qwen3.8-27B-super-adapter-GGUF es la version en formato GGUF de un adaptador LoRA (super-adapter) publicado por harness-hub para el modelo base Qwen/Qwen3.8-27B. No se trata de un modelo completo, sino de un adaptador de rango 96 que fusiona tres adaptadores individuales entrenados para tres entornos de agentes distintos (pi, Hermes Agent y OpenCode), pensado para su uso con llama.cpp. El repositorio contiene el adaptador en F16 (aproximadamente 956 MB) y debe cargarse sobre los pesos GGUF del modelo base.
+Qwen3.8-27B-super-adapter-GGUF es la version en formato GGUF de un adaptador LoRA publicado por harness-hub para el modelo base Qwen/Qwen3.8-27B. No es un modelo completo, sino un adaptador de rango 96 (unos 956 MB en F16) que se aplica sobre los pesos del modelo base para mejorar su comportamiento como agente dentro de tres arneses (harnesses) de codificacion concretos: pi, Hermes Agent y OpenCode. El adaptador se obtuvo fusionando tres adaptadores individuales, uno por arnes, entrenados sobre los pesos BF16 del modelo base.
 
-El problema que resuelve es la especializacion de un modelo generalista de 27B para tareas de ingenieria de software agente (resolucion de bugs, ejecucion en terminal, edicion de codigo multi-paso) en tres harnesses diferentes con un unico artefacto. Segun la model card, con thinking activado mejora los resultados del modelo base en cinco de seis pares harness-benchmark y empata el sexto, con una media de pass@1 de 55.5% a 63.5% y entre un 19% y un 48% menos llamadas a herramientas por tarea.
+El objetivo del proyecto es que un unico adaptador sirva para los tres entornos de agente sin necesidad de cambiar de fichero segun el arnes, manteniendo el modo de razonamiento (thinking) activado. Segun la model card, con thinking activo mejora al modelo base en cinco de las seis combinaciones arnes-benchmark y empata en la sexta, con un pass@1 medio que pasa de 55,5% a 63,5% y entre un 19% y un 48% menos de llamadas a herramientas por tarea.
 
-Es relevante ahora porque permite desplegar un agente de codigo especializado en local con llama.cpp, sin depender de vLLM ni de GPUs de datacenter, manteniendo una ventana de contexto de 131.072 tokens. La licencia es Apache 2.0 y el adaptador esta publicado en formato GGUF junto con instrucciones de servicio y configuracion para los tres harnesses.
+La relevancia practica esta en el despliegue local: al distribuirse como LoRA en GGUF, se puede servir con llama.cpp sobre una cuantizacion del modelo base (Q8_0 recomendado, Q4_K_M como alternativa mas ligera) sin necesidad de GPUs de datacenter. La licencia es Apache 2.0. Conviene advertir que el repositorio declara 478.150.656 parametros en safetensors, un dato que corresponde al adaptador y no al modelo base de 27B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | adaptador LoRA (rango 96) sobre transformer Qwen3.8-27B; formato GGUF para llama.cpp |
-| Parametros totales | 478.150.656 (pesos del adaptador safetensors); el modelo base Qwen3.8-27B no reporta cifra en la informacion disponible |
-| Parametros activos | no disponible (no se indica que el modelo base sea MoE) |
-| Longitud de contexto | 131.072 tokens (configuracion recomendada de servicio) |
-| Tipos de cuantizacion | adaptador en F16; base recomendado Q8_0 (alternativa Q4_K_M) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Qwen3.8-27B; formato GGUF para llama.cpp |
+| Parametros totales | 478.150.656 (adaptador, segun safetensors del repo); rango LoRA 96 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 131.072 tokens (ventana de evaluacion y valor recomendado de `-c`) |
+| Tipos de cuantizacion | Adaptador en F16 (GGUF); el modelo base se sirve en Q8_0 (recomendado) o Q4_K_M |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptador LoRA F16, aproximadamente 956 MB); safetensors para el adaptador original |
+| Formato de pesos | GGUF (adaptador LoRA en F16, ~956 MB); el base en GGUF |
+| Modelo base | Qwen/Qwen3.8-27B |
+| Tamano del repo | 1.0 GB |
+| Libreria declarada | hermes |
+| Fecha de creacion / actualizacion | 2026-11-16 / 2026-11-27 |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un adaptador LoRA de rango 96 convertido a GGUF mediante `convert_lora_to_gguf.py` de llama.cpp en precision F16. Se obtuvo fusionando tres adaptadores individuales, cada uno entrenado sobre los pesos BF16 de Qwen3.8-27B para un harness concreto (pi, Hermes Agent y OpenCode). El adaptador resultante se aplica en tiempo de carga sobre los pesos GGUF del modelo base, por lo que la calidad final depende de la cercania entre la cuantizacion del base y los pesos BF16 con los que se entrenaron los adaptadores; la model card recomienda Q8_0 como opcion por defecto y advierte que Q4_K_M se aleja mas del comportamiento evaluado.
+El adaptador es un LoRA de rango 96 entrenado sobre los pesos BF16 de Qwen3.8-27B. Se construyo fusionando tres adaptadores individuales, cada uno entrenado para un arnes distinto (pi, Hermes Agent y OpenCode), y despues se convirtio a GGUF con `convert_lora_to_gguf.py` en `--outtype f16`. El modelo base subyacente es un transformer de la familia Qwen3.8 con 27B parametros y ventana de contexto de 131.072 tokens; la model card no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo RLHF o DPO.
 
-No se detalla en la informacion disponible el volumen de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO. La evaluacion reportada se realizo con el adaptador BF16 servido por vLLM bajo cada harness, con un intento por tarea, un presupuesto de 100 pasos, contexto de 131.072 tokens y temperatura 0.8. El GGUF no ha sido reevaluado a traves de llama.cpp, y una base cuantizada alterara adicionalmente los resultados. El modo thinking esta activado por defecto y puede desactivarse con `--chat-template-kwargs '{"enable_thinking": false}'`.
+La innovacion principal es de empaquetado y evaluacion: un solo adaptador cubre tres arneses con modos de interaccion distintos (incluido el reenvio del razonamiento de cada turno al modelo en Hermes Agent y OpenCode), lo que exige contextos largos. La evaluacion publicada se hizo con el adaptador en BF16 servido por vLLM, una tentativa por tarea, presupuesto de 100 pasos, contexto de 131.072 tokens y temperatura 0,8. El propio autor advierte que el fichero GGUF no se ha reevaluado a traves de llama.cpp y que una base cuantizada altera los resultados.
 
 ## Capacidades
 
-- Generacion de codigo y resolucion de bugs en repositorios reales, orientada a tareas de ingenieria de software (SWE-bench Pro).
-- Ejecucion de tareas en terminal y pipelines de shell (Terminal-Bench 2.1).
-- Uso de herramientas (tool calling) dentro de los harnesses pi, Hermes Agent y OpenCode.
-- Razonamiento multi-paso con modo thinking activable y desactivable.
-- Reduccion del numero de llamadas a herramientas por tarea (entre 19% y 48% con thinking activado; entre 53% y 73% con thinking desactivado).
-- Compatibilidad con el protocolo OpenAI-compatible expuesto por `llama serve`, lo que permite conectarlo a clientes como OpenCode mediante `@ai-sdk/openai-compatible`.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento con modo thinking activado por defecto (desactivable con `enable_thinking: false`).
+- Resolucion de tareas de ingenieria de software: localizacion y correccion de bugs, ejecucion de tests (evaluado en SWE-bench Pro hard 51).
+- Uso de terminal y ejecucion de comandos (evaluado en Terminal-Bench 2.1).
+- Tool calling y function calling dentro de arneses de agente (pi, Hermes Agent, OpenCode).
+- Razonamiento multi-paso y flujos de agente con reenvio del razonamiento entre turnos.
+- Reduccion del numero de llamadas a herramientas por tarea (19-48% con thinking activo; 53-73% con thinking desactivado) frente al modelo base.
+- Capacidades multilingues: no disponible.
 - Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Reparacion automatizada de tests fallidos: el adaptador esta evaluado explicitamente en escenarios del tipo "averiguar por que fallan los tests en tests/test_parser.py y corregir el bug", con contexto de 131.072 tokens suficiente para cargar archivos relevantes y trazas.
-- Agente de terminal para tareas de DevOps: Terminal-Bench 2.1 mide ejecucion de comandos y resolucion de problemas en shell; el adaptador mejora el base en los tres harnesses con thinking activado.
-- Asistente de programacion en IDE o CLI: integrable con OpenCode mediante configuracion OpenAI-compatible apuntando a `http://localhost:8080/v1`, lo que permite usarlo como backend local de un editor.
-- Automatizacion de refactorizaciones multi-archivo: con 131.072 tokens de contexto puede mantener varios ficheros y el historial de razonamiento de cada turno, algo que la model card senala como necesario en sesiones largas con thinking activado.
-- Despliegue local en estaciones de trabajo: al ser un adaptador GGUF sobre llama.cpp, permite servir un agente de codigo especializado sin infraestructura de datacenter, con base Q8_0 o Q4_K_M segun memoria disponible.
-- Evaluacion comparativa de harnesses: al fusionar tres adaptadores, permite medir el mismo modelo bajo pi, Hermes Agent y OpenCode con un unico artefacto, util para decidir que harness adoptar en un equipo.
-- Reduccion de coste de inferencia agente: la disminucion de llamadas a herramientas por tarea (hasta 73% con thinking desactivado) reduce tokens consumidos y latencia acumulada en flujos agente.
+- Correccion automatica de bugs en repositorios: el adaptador esta entrenado y evaluado en tareas del tipo "encuentra por que fallan los tests de `tests/test_parser.py` y corrige el bug", ejecutables con `hermes chat -q` u `opencode run` contra un servidor llama.cpp local.
+- Agente de terminal para tareas de sistema: con Terminal-Bench 2.1 como referencia (57,6% bajo pi, 64,4% bajo Hermes Agent), es adecuado para automatizar secuencias de comandos, diagnostico de entornos y operaciones de mantenimiento con supervision.
+- Integracion en pipelines de CI/CD: el servidor expone una API compatible con OpenAI (`/v1`) en el puerto 8080, de modo que puede conectarse a herramientas que hablen ese protocolo y proponer parches ante fallos de build.
+- Desarrollo asistido en local sin enviar codigo a la nube: al ejecutarse con llama.cpp sobre una cuantizacion Q8_0 o Q4_K_M, permite trabajar con repositorios propietarios manteniendo los datos en la maquina.
+- Estandarizacion de un unico modelo para varios arneses de equipo: si el equipo alterna entre pi, Hermes Agent y OpenCode, un solo adaptador evita mantener tres despliegues distintos.
+- Automatizacion de tareas de refactorizacion o exploracion de codigo con contexto largo: la ventana de 131.072 tokens permite cargar ficheros y trazas extensas en una sola sesion, algo necesario cuando el arnes reenvia el razonamiento de cada turno.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card con el adaptador BF16 servido por vLLM, thinking activado, un intento por tarea, presupuesto de 100 pasos, contexto de 131.072 tokens y temperatura 0.8. No son comparables con los de la card de Qwen3.8-27B, que usa otros harnesses y presupuestos mayores.
+Datos de la model card, con thinking activado y adaptador BF16 servido por vLLM (no reevaluado en GGUF/llama.cpp). Formato: base → adaptado.
 
-| Harness | Benchmark | Base | Super-adapter |
+| Benchmark | Arnes | Base | Adaptado |
 |---|---|---|---|
-| pi | SWE-bench Pro (hard 51) | 74.5% | 74.5% |
-| Hermes Agent | SWE-bench Pro (hard 51) | 45.1% | 60.8% |
-| OpenCode | SWE-bench Pro (hard 51) | 47.1% | 66.7% |
-| pi | Terminal-Bench 2.1 | 52.9% | 57.6% |
-| Hermes Agent | Terminal-Bench 2.1 | 58.6% | 64.4% |
-| OpenCode | Terminal-Bench 2.1 | 54.7% | 58.1% |
+| SWE-bench Pro (hard 51) | pi | 74,5% | 74,5% |
+| SWE-bench Pro (hard 51) | Hermes Agent | 45,1% | 60,8% |
+| SWE-bench Pro (hard 51) | OpenCode | 47,1% | 66,7% |
+| Terminal-Bench 2.1 | pi | 52,9% | 57,6% |
+| Terminal-Bench 2.1 | Hermes Agent | 58,6% | 64,4% |
+| Terminal-Bench 2.1 | OpenCode | 54,7% | 58,1% |
 
-Con thinking desactivado, la card indica mejora sobre el base en los seis pares harness-benchmark, con media de 39.5% a 49.0% y entre 53% y 73% menos llamadas a herramientas por tarea. Con thinking activado, media pass@1 de 55.5% a 63.5% y entre 19% y 48% menos llamadas por tarea. Estos resultados corresponden al adaptador BF16; el GGUF no ha sido reevaluado con llama.cpp.
+Con thinking desactivado, el adaptador supera al modelo base en las seis combinaciones arnes-benchmark, con una media de 39,5% a 49,0% y entre un 53% y un 73% menos de llamadas a herramientas por tarea. La media de pass@1 con thinking activado pasa de 55,5% a 63,5%. El autor indica que estas cifras no son comparables con las de la model card de Qwen3.8-27B, que usa otros arneses y presupuestos mayores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base Qwen3.8-27B y de la cuantizacion elegida (Q8_0 o Q4_K_M). El adaptador LoRA anade aproximadamente 956 MB en F16.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Viabilidad en GPU de consumo: no disponible; condicionada al tamanio del base cuantizado y al contexto configurado (la card recomienda mantener `-c` en 131.072 o mas si la memoria lo permite).
-- Opciones de despliegue: llama.cpp mediante `llama serve` con `--lora`, exponiendo una API OpenAI-compatible; compatible con vLLM solo para el adaptador BF16 original, no para este GGUF.
-- Latencia y throughput: no disponibles. La card reporta reducciones de llamadas a herramientas por tarea (19-48% con thinking activado, 53-73% con thinking desactivado), que afectan el coste agregado de sesiones agente.
+- El adaptador en si ocupa unos 956 MB en F16; el consumo dominante es el modelo base de 27B.
+- VRAM estimada para el base: aproximadamente 28-30 GB en Q8_0 y 16-18 GB en Q4_K_M (estimacion a partir del tamano de parametros; no publicada en la model card).
+- GPU recomendadas: A100 40/80 GB o H100 para Q8_0 con contexto completo de 131.072 tokens; RTX 4090 (24 GB) queda justa para Q8_0 y mas holgada con Q4_K_M, sacrificando precision respecto a lo que aprendieron los adaptadores.
+- Cabe en GPU de consumo (RTX 4090, 3090) con cuantizaciones Q4_K_M y contextos reducidos; el contexto de 131.072 tokens exige memoria adicional para la cache KV.
+- Despliegue: llama.cpp (`llama serve -m ... --lora ... -c 131072`), con integracion documentada para pi (`pi-llama`), Hermes Agent y OpenCode via API compatible con OpenAI. No se documenta vLLM ni TGI para esta variante GGUF.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| harness-hub/Qwen3.8-27B-super-adapter-GGUF | adaptador LoRA GGUF sobre Qwen3.8-27B | 478.150.656 (adaptador) | 131.072 | Apache 2.0 | agente de codigo multi-harness |
-| harness-hub/Qwen3.8-27B-pi-adapted-GGUF | adaptador LoRA GGUF especifico de pi | no disponible | no disponible | no disponible | agente de codigo para pi |
-| harness-hub/Qwen3.8-27B-hermes-adapted-GGUF | adaptador LoRA GGUF especifico de Hermes Agent | no disponible | no disponible | no disponible | agente de codigo para Hermes Agent |
-| harness-hub/Qwen3.8-27B-opencode-adapted-GGUF | adaptador LoRA GGUF especifico de OpenCode | no disponible | no disponible | no disponible | agente de codigo para OpenCode |
+| Qwen3.8-27B-super-adapter-GGUF | Adaptador sobre base 27B (rango 96) | 131.072 | Un adaptador para tres arneses | Apache 2.0 | GGUF en HF |
+| Qwen3.8-27B-pi-adapted-GGUF | Adaptador sobre base 27B | 131.072 | Optimizado solo para pi | Apache 2.0 | GGUF en HF |
+| Qwen3.8-27B-hermes-adapted-GGUF | Adaptador sobre base 27B | 131.072 | Optimizado solo para Hermes Agent | Apache 2.0 | GGUF en HF |
+| Qwen3.8-27B-opencode-adapted-GGUF | Adaptador sobre base 27B | 131.072 | Optimizado solo para OpenCode | Apache 2.0 | GGUF en HF |
+| Qwen/Qwen3.8-27B (base) | 27B | 131.072 | Modelo generalista sin adaptar | no disponible en esta ficha | HF |
 
-La model card indica que, si se usa un unico harness con thinking desactivado, su adaptador especifico es mejor opcion que el super-adapter. No se dispone de datos de benchmarks para los adaptadores individuales en la informacion proporcionada.
+Segun la model card, con thinking desactivado y un unico arnes conviene usar el adaptador especifico de ese arnes en lugar del super-adapter; con thinking activado, el super-adapter es la opcion preferente.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene solo el adaptador LoRA, no el modelo completo: requiere descargar por separado los pesos GGUF de Qwen3.8-27B.
-- Los benchmarks reportados se obtuvieron con el adaptador BF16 en vLLM; el GGUF no ha sido reevaluado con llama.cpp, por lo que el rendimiento real puede diferir.
-- La cuantizacion del modelo base altera los resultados: Q4_K_M se aleja del comportamiento aprendido por los adaptadores, entrenados sobre pesos BF16.
-- Sesiones largas con thinking activado en Hermes Agent y OpenCode, que reenvian el razonamiento de cada turno al modelo, exigen contexto grande; reducir `-c` por debajo de 131.072 puede degradar el comportamiento.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; aplicable el riesgo general de modelos generativos de codigo.
-- Idiomas soportados: no disponible; no se documenta cobertura multilingue.
-- Licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen3.8-27B antes de produccion.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validacion muy limitado, sin evidencia de uso en produccion por terceros.
-- No se documentan resultados con thinking desactivado por harness-benchmark individual, solo medias agregadas.
+- Los resultados publicados corresponden al adaptador BF16 con vLLM; el fichero GGUF no se ha reevaluado con llama.cpp y una base cuantizada puede degradar el rendimiento.
+- Con Q4_K_M el modelo se aleja mas de las condiciones de entrenamiento que con Q8_0, segun advierte el propio autor.
+- Con thinking desactivado y un solo arnes, los adaptadores individuales superan a este super-adapter.
+- Las sesiones largas con thinking activo bajo Hermes Agent y OpenCode requieren mantener el contexto en 131.072 tokens o mas, lo que incrementa mucho el consumo de memoria.
+- La model card no documenta composicion del dataset, idiomas soportados ni sesgos conocidos; no hay datos para evaluar riesgo de alucinacion mas alla de los benchmarks de agente.
+- No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks generalistas en la informacion disponible.
+- El dato de parametros del repo (478.150.656) corresponde al adaptador, no al modelo base; no debe interpretarse como el tamano del modelo efectivo.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B, no detalladas en esta ficha.
+- El rendimiento esta medido con una sola tentativa por tarea, presupuesto de 100 pasos y temperatura 0,8; variaciones en estos parametros pueden cambiar los resultados.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter-GGUF
-- Adaptador original (BF16, PEFT): https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
+- Repositorio GGUF: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter-GGUF
+- Adaptador original (BF16): https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
+- Adaptador especifico para pi: https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted-GGUF
+- Adaptador especifico para Hermes Agent: https://huggingface.co/harness-hub/Qwen3.8-27B-hermes-adapted-GGUF
+- Adaptador especifico para OpenCode: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - GGUF del modelo base: https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF
-- Adaptador especifico de pi: https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted-GGUF
-- Adaptador especifico de Hermes Agent: https://huggingface.co/harness-hub/Qwen3.8-27B-hermes-adapted-GGUF
-- Adaptador especifico de OpenCode: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Plugin pi para llama.cpp: https://github.com/huggingface/pi-llama
+- Integracion de pi para llama.cpp: https://github.com/huggingface/pi-llama
 - Hermes Agent: https://github.com/NousResearch/hermes-agent
 - OpenCode: https://opencode.ai

@@ -2,47 +2,47 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-GGUF es una colección de cuantizaciones en formato GGUF del modelo nokeepai/Inkling-2-Mini-Unbound, publicada por el usuario electroglyph. El repositorio no contiene un modelo original, sino una conversión y cuantización del modelo base realizada con llama.cpp (build b12669), pensada para su uso en entornos de inferencia local y compatible con llama.cpp y endpoints. El modelo base cuenta con 26.070.385.152 parámetros totales (aproximadamente 26 mil millones), según los datos de safetensors del repositorio.
+Inkling-2-Mini-Unbound-GGUF es una distribución de cuantizaciones GGUF del modelo denso nokeepai/Inkling-2-Mini-Unbound, publicada por el usuario electroglyph. El repositorio no contiene pesos originales, sino conversiones a formatos de llama.cpp generadas a partir de una base BF16 mediante convert_hf_to_gguf.py y cuantizadas con la build b12843 de llama.cpp en CPU. El modelo subyacente tiene 26.070.385.536 parámetros (aproximadamente 26.000 millones), lo que lo sitúa en la franja de modelos densos de tamaño medio-grande.
 
-La relevancia de esta publicación radica en que ofrece variantes cuantizadas con distintos niveles de compresión (desde IQ1_S hasta Q8_0), lo que permite desplegar un modelo de ~26B en hardware con recursos limitados, a costa de una pérdida de precisión variable. Las cuantizaciones se han generado replicando los tipos de cuantización por tensor y la matriz de importancia (imatrix) empleados por unsloth/Inkling-2-Mini-GGUF, lo que sugiere una intención de mantener coherencia con una referencia de cuantización previa.
+La relevancia de esta publicación es práctica: ofrece una batería de cuantizaciones (desde IQ1_S hasta Q8_K_XL) que permiten desplegar un modelo de 26.000 millones de parámetros en hardware muy diverso, incluyendo GPUs de consumo, mediante llama.cpp y el formato GGUF. El autor declara que los tipos de cuantización por tensor se han hecho coincidir con los de unsloth/Inkling-2-Mini-GGUF, incluyendo expertos NVFP4 empalmados desde una base donante que preserva NVFP4, y que se ha empleado la misma imatrix (imatrix_unsloth.gguf_file).
 
-No se dispone de información sobre la arquitectura interna del modelo base, el proceso de entrenamiento, los idiomas soportados ni la licencia en la información proporcionada. El repositorio tiene 4164 descargas y 0 likes, con una fecha de creación de noviembre de 2026 y una actualización tres días después.
+No se dispone de información sobre la arquitectura interna, los datos de entrenamiento, los idiomas soportados ni la licencia del modelo base en la información proporcionada. La model card se limita a documentar el proceso de cuantización y la lista de ficheros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 26.070.385.152 (~26B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo denso segun la model card) |
+| Parametros totales | 26.070.385.536 |
+| Parametros activos | no aplica (modelo denso) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_M, IQ1_S, IQ2_XXS, IQ3_XXS, IQ4_XS, Q2_K_XL, Q3_K_XL, Q4_K_M, Q4_K_XL, Q8_K_XL, Q8_0, Q8_0_OLD |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ3_XXS, IQ4_XS, Q2_K_XL, Q3_K_XL, Q4_K_M, Q4_K_XL, Q8_K_XL |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (safetensors como base de conversión BF16) |
+| Formato de pesos | GGUF (llama.cpp); base BF16 convertida con convert_hf_to_gguf.py |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base nokeepai/Inkling-2-Mini-Unbound en los datos proporcionados. No se indica si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o cualquier otra variante. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La información disponible no detalla la arquitectura del modelo base. La model card describe el modelo como "dense base" y menciona la presencia de "expertos NVFP4", lo que sugiere componentes de mezcla de expertos en el modelo original, pero no se confirma ni el tipo de transformer, ni el número de capas, ni la dimensión de los embeddings. Tampoco se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO.
 
-Lo único documentado en la model card es el proceso de cuantización: conversión del modelo base a BF16 mediante `convert_hf_to_gguf.py`, seguida de cuantización con llama.cpp (b12669). Las cuantizaciones replican los tipos por tensor y la imatrix (`imatrix_unsloth.gguf_file`) de unsloth/Inkling-2-Mini-GGUF, lo que indica que se ha utilizado una matriz de importancia para guiar la cuantización de bajo bit. No se documentan innovaciones arquitectónicas adicionales.
+En cuanto al proceso de cuantización, el autor indica que se realizó con llama.cpp upstream (build b12843) en CPU, partiendo de una conversión BF16 del modelo base. Los tipos de cuantización por tensor se replican de unsloth/Inkling-2-Mini-GGUF, incluyendo expertos NVFP4 empalmados desde una base donante que preserva NVFP4, y se utiliza la misma imatrix (imatrix_unsloth.gguf_file). El repositorio ocupa 122,5 GB en total, lo que refleja la suma de todas las variantes publicadas.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag `conversational` sugiere un modelo ajustado para diálogo, aunque no se detallan capacidades específicas.
-- Inferencia local mediante llama.cpp: los ficheros GGUF son compatibles con llama.cpp y con endpoints compatibles, según los tags del repositorio.
-- Cuantización flexible: permite elegir entre 12 variantes de cuantización con distintos compromisos entre tamaño y fidelidad.
-- No se dispone de información sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües, visión, audio ni modos de pensamiento (thinking mode).
+- Generación de texto conversacional: el tag "conversational" del repositorio indica que el modelo está orientado a diálogo.
+- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse a través de infraestructuras de inferencia compatibles con endpoints estándar.
+- Ejecución en llama.cpp: todas las variantes están en formato GGUF, por lo que funcionan con llama.cpp y sus derivados.
+- Cuantizaciones extremas: la disponibilidad de IQ1_S e IQ1_M permite ejecución en hardware con muy poca memoria.
+- No se dispone de información sobre soporte de tool calling, function calling, razonamiento multi-paso, capacidades multilingües, visión, audio o modo de pensamiento.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las variantes Q4_K_M o Q4_K_XL permiten ejecutar un modelo de ~26B en GPUs de consumo con 16-24 GB de VRAM, útil para prototipado y experimentación sin depender de servicios en la nube.
-- Experimentación con cuantizaciones de bajo bit: las variantes IQ1_S e IQ2_XXS permiten estudiar el impacto de la compresión agresiva en la calidad de salida, comparando contra las variantes Q8_0 como referencia.
-- Integración en pipelines con llama.cpp: al ser GGUF compatible con llama.cpp y endpoints compatibles, puede incorporarse en servicios de inferencia autoalojados para tareas de generación de texto conversacional.
-- Evaluación comparativa de cuantizaciones: al replicar los tipos por tensor y la imatrix de unsloth/Inkling-2-Mini-GGUF, sirve para contrastar el efecto de distintas estrategias de cuantización sobre el mismo modelo base.
-- Chat conversacional autoalojado: el tag `conversational` indica un uso previsto de diálogo; puede desplegarse como asistente local en entornos con requisitos de privacidad.
-- Reproducción de conversiones BF16 a GGUF: el repositorio documenta el flujo (`convert_hf_to_gguf.py` + llama.cpp b12669), lo que facilita reproducir o adaptar el proceso para otros modelos.
-- No se dispone de información suficiente para proponer casos de uso más específicos (código, matemáticas, visión, agentes) sin inventar capacidades.
+- Despliegue en GPU de consumo: las variantes Q4_K_M y Q4_K_XL permiten ejecutar un modelo de 26.000 millones de parámetros en GPUs con 16-24 GB de VRAM, usando llama.cpp con offload parcial o total.
+- Prototipado rápido en CPU: las variantes IQ2_XXS e IQ3_XXS reducen el peso a un rango manejable para equipos sin GPU dedicada, permitiendo pruebas de concepto de un modelo de 26B en estaciones de trabajo convencionales.
+- Chat conversacional local: el tag "conversational" y el formato GGUF lo hacen adecuado para asistentes de escritorio integrados en herramientas como llama.cpp server u Ollama (si el formato es compatible).
+- Evaluación comparativa de cuantizaciones: al ofrecer diez variantes del mismo modelo, el repositorio sirve para medir el impacto de la cuantización en calidad y velocidad sobre una misma arquitectura.
+- Integración en pipelines compatibles con endpoints: el tag "endpoints_compatible" permite desplegarlo en servidores de inferencia que acepten modelos GGUF.
+- Investigación sobre cuantización: la réplica de tipos por tensor de unsloth y el uso de imatrix compartida permiten estudiar la reproducibilidad de recetas de cuantización entre autores.
 
 ## Benchmarks y rendimiento
 
@@ -50,35 +50,40 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el número de parámetros (~26B) y el tamaño del repositorio (187,3 GB para el conjunto de todas las cuantizaciones), las variantes de bajo bit (IQ1_S, IQ1_M, IQ2_XXS) podrían situarse en el rango de 7-10 GB, las intermedias (Q3, Q4) en 14-18 GB y las Q8 en torno a 26-28 GB; estos valores son estimaciones, no datos publicados.
-- GPU recomendadas: no disponible en la información proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada oficialmente; por el tamaño de las cuantizaciones, las variantes Q4 podrían caber en GPUs de 16-24 GB, pero no se aporta confirmación.
-- Opciones de despliegue: llama.cpp (build b12669 o superior) y endpoints compatibles con GGUF, según los tags del repositorio.
+- VRAM estimada para inferencia (26.070 millones de parámetros, aproximada según cuantización):
+  - IQ1_S / IQ1_M: en torno a 6-8 GB.
+  - IQ2_XXS: en torno a 8-10 GB.
+  - IQ3_XXS: en torno a 11-13 GB.
+  - IQ4_XS / Q4_K_M / Q4_K_XL: en torno a 14-17 GB.
+  - Q8_K_XL: en torno a 27-29 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4 y Q8 con offload parcial; A100 40/80 GB y H100 para Q8 completo y contextos largos; GPUs de 8-12 GB (RTX 3060, RTX 4060 Ti) para variantes IQ1 e IQ2.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 con Q4_K_M o Q4_K_XL; en GPUs de 8-12 GB con IQ1/IQ2.
+- Opciones de despliegue: llama.cpp (build b12843 o superior, según el autor), llama.cpp server, y cualquier frontend compatible con GGUF. No se confirma compatibilidad con vLLM, TGI u Ollama en la información disponible.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| electroglyph/Inkling-2-Mini-Unbound-GGUF | ~26B | no disponible | GGUF | no disponible | Cuantizaciones de nokeepai/Inkling-2-Mini-Unbound |
-| nokeepai/Inkling-2-Mini-Unbound | no disponible | no disponible | no disponible | no disponible | Modelo base del que deriva esta publicación |
-| unsloth/Inkling-2-Mini-GGUF | no disponible | no disponible | GGUF | no disponible | Referencia de cuantización (mismos tipos por tensor e imatrix) |
+| Inkling-2-Mini-Unbound-GGUF | 26,07 B | no disponible | no disponible | GGUF | Cuantizaciones IQ1 a Q8; imatrix de unsloth |
+| nokeepai/Inkling-2-Mini-Unbound | 26,07 B (base) | no disponible | no disponible | safetensors/BF16 | Modelo base del que deriva esta publicación |
+| unsloth/Inkling-2-Mini-GGUF | 26,07 B (base) | no disponible | no disponible | GGUF | Receta de cuantización de referencia replicada por este repo |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en los datos proporcionados.
+No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos conocidos del modelo base.
-- Riesgo de alucinación: no evaluado en la información disponible; al ser un modelo conversacional, debe asumirse el riesgo habitual en producción sin datos que lo cuantifiquen.
-- Limitaciones de contexto e idioma: no documentadas.
-- Restricciones de licencia: la licencia no está especificada, lo que impide confirmar si se permite uso comercial; debe verificarse en el repositorio del modelo base antes de cualquier despliegue en producción.
-- Las cuantizaciones de bajo bit (IQ1_S, IQ1_M, IQ2_XXS) pueden degradar notablemente la calidad de salida; no se aportan métricas de degradación.
-- El repositorio incluye un fichero `Q8_0_OLD` que sugiere una versión previa reemplazada; conviene usar las variantes actuales.
-- El tamaño del repositorio (187,3 GB) implica un coste de almacenamiento y descarga considerable si se clonan todas las variantes.
-- No se dispone de información sobre el pipeline de la tarea ni sobre los idiomas, lo que limita la evaluación previa al despliegue.
+- La licencia no está declarada en la información disponible; no se puede confirmar el uso comercial sin consultar el modelo base nokeepai/Inkling-2-Mini-Unbound.
+- No se especifican los idiomas soportados; el rendimiento en castellano es desconocido.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni evaluación de seguridad.
+- Las cuantizaciones IQ1 e IQ2 implican una pérdida de calidad significativa; no son adecuadas para producción sensible a la precisión.
+- El repositorio ocupa 122,5 GB; descargar todas las variantes requiere espacio de almacenamiento considerable.
+- La model card no documenta el proceso de entrenamiento ni la arquitectura, lo que dificulta evaluar su idoneidad para tareas específicas.
+- El autor indica que la cuantización se hizo en CPU con una build concreta de llama.cpp (b12843); versiones anteriores pueden no cargar los ficheros correctamente.
+- Solo 1 like y 8.364 descargas en el momento de la consulta; se trata de una publicación con poca validación comunitaria.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/electroglyph/Inkling-2-Mini-Unbound-GGUF
 - Modelo base: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Referencia de cuantización: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- Cuantizaciones de referencia: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF

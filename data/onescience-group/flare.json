@@ -5,7 +5,7 @@
   "author": "OneScience-Group",
   "url": "https://huggingface.co/OneScience-Group/FLARE",
   "created_at": "2026-11-19T04:59:18.000Z",
-  "updated_at": "2026-11-19T04:59:43.000Z",
+  "updated_at": "2026-12-02T07:44:28.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 149,
+  "downloads_30d": 150,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

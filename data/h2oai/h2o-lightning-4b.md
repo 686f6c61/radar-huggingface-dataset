@@ -1,102 +1,97 @@
 # h2oai/h2o-lightning-4b
 
 ## Resumen
+H2O-Lightning-4B es un modelo de decisión de 4B parámetros desarrollado por H2O.ai sobre la base de Qwen/Qwen3.5-4B. A diferencia de un modelo generativo convencional, su función es responder preguntas de decisión tipadas sobre un registro (un documento, un ticket, una política, una conversación) y sobre imágenes asociadas (fotos, capturas, documentos escaneados, gráficos), devolviendo una probabilidad para cada opción en lugar de texto libre.
 
-H2O-Lightning-4B es un modelo de decisión de 4B parámetros desarrollado por H2O.ai sobre la base de Qwen/Qwen3.5-4B. No es un modelo generativo convencional: responde preguntas de decisión tipadas sobre un registro (un documento, un ticket, una política o una conversación) y sobre imágenes asociadas a ese registro (fotos, capturas de pantalla, documentos escaneados, gráficos), devolviendo una probabilidad calibrada para cada opción. Soporta tres tipos de decisión: elección entre opciones nombradas (choice), probabilidad de que un enunciado sea cierto (noul) y nivel ordinal sobre una escala declarada con su distribución de probabilidad (score).
+El modelo soporta tres tipos de decisión: elección entre opciones nombradas (hasta 255 por pregunta), sí/no con probabilidad de que una afirmación sea cierta, y puntuación ordinal sobre una escala declarada con su distribución de probabilidad. Cada decisión se resuelve leyendo un único token de salida (el primer token de respuesta, interpretado como log-probabilidades sobre las etiquetas de las opciones) en un solo forward pass, lo que lo hace adecuado para entornos de producción donde se requiere baja latencia y calibración.
 
-El modelo está pensado para tareas de clasificación, enrutamiento y evaluación con requisitos de calibración, no para generación libre de texto. Cada decisión se resuelve con un único forward pass y un único token de salida, de modo que el coste computacional depende solo de los tokens de entrada. Es relevante ahora porque ocupa los primeros puestos de JevBench e ImageJevBench, los tableros de referencia para modelos de decisión, y porque se distribuye con licencia Apache 2.0 y pesos abiertos, algo poco habitual en esta categoría.
+Es relevante ahora porque ocupa los primeros puestos en los benchmarks JevBench e ImageJevBench (edición v0.3.0), orientados específicamente a modelos de decisión, y porque ofrece una alternativa open-weight (Apache 2.0) a sistemas propietarios de decisión. Su naturaleza multimodal image-text-to-text y su diseño de "un token por decisión" lo diferencian de los LLM generativos al uso.
 
-La arquitectura subyacente es la del modelo base Qwen3.5-4B, con 4.659.865.088 parámetros totales según los pesos en safetensors, y admite entrada multimodal imagen-texto. H2O.ai publica además un paquete de servicio propio sobre vLLM 0.30.0 con un modo de lectura bidireccional por petición que mejora los resultados del tablero frente a la lectura unidireccional estándar.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) derivada de Qwen/Qwen3.5-4B; modelo de decisión con cabeza de salida de un token |
-| Parametros totales | 4.659.865.088 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (llama.cpp); MLX 8-bit (q8) y 4-bit (q4) publicados por NetProjects; cuantizaciones adicionales no disponibles |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer multimodal (image-text-to-text) derivado de Qwen/Qwen3.5-4B; modelo de decisión con lectura de log-probabilidades sobre etiquetas |
+| Parámetros totales | 4.659.865.088 (~4,66B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible de forma explícita; la model card menciona prompts de hasta 2.000 tokens para relectura en modo "unsure" |
+| Tipos de cuantización | GGUF (llama.cpp) y MLX 8-bit y 4-bit disponibles en repos de terceros; cuantizaciones adicionales no detalladas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); GGUF; MLX |
+| Formato de pesos | safetensors (transformers); GGUF y MLX en repos derivados |
 
 ## Arquitectura y entrenamiento
+El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal capaz de procesar texto e imágenes, y se ha ajustado (finetune) como modelo de decisión. La innovación central es el mecanismo de decisión tipada: en lugar de generar texto, el modelo lee el primer token de respuesta y lo interpreta como log-probabilidades sobre las etiquetas de las opciones (choice, noul o score), resolviendo cada decisión en un único forward pass. En los modos `aa` y `decision_index`, si la probabilidad máxima es inferior a 0,90 (con prompts de hasta 2.000 tokens), se realiza una segunda lectura; en todos los modos, si la respuesta sobre imagen tiene probabilidad inferior a 0,80, se relee con un presupuesto de imagen mayor (parámetros `passes_per_decision` y `processed_input_tokens`). Las preguntas de tipo "box" generan una caja de hasta 32 tokens.
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer multimodal con entrada de imagen y texto, y se ajusta como modelo de decisión: en lugar de generar texto libre, emite una distribución de probabilidad sobre opciones tipadas (choice, noul, score). La salida se produce en un único token, lo que convierte cada inferencia en un forward pass único y hace que el coste sea proporcional únicamente a la longitud de la entrada. El pipeline declarado en Hugging Face es image-text-to-text, y el repositorio incluye material gráfico y de evaluación propio del proyecto.
-
-La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí documenta una innovación destacable en el plano del servicio: un build propio de vLLM 0.30.0 con atención por petición y un shim de librería estándar (`h2o_lightning_shim.py`) que permite leer cada petición en modo bidireccional. Según el autor, este modo bidireccional resuelve 206 de los 231 ítems públicos de JevBench, frente a 202 en el modo unidireccional con vLLM estándar. El paquete incluye scripts de servicio (`serve.sh`) y comandos específicos para reproducir JevBench, el Decision Index y la pista Box de ImageJevBench.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La model card se centra en el comportamiento de decisión y en los resultados de benchmarks más que en la receta de entrenamiento.
 
 ## Capacidades
-
-- Respuesta a preguntas de decisión tipadas sobre registros textuales: elección entre opciones nombradas, probabilidad de verdad de un enunciado y nivel ordinal con distribución.
-- Decisión multimodal: procesa imágenes asociadas al registro (fotos, capturas, documentos escaneados, gráficos) junto con el texto.
-- Calibración de probabilidades: devuelve una probabilidad por opción, no solo la etiqueta ganadora.
-- Salida de un único token por decisión, lo que reduce latencia y coste al mínimo por petición.
-- Soporte de conversación multi-turno según los tags del modelo (conversational).
-- Compatibilidad con endpoints (tag endpoints_compatible) y despliegue en vLLM mediante el paquete de servicio de H2O.ai.
+- Decisión de elección (choice): selecciona una entre hasta 255 opciones nombradas por pregunta, devolviendo probabilidad por opción.
+- Decisión sí/no (noul): estima la probabilidad de que una afirmación sea verdadera.
+- Decisión de puntuación (score): asigna un nivel ordinal sobre una escala declarada con su distribución de probabilidad.
+- Procesamiento multimodal: acepta imágenes junto al registro (fotos, capturas, documentos escaneados, gráficos).
+- Decisión sobre cajas (box): genera una caja delimitadora de hasta 32 tokens.
+- Modos de relectura para respuestas poco seguras (umbrales de 0,90 en texto y 0,80 en imagen).
+- No genera texto libre salvo en las excepciones descritas (relectura y cajas).
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible como capacidad generativa; el modelo está orientado a decisiones puntuales.
-- Capacidades multilingües: no disponible.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el modelo está orientado a decisiones puntuales.
+- Capacidades multilingües: no disponibles.
 
 ## Casos de uso
-
-- Triaje de tickets de soporte: dado un ticket y una taxonomía de categorías, el modelo devuelve la probabilidad de cada categoría y permite enrutar con umbrales de confianza explícitos en lugar de depender de la etiqueta más probable.
-- Moderación y cumplimiento de políticas: evaluar si un documento o una conversación cumple una política concreta mediante decisiones noul (probabilidad de que el enunciado sea cierto), con trazabilidad de la confianza.
-- Procesamiento de documentos escaneados: al aceptar imagen y texto, puede clasificar formularios, facturas o capturas de pantalla junto con metadatos textuales en un solo paso.
-- Evaluación de riesgo crediticio o de seguros con escalas ordinales: la salida score devuelve la distribución sobre niveles, lo que permite fijar políticas de decisión por probabilidad acumulada.
-- Enrutamiento en pipelines de agentes: usar el modelo como componente de decisión barato (un forward pass, un token) que selecciona la siguiente acción o herramienta a partir del estado de la conversación.
-- Análisis de gráficos e informes: combinando la entrada de imagen con el registro textual, puede responder preguntas de decisión sobre tendencias o valores representados en gráficos.
-- Control de calidad en atención al cliente: puntuar conversaciones multi-turno sobre una escala declarada y usar la distribución para detectar casos ambiguos que requieran revisión humana.
+- Triaje de tickets de soporte: el modelo clasifica cada ticket en una de las categorías del sistema (hasta 255 opciones) devolviendo una probabilidad por categoría, lo que permite enrutar con umbrales de confianza y derivar a revisión humana los casos con baja probabilidad.
+- Moderación de contenido con política tipada: dada una publicación y una política, responde sí/no sobre si infringe cada regla, con probabilidad calibrada para fijar umbrales de automatización.
+- Procesamiento de documentos escaneados: al aceptar imágenes, puede decidir sobre campos de un formulario o la validez de un documento a partir de la captura, sin necesidad de OCR previo.
+- Evaluación de riesgo crediticio o de seguros: asigna un nivel ordinal (score) sobre una escala declarada junto con su distribución de probabilidad, útil para bandas de riesgo y para auditoría del grado de incertidumbre.
+- Análisis de gráficos e informes: responde preguntas de decisión sobre gráficos incluidos en un informe (por ejemplo, si una métrica supera un umbral) leyendo la imagen directamente.
+- Automatización de computer-use: en la track de computer-use de ImageJevBench obtiene el primer puesto entre modelos open-weight, por lo que puede emplearse para decidir la siguiente acción sobre capturas de pantalla de una interfaz.
+- Detección de cajas en imágenes: el modo box permite localizar regiones relevantes (hasta 32 tokens) para pipelines de inspección visual.
 
 ## Benchmarks y rendimiento
+Los datos disponibles provienen de la model card y corresponden a JevBench e ImageJevBench (edición v0.3.0, lecturas de página de finales de octubre de 2026). No se han publicado en la información disponible resultados de benchmarks generales como MMLU, HumanEval o GSM8K.
 
-Resultados reportados por el autor en la model card (JevBench e ImageJevBench son los tableros de referencia para modelos de decisión; las cifras corresponden a la release indicada en cada caso):
-
-| Benchmark | Posicion | Comparativa citada |
+| Benchmark / track | Posición | Contexto |
 |---|---|---|
-| ImageJevBench v0.3.0, Composite (pesos abiertos) | #1 de 46 (#2 de 55 incluyendo API) | Drex Max 44,65; Jev 1.13.0 + images 26,43; Clef-Flash 20,41; Liquid d1-3B 4,10 |
-| ImageJevBench v0.3.0, Intelligence (pesos abiertos) | #2 de 46 (#6 de 55) | Por delante de Clef 47,40 y Liquid d1-3B 16,31 |
-| ImageJevBench v0.3.0, Capability (pesos abiertos) | #2 de 46 (#6 de 55) | Por delante de Clef 58,08 y Liquid d1-3B 47,78 |
-| JevBench (tablero 2026-10-28), Composite (pesos abiertos) | #2 de 170 (#12 de 201) | d1 (Liquid AI) 72,82; Microsoft-Decision-1 69,08; OpenAI Decisions 62,37; pplx-decider-flash 54,01 |
-| ImageJevBench Box track (PREVIEW) v0.3.0, Box Capability | #1 de 4 (#1 de 5) | Jev 1.14.0 (TypeSafe) 75,71 |
-| ImageJevBench computer-use track v0.3.0, Composite | #1 de 46 (#3 de 55) | Liquid d1-3B 66,22; Clef-Flash 55,29 |
+| ImageJevBench Composite (v0.3.0) | #1 de 46 open-weight; #2 de 55 total | Por delante de Drex Max (44,65), Jev 1.13.0 + images (26,43), Clef-Flash (20,41), Liquid d1-3B (4,10) |
+| ImageJevBench Intelligence (v0.3.0) | #2 de 46 open-weight; #6 de 55 total | Por delante de Clef (47,40) y Liquid d1-3B (16,31) |
+| ImageJevBench Capability (v0.3.0) | #2 de 46 open-weight; #6 de 55 total | Por delante de Clef (58,08) y Liquid d1-3B (47,78) |
+| JevBench Composite (board 2026-10-28) | #2 de 170 open-weight; #12 de 201 total | Por delante de d1 (Liquid AI, 72,82), Microsoft-Decision-1 (69,08), OpenAI Decisions (62,37), pplx-decider-flash (54,01) |
+| ImageJevBench Box track (PREVIEW) | #1 de 4 open-weight; #1 de 5 total | Por delante de Jev 1.14.0 (75,71) |
+| ImageJevBench computer-use Composite | #1 de 46 open-weight; #3 de 55 total | Por delante de Liquid d1-3B (66,22) y Clef-Flash (55,29) |
 
-Además, el autor reporta 206 de 231 ítems públicos de JevBench resueltos con el modo bidireccional y 202 de 231 con vLLM estándar unidireccional. NetProjects reporta 205/231 en modo bidireccional y 201/231 en unidireccional para las versiones MLX. No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota: la model card no incluye las puntuaciones numéricas del propio modelo en todas las tracks, solo las posiciones y los valores de los competidores citados.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible de forma explícita; con 4,66B parámetros, en FP16 serían aproximadamente 9,3 GB de pesos, y en cuantización de 8 bits unos 4,7 GB, cifras orientativas no confirmadas por el autor.
-- GPU recomendadas: no especificadas en la información disponible. El despliegue de referencia es vLLM 0.30.0 con el build propio de H2O.ai.
-- GPU de consumo: las versiones MLX 8-bit y 4-bit de NetProjects están pensadas para Apple silicon; la viabilidad en GPU de consumo no se detalla.
-- Opciones de despliegue: vLLM 0.30.0 (build de H2O.ai con lectura bidireccional, o estándar con `TWO_WAY=0`), llama.cpp mediante GGUF, MLX en Apple silicon y transformers.
-- Latencia y throughput: cada decisión es un forward pass y un token de salida; el autor indica que el modo unidireccional con caché de prefijo sirve más peticiones por segundo bajo carga, mientras que el bidireccional mejora la precisión. No se publican cifras concretas de latencia ni de tokens por segundo.
+- VRAM estimada: no disponible de forma explícita; con ~4,66B parámetros, en fp16 rondaría los 9-10 GB de pesos, y en cuantizaciones de 8 y 4 bits aproximadamente la mitad y un cuarto, respectivamente (estimación orientativa, no confirmada por el autor).
+- GPU recomendadas: la model card indica que se ha medido en una RTX PRO 6000 de 96 GB; con menos memoria es necesario reducir `MAX_LEN`.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 y similares con cuantización, aunque no se confirma en la información disponible.
+- Despliegue: build propio de vLLM con per-request attention (recomendado por el autor, con `serve.sh`); también llama.cpp vía GGUF y MLX en Apple silicon mediante repos de terceros.
+- Latencia y throughput: no disponibles; el diseño de un token por decisión sugiere baja latencia, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | JevBench Composite | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento JevBench/ImageJevBench | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| H2O-Lightning-4B | 4,66B | no disponible | #2 de 170 en pesos abiertos; d1 (Liquid AI) 72,82 citado como referencia superior | Apache 2.0 | Pesos abiertos (safetensors, GGUF, MLX) |
-| d1 (Liquid AI) | no disponible | no disponible | 72,82 (por delante en el tablero citado) | no disponible | no disponible |
-| Microsoft-Decision-1 | no disponible | no disponible | 69,08 | no disponible | no disponible |
-| Jev 1.13.0 + images (TypeSafe) | no disponible | no disponible | 26,43 en ImageJevBench Composite | no disponible | API |
+| H2O-Lightning-4B | ~4,66B | No disponible | #1 Composite ImageJevBench (open-weight); #2 JevBench Composite (open-weight) | Apache 2.0 | Hugging Face, GGUF, MLX, Space demo |
+| Liquid d1-3B | 3B (aprox.) | No disponible | Por debajo en Composite ImageJevBench (4,10) y computer-use (66,22) | No disponible | Open-weight |
+| Microsoft-Decision-1 | No disponible | No disponible | 69,08 en JevBench Composite (board 2026-10-28) | No disponible | No disponible |
+| Jev 1.13.0 + images (TypeSafe) | No disponible | No disponible | 26,43 en ImageJevBench Composite | No disponible | No disponible |
 
 ## Limitaciones y advertencias
-
-- Modelo de decisión, no generativo: no está diseñado para producir texto libre, resúmenes ni código; su salida es una distribución sobre opciones predefinidas.
-- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen3.5-4B, puede heredar sesgos del modelo base y de sus datos de ajuste.
-- Riesgo de alucinación: reducido por el formato de salida cerrado, pero las probabilidades pueden estar mal calibradas en dominios alejados de los datos de entrenamiento, que no se detallan.
-- Idiomas soportados y longitud de contexto: no disponibles, lo que impide garantizar comportamiento en castellano o con entradas largas.
-- Dependencia del stack de servicio: los mejores resultados del tablero se obtienen con el build propio de vLLM y el shim de H2O.ai; con vLLM estándar se pierden ítems (202 frente a 206 de 231).
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-4B y de los artefactos de terceros (GGUF, MLX).
-- Las cifras de benchmarks proceden del propio autor y de tableros específicos de modelos de decisión; no son comparables con benchmarks de propósito general.
+- No es un modelo generativo general: no produce texto libre salvo en las excepciones documentadas (relectura y cajas), por lo que no sirve para tareas de generación o conversación abierta.
+- La calibración depende de umbrales fijos (0,90 en texto, 0,80 en imagen) para la relectura; decisiones con probabilidad alta pero errónea no se detectan por este mecanismo.
+- Sesgos conocidos: no documentados en la información disponible; al derivar de Qwen3.5-4B puede heredar sesgos del modelo base.
+- Riesgo de alucinación: reducido por el formato de decisión tipada, pero las probabilidades no garantizan corrección; conviene validar con conjuntos propios.
+- Límites de idioma: no se especifican los idiomas soportados.
+- Límite de opciones: máximo de 255 opciones por pregunta de elección.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base Qwen/Qwen3.5-4B.
+- Los formatos GGUF y MLX disponibles provienen de versiones anteriores del modelo, no de la release actual, por lo que pueden diferir en comportamiento.
+- Para producción se recomienda el build propio de vLLM del autor; otros runtimes pueden no reproducir los resultados de los benchmarks.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/h2oai/h2o-lightning-4b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/h2oai/h2o-lightning-4b
 - GGUF para llama.cpp: https://huggingface.co/h2oai/h2o-lightning-4b-gguf
 - MLX 8-bit (NetProjects): https://huggingface.co/netprojects/h2o-lightning-4b-mlx-q8
 - MLX 4-bit (NetProjects): https://huggingface.co/netprojects/h2o-lightning-4b-mlx-q4
+- Variante sobre otra base: https://huggingface.co/h2oai/h2o-lightning-4b-nemotron-nano

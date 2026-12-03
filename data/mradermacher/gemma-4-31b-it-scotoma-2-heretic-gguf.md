@@ -2,49 +2,51 @@
 
 ## Resumen
 
-El modelo `mradermacher/gemma-4-31B-it-scotoma-2-heretic-GGUF` es una cuantización estática en formato GGUF de un modelo derivado de la familia Gemma 4, concretamente de la variante `sh0ck0r/gemma-4-31B-it-scotoma-2-heretic`. Lo publica el usuario mradermacher, conocido en Hugging Face por distribuir versiones cuantizadas de modelos abiertos para su uso con llama.cpp y herramientas compatibles con GGUF. El modelo base apunta a un tamaño nominal de 31B parámetros, aunque el dato real de parámetros registrado en el repositorio (575.743.536) no es coherente con esa cifra y debe tratarse con cautela.
+`mradermacher/gemma-4-31B-it-scotoma-2-heretic-GGUF` es una distribucion de pesos en formato GGUF del modelo `sh0ck0r/gemma-4-31B-it-scotoma-2-heretic`, un derivado de Gemma 4 de 31B parametros afinado para eliminar los mecanismos de rechazo y censura (tecnicas etiquetadas como *heretic*, *abliterated* y *decensored*). El trabajo de cuantizacion lo firma mradermacher, un publicador habitual de cuantizaciones GGUF de modelos de terceros, y el artefacto esta pensado para su uso con llama.cpp y runtimes compatibles.
 
-El propósito del modelo es ofrecer una variante "heretic" y "scotoma" del Gemma 4 31B instruction-tuned, es decir, una versión presumiblemente modificada para reducir ciertos comportamientos de rechazo o sesgos de alineamiento (el término "heretic" se usa habitualmente en la comunidad para modelos con el alignment atenuado), distribuida en múltiples niveles de cuantización para facilitar su despliegue en hardware de consumo. El repositorio tiene un tamaño de 2,0 GB, lo que resulta llamativo para un modelo de 31B y sugiere que o bien los pesos no están completos, o bien el dato de tamaño corresponde solo a una parte de los ficheros.
+El modelo base parte de una arquitectura transformer densa de aproximadamente 30.697 millones de parametros (30,7B), con capacidad multimodal segun los ficheros `mmproj` incluidos en el repositorio. La licencia declarada es Apache 2.0, aunque la model card enlaza a la licencia propia de Gemma 4 de Google, lo que introduce una ambiguedad relevante para uso comercial.
 
-La relevancia de esta ficha es principalmente práctica: permite evaluar rápidamente la disponibilidad de cuantizaciones GGUF de un derivado concreto de Gemma 4 y decidir si encaja en un pipeline local. No obstante, la información publicada es muy escasa (sin licencia, sin idiomas, sin benchmarks) y existen inconsistencias entre el nombre del modelo y los metadatos, por lo que debe tratarse como un artefacto experimental.
+Su relevancia practica es doble: por un lado ofrece una version "sin filtros" de un modelo de 31B en cuantizaciones que van de 12 GB (Q2_K) a 32,7 GB (Q8_0), lo que permite ejecutarlo en hardware de consumo; por otro, al tratarse de una cuantizacion estatica (no imatrix), el autor recomienda consultar la variante i1 para quienes busquen mejor relacion calidad/tamano. El repositorio acumula 6.489 descargas y un unico *like*, lo que sugiere interes de nicho.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base presumiblemente transformer, familia Gemma 4) |
-| Parametros totales | 575.743.536 segun metadatos safetensors del repo (el nombre indica 31B; dato inconsistente) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer denso (derivado de Gemma 4); multimodal con ficheros mmproj |
+| Parametros totales | 30.697.345.596 (30,7B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en (segun la model card); resto no disponible |
+| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | GGUF (cuantizaciones estaticas) y safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base más allá de su pertenencia nominal a la familia Gemma 4 y de su carácter instruction-tuned (sufijo `-it`). El nombre sugiere que se trata de un derivado del Gemma 4 de 31B parámetros, pero no se documentan detalles sobre número de capas, dimensiones ocultas, mecanismos de atención ni uso de técnicas como atención lineal o decodificación especulativa.
+El modelo hereda la arquitectura de Gemma 4 en su variante de 31B, un transformer denso con atencion multi-cabeza y, presumiblemente, las innovaciones propias de la familia Gemma 4, aunque la informacion proporcionada no detalla mecanismos especificos como atencion lineal o decodificacion especulativa. El repositorio incluye ficheros `mmproj` (Q8_0 y f16), lo que confirma que el modelo base conserva capacidad multimodal de entrada, probablemente vision, aunque no se detalla la naturaleza exacta de dicha modalidad.
 
-Tampoco se publican datos sobre el proceso de entrenamiento: no hay información sobre el número de tokens, la composición del dataset, el uso de RLHF o DPO, ni sobre el procedimiento concreto que da lugar a los calificativos "scotoma" y "heretic". El repositorio es únicamente una colección de cuantizaciones estáticas generadas a partir del modelo de sh0ck0r, con metadatos de conversión (`convert_type: hf`, `quantize_version: 2`, `output_tensor_quantised: 1`) pero sin documentación adicional sobre el pipeline de cuantización ni sobre el modelo origen.
+El entrenamiento original de Gemma 4 no se documenta en la informacion disponible. Lo que si se sabe es que el modelo base `sh0ck0r/gemma-4-31B-it-scotoma-2-heretic` ha sido sometido a un proceso de *abliteration* o *decensoring* (etiquetas "heretic", "uncensored", "abliterated", "reproducible"), una tecnica que modifica los pesos para suprimir la direccion de activacion asociada al rechazo de peticiones. No se dispone de detalles sobre el dataset de entrenamiento, el numero de tokens utilizados, ni si hubo fases de RLHF o DPO adicionales. La cuantizacion realizada por mradermacher es de tipo estatico (quantize_version 2, output_tensor_quantised 1), sin matriz de importancia, y el autor remite a la variante i1 para cuantizaciones ponderadas.
 
 ## Capacidades
 
-- Generación de texto e instrucciones: al derivar de un modelo `-it`, se espera que responda a instrucciones en formato conversacional, aunque no se detalla el formato de prompt soportado.
-- Razonamiento y código: no disponible; no se documentan capacidades específicas de razonamiento, matemáticas o programación.
-- Tool calling / function calling: no disponible.
+- Generacion de texto conversacional multi-turno, con el modo instructivo (`-it`) heredado de Gemma 4.
+- Razonamiento y respuesta a instrucciones complejas, aunque sin garantias de calidad tras el proceso de abliteration.
+- Capacidad multimodal de entrada (vision) segun la presencia de ficheros `mmproj`; el alcance exacto no esta documentado.
+- Generacion de codigo y matematicas como capacidad heredada del modelo base, no verificada en esta distribucion.
+- Soporte de *tool calling* / *function calling*: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Modificación de alineamiento: el sufijo "heretic" sugiere una atenuación del alignment o de los rechazos, pero no se documenta el alcance ni el método.
+- Capacidades multilingues: la model card solo declara ingles (`en`); el resto de idiomas no esta confirmado.
+- Modo "sin censura": el objetivo declarado del afinado es eliminar los rechazos de seguridad, lo que constituye una capacidad (o caveat) central.
 
 ## Casos de uso
 
-- Despliegue local en llama.cpp: las cuantizaciones Q4_K_M y Q5_K_M permiten cargar el modelo en equipos con GPU de consumo o incluso en CPU, siempre que el tamaño real de los pesos coincida con las expectativas de un modelo de 31B y no con los 2,0 GB del repo.
-- Experimentación con alineamiento atenuado: investigadores interesados en estudiar cómo varía el comportamiento de rechazo de un modelo Gemma 4 instruction-tuned tras la modificación "heretic" pueden usar estas cuantizaciones para comparar respuestas frente al modelo original.
-- Evaluación de cuantizaciones: el repositorio ofrece una matriz amplia de niveles (de Q2_K a Q8_0 e IQ4_XS), útil para medir la degradación de calidad según el nivel de cuantización en tareas concretas.
-- Prototipado de asistentes conversacionales: si el modelo base funciona correctamente, puede integrarse en aplicaciones de chat local mediante Ollama o llama.cpp para pruebas de concepto sin coste de API.
-- Investigación sobre sesgos y seguridad: la variante "heretic" es un objeto de estudio para analizar qué comportamientos cambian al modificar el alignment de un modelo abierto.
-- Fine-tuning posterior: las cuantizaciones no son adecuadas para entrenamiento, pero el modelo original de sh0ck0r podría servir como base para adaptaciones con LoRA en formato completo.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar como el proceso de abliteration afecta a la distribucion de respuestas y a la tasa de rechazo, comparandolo con el Gemma 4 original en tareas controladas.
+- Generacion creativa sin restricciones editoriales: escritura de ficcion, guiones o narrativa adulta donde los filtros del modelo base resultan limitantes, ejecutando la cuantizacion Q6_K o Q8_0 en una GPU de 24 GB.
+- Despliegue local en estaciones de trabajo: con Q4_K_M (18,8 GB) cabe en una RTX 4090 o en un Mac con 32 GB de memoria unificada, permitiendo inferencia offline sin dependencia de APIs.
+- Prototipado de asistentes conversacionales de dominio especifico: el contexto conversacional y el modo instructivo permiten construir chatbots internos, siempre que se anada una capa de moderacion externa dado el caracter "uncensored" del modelo.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece once variantes de cuantizacion del mismo modelo, lo que facilita medir el impacto de la cuantizacion en perplejidad y calidad de respuesta (el autor enlaza graficas de referencia de ikawrakow y Artefact2).
+- Procesamiento multimodal de documentos: usando los ficheros `mmproj`, se puede alimentar el modelo con imagenes junto a texto para tareas de descripcion o extraccion, aunque la calidad exacta no esta documentada.
+- Fine-tuning posterior sobre el modelo base en safetensors: quien necesite entrenar puede partir del modelo original `sh0ck0r/gemma-4-31B-it-scotoma-2-heretic` y luego cuantizar a GGUF con llama.cpp.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con fiabilidad, ya que el dato de parámetros (575 millones) y el tamaño del repo (2,0 GB) no concuerdan con un modelo de 31B. Si el modelo real tuviera 31B parámetros, una cuantización Q4_K_M ocuparía aproximadamente 18-20 GB y Q8_0 en torno a 33 GB; si realmente tuviera ~576M parámetros, cabría en menos de 1 GB en Q4.
-- GPU recomendadas: no disponible. Para un hipotético 31B en Q4 se necesitaría una RTX 4090 (24 GB) o A100/H100; para un modelo de ~576M bastaría cualquier GPU consumer.
-- Cabe en GPU de consumo: indeterminado por la inconsistencia de metadatos.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio). No se garantiza compatibilidad con vLLM o TGI en formato GGUF.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): 12,0 GB (Q2_K), 13,9 GB (Q3_K_S), 15,4 GB (Q3_K_M), 16,7 GB (Q3_K_L), 17,0 GB (IQ4_XS), 17,9 GB (Q4_K_S), 18,8 GB (Q4_K_M), 21,4 GB (Q5_K_S), 21,9 GB (Q5_K_M), 25,3 GB (Q6_K), 32,7 GB (Q8_0). Añadir 0,9-1,3 GB si se usa el proyector multimodal.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; A100 40/80 GB o H100 para Q6_K y Q8_0 con contexto largo; RTX 3090 (24 GB) tambien admite Q4_K_M.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones Q4 y Q5; en GPUs de 16 GB solo con Q2_K o Q3_K_S y contexto reducido; en GPUs de 12 GB no cabe sin offloading a RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El repositorio esta etiquetado como `endpoints_compatible`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mradermacher/gemma-4-31B-it-scotoma-2-heretic-GGUF | 31B nominal / 575M segun metadatos | no disponible | no disponible | GGUF | Hugging Face |
-| Gemma 4 31B it (original, referencia) | 31B | no disponible | Gemma Terms | safetensors, GGUF | Hugging Face |
-| Otras cuantizaciones GGUF de Gemma 4 31B | 31B | no disponible | segun modelo base | GGUF | Hugging Face |
+| gemma-4-31B-it-scotoma-2-heretic-GGUF (este) | 30,7B | no disponible | apache-2.0 (ambiguo con licencia Gemma 4) | GGUF | Version abliterated/uncensored, cuantizaciones estaticas |
+| Gemma 4 31B IT (original) | ~31B | no disponible | licencia Gemma 4 | safetensors, GGUF | Modelo oficial con filtros de seguridad; referencia de calidad |
+| Variante i1 del mismo modelo (mradermacher) | 30,7B | no disponible | apache-2.0 | GGUF (imatrix) | Cuantizaciones ponderadas, mejor calidad por bit segun el autor |
+| Otros modelos abliterated de ~30B | variable | no disponible | variable | GGUF | Categoria comparable, sin datos concretos en la informacion disponible |
 
-No se dispone de datos de rendimiento para establecer una comparación cuantitativa con alternativas.
+No se dispone de datos de benchmarks que permitan una comparacion cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Inconsistencia crítica de metadatos: el nombre indica 31B pero los parámetros registrados son 575.743.536 y el repo pesa 2,0 GB; es probable que los pesos estén incompletos o que el nombre no refleje el contenido real. Verificar antes de usar en producción.
-- Licencia no declarada: no se especifica licencia, lo que impide evaluar el uso comercial y genera riesgo legal. El modelo base Gemma suele estar sujeto a los Gemma Terms of Use.
-- Sin información sobre idiomas: no se puede garantizar calidad en castellano ni en otros idiomas.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
-- Alineamiento modificado ("heretic"): puede producir respuestas menos filtradas o más sesgadas; no se documenta el método ni el alcance de la modificación.
-- Sin benchmarks: no hay evidencia pública de calidad, por lo que no debe asumirse un rendimiento equivalente al Gemma 4 original.
-- Cero descargas y cero likes en el momento de la consulta: repositorio sin validación comunitaria.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan notablemente la calidad en modelos grandes; se recomienda Q4_K_M o superior para uso real.
+- El proceso de abliteration elimina los rechazos de seguridad: el modelo puede generar contenido danino, ilegal o sexualmente explicito sin filtro, lo que exige moderacion externa en cualquier despliegue de produccion.
+- Riesgo elevado de alucinacion y de degradacion de calidad respecto al Gemma 4 original, ya que la modificacion de pesos para suprimir el rechazo suele afectar a la coherencia y a la utilidad general.
+- Ambiguedad de licencia: la model card declara Apache 2.0 pero enlaza a la licencia de Gemma 4 de Google, que impone restricciones de uso (incluida la prohibicion de ciertos usos). Verificar la licencia aplicable antes de un uso comercial.
+- Idioma: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea inferior.
+- Longitud de contexto no documentada; no asumir ventanas largas sin probar.
+- Cuantizaciones estaticas: el autor advierte que las variantes IQ y las ponderadas (i1) suelen ofrecer mejor calidad por bit; Q2_K y Q3_K_M estan marcadas como de menor calidad.
+- El repositorio tiene un unico *like* y procede de un publicador de cuantizaciones, no del autor original del modelo; no hay validacion independiente de la calidad del afinado.
+- El modelo base es de noviembre de 2026 segun los metadatos, por lo que la informacion sobre su entrenamiento es escasa y no verificable en esta ficha.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mradermacher/gemma-4-31B-it-scotoma-2-heretic-GGUF
-- Modelo base citado: https://huggingface.co/sh0ck0r/gemma-4-31B-it-scotoma-2-heretic
-- Perfil del autor: https://huggingface.co/mradermacher
+- Repositorio GGUF: https://huggingface.co/mradermacher/gemma-4-31B-it-scotoma-2-heretic-GGUF
+- Modelo base: https://huggingface.co/sh0ck0r/gemma-4-31B-it-scotoma-2-heretic
+- Cuantizaciones imatrix (i1): https://huggingface.co/mradermacher/gemma-4-31B-it-scotoma-2-heretic-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#gemma-4-31B-it-scotoma-2-heretic-GGUF
+- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

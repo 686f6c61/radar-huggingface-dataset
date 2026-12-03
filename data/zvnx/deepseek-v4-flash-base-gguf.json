@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "zvnx/DeepSeek-V4-Flash-Base-GGUF",
+  "slug": "zvnx-deepseek-v4-flash-base-gguf",
+  "author": "zvnx",
+  "url": "https://huggingface.co/zvnx/DeepSeek-V4-Flash-Base-GGUF",
+  "created_at": "2026-12-02T07:37:14.000Z",
+  "updated_at": "2026-12-02T08:12:06.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "DeepSeek-V4",
+    "MoE",
+    "imatrix",
+    "text-generation",
+    "en",
+    "zh",
+    "base_model:deepseek-ai/DeepSeek-V4-Flash-Base",
+    "base_model:quantized:deepseek-ai/DeepSeek-V4-Flash-Base",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 563,
+  "trending_score": 0,
+  "parameters": 284334567511,
+  "parameters_human": "284.33B",
+  "storage_bytes": 290326063744,
+  "storage_human": "290.3 GB",
+  "context_length": 1048576,
+  "base_model": "deepseek-ai/DeepSeek-V4-Flash-Base",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

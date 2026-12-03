@@ -2,93 +2,106 @@
 
 ## Resumen
 
-Qwen3.5-2B-MoE-A1.3B-abliterated-GGUF es una coleccion de cuantizaciones estaticas en formato GGUF del modelo luvette/Qwen3.5-2B-MoE-A1.3B-abliterated, publicada por el usuario mradermacher, conocido en Hugging Face por generar versiones cuantizadas de modelos abiertos para su uso con llama.cpp y derivados. El modelo base es una variante "abliterated" de un modelo Qwen 3.5 con arquitectura Mixture of Experts (MoE), 2.000 millones de parametros totales y aproximadamente 1.300 millones de parametros activos por token, segun se deduce del identificador del repositorio.
+Qwen3.5-2B-MoE-A1.3B-abliterated-GGUF es una distribucion de pesos cuantizados en formato GGUF del modelo luvette/Qwen3.5-2B-MoE-A1.3B-abliterated, preparada por mradermacher. El modelo base es una variante "abliterated" (con las direcciones de rechazo suprimidas) de un modelo Qwen 3.5 de arquitectura Mixture-of-Experts con aproximadamente 1.888 millones de parametros totales y, segun su nombre, unos 1.300 millones de parametros activos por token. La cuantizacion la realiza mradermacher, conocido por publicar versiones GGUF de modelos populares para su uso con llama.cpp y entornos de inferencia local.
 
-La relevancia de esta publicacion es doble: por un lado, ofrece el modelo en multiples niveles de cuantizacion (desde Q2_K hasta Q8_0, ademas de IQ4_XS y x-f16), lo que permite desplegarlo en hardware muy modesto; por otro, el sufijo "abliterated" indica que el modelo base ha sido modificado mediante tecnicas de ablacion de direcciones de rechazo, un proceso que busca eliminar los comportamientos de negativa del modelo original, lo que tiene implicaciones directas en su uso responsable y en el cumplimiento de politicas de contenido.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de la familia Qwen 3.5 en hardware de consumo, con opciones de cuantizacion que van desde 1,1 GB (Q2_K) hasta 3,9 GB (f16). El hecho de que sea "abliterated" implica que se ha modificado el comportamiento de rechazo del modelo, lo que lo hace adecuado para escenarios donde se requiere una generacion sin filtros, pero tambien conlleva riesgos importantes de seguridad y cumplimiento.
 
-La informacion publicada en el repositorio es extremadamente escasa: no se declara licencia, no se indican idiomas soportados, no hay pipeline definido ni resultados de benchmarks. Esta ficha se limita, por tanto, a describir lo que puede inferirse del identificador, de la model card del cuantizador y de las convenciones habituales de la familia Qwen, marcando explicitamente como "no disponible" todo aquello que no consta en la informacion proporcionada.
+La informacion disponible es limitada: no se han publicado datos de benchmarks, contexto, composicion del dataset ni detalles de entrenamiento. Esta ficha se limita a los datos verificables de la model card y los metadatos de Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) sobre transformer, segun el identificador del modelo; detalles no disponibles |
-| Parametros totales | 2.000 millones (2B) |
-| Parametros activos | 1.300 millones (1.3B) |
+| Arquitectura | Mixture-of-Experts (MoE) basada en transformer, familia Qwen 3.5 (tag qwen3_5_moe), con componente delta_net |
+| Parametros totales | 1.888.165.696 (aprox. 1,89 mil millones) |
+| Parametros activos | aprox. 1.300 millones (segun el nombre del modelo; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con quantize_version 2, output_tensor_quantised 1, convert_type hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (16 bpw) |
+| Idiomas soportados | en (segun la model card; el resto no disponible) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
+| Tamano del repo | 18,6 GB |
+| Libreria | transformers |
+| Pipeline | no disponible |
+| Fecha de creacion | 2026-11-26 |
+| Descargas | 4105 |
+| Likes | 2 |
 
 ## Arquitectura y entrenamiento
 
-El identificador del repositorio indica una arquitectura Mixture of Experts con 2.000 millones de parametros totales y 1.300 millones activos por token, lo que sugiere un enrutamiento disperso con un subconjunto de expertos activado en cada paso. Sin embargo, la model card del cuantizador no aporta informacion sobre el numero de expertos, el numero de expertos activos por token, la dimension oculta, el numero de capas ni el mecanismo de atencion. Tampoco se documenta la longitud de contexto nativa ni si se emplean tecnicas como atencion lineal, decodificacion especulativa o atencion con ventana deslizante.
+El modelo base es un Mixture-of-Experts de la familia Qwen 3.5, identificado en los tags como `qwen3_5_moe` y con un componente `delta_net`. La arquitectura MoE implica que, aunque el modelo tenga 1,89 mil millones de parametros totales, solo una fraccion (aproximadamente 1,3 mil millones, segun el nombre) se activa por token, lo que reduce el coste computacional en inferencia. El tag `delta_net` sugiere la presencia de algun mecanismo de atencion o estado lineal de tipo delta, aunque no se dispone de documentacion tecnica al respecto en la informacion proporcionada.
 
-Respecto al entrenamiento, no se dispone de datos sobre el volumen de tokens, la composicion del dataset, la existencia de fases de RLHF, DPO o RL con verificadores, ni sobre el proceso de destilacion o ajuste fino que haya podido aplicarse. El calificativo "abliterated" hace referencia a una intervencion post-entrenamiento orientada a eliminar las direcciones de activacion asociadas al rechazo de peticiones, pero el repositorio no detalla la metodologia concreta, el numero de direcciones ablacionadas ni el impacto medido sobre capacidades y seguridad. El cuantizador, por su parte, solo documenta los metadatos del proceso de conversion (quantize_version 2, salida cuantizada, conversion desde formato Hugging Face) y la lista de cuantizaciones generadas.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. La variante "abliterated" implica que se ha aplicado una tecnica de supresion de direcciones de rechazo (abliteration) sobre el modelo original, modificando los pesos para reducir la tendencia a rechazar peticiones. No se detalla el metodo exacto ni el impacto en el rendimiento. La cuantizacion GGUF la realiza mradermacher con `quantize_version: 2` y `output_tensor_quantised: 1`, usando el tipo de conversion `hf`.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en formato GGUF, ejecutable con llama.cpp y runtimes compatibles.
-- Razonamiento y respuesta a instrucciones: capacidad esperable en un modelo de la familia Qwen 3.5, aunque no verificada en la informacion disponible.
-- Generacion de codigo y matematicas: no confirmado en la documentacion proporcionada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
-- Modo "thinking" o razonamiento extendido: no disponible.
-- Vision o audio: no disponible; el repositorio no incluye proyecciones multimodales (no se menciona mmproj).
-- Comportamiento sin rechazo: el proceso de abliteracion elimina total o parcialmente las negativas del modelo base, lo que constituye una capacidad diferencial pero tambien un riesgo.
+- Generacion de texto conversacional (tag `conversational`).
+- Razonamiento y generacion de codigo: capacidades esperables de la familia Qwen 3.5, aunque no confirmadas en la informacion disponible.
+- Comportamiento "uncensored" / "abliterated": el modelo ha sido modificado para reducir los rechazos, lo que permite generar contenido que el modelo original bloquearia.
+- Soporte multilingue: la model card solo declara `en`; no hay confirmacion de otros idiomas.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en hardware de gama baja: con cuantizaciones Q2_K, Q3_K_S o IQ4_XS, el modelo puede ejecutarse en equipos con 4-8 GB de RAM o VRAM, lo que permite prototipado local en portatiles sin GPU dedicada.
-- Experimentacion con modelos MoE de baja activacion: al activar solo 1.300 millones de parametros por token, resulta util para estudiar el comportamiento de arquitecturas dispersas en entornos con recursos limitados.
-- Investigacion sobre abliteration: permite analizar como afecta la ablacion de direcciones de rechazo a las respuestas del modelo en dominios sensibles, comparando con el modelo base no modificado.
-- Generacion de texto offline y privada: al ejecutarse con llama.cpp en local, es adecuado para procesar texto sin enviar datos a servicios externos, siempre que el caso de uso no requiera garantias de calidad verificadas.
-- Evaluacion comparativa de cuantizaciones: la disponibilidad de doce variantes permite medir la degradacion de perplejidad y calidad entre Q2_K y Q8_0 sobre el mismo modelo base.
-- Integracion en pipelines de generacion de texto con Ollama o llama.cpp: el formato GGUF es directamente compatible con estas herramientas, lo que facilita su incorporacion en scripts y flujos de trabajo existentes.
-- Filtrado y clasificacion de contenido sin restricciones de rechazo: en escenarios de moderacion o analisis donde el modelo base rechazaria peticiones, la variante abliterated puede responder; debe aplicarse con supervision humana y salvaguardas externas.
+- Inferencia local en hardware de consumo: con cuantizaciones de 1,1 a 1,6 GB (Q2_K a Q5_K_M), el modelo cabe en GPUs de gama media y en CPUs con suficiente RAM, lo que permite desplegar un MoE de la familia Qwen 3.5 en portatiles y estaciones de trabajo sin GPU dedicada de alta gama.
+- Experimentacion con modelos sin filtros: investigadores que estudian el comportamiento de modelos "abliterated" pueden usar esta version para comparar respuestas frente al modelo original y analizar el efecto de la supresion de rechazos.
+- Prototipado rapido de chatbots: gracias a su tamano reducido y a la disponibilidad de cuantizaciones Q4_K_S y Q4_K_M (1,4 GB, marcadas como "fast, recommended"), es adecuado para iterar rapidamente en el diseno de asistentes conversacionales.
+- Generacion de texto en entornos con recursos limitados: el formato GGUF y las opciones de cuantizacion permiten ejecutar el modelo con llama.cpp, Ollama o similares en dispositivos con poca VRAM.
+- Evaluacion de tecnicas de cuantizacion: el repositorio ofrece 12 variantes de cuantizacion, lo que permite comparar la degradacion de calidad (perplejidad) entre Q2_K, Q4_K_M, Q8_0 y f16 en un mismo modelo.
+- Investigacion sobre seguridad y alineacion: al ser una variante abliterated, sirve para estudiar los limites de las tecnicas de alineacion y los riesgos de distribuir modelos sin filtros bajo licencia Apache 2.0.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye metricas de MMLU, HumanEval, GSM8K ni de ningun otro conjunto de evaluacion, ni comparaciones con el modelo base o con otras cuantizaciones. Tampoco se documentan mediciones de perplejidad por nivel de cuantizacion ni de velocidad de inferencia (tokens por segundo) en hardware concreto.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (calculada a partir de los 2.000 millones de parametros totales, no confirmada por el autor):
-  - Q2_K: aproximadamente 1,0-1,5 GB.
-  - Q3_K_S / Q3_K_M / Q3_K_L: aproximadamente 1,3-1,7 GB.
-  - IQ4_XS / Q4_K_S / Q4_K_M: aproximadamente 1,5-2,0 GB.
-  - Q5_K_S / Q5_K_M: aproximadamente 1,8-2,3 GB.
-  - Q6_K: aproximadamente 2,0-2,5 GB.
-  - Q8_0: aproximadamente 2,5-3,0 GB.
-  - x-f16: aproximadamente 4,0-4,5 GB.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.) deberia poder alojar las cuantizaciones Q4 y Q5; las variantes Q8_0 y x-f16 requieren 6-8 GB. GPU de datacenter como A100 o H100 no son necesarias para este tamano.
-- Cabe en GPU consumer: si, en la mayoria de tarjetas con 4 GB o mas de VRAM para cuantizaciones Q2 a Q5; en CPU con 8 GB de RAM para todas las variantes.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos los casos, por lo que requeririan conversion previa a safetensors.
-- Latencia y throughput: no disponibles. No se han publicado mediciones de tokens por segundo.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: aprox. 1,1 GB.
+  - Q3_K_S / Q3_K_M / Q3_K_L: aprox. 1,2-1,3 GB.
+  - IQ4_XS: aprox. 1,3 GB.
+  - Q4_K_S / Q4_K_M: aprox. 1,4 GB.
+  - Q5_K_S / Q5_K_M: aprox. 1,5-1,6 GB.
+  - Q6_K: aprox. 1,7 GB.
+  - Q8_0: aprox. 2,1 GB.
+  - f16: aprox. 3,9 GB.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, cualquier GPU con 4 GB o mas de VRAM puede alojar las cuantizaciones Q4-Q8; las f16 requieren al menos 4-5 GB.
+- Cabe en GPU de consumo: si, practicamente todas las cuantizaciones caben en GPUs de consumo con 4 GB o mas (GTX 1650, RTX 3050, RTX 4060, etc.). Las versiones Q2-Q5 podrian caber incluso en iGPUs con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. El modelo base esta pensado para transformers.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento del modelo ni de alternativas comparables, y el identificador del modelo base (Qwen3.5-2B-MoE-A1.3B) no permite confirmar la existencia de una familia publica con la que establecer una comparacion fiable de parametros, contexto, licencia o benchmarks.
+No se dispone de datos de benchmarks ni de especificaciones completas del modelo base para establecer una comparativa rigurosa. Se indica a continuacion una comparacion estructural basica con alternativas de la misma categoria (MoE de pequeno tamano en GGUF), marcando los datos no disponibles.
+
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Qwen3.5-2B-MoE-A1.3B-abliterated-GGUF (este) | 1,89 B | aprox. 1,3 B | no disponible | Apache 2.0 | GGUF |
+| Modelo base luvette/Qwen3.5-2B-MoE-A1.3B-abliterated | 1,89 B | aprox. 1,3 B | no disponible | Apache 2.0 | safetensors |
+| Alternativas MoE pequenas (p. ej. variantes Qwen 3.5 MoE) | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de informacion suficiente para comparar rendimiento (MMLU, HumanEval, GSM8K) con modelos similares.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de licencia declarada: no se especifica si el uso comercial esta permitido, lo que impide asumir derechos de explotacion. Debe contactarse con el autor o consultarse el modelo base antes de cualquier uso en produccion.
-- Modelo "abliterated": la ablacion de direcciones de rechazo elimina o reduce las negativas del modelo, lo que aumenta el riesgo de generar contenido danino, ilegal o sensible. No debe desplegarse en aplicaciones orientadas al publico sin filtros externos y supervision.
-- Riesgo de alucinacion: no cuantificado; al ser un modelo de 2.000 millones de parametros totales, la tasa de alucinacion es previsiblemente superior a la de modelos de mayor tamano, aunque no hay datos que lo confirmen.
-- Idiomas no declarados: se desconoce la cobertura linguistica real; no puede asumirse un buen rendimiento en castellano sin evaluacion previa.
-- Contexto no documentado: se desconoce la ventana de contexto nativa y si las cuantizaciones la preservan.
-- Sesgos: no documentados; el proceso de abliteration puede alterar el comportamiento del modelo de formas no medidas.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S): degradan la calidad de forma notable en modelos pequenos; para uso serio se recomienda Q4_K_M o superior.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Modelo base de terceros (luvette): la trazabilidad del proceso de abliteration y del entrenamiento original no esta documentada en este repositorio.
-- Fecha de creacion futura (2026-11-26) en los metadatos: conviene verificar la integridad y procedencia del repositorio antes de su uso.
+- Modelo "abliterated": se ha suprimido el comportamiento de rechazo, por lo que puede generar contenido danino, sesgado, ilegal o inseguro sin las salvaguardas del modelo original. No es adecuado para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede inventar informacion; no hay datos de benchmarks que permitan estimar su fiabilidad.
+- Idioma: la model card solo declara ingles (`en`); el rendimiento en castellano u otros idiomas no esta confirmado y probablemente sea inferior.
+- Contexto: se desconoce la longitud de contexto soportada, lo que impide garantizar conversaciones multi-turno largas o procesamiento de documentos extensos.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad legal del contenido generado, especialmente al tratarse de una variante sin filtros.
+- Datos de entrenamiento y procedencia: no se documenta el dataset ni el proceso de abliteration, lo que dificulta evaluar sesgos y calidad.
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_M estan marcadas como de menor calidad; para produccion se recomienda Q4_K_M o superior.
+- Repositorio con pocas senales de validacion: 2 likes y sin pipeline definido; no hay evidencia de pruebas de calidad por parte de la comunidad.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.5-2B-MoE-A1.3B-abliterated-GGUF
-- Modelo base (abliterated): https://huggingface.co/luvette/Qwen3.5-2B-MoE-A1.3B-abliterated
-- Perfil del cuantizador: https://huggingface.co/mradermacher
-- llama.cpp (runtime compatible con GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama (runtime compatible con GGUF): https://ollama.com
+- Modelo base: https://huggingface.co/luvette/Qwen3.5-2B-MoE-A1.3B-abliterated
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Qwen3.5-2B-MoE-A1.3B-abliterated-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen3.5-2B-MoE-A1.3B-abliterated-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de perplejidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

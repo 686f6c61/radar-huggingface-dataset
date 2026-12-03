@@ -5,7 +5,7 @@
   "author": "Mia-AiLab",
   "url": "https://huggingface.co/Mia-AiLab/GLM-5.3-Flash-DERISKED-Cyber-EXL3-4bpw",
   "created_at": "2026-11-27T08:58:44.000Z",
-  "updated_at": "2026-11-27T10:53:27.000Z",
+  "updated_at": "2026-12-02T09:11:11.000Z",
   "license": "blackfrost-commercial",
   "license_family": "unknown",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 39,
-  "downloads_30d": 580,
+  "downloads_30d": 657,
   "trending_score": 38,
   "parameters": 87811157118,
   "parameters_human": "87.81B",
@@ -48,7 +48,7 @@
     "safetensors"
   ],
   "is_conversational": true,
-  "gated": false,
+  "gated": true,
   "disabled": false,
   "removed": false,
   "removed_at": null,

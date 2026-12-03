@@ -5,7 +5,7 @@
   "author": "RX5950XT",
   "url": "https://huggingface.co/RX5950XT/silicon-based-girlfriend-v2.1-GGUF",
   "created_at": "2026-11-12T13:36:08.000Z",
-  "updated_at": "2026-11-30T19:27:41.000Z",
+  "updated_at": "2026-12-03T02:05:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -30,7 +30,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 9542,
+  "downloads_30d": 10505,
   "trending_score": 0,
   "parameters": 9197093888,
   "parameters_human": "9.20B",

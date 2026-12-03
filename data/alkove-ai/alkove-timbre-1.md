@@ -2,66 +2,66 @@
 
 ## Resumen
 
-alkove-timbre-1 es un modelo de verificación e identificación de hablante (speaker verification / speaker identification) desarrollado por alkove-ai, diseñado para funcionar íntegramente en el dispositivo (on-device), ya sea en navegador vía WebAssembly o en teléfono. Convierte una ventana de voz de 16 kHz en un vector unitario de 192 valores (un "voiceprint" o huella de voz) que permite decidir si dos fragmentos de audio corresponden al mismo hablante mediante el producto escalar de sus embeddings. No genera texto ni transcribe: su tarea es la extracción de características biométricas de voz.
+alkove-timbre-1 es un modelo de verificación e identificación de hablante (speaker verification / speaker identification) desarrollado por alkove-ai. Convierte una ventana de voz de 16 kHz en un vector unitario de 192 valores (una "huella de voz" o voiceprint) que permite comprobar si dos fragmentos de audio corresponden a la misma persona mediante el producto escalar de sus embeddings. Su propuesta diferencial es el tamaño: 1,47 millones de parámetros y 0,97 MB de pesos, lo que permite ejecutarlo íntegramente en el dispositivo (navegador vía WebAssembly o teléfono) sin enviar audio a ningún servidor.
 
-El modelo forma parte del SDK de voz Alkove, que agrupa aislamiento de voz, wake word, voiceprint, detección de actividad de voz, fin de turno y pronunciación, todo sin enviar audio a un servidor. Es relevante por su relación tamaño/calidad: con solo 0,97 MB de pesos (mayoritariamente 4-bit) declara un EER del 2,07 % en 11 idiomas sobre Common Voice, frente a modelos como ECAPA-TDNN 512 (25 MB, 5,52 % EER) o CAM++ (28 MB, 1,72 %). Sustituye a la versión preview de Alkove 0.5, cuyos voiceprints no son compatibles con esta versión.
+El modelo forma parte de Alkove, un SDK de voz on-device que agrupa aislamiento de voz, wake word, voiceprint, detección de actividad de voz, fin de turno y pronunciación. Timbre-1 sustituye a la versión preview de Alkove 0.5, con la advertencia de que las huellas generadas por la preview no son comparables con las de esta versión y deben volverse a aprender.
 
-La arquitectura es una red estilo ECAPA-TDNN de 1,47 M de parámetros, entrenada sin pesos preentrenados, con pooling estadístico atencional y salida normalizada de 192 dimensiones. Está publicada bajo licencia Apache-2.0 y se distribuye en un formato propietario `.alk` para el motor Alkove (Rust, Apache-2.0), ejecutable de forma nativa o en WebAssembly en un solo hilo.
+La relevancia actual reside en su relación calidad/tamaño: declara un EER del 2,26 % en verificación de hablante con ventanas de 1,5 s frente a una huella de 12 s en 7 idiomas, con un peso de 0,97 MB, compitiendo con modelos de decenas de megabytes o gigabytes en un régimen de despliegue radicalmente distinto (una sola hebra de CPU, 5,9 ms por ventana en un Galaxy Z Fold8).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ECAPA-TDNN (red convolucional con SE-Res2 blocks y attentive statistics pooling) |
+| Arquitectura | ECAPA-TDNN (red estilo ECAPA-TDNN con bloques SE-Res2) |
 | Parametros totales | 1,47 M |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica; ventana de entrada de 1.400 a 32.000 muestras (88 ms a 2 s), 1,5 s (24.000 muestras) recomendada |
-| Tipos de cuantizacion | pesos en 4-bit, primera convolucion en int8 |
-| Idiomas soportados | 11 idiomas en los test de Common Voice (sin listado explicito en la informacion disponible) |
+| Longitud de contexto | no aplica; ventana de audio de 1.400 a 32.000 muestras (88 ms a 2 s), 1,5 s (24.000 muestras) recomendada |
+| Tipos de cuantizacion | 4-bit (mayoría de pesos) e int8 (primera convolución) |
+| Idiomas soportados | no disponibles como lista; los benchmarks cubren 11 idiomas (Common Voice) y 7 idiomas en la comparativa con modelos abiertos |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.alk` (formato propio del motor Alkove) + manifiesto JSON |
+| Formato de pesos | `.alk` (formato del motor Alkove, documentado); manifiesto `.json` con sha256, tamaños, entradas y salidas |
 
 ## Arquitectura y entrenamiento
 
-La red sigue el esquema ECAPA-TDNN: se calculan 80 bandas log-mel cada 10 ms con ventanas de 25 ms dentro del propio modelo; una convolucion 1D de kernel 5 proyecta a 256 canales; siguen tres bloques SE-Res2 (escala Res2 4, kernel 3, dilataciones 2, 3 y 4) con squeeze-excitation; las salidas de los tres bloques se concatenan, pasan por una convolucion 1x1 a 512 canales, se promedian sobre 40 ms y se reducen a 256; finalmente un pooling estadístico atencional con contexto global y una capa lineal producen los 192 valores normalizados. El modelo se entreno sin pesos preentrenados.
+La red sigue un diseño ECAPA-TDNN de 1,47 M de parámetros entrenada sin pesos preentrenados. El preprocesado calcula 80 bandas log-mel cada 10 ms con ventanas de 25 ms dentro del propio modelo. A continuación una convolución 1D de kernel 5 proyecta a 256 canales, seguida de tres bloques SE-Res2 (escala Res2 4, kernel 3, dilataciones 2, 3 y 4) con squeeze-excitation. Las salidas de los tres bloques se concatenan, se aplica una convolución 1x1 a 512 canales, se promedia sobre 40 ms y se reduce a 256. Finalmente, un pooling de estadísticas atencional con contexto global y una capa lineal producen los 192 valores normalizados que constituyen la huella.
 
-La informacion disponible no detalla el numero de tokens ni la composicion exacta del dataset de entrenamiento, ni si se aplico RLHF/DPO (no procede en esta tarea). Los datos de evaluacion declarados provienen de los conjuntos de test de Common Voice (CC0) en 11 idiomas, con 2.325 hablantes nunca vistos en entrenamiento; para aleman, neerlandes, polaco y sueco se usan hablantes de Common Voice 17 que el modelo nunca aprendio. La innovacion principal es la compresion agresiva a 4-bit/int8 (0,97 MB) manteniendo un EER competitivo, junto con la ejecucion en un solo hilo nativo o en WebAssembly.
+Los pesos se almacenan en 4-bit, salvo la primera convolución en int8. La model card no detalla el volumen de datos de entrenamiento, la composición exacta del dataset ni si hubo etapas de ajuste fino supervisado más allá del entrenamiento de verificación; esos datos figuran como no disponibles. Los benchmarks se evalúan sobre test sets de Common Voice (CC0), incluyendo para alemán, neerlandés, polaco y sueco hablantes de Common Voice 17 nunca vistos en entrenamiento.
 
 ## Capacidades
 
-- Extraccion de embeddings de hablante: convierte una ventana de voz de 16 kHz mono en un vector unitario de 192 dimensiones.
-- Verificacion de hablante: compara dos voiceprints por producto escalar para decidir si son la misma voz.
-- Identificacion de hablante: determina cual de las voces conocidas por la aplicacion esta hablando.
-- Enrolamiento incremental: promediar los `id` de varias ventanas de una persona y renormalizar para construir su huella.
-- Localizacion de la voz del usuario en un flujo de audio continuo.
-- Integracion con alkove-focus-1 para conservar la voz de una persona concreta (aislamiento de voz).
-- Ejecucion on-device: nativa o WebAssembly, en un solo hilo, sin envio de audio a servidor.
-- Umbrales adaptativos: las funciones `verify()` e `identify()` del SDK ajustan los umbrales segun la cantidad de voz disponible en la huella y en la ventana.
-- Soporte multilingue en evaluacion (11 idiomas), sin listado explicito de idiomas.
+- Extracción de embeddings de hablante: convierte una ventana de voz en un vector unitario de 192 dimensiones (salidas `embedding` e `id`, idénticas en esta versión).
+- Verificación de hablante (1:1): comparación de dos huellas por producto escalar para decidir si son la misma voz.
+- Identificación de hablante (1:N): determinar cuál de las voces conocidas por la aplicación está hablando.
+- Enrolamiento: la huella se construye promediando los `id` de varias ventanas de la voz del usuario y renormalizando el resultado.
+- Localización de la voz del usuario en un flujo de audio continuo.
+- Ejecución on-device en una sola hebra, nativa o vía WebAssembly, sin envío de audio a servidor.
+- Integración con alkove-focus-1 para conservar la voz del usuario en tareas de aislamiento.
+- Umbrales adaptativos: los métodos `verify()` e `identify()` del SDK ajustan los umbrales según la cantidad de voz disponible en la huella y en la ventana.
+- No soporta generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes; es exclusivamente un extractor de características de audio.
 
 ## Casos de uso
 
-- Autenticacion biometrica local en aplicaciones moviles: el SDK enrola la huella del usuario mientras habla y verifica cada frase contra ella, sin salir del dispositivo, lo que reduce el riesgo de filtracion de datos biometricos.
-- Aislamiento de voz en asistentes: combinado con alkove-focus-1, el modelo permite conservar solo la voz del usuario y descartar voces de fondo en llamadas o grabaciones.
-- Identificacion de interlocutor en reuniones o transcripciones multiparticipante: comparando el `id` de cada segmento con las huellas enroladas se etiqueta quien habla.
-- Wake word personalizada: el SDK comprueba cada wake word contra la huella del usuario para evitar activaciones por voces ajenas.
-- Segmentacion de la voz del usuario en un flujo de audio largo: el modelo localiza donde aparece su voz para recortar o procesar solo esos tramos.
-- Aplicaciones de accesibilidad y control por voz en navegador: al ejecutarse en WebAssembly, permite verificar al hablante en una web sin instalar nada ni enviar audio.
-- Filtrado de ruido de fondo en dispositivos con microfono siempre activo: el SDK lee una ventana de 1,5 s cada 0,5 s y ninguna con microfono silencioso, lo que limita el coste energetico.
+- Autenticación biométrica local en aplicaciones móviles: el SDK enrola la huella del usuario mientras habla y verifica cada frase contra ella en el propio dispositivo, sin transmitir audio, lo que reduce el riesgo de privacidad y cumple con escenarios donde el audio no puede salir del terminal.
+- Desbloqueo por voz o confirmación de identidad en asistentes de voz: con ventanas de 1,5 s y 5,9 ms de cómputo por ventana en un Galaxy Z Fold8, la verificación puede ejecutarse en tiempo real dentro del bucle de captura del micrófono.
+- Diarización ligera en reuniones o notas de voz: identificar cuál de los participantes conocidos habla en cada segmento, usando la identificación 1:N contra las huellas enroladas previamente.
+- Aislamiento de la voz del usuario (con alkove-focus-1): pasar la huella a Focus para conservar únicamente la voz del usuario en llamadas o grabaciones con ruido de fondo y otras voces.
+- Wake word personalizada por hablante: comprobar cada detección de wake word contra la huella del usuario para evitar activaciones de terceros, aprovechando que el SDK solo procesa una ventana cada 0,5 s mientras hay una huella en uso y ninguna con micrófono silencioso.
+- Aplicaciones web sin backend de audio: al ejecutarse en WebAssembly, permite verificación de hablante en el navegador para portales de atención, formularios con verificación por voz o demos, sin infraestructura de GPU ni servidores de inferencia.
+- Control de acceso físico o kioscos: verificación de hablante en dispositivos embebidos con CPU modesta, dado el tamaño de 0,97 MB y el coste de milisegundos por ventana.
 
 ## Benchmarks y rendimiento
 
 Datos declarados por el autor (no verificados de forma independiente):
 
-| Tarea | Dataset | Metrica | Valor |
+| Tarea | Dataset | Métrica | Valor |
 |---|---|---|---|
-| Verificacion de hablante | Common Voice, 11 idiomas, 2.325 hablantes | EER, huella de ~12 s contra ventana de 1,5 s (%) | 2,07 |
-| Verificacion de hablante | Common Voice, 11 idiomas, 2.325 hablantes | EER, clip contra clip, clips completos (%) | 2,80 |
-| Verificacion de hablante | Common Voice, 7 idiomas, modelos abiertos ejecutados igual | EER, huella de ~12 s contra ventana de 1,5 s (%) | 2,26 |
+| Verificación de hablante | Common Voice, 11 idiomas, 2.325 hablantes | EER, huella de ~12 s frente a ventana de 1,5 s (%) | 2,07 |
+| Verificación de hablante | Common Voice, 11 idiomas, 2.325 hablantes | EER, clip contra clip, clips completos (%) | 2,80 |
+| Verificación de hablante | Common Voice, 7 idiomas, modelos abiertos ejecutados de la misma forma | EER, huella de ~12 s frente a ventana de 1,5 s (%) | 2,26 |
 
-Comparativa de tamano y calidad declarada por el autor (EER huella contra 1,5 s, Common Voice en 7 idiomas):
+Comparativa de tamaño y calidad declarada en la model card (EER, huella frente a 1,5 s de voz, Common Voice en 7 idiomas):
 
-| Modelo | EER (%) | Tamano de pesos |
+| Modelo | EER (%) | Tamaño de pesos |
 |---|---|---|
 | alkove-timbre-1 | 2,26 | 0,97 MB |
 | ECAPA 512 | 5,52 | 25 MB |
@@ -69,57 +69,58 @@ Comparativa de tamano y calidad declarada por el autor (EER huella contra 1,5 s,
 | ReDimNet2-B6 | 1,67 | 51 MB |
 | w2v-BERT 2.0 | 1,31 | 2,5 GB |
 
-Rendimiento de inferencia (declarado por el autor):
+Rendimiento de inferencia declarado:
 
-| Plataforma | Latencia |
-|---|---|
-| CPU nativa, 1 hilo, Galaxy Z Fold8 (Android 17) | 5,9 ms por ventana de 1,5 s |
-| CPU nativa, 1 hilo, Apple M1 Max (macOS) | 7,8 ms por ventana de 1,5 s |
+| Plataforma | Configuración | Latencia |
+|---|---|---|
+| Galaxy Z Fold8 (Android 17) | CPU nativa, 1 hebra | 5,9 ms por ventana de 1,5 s |
+| Apple M1 Max (macOS) | CPU nativa, 1 hebra | 7,8 ms por ventana de 1,5 s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica; el modelo pesa 0,97 MB y esta pensado para CPU, no requiere GPU.
-- GPU recomendadas: no aplica; el motor Alkove ejecuta en CPU en un solo hilo.
-- Cabe en cualquier dispositivo: telefonos (Android, iOS), navegador via WebAssembly y equipos de escritorio; el consumo de memoria es inferior a 1 MB para los pesos.
-- Opciones de despliegue: motor Alkove (Rust, nativo o WebAssembly), SDK de Alkove para navegador (npm `alkove`), paquete Python `alkove`, SDK de Android, paquete Swift para iOS y React Native (`@alkove/react-native`). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia: 5,9 ms por ventana de 1,5 s en Galaxy Z Fold8 y 7,8 ms en Apple M1 Max, en un hilo. El SDK lee una ventana cada 0,5 s mientras hay una huella en uso y ninguna con microfono silencioso.
-- Throughput: no disponible de forma explicita; puede estimarse a partir de la latencia por ventana.
+- VRAM: no aplica; el modelo está pensado para CPU. El peso es de 0,97 MB, por lo que cabe holgadamente en memoria de cualquier dispositivo.
+- GPU: no requiere GPU. No se documentan requisitos de CUDA ni aceleración por GPU.
+- Consumer GPU: irrelevante para este modelo; el despliegue objetivo es CPU móvil, navegador y sistemas embebidos.
+- Despliegue: motor Alkove (Rust, Apache-2.0) de forma nativa o en WebAssembly; SDK de Alkove para navegador (npm `alkove`), paquete Python `alkove`, SDK de Android, paquete Swift para iOS, React Native (`@alkove/react-native`) y Flutter (`alkove` en pub.dev).
+- Latencia: 5,9 ms por ventana de 1,5 s en Galaxy Z Fold8 y 7,8 ms en Apple M1 Max, en una sola hebra. El SDK procesa una ventana cada 0,5 s mientras hay una huella en uso.
+- Throughput: no se publica una cifra de ventanas por segundo más allá de la latencia por ventana indicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | EER (%) | Tamano | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| alkove-timbre-1 | 1,47 M | 2,26 (7 idiomas) / 2,07 (11 idiomas) | 0,97 MB | Apache-2.0 | Hugging Face, motor Alkove y SDKs |
-| ECAPA 512 | no disponible | 5,52 | 25 MB | no disponible | no disponible |
-| CAM++ | no disponible | 1,72 | 28 MB | no disponible | no disponible |
-| ReDimNet2-B6 | no disponible | 1,67 | 51 MB | no disponible | no disponible |
-| w2v-BERT 2.0 | no disponible | 1,31 | 2,5 GB | no disponible | no disponible |
+| Modelo | Parámetros / tamaño | EER (%) | Licencia | Despliegue |
+|---|---|---|---|---|
+| alkove-timbre-1 | 1,47 M / 0,97 MB | 2,26 (7 idiomas) | Apache-2.0 | CPU, WebAssembly, móvil |
+| ECAPA 512 | 25 MB | 5,52 | no disponible en la información | CPU/GPU, típicamente PyTorch |
+| CAM++ | 28 MB | 1,72 | no disponible en la información | CPU/GPU, típicamente PyTorch |
+| ReDimNet2-B6 | 51 MB | 1,67 | no disponible en la información | CPU/GPU |
+| w2v-BERT 2.0 | 2,5 GB | 1,31 | no disponible en la información | GPU recomendada |
 
-Los datos de EER y tamano de los modelos comparados proceden de la grafica de la model card del autor; no se dispone de informacion adicional sobre sus licencias, parametros o condiciones de ejecucion.
+Timbre-1 no gana en EER absoluto frente a CAM++, ReDimNet2-B6 o w2v-BERT 2.0, pero ofrece un EER competitivo con un peso entre 25 y 2.500 veces menor, lo que habilita despliegues on-device que los otros modelos no permiten de forma práctica.
 
 ## Limitaciones y advertencias
 
-- La model card no detalla sesgos conocidos por genero, edad, acento o idioma; los resultados se declaran sobre Common Voice y pueden no generalizar a dominios distintos (telefonia, ruido, microfonos lejanos).
-- Riesgo de falsos positivos y falsos negativos inherente a la verificacion biometrica; los umbrales deben calibrarse con `verify()` e `identify()` segun la cantidad de voz disponible.
-- La ventana de entrada esta limitada a 88 ms-2 s; no procesa audio largo de una vez, sino por ventanas.
-- Los voiceprints de la version preview (Alkove 0.5) no son compatibles con esta version y deben regenerarse.
-- El listado explicito de idiomas soportados no esta disponible; solo se indica que se evaluo en 11 idiomas de Common Voice.
-- Los benchmarks estan declarados por el autor y no han sido verificados de forma independiente (`verified: false` en el model-index).
-- El formato de pesos `.alk` es propio del motor Alkove; no hay pesos en safetensors ni GGUF, lo que limita su uso fuera del ecosistema Alkove.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar el archivo NOTICE por requisitos de atribucion.
-- Al ser un modelo biometrico, su uso en produccion exige cumplir la normativa de proteccion de datos (RGPD) sobre datos biometricos, incluso si el procesamiento es local.
+- Los benchmarks son datos declarados por el autor y marcados como no verificados (`verified: false`); no hay validación independiente publicada en la información disponible.
+- La model card no detalla sesgos demográficos, de acento o de género; no hay información sobre el equilibrio del dataset de entrenamiento.
+- El EER se degrada al comparar clips completos (2,80 %) frente a la comparación huella de 12 s contra ventana de 1,5 s (2,07 %); la calidad depende de la cantidad de voz disponible.
+- Las huellas generadas por alkove-timbre-1-preview no son compatibles con esta versión y deben regenerarse.
+- El modelo no genera texto ni razona; cualquier caso de uso fuera de la verificación/identificación de hablante requiere otros componentes.
+- La lista de idiomas soportados no está publicada; los benchmarks cubren 11 idiomas, pero no se garantiza cobertura más allá de los evaluados.
+- Licencia Apache-2.0: permite uso comercial, pero conviene revisar el archivo NOTICE por requisitos de atribución.
+- El formato de pesos `.alk` requiere el motor Alkove; no se ofrecen pesos en safetensors, GGUF ni otros formatos estándar, lo que limita la portabilidad a otros runtimes.
+- Riesgo de suplantación de voz: como todo sistema de verificación biométrica, puede ser vulnerable a ataques de replay o a voz sintetizada; la model card no documenta contramedidas anti-spoofing.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/alkove-ai/alkove-timbre-1
-- Version preview anterior: https://huggingface.co/alkove-ai/alkove-timbre-1-preview
-- Modelo complementario alkove-focus-1: https://huggingface.co/alkove-ai/alkove-focus-1
+- Versión anterior (preview): https://huggingface.co/alkove-ai/alkove-timbre-1-preview
+- Modelo complementario Focus: https://huggingface.co/alkove-ai/alkove-focus-1
 - Sitio de Alkove: https://alkove.ai
-- Repositorio del motor Alkove (Rust): https://github.com/alkove-ai/alkove
-- Motor de inferencia: https://github.com/alkove-ai/alkove/tree/main/crates/engine
-- Formato `.alk`: https://github.com/alkove-ai/alkove/blob/main/crates/engine/FORMAT.md
+- Repositorio del motor y SDK (Rust): https://github.com/alkove-ai/alkove
+- Motor Alkove: https://github.com/alkove-ai/alkove/tree/main/crates/engine
+- Documentación del formato `.alk`: https://github.com/alkove-ai/alkove/blob/main/crates/engine/FORMAT.md
 - SDK Android: https://github.com/alkove-ai/alkove/tree/main/android
-- SDK iOS (Swift package): https://github.com/alkove-ai/alkove/tree/main/ios
+- Paquete Swift (iOS): https://github.com/alkove-ai/alkove/tree/main/ios
 - SDK navegador (npm): https://www.npmjs.com/package/alkove
 - Paquete Python: https://pypi.org/project/alkove/
-- React Native (npm): https://www.npmjs.com/package/@alkove/react-native
+- React Native: https://www.npmjs.com/package/@alkove/react-native
+- Flutter: https://pub.dev/packages/alkove

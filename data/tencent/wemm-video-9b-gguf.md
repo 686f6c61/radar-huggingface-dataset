@@ -2,95 +2,98 @@
 
 ## Resumen
 
-WeMM-Video-9B-GGUF es la versión cuantizada en formato GGUF (receta Q4_K_M) de WeMM-Video-9B, un modelo multimodal de la familia WeMM-Video desarrollada por Tencent para comprensión y razonamiento conjunto de audio y vídeo. El modelo acepta texto, imágenes, audio y vídeo como entrada y genera respuestas de texto, lo que lo sitúa en la categoría de modelos omni-modales orientados a tareas de video-text-to-text. La familia está diseñada para el bilingüismo chino-inglés y se distribuye bajo licencia Apache 2.0.
+WeMM-Video-9B-GGUF es la versión cuantizada en formato GGUF (receta Q4_K_M) del modelo multimodal WeMM-Video-9B, desarrollado por Tencent. Se trata de una familia bilingüe chino-inglés orientada a la comprensión y el razonamiento conjunto de audio y vídeo: acepta texto, imágenes, audio y vídeo como entrada y genera respuestas de texto. El pipeline declarado es `video-text-to-text` y el modelo está pensado para ejecutarse con el runtime nativo propio de WeMM, no con llama.cpp estándar.
 
-El bundle GGUF se compone de tres ficheros: el modelo de lenguaje con tokenizador y plantilla de chat (10,41 GiB), el codificador visual con su proyector (0,86 GiB) y el codificador de audio con su proyector (2,01 GiB). Está pensado para ejecutarse con el runtime nativo de WeMM, que permite offload a CUDA, y no con los runners genéricos habituales de llama.cpp. La cuantización Q4_K_M preserva en BF16 determinados tensores de atención y de entrada/salida, según el manifiesto incluido en el repositorio.
+La relevancia de este bundle radica en que empaqueta el modelo de lenguaje, el codificador visual y el codificador de audio en tres ficheros GGUF separados (`language.gguf`, `mmproj.gguf` y `audio.gguf`), lo que permite desplegar comprensión audiovisual omni-modal con un peso total de repositorio de 14,3 GB y en CPU, según la validación reportada por el autor. La cuantización protege en BF16 determinados tensores de atención y de entrada/salida, un detalle habitual para preservar calidad en modelos multimodales.
 
-La relevancia de esta ficha radica en que ofrece un modelo de comprensión audiovisual conjunta en un formato cuantizado y con licencia permisiva, algo poco frecuente en la categoría. No obstante, conviene señalar una discrepancia importante: la model card describe el modelo como "9B", pero el recuento de parámetros en safetensors del modelo base es de 1.078.789.128 parámetros (aproximadamente 1,08 mil millones), un dato que debe verificarse antes de cualquier despliegue en producción.
+El modelo base pertenece a la familia WeMM-Video de Tencent, que incluye también una variante mayor (WeMM-Video-35B-A3B) cuyos resultados de evaluación se referencian en el informe técnico. La licencia es Apache 2.0 y los idiomas soportados declarados son inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia qwen3_5 según tags) con codificador visual y codificador de audio independientes más proyector |
-| Parametros totales | 1.078.789.128 según safetensors del modelo base; la model card usa la denominación comercial "9B" (discrepancia no aclarada) |
+| Arquitectura | Multimodal (modelo de lenguaje tipo Qwen3.5 con codificador visual y codificador de audio; tag `qwen3_5`, `custom_code`) |
+| Parametros totales | 1.078.789.128 (dato de safetensors del modelo base); el nombre comercial indica 9B |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (tensores seleccionados de atención y E/S preservados en BF16) |
+| Tipos de cuantizacion | GGUF Q4_K_M (tensores selectos de atención y entrada/salida en BF16) |
 | Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (language.gguf, mmproj.gguf, audio.gguf); el modelo base en safetensors |
+| Formato de pesos | GGUF (`language.gguf` 10,41 GiB; `mmproj.gguf` 0,86 GiB; `audio.gguf` 2,01 GiB) |
 
 ## Arquitectura y entrenamiento
 
-WeMM-Video-9B es un modelo multimodal que combina un modelo de lenguaje con un codificador visual y un codificador de audio, cada uno con su proyector correspondiente, de modo que el sistema procesa de forma conjunta fotogramas de vídeo y la pista de audio original. Los tags del repositorio lo etiquetan como `qwen3_5`, lo que sugiere que el backbone lingüístico deriva de la familia Qwen 3.5, aunque la model card no detalla la arquitectura interna ni el número de capas, dimensiones ocultas o mecanismo de atención. El modelo soporta modos "Thinking" e "Instruct", con parámetros de muestreo recomendados distintos para cada tarea y modalidad.
+La información disponible describe un modelo omni-modal que combina un modelo de lenguaje con un codificador visual y un codificador de audio, cada uno con su proyector correspondiente. Los tags del repositorio apuntan a una base `qwen3_5` con código personalizado (`custom_code`), lo que implica que la inferencia requiere el runtime nativo de WeMM en lugar de un motor GGUF genérico. El bundle separa explícitamente el modelo de lenguaje (que incluye tokenizer y plantilla de chat), el stack visión-proyector y el stack audio-proyector.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, ni si se aplicaron etapas de RLHF o DPO. La model card remite al informe técnico (arXiv 2611.26409) para los detalles de entrenamiento y evaluación, y enlaza los resultados de benchmarks a la variante WeMM-Video-35B-A3B. La innovación destacable es la integración nativa de audio y vídeo en un mismo pipeline de razonamiento, junto con un runtime propio ("WeMM native runtime") que soporta ejecución en CPU y offload a CUDA.
+No se detallan en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. El modelo soporta dos modos de operación, *Thinking* e *Instruct*, con parámetros de muestreo recomendados distintos según la modalidad de entrada (vídeo mudo y audiovisual, imagen y texto, solo audio, o tareas generales), lo que sugiere un modo de razonamiento explícito integrado. La cuantización Q4_K_M mantiene en BF16 tensores seleccionados de atención y de entrada/salida, con un ámbito de precisión documentado en `scope.json` y un manifiesto del bundle en `manifest.json`.
 
 ## Capacidades
 
-- Comprensión de vídeo: descripción de escenas a partir de fotogramas, con control del número máximo de fotogramas procesados (`--max-frames`).
-- Comprensión audiovisual conjunta: procesa simultáneamente fotogramas y la banda sonora original para describir la escena y resumir el habla.
-- Comprensión de audio: transcripción de voz y respuesta a preguntas sobre grabaciones.
-- Comprensión de imágenes: descripción y razonamiento sobre imágenes estáticas.
-- Razonamiento multimodal en modo "Thinking": cadena de razonamiento interna con parámetros de muestreo específicos por modalidad.
-- Modo "Instruct" para tareas generales con decodificación directa.
-- Generación de texto y razonamiento textual puro (petición solo con prompt).
+- Generación de texto y razonamiento en modo *Thinking* (razonamiento explícito) y modo *Instruct* (respuesta directa).
+- Comprensión de vídeo: descripción de escenas a partir de fotogramas, con control del número máximo de fotogramas (`--max-frames`).
+- Comprensión audiovisual conjunta: procesa fotogramas y la pista de audio original del vídeo (`--video-audio`), permitiendo describir la escena y resumir el habla simultáneamente.
+- Comprensión de imágenes: descripción y análisis de contenido visual.
+- Comprensión de audio: transcripción de habla y análisis de contenido sonoro.
+- Procesamiento de texto puro cuando se envía únicamente un prompt.
 - Capacidades multilingües limitadas a inglés y chino.
-- No se documenta soporte de tool calling, function calling ni comportamiento agéntico multi-paso.
+- Razonamiento aritmético básico sobre texto (el ejemplo de la model card resuelve un cálculo de horario de reunión).
+
+No se documenta en la información disponible soporte de tool calling, function calling ni comportamiento orientado a agentes multi-paso.
 
 ## Casos de uso
 
-- Análisis de reuniones y videollamadas: el modelo puede recibir el vídeo con su audio y resumir el contenido hablado junto con la descripción de la escena, útil para generar actas automáticas a partir de grabaciones.
-- Accesibilidad y subtitulado enriquecido: transcripción del audio combinada con descripción de lo que ocurre en pantalla, adecuado para generar pistas descriptivas para personas con discapacidad auditiva o visual.
-- Moderación de contenido audiovisual: clasificación y descripción de vídeos subidos por usuarios, procesando tanto imagen como sonido en una sola pasada para detectar contenido inapropiado.
-- Indexación y búsqueda semántica de archivos multimedia: generación de descripciones textuales de vídeos y audios que alimenten un motor de búsqueda o un sistema RAG sobre una videoteca.
-- Transcripción y análisis de entrevistas o podcasts: el modo de audio permite transcribir y responder preguntas sobre grabaciones de voz sin necesidad de vídeo.
-- Asistencia en documentación técnica con imágenes: descripción de diagramas, capturas o fotografías técnicas en flujos de soporte, aprovechando el modo imagen.
-- Prototipado de investigación en modelos omni-modales: al distribuirse en GGUF con licencia Apache 2.0, sirve para experimentar con pipelines de audio-vídeo en entornos con recursos limitados mediante el runtime nativo.
+- Análisis de reuniones y videoconferencias: el modelo puede recibir el vídeo con su audio (`--video-audio`) y generar un resumen de la escena junto con la síntesis del habla, aprovechando el procesamiento conjunto de fotogramas y soundtrack en una sola pasada.
+- Transcripción y subtitulado de material audiovisual: con la entrada de audio o de vídeo con audio, permite obtener la transcripción del habla en inglés o chino, útil para generar subtítulos o actas.
+- Moderación y catalogación de vídeo: la descripción automática de escenas a partir de un número acotado de fotogramas (`--max-frames`) sirve para etiquetar y clasificar grandes volúmenes de vídeo sin necesidad de GPU, dado que el runtime nativo se ha validado en CPU.
+- Accesibilidad: generación de descripciones de escenas y resúmenes de diálogo para contenido audiovisual, orientado a personas con discapacidad visual o auditiva.
+- Asistencia sobre documentación visual: análisis de imágenes (por ejemplo, capturas, diagramas o fotografías) con preguntas en lenguaje natural, gracias al codificador visual y al proyector incluidos en `mmproj.gguf`.
+- Despliegue en entornos con recursos limitados: al ocupar el bundle 14,3 GB en total y validarse en CPU, encaja en estaciones de trabajo sin GPU dedicada o en servidores de inferencia por lotes donde la latencia no es crítica.
+- Investigación en comprensión omni-modal: como modelo abierto con licencia Apache 2.0 y pesos GGUF, sirve de base para experimentación y evaluación comparativa de pipelines audio-visuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite a la página de evaluación de la variante WeMM-Video-35B-A3B para la comparativa del informe técnico, pero no incluye cifras para esta variante de 9B.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a los resultados de evaluación de la variante WeMM-Video-35B-A3B recogidos en el informe técnico, pero no incluye cifras propias de este bundle de 9B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el bundle completo ocupa aproximadamente 13,3 GiB en disco (10,41 + 0,86 + 2,01 GiB); con overhead de contexto y caché KV, se recomienda un mínimo de 16 GB de VRAM para cargar las tres componentes en GPU.
-- GPU recomendadas: no disponible de forma explícita; por tamaño, una RTX 4090 (24 GB) o una A100/H100 permiten cargar el bundle completo con margen para contexto.
-- GPU de consumo: cabe en GPUs de 24 GB (RTX 3090, RTX 4090); en GPUs de 16 GB requiere ajustar el contexto o hacer offload parcial a CPU.
-- Opciones de despliegue: runtime nativo de WeMM (`native/run_hf.py`) con soporte de offload a CUDA; no se documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: no disponible. El modelo procesa vídeo por fotogramas (`--max-frames`), por lo que el coste crece linealmente con el número de fotogramas seleccionados.
+- Tamaño del bundle: 14,3 GB de repositorio; los tres ficheros GGUF suman aproximadamente 13,3 GiB (`language.gguf` 10,41 GiB, `audio.gguf` 2,01 GiB, `mmproj.gguf` 0,86 GiB).
+- VRAM estimada para inferencia: no disponible de forma explícita; el runtime nativo admite descarga a CPU y *offload* a CUDA configurable.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Viabilidad en GPU de consumo: no confirmada; el autor valida la ejecución en CPU con el runtime nativo, lo que sugiere que el bundle puede operar sin GPU, aunque el rendimiento no se documenta.
+- Opciones de despliegue: runtime nativo de WeMM (`native/run_hf.py`, con instalación CPU en `native/install-cpu/bin`), con soporte de *offload* CUDA; no se indica compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Modalidades | Licencia | Formato |
 |---|---|---|---|---|---|
-| WeMM-Video-9B-GGUF | ~1,08B (safetensors) / "9B" comercial | no disponible | texto, imagen, audio, vídeo | Apache 2.0 | GGUF |
-| WeMM-Video-35B-A3B | 35B totales, 3B activos (MoE) | no disponible | texto, imagen, audio, vídeo | Apache 2.0 | no disponible |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| WeMM-Video-9B-GGUF (este) | 9B (según nombre); 1.078.789.128 según safetensors del base | no disponible | texto, imagen, audio, vídeo | Apache 2.0 | GGUF Q4_K_M |
+| WeMM-Video-35B-A3B | 35B totales, 3B activos (MoE, según nombre) | no disponible | texto, imagen, audio, vídeo | Apache 2.0 (según colección) | no disponible |
+| WeMM-Video-9B (base) | 9B (según nombre) | no disponible | texto, imagen, audio, vídeo | Apache 2.0 | safetensors (presumiblemente) |
 
-No se dispone de información sobre otros modelos comparables de comprensión audiovisual conjunta en la documentación proporcionada, por lo que la comparativa con terceros queda como no disponible.
+No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada; la model card remite a la evaluación del modelo 35B-A3B en el informe técnico.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de tamaño: la denominación comercial "9B" no concuerda con los 1.078.789.128 parámetros de safetensors del modelo base; verificar el recuento real antes de dimensionar infraestructura.
-- Idiomas limitados a inglés y chino; no se documenta soporte de castellano, lo que restringe su uso en producción en español.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en descripciones de vídeo con pocos fotogramas o audio de baja calidad.
-- Dependencia del runtime nativo de WeMM: el bundle no está pensado para llama.cpp, Ollama u otros runners estándar, lo que limita las opciones de despliegue y añade coste de integración.
-- Los tres ficheros GGUF deben mantenerse en la misma revisión del Hub; mezclar revisiones puede romper la carga del modelo.
-- La cuantización Q4_K_M introduce pérdida de precisión respecto al modelo base en BF16, con impacto no cuantificado en tareas de razonamiento audiovisual.
-- Licencia Apache 2.0 para el modelo, pero los componentes de terceros quedan sujetos a sus propios términos, según indica la model card.
-- No se documentan capacidades de tool calling ni de agentes, lo que limita su integración en pipelines automatizados complejos.
-- No se publican benchmarks de esta variante, por lo que el rendimiento real en tareas concretas debe validarse empíricamente.
+- Idiomas: solo inglés y chino declarados; el rendimiento en castellano no está garantizado ni documentado.
+- Contexto: la longitud de contexto no se especifica, lo que impide planificar cargas de vídeo largo con garantías.
+- Runtime propietario: requiere el runtime nativo de WeMM (`custom_code`); no se confirma compatibilidad con motores GGUF estándar como llama.cpp u Ollama, lo que limita las opciones de despliegue.
+- Coherencia del bundle: los tres ficheros GGUF deben mantenerse en la misma revisión del Hub; mezclar revisiones puede romper la inferencia.
+- Riesgo de alucinación: no cuantificado en la información disponible; como modelo generativo multimodal, es esperable en descripciones de escenas y transcripciones, pero no hay datos publicados.
+- Sesgos: no documentados en la información disponible.
+- Uso comercial: permitido bajo Apache 2.0, pero los componentes de terceros incluidos siguen sujetos a sus términos originales, según se indica en la licencia de la colección.
+- Cuantización: Q4_K_M introduce pérdida de precisión respecto al modelo base; solo se protegen en BF16 tensores seleccionados de atención y entrada/salida.
+- Evaluación: no hay benchmarks publicados para este bundle concreto, por lo que la calidad real en tareas audiovisuales no está cuantificada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tencent/WeMM-Video-9B-GGUF
+- Hugging Face (este bundle): https://huggingface.co/tencent/WeMM-Video-9B-GGUF
 - Modelo base: https://huggingface.co/tencent/WeMM-Video-9B
-- Colección WeMM-Video: https://huggingface.co/collections/tencent/wemm-video
+- Variante 35B-A3B (evaluación): https://huggingface.co/tencent/WeMM-Video-35BA3B#evaluation
+- Colección WeMM-Video en Hugging Face: https://huggingface.co/collections/tencent/wemm-video
 - Informe técnico (arXiv): https://arxiv.org/abs/2611.26409
 - Página del paper en Hugging Face: https://huggingface.co/papers/2611.26409
 - Repositorio GitHub: https://github.com/Tencent/WeMM-Video
 - Guía del runtime nativo: https://github.com/Tencent/WeMM-Video/blob/main/native/README.md
-- Evaluación de WeMM-Video-35B-A3B: https://huggingface.co/tencent/WeMM-Video-35BA3B#evaluation
-- Licencia y atribuciones de terceros: https://github.com/Tencent/WeMM-Video/blob/main/LICENSE
+- Colección en ModelScope: https://modelscope.cn/collections/WeChat-Vision/WeMM-Video
+- Licencia de la colección y atribuciones: https://github.com/Tencent/WeMM-Video/blob/main/LICENSE

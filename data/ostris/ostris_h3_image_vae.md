@@ -2,87 +2,89 @@
 
 ## Resumen
 
-Ostris H3 Image VAE es un ajuste fino (fine-tune) del decodificador del VAE (autoencoder variacional) del modelo MiniMax-H3-Image, desarrollado por el usuario ostris. No se trata de un modelo generativo completo, sino de un componente de reconstruccion de imagen que se utiliza dentro del pipeline de difusion de MiniMax-H3-Image. Su proposito es corregir dos artefactos tipicos del VAE original: el exceso de nitidez en los detalles y la baja calidad en texto pequeno y rostros.
+Ostris H3 Image VAE es un ajuste fino (fine-tune) del decodificador del VAE del modelo de generacion de imagenes MiniMax-H3-Image, desarrollado por el usuario ostris. No se trata de un modelo generativo completo, sino de un componente auxiliar que sustituye al VAE original dentro del pipeline de difusion para mejorar la calidad de la imagen final decodificada. Su proposito es corregir dos problemas concretos del VAE original: el exceso de nitidez en los detalles y la baja calidad en texto pequeno y rostros.
 
-El modelo se publica como un repositorio de 1,2 GB en Hugging Face, bajo la licencia comunitaria minimax-h3-image-community-license-agreement, y esta etiquetado para tareas de text-to-image, image-to-image y edicion de imagen. Al tratarse de un fine-tune del decodificador, su relevancia practica esta ligada a la del modelo base: quien ya utilice MiniMax-H3-Image puede sustituir el VAE original por esta variante para obtener reconstrucciones mas suaves y con mejor fidelidad en zonas de alta frecuencia (tipografia, caras).
+El modelo conserva el codificador original sin cambios, por lo que es un reemplazo directo (drop-in) del componente `vae` en el pipeline MiniMax-H3-Image. El repositorio contiene tanto un checkpoint compatible con diffusers (`AutoencoderKLMiniMaxH3Image`) como un archivo safetensors en fp16 listo para ComfyUI. Cuenta con aproximadamente 584 millones de parametros y un tamano de repositorio de 2,3 GB.
 
-La informacion publicada no incluye detalles sobre la arquitectura interna del VAE, el numero de parametros, la longitud de contexto ni los datos de entrenamiento empleados en el ajuste. La model card se limita a describir el efecto cualitativo del fine-tune y a mostrar una imagen comparativa.
+Es relevante para desarrolladores que ya trabajan con MiniMax-H3-Image y buscan mejorar la fidelidad de la salida sin cambiar de modelo base ni reentrenar el pipeline completo. Su licencia esta heredada del modelo base (MiniMax-H3-Image Community License Agreement), lo que condiciona su uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VAE (decodificador) del modelo MiniMax-H3-Image; arquitectura interna no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible (no aplica a un VAE) |
-| Tipos de cuantizacion | no disponible; la imagen de ejemplo referencia fp16 |
-| Idiomas soportados | en |
+| Arquitectura | VAE (autoencoder KL) para difusion; `AutoencoderKLMiniMaxH3Image`, solo decodificador ajustado |
+| Parametros totales | 584.228.408 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (no es modelo de lenguaje) |
+| Tipos de cuantizacion | fp16 (archivo `ostris_h3_image_vae_fp16.safetensors`); bfloat16 en uso con diffusers |
+| Idiomas soportados | en (segun metadatos; el modelo no procesa lenguaje, hereda la etiqueta del pipeline) |
 | Licencia | minimax-h3-image-community-license-agreement |
-| Formato de pesos | no disponible (repositorio de 1,2 GB; probablemente safetensors, sin confirmar) |
+| Formato de pesos | safetensors (fp16); config.json + diffusion_pytorch_model.safetensors para diffusers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune exclusivamente del decodificador del VAE de MiniMax-H3-Image. Un VAE en un pipeline de difusion latent se encarga de comprimir imagenes a un espacio latente (encoder) y de reconstruirlas a pixeles (decoder); este ajuste afecta solo a la segunda etapa, por lo que modifica la calidad de la imagen final sin alterar el proceso de generacion latente.
+Se trata de un VAE de tipo autoencoder KL integrado en el pipeline de difusion MiniMax-H3-Image. El ajuste afecta unicamente al decodificador; el codificador permanece identico al original, lo que garantiza compatibilidad total con el espacio latente del modelo base. El objetivo del fine-tune es suavizar detalles excesivamente nitidos que produce el VAE original y mejorar la reproduccion de texto pequeno y rostros en la imagen decodificada.
 
-Segun la model card, el objetivo del ajuste es suavizar detalles excesivamente nitidos del VAE original y mejorar la calidad de texto pequeno y rostros. No se especifican el numero de pasos de entrenamiento, el dataset utilizado, la funcion de perdida ni si se emplearon tecnicas como perceptual loss o adversarial loss. Tampoco se documenta ninguna innovacion arquitectonica adicional: se trata de un refinamiento de pesos sobre el decodificador existente.
+No se dispone de informacion sobre el dataset de entrenamiento, el numero de pasos, la funcion de perdida ni si se emplearon tecnicas como RLHF o DPO (no aplicables habitualmente a VAEs). Tampoco se documentan innovaciones tecnicas adicionales mas alla del ajuste del decodificador.
 
 ## Capacidades
 
-- Reconstruccion de imagen desde el espacio latente del VAE de MiniMax-H3-Image.
-- Mejora cualitativa de texto pequeno en imagenes generadas.
-- Mejora cualitativa de rostros en imagenes generadas.
-- Reduccion del exceso de nitidez (artefactos de sobreenfoque) en los detalles.
-- Integracion como componente de decodificacion en pipelines text-to-image, image-to-image y edicion de imagen basados en MiniMax-H3-Image.
-- No dispone de capacidades propias de generacion de texto, razonamiento, codigo, tool calling ni agentes: es un componente auxiliar, no un modelo de lenguaje.
-- Capacidades multilingues: no aplica; el unico idioma declarado es en.
+- Decodificacion de latentes a imagen dentro del pipeline MiniMax-H3-Image (text-to-image, image-to-image y edicion de imagen).
+- Mejora de la calidad de texto pequeno en la imagen generada respecto al VAE original.
+- Mejora de la calidad de rostros en la imagen decodificada.
+- Reduccion del exceso de nitidez en detalles finos.
+- Compatibilidad directa con ComfyUI mediante el archivo fp16.
+- Compatibilidad con diffusers como componente `vae` sustituible.
+- Soporte de resoluciones altas en el pipeline (el ejemplo de la model card usa 4096x4096).
+- No soporta tool calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
+- No dispone de capacidades de vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Generacion de imagenes con texto legible: al mejorar la calidad del texto pequeno, resulta adecuado para pipelines que producen carteles, interfaces simuladas o infografias donde la tipografia debe reconstruirse con fidelidad.
-- Retrato y fotografia de personas: la mejora en rostros reduce artefactos en piel, ojos y rasgos finos, lo que lo hace util en flujos de generacion de retratos o avatares.
-- Edicion de imagen basada en difusion: al sustituir el decodificador en un pipeline de image-to-image, se obtienen resultados finales mas limpios en las zonas editadas.
-- Postprocesado de lotes generados: puede emplearse para redecodificar latentes ya generados con el VAE original y comparar la calidad final sin regenerar la imagen desde cero.
-- Investigacion sobre VAEs: sirve como punto de partida para estudiar el efecto del ajuste del decodificador en la percepcion de nitidez y en metricas de fidelidad.
-- Integracion en herramientas creativas: desarrolladores que ya usan MiniMax-H3-Image pueden intercambiar el VAE por esta variante para mejorar la salida final de sus aplicaciones sin cambiar el resto del stack.
+- Generacion de imagenes de alta resolucion en produccion: se integra como componente VAE en el pipeline MiniMax-H3-Image y permite generar a 4096x4096 con mejor calidad de detalle que el VAE original.
+- Flujos de trabajo en ComfyUI: se coloca en `ComfyUI/models/vae/` y se selecciona en lugar del VAE estandar, mejorando la salida sin reconfigurar el grafo.
+- Generacion de carteles y material con texto: al mejorar la calidad de texto pequeno, es adecuado para imagenes donde aparecen rotulos o tipografia.
+- Retrato y fotografia de personas: la mejora en rostros lo hace util para pipelines orientados a figuras humanas.
+- Edicion de imagen (image-to-image): al ser drop-in en el pipeline, se emplea en tareas de edicion donde la fidelidad del decodificador importa.
+- Sustitucion en pipelines existentes de diffusers: se carga con `AutoencoderKLMiniMaxH3Image.from_pretrained` y se actualiza via `pipe.update_components(vae=vae)` sin tocar el resto del modelo.
+- Experimentacion e investigacion: permite comparar la calidad de decodificacion frente al VAE original manteniendo fijo el resto del pipeline.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente incluye una imagen comparativa cualitativa entre el VAE original y esta variante; no se aportan metricas como FID, PSNR, SSIM ni evaluaciones de texto o rostros.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision; el repositorio ocupa 1,2 GB, por lo que en fp16 el decodificador deberia caber holgadamente en GPUs de consumo, aunque el requisito real depende del pipeline completo de MiniMax-H3-Image.
-- GPU recomendadas: no disponibles en la informacion proporcionada; al ser un componente de un pipeline mayor, los requisitos vendran determinados por el modelo de difusion completo.
-- Cabe en GPU de consumo: probablemente si en cuanto al VAE aislado, pero el pipeline completo de MiniMax-H3-Image puede requerir mas memoria; no confirmado.
-- Opciones de despliegue: no disponibles; la libreria declarada es minimax-h3, sin referencias a vLLM, llama.cpp, Ollama o TGI (herramientas orientadas a modelos de lenguaje, no a VAEs).
+- VRAM estimada para inferencia: no disponible de forma explicita; con 584 millones de parametros en fp16 el VAE ocupa aproximadamente 1,2 GB de pesos, aunque el consumo real depende del pipeline completo y de la resolucion.
+- GPU recomendadas: no especificadas en la informacion disponible.
+- Compatibilidad con GPU de consumo: no confirmada; el ejemplo de la model card emplea `enable_auto_cpu_offload(device="cuda")`, lo que sugiere que el pipeline completo puede requerir offloading en GPUs limitadas.
+- Opciones de despliegue: diffusers (rama `main`, instalacion via `pip install git+https://github.com/huggingface/diffusers`), ComfyUI. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un VAE).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ostris/ostris_h3_image_vae | VAE (decodificador) fine-tune | no disponible | no aplica | minimax-h3-image-community-license-agreement | Hugging Face |
-| MiniMaxAI/MiniMax-H3-Image (VAE original) | VAE (decodificador) | no disponible | no aplica | minimax-h3-image-community-license-agreement | Hugging Face |
-| Otros fine-tunes de VAE para MiniMax-H3-Image | VAE (decodificador) | no disponible | no aplica | no disponible | no disponible |
+| ostris/ostris_h3_image_vae | VAE (decodificador) | 584.228.408 | no aplica | minimax-h3-image-community-license-agreement | Hugging Face, ComfyUI, diffusers |
+| MiniMaxAI/MiniMax-H3-Image (VAE original) | VAE del modelo base | no disponible | no aplica | minimax-h3-image-community-license-agreement | Hugging Face |
+| Otros VAEs de difusion | no disponible | no disponible | no aplica | no disponible | no disponible |
 
-La comparativa se limita al VAE original del modelo base, ya que la informacion disponible no identifica otras alternativas equivalentes. No se dispone de datos cuantitativos que permitan comparar rendimiento entre ellas.
+No se dispone de informacion suficiente para comparar con alternativas adicionales de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo modifica el decodificador: no corrige problemas del encoder ni del modelo de difusion subyacente.
-- No es un modelo autonomo: requiere el resto del pipeline de MiniMax-H3-Image para generar imagenes.
-- La mejora es cualitativa y no esta cuantificada con metricas objetivas en la informacion disponible.
-- Sesgos conocidos: no documentados; al heredar el comportamiento del VAE base, puede reproducir los sesgos del modelo MiniMax-H3-Image.
-- Riesgo de alucinacion: no aplica en el sentido de generacion de texto; en imagenes, puede reconstruir detalles inexistentes en el latente, aunque no se documenta.
-- Limitaciones de contexto o idioma: el unico idioma declarado es en; no hay informacion sobre el comportamiento con texto en otros idiomas.
-- Restricciones de licencia: la licencia minimax-h3-image-community-license-agreement puede imponer condiciones al uso comercial; debe revisarse el texto completo en el enlace oficial antes de usarlo en produccion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Fecha de creacion y actualizacion en 2026: verificar la vigencia y el soporte del autor.
+- Solo se ha ajustado el decodificador; el codificador es identico al original, por lo que las mejoras se limitan a la etapa de decodificacion.
+- La licencia es la MiniMax-H3-Image Community License Agreement, que impone restricciones al uso comercial; es necesario revisar sus terminos antes de desplegar en produccion.
+- El modelo esta etiquetado unicamente para ingles (`en`), aunque como VAE no procesa lenguaje de forma directa.
+- No se documentan sesgos especificos, pero al heredar el pipeline del modelo base puede reproducir los sesgos de este.
+- Riesgo de alucinacion no aplicable en el sentido de modelos de lenguaje; la fidelidad depende del modelo de difusion que genera los latentes.
+- `AutoencoderKLMiniMaxH3Image` solo esta disponible en la rama `main` de diffusers, lo que implica dependencia de una version no estable.
+- No se han publicado metricas cuantitativas que respalden las mejoras descritas en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ostris/ostris_h3_image_vae
+- Hugging Face: https://huggingface.co/ostris/ostris_h3_image_vae
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image
 - Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3-Image/blob/main/LICENSE
-- Imagen comparativa: https://cdn-uploads.huggingface.co/production/uploads/643cb43e6eeb746f5ad81c26/aKn4y4CiTaREr4LLL5-jz.png
+- Repositorio diffusers: https://github.com/huggingface/diffusers
+- Archivo para ComfyUI: https://huggingface.co/ostris/ostris_h3_image_vae/blob/main/ostris_h3_image_vae_fp16.safetensors

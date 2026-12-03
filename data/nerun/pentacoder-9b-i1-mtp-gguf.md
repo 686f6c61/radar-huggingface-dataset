@@ -2,103 +2,102 @@
 
 ## Resumen
 
-PentaCoder-9B-i1-MTP-GGUF es una distribución de pesos en formato GGUF del modelo PentaCoder-9B-i1, un merge basado en Qwen3.5-9B orientado a generación de código y flujos agénticos. La publica el usuario nerun sobre los cuantizados imatrix de mradermacher, y su rasgo diferencial es la incorporación de un bloque MTP (Multi-Token Prediction) embebido que habilita decodificación especulativa dentro de llama.cpp mediante `--spec-type draft-mtp`, sin necesidad de cargar un modelo borrador separado.
+PentaCoder-9B-i1-MTP-GGUF es una distribución de cuantizaciones GGUF del modelo PentaCoder-9B, un merge basado en Qwen3.5-9B orientado a generación de código y flujos agénticos. Lo publica el usuario nerun sobre las cuantizaciones imatrix de mradermacher, y su rasgo diferencial es la incorporación de un bloque MTP (Multi-Token Prediction) embebido que habilita decodificación especulativa nativa en llama.cpp mediante `--spec-type draft-mtp`.
 
-El bloque MTP no se ha entrenado sobre PentaCoder, sino que se ha trasplantado tensor a tensor desde un extracto MTP-only de Qwen3.5-9B publicado por a4lg. Como comparte `token_embd` y `output` con el modelo principal, el incremento de tamaño es mínimo (unos 0,2 GiB) y el consumo de VRAM es inferior al de un draft model independiente. En las pruebas del autor la aceptación del borrador se sitúa en torno a 0,6-0,7, con una mejora de velocidad de generación de aproximadamente el 46 % frente a la inferencia sin MTP.
+El modelo base es un merge de Qwen3.5-9B que originalmente no incluye tensores MTP. Este repositorio los injerta copiando tensor por tensor un bloque MTP extraído de Qwen3.5-9B original (vía el repositorio a4lg/Qwen3.5-9B-MTP-ONLY-GGUF), sin reentrenamiento. Además sustituye la plantilla de chat por la versión corregida de froggeric (v22.5), embebida en los metadatos del GGUF.
 
-La relevancia práctica es doble: por un lado ofrece un modelo de 9B con licencia Apache 2.0 y cuantizaciones desde IQ1_S (~2,7 GiB) hasta Q6_K (~7,1 GiB), lo que permite desplegarlo en GPU de consumo; por otro, demuestra una vía de bajo coste para añadir decodificación especulativa a merges comunitarios que no incluyen cabezas MTP en su publicación original.
+La relevancia práctica es doble: por un lado ofrece un modelo de código de ~9B en un rango de cuantizaciones amplio (de ~2,9 GB a ~7,6 GB), apto para GPU de consumo; por otro, el bloque MTP embebido permite acelerar la generación sin cargar un modelo draft separado, con tasas de aceptación reportadas de ~0,6–0,7. La licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5-9B) con bloque MTP embebido para decodificación especulativa |
-| Parametros totales | 456.010.480 (dato de safetensors del repo; el nombre comercial indica 9B, discrepancia no aclarada en la model card) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso fija `-fitc 32768` |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (bloque MTP en Q4_K_M, Q5_K_M o Q6_K según fichero) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Transformer denso basado en Qwen3.5-9B, con bloque MTP embebido para decodificación especulativa |
+| Parámetros totales | ~9B (el dato de safetensors del repo, 456.010.480, no corresponde al modelo completo; no disponible el recuento exacto) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible (la configuración de ejemplo usa `-c 0`, contexto nativo del modelo) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con proyectores de visión mmproj incluidos |
+| Formato de pesos | GGUF (con mmproj para visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo principal es un transformer denso derivado de Qwen3.5-9B, fusionado (merge) por la comunidad y cuantizado con imatrix por mradermacher. Sobre esa base, nerun ha injertado un bloque MTP (`blk.32.*`) copiado tensor a tensor desde a4lg/Qwen3.5-9B-MTP-ONLY-GGUF, un subconjunto MTP-only extraído del Qwen3.5-9B original. No hay entrenamiento ni ajuste fino en este repositorio: la operación es puramente de trasplante de pesos y recuantización del bloque añadido.
+El modelo principal es un transformer denso derivado de Qwen3.5-9B, un merge publicado por mradermacher en cuantizaciones imatrix. Este repositorio no entrena nada: copia los tensores del modelo principal sin cambios y les añade un bloque MTP (`blk.32.*`) procedente de Qwen3.5-9B original. El bloque MTP comparte `token_embd` y `output` con el modelo principal, de modo que cada archivo solo crece ~0,2 GiB respecto a la cuantización original y consume menos VRAM que cargar un draft separado.
 
-La innovación técnica es la decodificación especulativa auto-contenida: el bloque MTP comparte `token_embd` y `output` con PentaCoder, de modo que actúa como cabeza borradora dentro del mismo fichero. El autor advierte que la cabeza se entrenó sobre Qwen3.5-9B y no sobre PentaCoder, por lo que la aceptación (~0,6-0,7) es buena pero no óptima. No se documentan en la model card el volumen de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovación técnica es la decodificación especulativa con cabecera MTP embebida, ejecutable en llama.cpp con `--spec-type draft-mtp`. La cabecera fue entrenada sobre Qwen3.5-9B, no sobre PentaCoder-9B, por lo que la aceptación del draft es aproximada (~0,6–0,7 según el autor) y no óptima. La plantilla de chat se reemplaza por Qwen-Fixed-Chat-Templates v22.5. No se dispone de información sobre el dataset de entrenamiento del merge base ni sobre fases de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento, con etiquetas de la model card para `conversational` y `reasoning`.
-- Generación de código y asistencia en tareas de programación (`code`).
-- Flujos agénticos y razonamiento multi-paso (`agentic`).
-- Decodificación especulativa integrada mediante bloque MTP, activable con `--spec-type draft-mtp`.
-- Capacidades de visión a través de los proyectores mmproj incluidos, aunque proceden de Qwen3.5-9B y no se entrenaron con los pesos del merge.
-- Soporte de tool calling / function calling: no confirmado explícitamente en la model card.
-- Capacidades multilingües: no disponibles.
+- Generación de texto conversacional y razonamiento, con etiqueta `reasoning` en el modelo.
+- Generación de código y asistencia en tareas de programación (orientación `code`).
+- Flujos agénticos y multi-step (etiqueta `agentic`).
+- Decodificación especulativa nativa mediante bloque MTP embebido.
+- Capacidades de visión mediante proyectores mmproj incluidos (heredados de Qwen3.5-9B, no entrenados con este merge).
+- Soporte de tool calling / function calling: no disponible explícitamente en la información.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistente de código en local: con cuantizaciones IQ4_XS o Q4_K_M (5,0-5,4 GiB) cabe en GPU de 8 GB y permite autocompletado y generación de funciones en un IDE sin depender de la nube.
-- Servidor de inferencia en GPU de consumo: el bloque MTP eleva el throughput de ~37 a ~54 t/s en una RX 6600M de 8 GB con `--spec-draft-n-max 2`, lo que hace viable atender varias sesiones interactivas en hardware modesto.
-- Agentes de refactorización multi-paso: la etiqueta `agentic` y el contexto configurable a 32.768 tokens permiten encadenar lecturas de repositorio, ediciones y verificación en una sola sesión.
-- Despliegue en equipos con VRAM muy limitada: la variante IQ1_S (~2,7 GiB) o IQ2_XXS (~3,0 GiB) permite ejecutar un modelo de 9B en portátiles con 4-6 GB de VRAM, sacrificando calidad.
-- Prototipado de pipelines de decodificación especulativa: sirve como banco de pruebas para medir aceptación del borrador y ajustar `--spec-draft-n-max` antes de pasar a producción.
-- Análisis de capturas o diagramas en flujos de desarrollo: los mmproj permiten entrada de imagen para describir interfaces o errores visuales, con la cautela de que el proyector no fue entrenado con este merge.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 24 variantes del mismo modelo, útil para estudios de degradación calidad/tamaño en tareas de código.
+- Asistencia de código en local: el modelo puede integrarse en editores o CLI para autocompletado y generación de funciones, ejecutándose en GPU de consumo gracias a las cuantizaciones de 4–6 GB.
+- Aceleración de inferencia en llama.cpp: el bloque MTP embebido permite activar decodificación especulativa sin cargar un draft aparte, útil en despliegues con VRAM limitada donde un segundo modelo no cabría.
+- Pipelines agénticos de refactorización: con orientación agéntica, puede encadenar pasos de análisis, edición y verificación sobre repositorios, siempre que se valide la salida.
+- Prototipado rápido en estaciones de trabajo modestas: las cuantizaciones IQ2/IQ3 (~3–4,5 GB) permiten probar el modelo en equipos con 8 GB de VRAM.
+- Generación de documentación técnica y explicaciones de código: el modelo conversacional puede resumir y documentar fragmentos de código en flujos de CI.
+- Experimentación con decodificación especulativa: sirve como banco de pruebas para medir tasas de aceptación del draft MTP en distintos quants y configuraciones de `--spec-draft-n-max`.
+- Descripción de imágenes en entornos de desarrollo (capturas de UI, diagramas): disponible vía mmproj, con la advertencia de que los proyectores no fueron entrenados con este merge.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son mediciones de velocidad de generación del autor, no benchmarks de calidad. Se obtuvieron con el cuantizado IQ4_XS, un prompt corto en prosa ("Explain why the sky is blue") y los mismos ajustes de muestreo.
+El autor publica mediciones de velocidad de generación (no de calidad) con el quant IQ4_XS en una AMD Radeon RX 6600M (8 GB), Ryzen 5 5000 y 32 GB DDR4-3200, llama.cpp build b12230. La información disponible se corta en la tabla; solo se confirma que `--spec-draft-n-max 2` fue consistentemente algo mejor que 3, y que valores de 1 o ≥4 fueron más lentos. En 8 GB de VRAM con `-ub 1024` o `-ub 2048`, la generación con MTP cayó a ~22 t/s.
 
-| Configuracion | Generacion (t/s) | Aceptacion del borrador |
-|---|---:|---:|
-| Sin MTP (baseline) | 37,05 | — |
-| `--spec-draft-n-max 1` | 49,95 | 0,81 |
-| `--spec-draft-n-max 2` | 54,07 ± 0,70 | 0,6781 ± 0,0161 |
-| `--spec-draft-n-max 3` (por defecto) | 51,57 ± 1,51 | 0,5566 ± 0,0266 |
-| `--spec-draft-n-max 4` | 49,32 | 0,51 |
-| `--spec-draft-n-max 6` | 36,63 | 0,33 |
+| Configuración | Generación (t/s) | Aceptación del draft |
+|---|---|---|
+| Sin MTP (baseline) | No disponible (dato truncado) | No aplica |
+| MTP, `--spec-draft-n-max 2` | No disponible (dato truncado) | ~0,6–0,7 (reportado por el autor) |
+| MTP, `--spec-draft-n-max 3` | No disponible (dato truncado) | No disponible |
 
-Entorno de medida: AMD Radeon RX 6600M (Navi 23, 8 GB) sobre placa de escritorio, AMD Ryzen 5 serie 5000, 32 GB DDR4-3200, Debian testing, llama.cpp build b12230. Las filas con `n-max` 2 y 3 son media ± desviación típica de 10 ejecuciones con reinicio del servidor; el resto son ejecuciones únicas. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: desde ~2,7 GiB (IQ1_S) hasta ~7,1 GiB (Q6_K) solo para pesos; añadir overhead de contexto KV cache (en el ejemplo se cuantiza a q8_0) y buffers de cómputo.
-- El bloque MTP añade aproximadamente 0,2 GiB sobre el cuantizado original, menos que cargar un draft model separado.
-- GPU de consumo: cabe en 8 GB con IQ4_XS o Q4_K_M; en 6 GB con IQ3_M o inferiores; en 4 GB solo con IQ2_XXS o IQ1_S.
-- GPU profesionales: A100, H100 y RTX 4090 no se mencionan en la documentación; el modelo está pensado para despliegue local, no para clústeres.
-- Despliegue: llama.cpp con soporte de MTP draft (`--spec-type draft-mtp`), build b12230 o superior. No se documenta compatibilidad con vLLM, TGI, Ollama ni otros runners.
-- Throughput medido: 37 t/s sin MTP y 54 t/s con MTP en RX 6600M; el autor advierte que con `-ub 1024` o `-ub 2048` el rendimiento cae a ~22 t/s por presión de VRAM con `-fit on`.
-- Ajuste recomendado: `-ngl auto -c 0 -fit on -fitc 32768 -fa on -np 1 -ctk q8_0 -ctv q8_0 --temp 0.6 --top-k 20 --min-p 0.0 --spec-type draft-mtp --spec-draft-n-max 2`.
+- VRAM estimada: desde ~2,9 GB (IQ1_S) hasta ~7,6 GB (Q6_K); un quant intermedio IQ4_XS ocupa ~5,4 GB y Q4_K_M ~5,8 GB.
+- GPU recomendadas: cualquier GPU con 8 GB o más para quants Q4; 12–16 GB para Q5/Q6 con contexto amplio. El autor valida funcionamiento en AMD RX 6600M (8 GB).
+- Cabe en GPU de consumo: sí, desde 4 GB (quants IQ1/IQ2) hasta 8 GB (Q4) y 12 GB+ (Q5/Q6).
+- Opciones de despliegue: llama.cpp (requiere build con soporte `--spec-type draft-mtp`, p. ej. b12230 o superior); llama-server; no se mencionan vLLM, TGI ni Ollama en la información.
+- Latencia y throughput: el autor reporta ~22 t/s con MTP en 8 GB de VRAM usando `-ub 1024`/`-ub 2048`; el resto de cifras de la tabla están truncadas en la información disponible.
+- Ajuste: se recomienda `-ngl auto -c 0 -fit on -fitc 32768 -fa on -np 1 -ctk q8_0 -ctv q8_0` con `--temp 0.6 --top-k 20 --min-p 0.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MTP / especulacion | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| PentaCoder-9B-i1-MTP-GGUF | 9B (nombre comercial; safetensors del repo indica 456 M, discrepancia no aclarada) | no disponible | Si, bloque MTP embebido | Apache 2.0 | GGUF en HF |
-| mradermacher/PentaCoder-9B-i1-GGUF | 9B | no disponible | No | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen3.5-9B | 9B | no disponible | No en el checkpoint base | no disponible en la información | HF |
-| a4lg/Qwen3.5-9B-MTP-ONLY-GGUF | solo bloque MTP | no disponible | Si (MTP-only) | no disponible en la información | GGUF en HF |
+| PentaCoder-9B-i1-MTP (este) | ~9B | No disponible | Apache 2.0 | GGUF en HF | MTP embebido, visión vía mmproj heredado |
+| PentaCoder-9B-i1 (mradermacher) | ~9B | No disponible | Apache 2.0 | GGUF en HF | Sin bloque MTP; requiere draft separado para especulación |
+| Qwen3.5-9B | ~9B | No disponible | No disponible | HF | Modelo base del merge; incluye MTP original |
+| Qwen3.5-9B-MTP-ONLY (a4lg) | ~9B | No disponible | No disponible | GGUF en HF | Solo bloque MTP, usado como donante |
 
-La comparación se limita a la familia de origen porque la model card no aporta datos de rendimiento frente a modelos de otros proveedores. La ventaja frente a mradermacher/PentaCoder-9B-i1-GGUF es exclusivamente la decodificación especulativa integrada; la calidad del modelo base es idéntica al ser copia tensor a tensor.
+No se dispone de datos de rendimiento comparativo entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El bloque MTP se entrenó sobre Qwen3.5-9B, no sobre PentaCoder; la aceptación (~0,6-0,7) es inferior a la de una cabeza específica y puede degradar en dominios muy alejados del corpus original.
-- Los proyectores de visión (mmproj) provienen de mradermacher/Qwen3.5-9B-GGUF y nunca se entrenaron con los pesos del merge, por lo que las descripciones de imágenes pueden ser imprecisas.
-- Discrepancia de tamaño: el nombre indica 9B pero el recuento de safetensors del repo es de 456 millones de parámetros; conviene verificar antes de planificar despliegues.
-- No hay datos publicados de benchmarks de calidad (MMLU, HumanEval, GSM8K) ni de sesgos; el riesgo de alucinación es el propio de un modelo de 9B sin evaluación documentada.
-- Idiomas soportados no documentados; no se garantiza un rendimiento adecuado en castellano.
-- El repositorio ocupa 115,7 GB por acumular 24 cuantizaciones; la descarga completa no es necesaria, pero conviene seleccionar un único fichero.
-- Requiere una build de llama.cpp con soporte de `--spec-type draft-mtp`; versiones anteriores ignorarán o rechazarán la opción.
-- En GPU de 8 GB, aumentar `-ub` por encima de 512 reduce drásticamente el throughput con MTP activo (~22 t/s).
-- Licencia Apache 2.0 permite uso comercial, pero al ser un merge comunitario conviene revisar las condiciones del modelo base Qwen3.5-9B y de los cuantizados de origen.
+- El bloque MTP fue entrenado sobre Qwen3.5-9B, no sobre PentaCoder-9B; la aceptación del draft (~0,6–0,7) es subóptima y puede variar por quant y prompt.
+- Los proyectores de visión (mmproj) provienen de Qwen3.5-9B y nunca se entrenaron con los pesos de este merge: las descripciones de imágenes pueden ser menos precisas.
+- Requiere una build de llama.cpp con soporte `--spec-type draft-mtp`; versiones anteriores no funcionarán.
+- No se debe pasar el archivo como `--model-draft`; el bloque MTP ya está embebido.
+- En 8 GB de VRAM, micro-batches grandes (`-ub 1024` o superior) degradan el throughput con MTP (~22 t/s).
+- Riesgo de alucinación inherente a modelos de ~9B, especialmente en código y razonamiento multi-paso; se recomienda validación.
+- Sesgos conocidos: no disponibles en la información.
+- Idiomas soportados: no disponibles; verificar antes de usar en producción multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3.5-9B y del merge original.
+- El dato de "parámetros totales" del repo (456 M) no corresponde al modelo completo; no usarlo como referencia de tamaño.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nerun/PentaCoder-9B-i1-MTP-GGUF
-- Modelo base cuantizado: https://huggingface.co/mradermacher/PentaCoder-9B-i1-GGUF
+- Modelo base (cuantizaciones): https://huggingface.co/mradermacher/PentaCoder-9B-i1-GGUF
 - Donante del bloque MTP: https://huggingface.co/a4lg/Qwen3.5-9B-MTP-ONLY-GGUF
 - Modelo original Qwen3.5-9B: https://huggingface.co/Qwen/Qwen3.5-9B
-- Proyectores de visión de origen: https://huggingface.co/mradermacher/Qwen3.5-9B-GGUF
+- Proyectores de visión (mmproj): https://huggingface.co/mradermacher/Qwen3.5-9B-GGUF
+- Plantillas de chat corregidas: https://huggingface.co/froggeric/Qwen-Fixed-Chat-Templates
+- llama.cpp (soporte MTP draft): no disponible enlace directo en la información

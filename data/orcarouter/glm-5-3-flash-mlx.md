@@ -2,100 +2,93 @@
 
 ## Resumen
 
-GLM-5.3-Flash-MLX es una compilación cuantizada para Apple Silicon del modelo oficial `zai-org/GLM-5.3-Flash`, desarrollado por Z.ai (Zhipu AI) y distribuido en formato MLX por el usuario `orcarouter`. Se trata de un modelo de mezcla de expertos (MoE) de 320 000 millones de parámetros totales con 18 000 millones activos por token, y el primero de la serie GLM-5 con capacidad multimodal nativa (visión-lenguaje). La arquitectura subyacente, denominada `glm5_next`, combina atención dispersa con atención lineal e incorpora Manifold-Constrained Hyper-Connections.
+GLM-5.3-Flash-MLX es una compilación cuantizada en formato MLX del modelo oficial `zai-org/GLM-5.3-Flash`, desarrollado originalmente por Z.ai (Zhipu AI) y adaptado por OrcaRouter para su ejecución en Apple Silicon y en el backend CUDA de MLX. Se trata de un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) con 320 mil millones de parámetros totales y 18 mil millones activos por token, siendo el primer modelo de la serie GLM-5 con capacidades multimodales nativas (visión-lenguaje).
 
-El problema que resuelve esta variante es concreto: hacer viable la inferencia de un modelo de 320B en hardware Apple Silicon mediante cuantización selectiva. El autor aplica OrcaSAQ (Sensitivity-Aware Quantization), un método sin calibración que asigna distinto número de bits según la sensibilidad de cada tensor: los expertos compartidos reciben dos bits adicionales y las proyecciones `down_proj` uno más, mientras que los tensores que no estaban en FP8 en la versión base (las 34 capas de atención lineal, el indexador disperso, las hyper-connections, las normas, `embed_tokens`, `lm_head` y la torre de visión completa) se mantienen en BF16.
+El modelo se apoya en la arquitectura híbrida `glm5_next`, que combina atención dispersa con atención lineal y conexiones hiperbólicas restringidas por variedad (Manifold-Constrained Hyper-Connections). Esta combinación busca reducir el coste computacional del contexto largo manteniendo la calidad de razonamiento. El pipeline declarado es `image-text-to-text`, lo que confirma su orientación multimodal.
 
-La relevancia actual es doble. Por un lado, el repositorio demuestra que es posible servir un MoE multimodal de escala frontier en un Mac mediante MLX, con cinco variantes de cuantización (2bit-lite, 2, 3, 4 y 6 bits) publicadas como subcarpetas y la de 4 bits replicada en la raíz. Por otro, mantiene licencia MIT, lo que elimina las restricciones de uso comercial que suelen acompañar a los modelos de esta escala. El repositorio acumula más de 5000 descargas desde su publicación en agosto de 2026.
+La relevancia de esta ficha radica en que ofrece una vía práctica para ejecutar un modelo de escala frontera (320B) en hardware de Apple mediante cuantización selectiva OrcaSAQ, con cinco variantes de precisión (2bit-lite, 2, 3, 4 y 6 bits) y licencia MIT, lo que facilita su evaluación e integración en entornos de desarrollo sin depender de infraestructura de GPU dedicada.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | `glm5_next` (MoE híbrida: atención dispersa + atención lineal, con Manifold-Constrained Hyper-Connections) |
-| Parametros totales | 347 872 975 710 (347,9 B) |
-| Parametros activos | 18 B por token |
+| Arquitectura | Transformer MoE híbrido `glm5_next` (atención dispersa + atención lineal, Manifold-Constrained Hyper-Connections) |
+| Parámetros totales | 347.872.975.710 (≈347,9B según safetensors; la model card declara 320B totales) |
+| Parámetros activos | 18B (por token) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2bit-lite, 2, 3, 4 y 6 bits (OrcaSAQ); visión e indexador en BF16 |
-| Idiomas soportados | inglés (en), chino (zh) |
+| Tipos de cuantización | 2bit-lite, 2-bit, 3-bit, 4-bit, 6-bit (OrcaSAQ, sensitivity-aware); tensores sensibles en BF16 |
+| Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | MLX safetensors (cuantización dinámica 2-8 bit) |
+| Formato de pesos | MLX (safetensors), con vision tower e indexer en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 347,9 B de parámetros totales y 18 B activos por token, lo que sitúa su coste de cómputo por token en el rango de un modelo denso de ~18B. La arquitectura `glm5_next` introduce dos elementos diferenciales: un mecanismo de atención híbrido que alterna capas de atención dispersa (con indexador de tokens) y capas de atención lineal —34 capas de atención lineal según la model card—, y Manifold-Constrained Hyper-Connections, un esquema de conexiones residuales generalizadas que el autor no detalla en la información disponible. Es además el primer modelo de la serie GLM-5 con torre de visión integrada, lo que lo convierte en un modelo imagen-texto-a-texto nativo y no en un adaptador acoplado.
+El modelo base GLM-5.3-Flash emplea la arquitectura `glm5_next`, una variante híbrida que mezcla capas de atención dispersa (sparse attention) con 34 capas de atención lineal, e incorpora Manifold-Constrained Hyper-Connections para estabilizar el flujo de información entre capas. Es un MoE con 320B parámetros totales y 18B activos, y constituye el primer modelo nativamente multimodal de la familia GLM-5, incorporando una torre de visión para el procesamiento de imágenes.
 
-Sobre el entrenamiento no se proporcionan datos en la información disponible: ni número de tokens, ni composición del corpus, ni si hubo RLHF, DPO o una fase de razonamiento explícita. La model card menciona la etiqueta `reasoning` y la existencia de un paper con identificador arXiv:2602.15763, pero no reproduce cifras. La innovación técnica documentada se limita al proceso de cuantización: OrcaSAQ es un método de cuantización consciente de la sensibilidad, sin calibración y consciente de la arquitectura, que preserva en BF16 todos los tensores que no eran FP8 en la release original y cuantiza a la anchura base únicamente las cuatro proyecciones de los bloques de atención dispersa, que sí estaban en FP8 upstream.
+La compilación MLX de OrcaRouter aplica OrcaSAQ (Sensitivity-Aware Quantization), un método sin calibración y consciente de la arquitectura: los tensores sensibles reciben más bits (expertos compartidos +2 bits, `down_proj` +1 bit), mientras que todos los tensores que no estaban en FP8 en la release original —las 34 capas de atención lineal, el indexador disperso, las hyper-connections, las normas, `embed_tokens`, `lm_head` y toda la torre de visión— se mantienen en BF16. Las cuatro proyecciones de los bloques de atención dispersa, que sí estaban en FP8 en el modelo original, se cuantizan a la anchura base. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino, con etiqueta explícita de `reasoning` para tareas de razonamiento multi-paso.
-- Comprensión de imágenes: pipeline `image-text-to-text` con torre de visión preservada íntegramente en BF16, lo que evita la degradación típica de cuantizar el encoder visual.
-- Procesamiento multimodal de documentos: al no cuantizar la torre de visión, mantiene la fidelidad en la extracción de texto e interpretación de gráficos.
-- Razonamiento y matemáticas: herencia de las capacidades del modelo base GLM-5.3-Flash, sin cifras de benchmark publicadas en esta ficha.
-- Contexto largo: la presencia de 34 capas de atención lineal y un indexador disperso sugiere eficiencia en secuencias largas, aunque la longitud máxima de contexto no se especifica en la información disponible.
-- Soporte de tool calling y function calling: no confirmado explícitamente en la model card de esta variante; el modelo base se sirve vía API compatible con OpenAI en OrcaRouter, lo que habitualmente implica soporte de herramientas, pero no se documenta aquí.
-- Capacidades de agente multi-paso: no disponible como dato verificado.
-- Despliegue en Apple Silicon mediante MLX y en el backend CUDA de MLX.
+- Generación de texto y razonamiento multi-paso, con soporte declarado de modo de razonamiento (tag `reasoning`).
+- Comprensión de imágenes y texto combinados (pipeline `image-text-to-text`), gracias a la torre de visión integrada.
+- Capacidades multimodales: entrada de imagen junto con texto para tareas de descripción, análisis visual y respuesta a preguntas sobre imágenes.
+- Conversación multi-turno (tag `conversational`).
+- Soporte multilingüe limitado a inglés y chino.
+- No se documenta explícitamente soporte de tool calling, function calling ni uso como agente autónomo en la información disponible.
+- No se documenta soporte de audio ni de otras modalidades distintas de texto e imagen.
 
 ## Casos de uso
 
-- **Asistente de código en local sobre Mac Studio**: con la variante de 4 bits y una máquina con memoria unificada suficiente, el modelo puede ejecutarse íntegramente en local sin conexión, procesando repositorios completos y generando parches. El autor lo vincula explícitamente a su herramienta OrcaCode Review para revisión de pull requests.
-- **Revisión automática de PRs en CI**: integrado como paso de revisión en pipelines de GitHub Actions sobre runners macOS, el modelo analiza diffs y deja comentarios. La licencia MIT permite uso comercial sin fricción legal.
-- **Análisis de documentos con imágenes**: facturas, capturas de pantalla, diagramas de arquitectura o tablas escaneadas. La torre de visión en BF16 preserva la calidad de reconocimiento frente a cuantizaciones agresivas del encoder.
-- **Atención al cliente bilingüe inglés-chino**: el soporte nativo de ambos idiomas cubre el caso de empresas con operaciones en Asia oriental y mercados anglófonos, sin necesidad de un modelo de traducción intermedio.
-- **Prototipado de agentes multimodales sin coste de API**: investigadores que necesitan iterar sobre prompts y flujos de agente con entrada de imagen pueden hacerlo en hardware propio, eliminando el coste por token y la latencia de red.
-- **Procesamiento por lotes de imágenes en local**: clasificación, descripción y extracción estructurada de metadatos de archivos fotográficos o capturas, ejecutado de noche en un equipo de sobremesa con Apple Silicon.
-- **Evaluación comparativa de cuantizaciones**: las cinco variantes publicadas permiten medir la degradación de calidad frente a FP16 en el mismo hardware, útil para decidir el punto de equilibrio entre memoria y fidelidad antes de un despliegue.
+- Análisis de documentos escaneados con imágenes: el modelo puede recibir capturas o fotos de documentos junto con instrucciones textuales y extraer información estructurada, aprovechando la torre de visión en BF16 para preservar calidad en la lectura de caracteres.
+- Asistentes conversacionales multilingües inglés-chino: adecuado para productos dirigidos a mercados de habla inglesa y china, con conversaciones multi-turno mantenidas en MLX sobre Apple Silicon.
+- Evaluación local de modelos frontera en estaciones de trabajo Mac: investigadores que necesiten probar un MoE de 320B sin acceso a clústeres de GPU pueden usar las variantes de 2 o 3 bits para iterar rápidamente en un Mac Studio con memoria unificada amplia.
+- Prototipado de aplicaciones de visión-lenguaje: desarrollo de demos de captioning, VQA (visual question answering) o moderación de imágenes con texto asociado, ejecutando el modelo íntegramente en local.
+- Razonamiento asistido en entornos con requisitos de privacidad: al ejecutarse en hardware propio, permite procesar datos sensibles (imágenes médicas, documentos internos) sin enviarlos a una API externa.
+- Investigación sobre cuantización: comparación de las cinco variantes (2bit-lite, 2, 3, 4, 6 bits) para estudiar el impacto de la precisión en tareas multimodales y de razonamiento, dado que OrcaSAQ preserva selectivamente tensores en BF16.
+- Integración en pipelines de CI/CD para revisión de código: el autor enlaza OrcaCode Review como herramienta de revisión de pull requests, aunque no se detalla el soporte de tool calling en esta compilación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye una tabla de cuantizaciones con columnas de bits base, tamaño de grupo, tamaño en disco y RAM mínima, pero el contenido de esa tabla aparece truncado en la información proporcionada, por lo que no se reproducen cifras de calidad relativa ni de rendimiento.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM unificada**: el repositorio completo ocupa 1610,4 GB, pero ese tamaño incluye las cinco variantes. Cada subcarpeta debe descargarse por separado; la de 4 bits, replicada en la raíz, es la opción de referencia para consumo general.
-- **Memoria mínima por variante**: la model card incluye una columna "Min RAM" por carpeta, pero sus valores no están disponibles en la información proporcionada. Como referencia estructural, un MoE de 347,9 B en 4 bits requiere del orden de 170-180 GB solo para pesos, más overhead de contexto y caché KV.
-- **GPU y aceleradores**: el formato es MLX, por lo que el objetivo principal son los chips de Apple Silicon (series M1 a M4, con memoria unificada de 64, 128 o 192 GB según el chip). El autor menciona también el backend CUDA de MLX, lo que abre la puerta a GPUs NVIDIA, aunque sin lista de modelos validados.
-- **GPU de datacenter**: no es el caso de uso de esta compilación. Para A100/H100 conviene recurrir a los pesos originales en safetensors de `zai-org/GLM-5.3-Flash` y servirlos con vLLM o SGLang.
-- **Consumer GPU NVIDIA**: no aplicable directamente; el formato MLX no se carga en llama.cpp ni en Ollama. Para RTX 4090 sería necesario convertir a GGUF, tarea no cubierta por este repositorio.
-- **Opciones de despliegue**: `mlx-lm` y el stack MLX de Apple son la vía natural. El autor ofrece además acceso vía API alojada en OrcaRouter con precisión completa, y una solución llamada Orca Connect para exponer hardware propio (Ollama, LM Studio, vLLM, llama.cpp, SGLang) tras una clave de API.
-- **Latencia y throughput**: no disponibles. Dependen críticamente del ancho de banda de memoria del chip Apple concreto y del número de tokens activos (18 B), no del total.
+- VRAM/memoria unificada estimada: el repo completo ocupa 1610,4 GB, pero cada variante cuantizada es un subdirectorio independiente. La variante de 2 bits debería rondar los 80-100 GB, la de 4 bits en torno a 160-180 GB y la de 6 bits aproximadamente 240-260 GB (estimaciones orientativas a partir del tamaño del modelo; no confirmadas en la información disponible).
+- GPU recomendadas: Apple Silicon con memoria unificada amplia (M2/M3/M4 Ultra con 192 GB o más) para las variantes de 4 y 6 bits; las variantes de 2 y 3 bits podrían caber en configuraciones de 64-128 GB. El backend CUDA de MLX permitiría GPUs NVIDIA, aunque no se especifican modelos concretos.
+- No cabe en GPUs de consumo convencionales (RTX 4090 con 24 GB) en ninguna de las variantes publicadas, dado el tamaño del modelo.
+- Opciones de despliegue: MLX (librería nativa), con soporte del backend CUDA de MLX. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros totales / activos | Contexto | Modalidad | Licencia | Formato |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-MLX (esta ficha) | 347,9 B / 18 B | no disponible | Imagen-texto-texto | MIT | MLX safetensors |
-| zai-org/GLM-5.3-Flash (base) | 320 B / 18 B (según model card) | no disponible | Imagen-texto-texto | MIT | safetensors (FP8/BF16) |
-| Alternativas de escala similar en MLX | no disponible | no disponible | no disponible | no disponible | no disponible |
+| GLM-5.3-Flash-MLX (esta ficha) | ≈347,9B / 18B | no disponible | Texto + imagen | MIT | MLX (safetensors) |
+| zai-org/GLM-5.3-Flash (base) | 320B / 18B | no disponible | Texto + imagen | MIT | safetensors (FP8/BF16) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con modelos de la misma categoría (MoE multimodal de escala frontier con compilación MLX) no está disponible en la información proporcionada. Nótese la discrepancia entre los 320 B que cita la model card del autor y los 347,9 B que reportan los metadatos de safetensors; la cifra de 347,9 B corresponde al recuento real de parámetros del repositorio.
+No se dispone de información sobre otros modelos de la misma categoría (MoE multimodal de escala 300B+) con la que establecer una comparación cuantitativa rigurosa. La comparación más directa es con el modelo base sin cuantizar, que ofrece la misma arquitectura con precisión FP8/BF16 y mayor huella de memoria.
 
 ## Limitaciones y advertencias
 
-- **Discrepancia en el recuento de parámetros**: la model card indica 320 B totales y los safetensors reportan 347,9 B. Conviene verificar contra el repositorio base antes de dimensionar hardware.
-- **Degradación por cuantización**: las variantes de 2 y 3 bits, pese a la preservación selectiva en BF16, implican pérdida de calidad frente a FP8/BF16. El autor no publica métricas de divergencia en la información disponible.
-- **Idiomas limitados**: solo inglés y chino están declarados. El rendimiento en castellano no está evaluado y probablemente sea inferior, especialmente en las variantes de menor precisión.
-- **Contexto no especificado**: no se documenta la longitud máxima de contexto, dato crítico para planificar aplicaciones de documentos largos.
-- **Sesgos**: no se documenta ninguna evaluación de sesgo, toxicidad o alineación en la información disponible. Al ser un modelo entrenado predominantemente en inglés y chino, es esperable un sesgo cultural hacia esos contextos.
-- **Alucinación**: sin datos de evaluación de factualidad. En un modelo con modo de razonamiento, el riesgo de cadenas de razonamiento plausibles pero incorrectas es real y requiere verificación externa en producción.
-- **Licencia**: MIT, permissions amplios para uso comercial, modificación y redistribución, con la obligación habitual de incluir el aviso de copyright. Verificar que la licencia del modelo base (`zai-org/GLM-5.3-Flash`) sea efectivamente MIT y no una licencia comunitaria con restricciones adicionales.
-- **Ecosistema restringido**: el formato MLX no es portable a llama.cpp, Ollama, vLLM ni TGI sin conversión. Esto limita el despliegue a Apple Silicon y al backend CUDA experimental de MLX.
-- **Tamaño del repositorio**: 1610,4 GB en total. Descargar la carpeta completa es inviable para la mayoría de conexiones; hay que usar descarga selectiva por subcarpeta.
-- **Mantenimiento**: el repositorio lo mantiene un tercero (`orcarouter`), no el desarrollador original. La actualización más reciente es de octubre de 2026; conviene comprobar si hay revisiones posteriores del modelo base.
+- Idiomas: solo se declaran inglés y chino; el rendimiento en castellano no está garantizado y probablemente sea inferior.
+- Riesgo de alucinación: inherente a los modelos de lenguaje de gran escala; la cuantización agresiva (2 bits) puede incrementar la degradación en tareas de razonamiento y matemáticas.
+- La cuantización a 2 y 3 bits, aunque preserva tensores sensibles en BF16, puede degradar la calidad respecto al modelo base; se recomienda validar la variante elegida en las tareas objetivo.
+- Longitud de contexto no documentada: no es posible planificar casos de uso que dependan de ventanas largas sin verificación empírica.
+- Aunque la licencia es MIT, conviene revisar las condiciones del modelo base `zai-org/GLM-5.3-Flash` por si impusieran restricciones adicionales que prevalezcan sobre la licencia de la compilación.
+- El tamaño del repositorio (1610,4 GB) implica una descarga considerable; debe seleccionarse únicamente el subdirectorio de la variante deseada.
+- No se documenta soporte de tool calling ni de agentes; no asumir su disponibilidad en producción sin pruebas.
+- El modelo está etiquetado con `region:us`, lo que puede implicar consideraciones de cumplimiento normativo según la jurisdicción de despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/orcarouter/GLM-5.3-Flash-MLX
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- Paper de referencia: https://arxiv.org/abs/2602.15763
+- Paper de referencia: arxiv:2602.15763
 - API alojada de GLM-5.3-Flash: https://www.orcarouter.ai/models/z-ai/glm-5.3-flash
-- Catálogo de modelos de OrcaRouter: https://www.orcarouter.ai/models
+- Catálogo de modelos OrcaRouter: https://www.orcarouter.ai/models
 - Sitio web de OrcaRouter: https://www.orcarouter.ai
-- Orca Connect: https://www.orcarouter.ai/solutions/orca-connect
-- OrcaCyber Zero 1.5: https://www.orcarouter.ai/models/orca/orcacyber-zero-1.5
-- Repositorio OrcaCode Review: https://github.com/Continuum-AI-Corp/Orca-Code-Review
-- Organización en GitHub: https://github.com/Continuum-AI-Corp
+- GitHub de OrcaRouter: https://github.com/Continuum-AI-Corp
+- OrcaCode Review: https://github.com/Continuum-AI-Corp/Orca-Code-Review
 - Discord: https://discord.gg/yAh6Tex6kx
 - X (Twitter): https://x.com/OrcaRouter

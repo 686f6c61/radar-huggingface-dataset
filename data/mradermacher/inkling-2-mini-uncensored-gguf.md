@@ -2,92 +2,103 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored es un modelo de lenguaje conversacional multimodal (texto e imagen) de tipo transformer con arquitectura de mezcla de expertos (MoE) y una innovacion estructural denominada "looped transformer", segun las etiquetas de su model card. El modelo base fue desarrollado por OpenUncensored y posteriormente cuantizado a formato GGUF por mradermacher. Con 26.070.385.152 parametros totales (segun los safetensors del repo base), se posiciona en la gama de modelos de aproximadamente 26.000 millones de parametros, un tamano que en configuracion MoE permite activar solo una fraccion de los expertos por token y reducir el coste de inferencia.
+Inkling-2-Mini-Uncensored-GGUF es la distribucion en formato GGUF del modelo OpenUncensored/Inkling-2-Mini-Uncensored, una variante "abliterated" (con los mecanismos de rechazo eliminados mediante intervencion sobre las activaciones internas) del modelo base Inkling-2-Mini. La publica mradermacher, un conocido cuantizador de la comunidad de Hugging Face que genera versiones GGUF de modelos populares para su uso en llama.cpp y entornos de inferencia local. El modelo cuenta con aproximadamente 26.070 millones de parametros totales segun los pesos en safetensors del modelo base.
 
-La caracteristica diferencial del modelo es su naturaleza "uncensored"/"abliterated": se ha aplicado una tecnica de abliteration o eliminacion de rechazos (refusal removal) sobre el modelo original, de modo que el modelo tiende a no negarse a responder a peticiones que un modelo alineado convencional rechazaria. Esto lo hace relevante para investigadores que estudian el comportamiento de modelos sin alineacion de seguridad, para tareas de generacion creativa sin restricciones y para analisis de sesgos y de mecanismos de refusal.
+La relevancia de esta ficha radica en dos aspectos. Por un lado, el modelo base emplea una arquitectura poco comun: un transformer con bucles (looped transformer) y mezcla de expertos (MoE), segun las etiquetas de la model card, lo que sugiere un diseno orientado a reutilizar capas computacionales para aumentar la profundidad efectiva sin incrementar proporcionalmente el coste. Por otro lado, la variante "uncensored" elimina los rechazos del modelo original, lo que la hace atractiva para investigadores que estudian alineamiento, seguridad y comportamiento de modelos, pero tambien plantea riesgos evidentes para despliegues en produccion.
 
-El repositorio aqui descrito es una coleccion de cuantizaciones estaticas en GGUF del modelo original, publicada el 25 de noviembre de 2026, con licencia Apache 2.0 y soporte exclusivo del idioma ingles. Su interes practico es permitir ejecutar un modelo de 26.000 millones de parametros en hardware de consumo mediante cuantizaciones de 2 a 8 bits, e incluye un proyector multimodal (mmproj) para el procesamiento de imagenes.
+La distribucion incluye cuantizaciones estaticas desde Q2_K hasta Q8_0, ademas de ficheros mmproj para capacidades multimodales (vision), lo que permite ejecutar el modelo en hardware de consumo con distintos compromisos de calidad y tamano. La licencia es Apache 2.0 y el idioma declarado es unicamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y "looped transformer" (segun etiquetas) |
-| Parametros totales | 26.070.385.152 |
+| Arquitectura | Transformer con bucles (looped transformer) y mezcla de expertos (MoE), segun etiquetas de la model card |
+| Parametros totales | 26.070.385.152 (~26,07 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16; proyectores mmproj en Q8_0 y f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones); modelo base en safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card etiqueta el modelo como "moe" y "looped-transformer", lo que sugiere una arquitectura de mezcla de expertos en la que el bloque transformer se reutiliza en varios bucles (looping) para aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. Las etiquetas "nvfp4" y "mxfp8" apuntan a formatos de precision reducida (FP4 y FP8 con escalado por bloque) empleados probablemente en el entrenamiento o en las versiones nativas del modelo base. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron fases de RLHF, DPO o fine-tuning supervisado.
+La model card del repositorio de cuantizacion no detalla la arquitectura interna mas alla de las etiquetas, que indican un transformer con bucles ("looped-transformer") y mezcla de expertos ("moe"). Un transformer con bucles reutiliza un bloque de capas varias veces, lo que aumenta la profundidad efectiva del calculo sin multiplicar el numero de parametros del bloque; combinado con MoE, el modelo puede activar solo un subconjunto de expertos por token, reduciendo el coste computacional respecto a un modelo denso del mismo tamano total. No se dispone de informacion sobre el numero de parametros activos, el numero de expertos, el numero de bucles ni la dimension oculta.
 
-La intervencion clave sobre el modelo base es la abliteration: una modificacion de los pesos orientada a eliminar la direccion de activacion asociada al comportamiento de rechazo, de modo que el modelo deja de producir respuestas de negativa ante ciertas peticiones. Esta tecnica se aplica tipicamente sobre los pesos de atencion y MLP y no requiere reentrenamiento completo. El repositorio de mradermacher es una cuantizacion estatica del modelo ya abliterado; no se han publicado cuantizaciones ponderadas ni con imatrix en el momento de la publicacion.
+Tampoco se especifican en la informacion disponible los datos de entrenamiento: numero de tokens, composicion del corpus, uso de RLHF/DPO u otras tecnicas de alineamiento. La variante "Uncensored" del modelo base se ha obtenido mediante "abliteration" (eliminacion de rechazos mediante intervencion sobre las direcciones de activacion asociadas a la negativa a responder), segun las etiquetas "abliterated", "abliteration" y "refusal-removal". Las etiquetas "nvfp4" y "mxfp8" sugieren que el modelo base o sus pesos podrian estar preparados para formatos de precision reducida (FP4/FP8) en hardware compatible, aunque no se detalla su uso en la cuantizacion GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles.
-- Procesamiento de imagenes mediante el proyector multimodal mmproj incluido en el repo (Q8_0 y f16).
-- Comportamiento "uncensored": ausencia de rechazos ante peticiones que un modelo alineado bloquearia, gracias a la abliteration.
-- Razonamiento y generacion de codigo como capacidades esperables de un modelo de 26.000 millones de parametros, si bien no se documentan explicitamente en la model card.
+- Generacion de texto conversacional en ingles.
+- Capacidades multimodales de vision: la distribucion incluye ficheros mmproj (Q8_0 y f16) que habilitan el procesamiento de imagenes en llama.cpp.
+- Comportamiento sin rechazos ("uncensored"): el modelo no aplica las negativas tipicas del modelo base ante solicitudes que este rechazaria.
+- Razonamiento y generacion de codigo: no se documenta explicitamente en la informacion disponible, pero es esperable en un modelo de ~26B; no hay confirmacion en la model card.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 - Capacidades multilingues: limitadas al ingles segun el campo `language`.
-- Modo "thinking" o razonamiento extendido: no disponible en la informacion proporcionada.
+- Modo "thinking" u otras capacidades especiales: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y refusal: el modelo permite estudiar como se comporta una red de 26.000 millones de parametros tras eliminar la direccion de rechazo, comparando sus respuestas con las del modelo original alineado.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que aborde temas sensibles sin las negativas tipicas de los modelos alineados, ejecutable localmente con cuantizacion Q4_K_S (16,2 GB).
-- Analisis de sesgos y seguridad: uso como sujeto de prueba para evaluar la propagacion de sesgos y contenido problematico cuando se desactiva la alineacion, en entornos de investigacion controlados.
-- Procesamiento de documentos con imagenes: gracias al proyector mmproj, el modelo puede describir o extraer informacion de capturas, diagramas o figuras en flujos de trabajo locales.
-- Despliegue en hardware de consumo: las cuantizaciones Q2_K (11,0 GB) y Q4_K_S (16,2 GB) permiten ejecutar el modelo en GPUs de gama alta de consumo o en configuraciones con RAM unificada, sin necesidad de infraestructura de centro de datos.
-- Prototipado de asistentes conversacionales en ingles: integracion en aplicaciones de chat local mediante llama.cpp u Ollama, con la ventaja de que el modelo no aplica filtros de rechazo que interrumpan la conversacion.
-- Experimentacion con arquitecturas MoE y looped transformer: el modelo sirve como banco de pruebas para medir el rendimiento de este diseno estructural en tareas de inferencia real.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como cambia el comportamiento de un modelo al eliminar los mecanismos de rechazo, comparando respuestas con la version original del modelo base en experimentos controlados.
+- Analisis de robustez de filtros de contenido: util para evaluar si los sistemas de moderacion externos detectan contenido problematico que un modelo abliterated podria generar, sin necesidad de usar el modelo en produccion.
+- Evaluacion de arquitecturas con bucles y MoE: investigadores interesados en el rendimiento de transformers con bucles pueden ejecutar el modelo en local con llama.cpp y medir latencia, calidad y uso de memoria en distintas cuantizaciones.
+- Procesamiento de imagenes en local: gracias a los ficheros mmproj, se puede usar el modelo para tareas de descripcion de imagenes o respuesta a preguntas visuales en entornos sin conexion, con la cuantizacion Q4_K_M (17,6 GB) como compromiso razonable.
+- Generacion de texto creativo sin restricciones: escritura de ficcion, guiones o narrativa que aborde temas sensibles, donde el modelo base podria negarse a continuar; requiere revision humana por los riesgos asociados.
+- Despliegue en hardware de consumo para experimentacion: con cuantizaciones Q2_K (11,0 GB) o Q3_K_S (12,7 GB) el modelo puede ejecutarse en GPUs de consumo con 12-16 GB de VRAM, lo que facilita pruebas de concepto sin infraestructura dedicada.
+- Analisis de sesgos y toxicidad: el modelo puede emplearse como sujeto de estudio para medir la prevalencia de sesgos y contenido toxico cuando se eliminan las barreras de rechazo, comparando con modelos alineados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de cuantizacion no incluye tablas de MMLU, HumanEval, GSM8K ni metricas comparativas; solo se referencia un grafico externo de perplejidad de tipos de cuantizacion (ikawrakow) y un analisis de Artefact2 sobre calidad de cuantizaciones, sin cifras concretas para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 11 GB con Q2_K, 16 GB con Q4_K_S, y en torno a 26-28 GB con Q8_0 o f16 (estimacion a partir del tamano de los ficheros publicados).
-- El proyector multimodal anade 0,4 GB (Q8_0) o 0,7 GB (f16) cuando se procesan imagenes.
-- GPU recomendadas: para Q4_K_S, una RTX 4090 (24 GB) o RTX 3090; para Q2_K, una RTX 4080 (16 GB) o superior; para Q8_0/f16 se requiere A100 40 GB, H100 o configuraciones multi-GPU.
-- Cabe en GPU de consumo: si, en cuantizaciones Q2_K a Q4_K_S con GPUs de 16-24 GB de VRAM.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, y servidores compatibles con la API de endpoints indicados en las etiquetas; vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion (tamano del fichero GGUF, sin contar overhead de contexto y cache KV):
+  - Q2_K: 11,0 GB
+  - Q3_K_S: 12,7 GB; Q3_K_M: 13,8 GB; Q3_K_L: 14,3 GB
+  - IQ4_XS: 14,9 GB
+  - Q4_K_S: 16,2 GB; Q4_K_M: 17,6 GB
+  - Q5_K_S: 18,7 GB; Q5_K_M: 20,0 GB
+  - Q6_K: 23,6 GB
+  - Q8_0: 27,9 GB
+  - mmproj (vision): 0,4 GB (Q8_0) o 0,7 GB (f16)
+- GPU recomendadas: para Q8_0 y Q6_K, GPUs con 24 GB o mas (RTX 3090/4090, A100 40GB, H100). Para Q4_K_M, GPUs de 24 GB con margen para contexto. Para Q2_K y Q3_K_S, GPUs de 12-16 GB (RTX 3060 12GB, RTX 4070 Ti, RTX 4080).
+- Cabe en GPU de consumo: si, en cuantizaciones Q2_K a Q4_K_M en GPUs de 12-24 GB; Q5 y superiores requieren 24 GB o mas.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (importando el GGUF), y servidores compatibles con la API de endpoints (la model card indica `endpoints_compatible`). Para el modelo base en safetensors, vLLM o TGI si la arquitectura esta soportada (no confirmado).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored (este) | 26,07 B (MoE) | no disponible | Apache 2.0 | GGUF, safetensors | Abliterated, multimodal, solo ingles |
-| Modelo base OpenUncensored/Inkling-2-Mini-Uncensored | 26,07 B (MoE) | no disponible | Apache 2.0 | safetensors | Version sin cuantizar del mismo modelo |
-| Alternativas de ~26 B abliterated | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables de comparacion en la informacion proporcionada |
+No se dispone de datos de benchmarks ni de especificaciones detalladas (parametros activos, contexto) del modelo base en la informacion proporcionada, por lo que una comparativa cuantitativa fiable no es posible. A continuacion se comparan caracteristicas estructurales conocidas con alternativas de tamano y proposito similares, indicando "no disponible" donde falta informacion.
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos de la misma categoria.
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-Uncensored (este) | ~26,07 B | no disponible | Apache 2.0 | GGUF, safetensors (base) | MoE con bucles, abliterated, vision |
+| Modelo base Inkling-2-Mini (referencia) | no disponible | no disponible | no disponible | no disponible | Version alineada del que deriva este |
+| Alternativas de ~24-32B densos (p. ej. familia Qwen o Mistral) | ~24-32 B | 32k-128k tipicamente | Apache 2.0 o similar | GGUF, safetensors | Densos, sin abliteration; datos concretos no verificados en esta ficha |
+
+No se han identificado en la informacion disponible modelos comparables directos con arquitectura de bucles y MoE de este mismo autor o familia.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los rechazos, pero no garantiza la veracidad ni la seguridad del contenido generado; el modelo puede producir respuestas daninas, ilegales o inexactas sin advertencia.
-- Riesgo elevado de alucinacion, especialmente en cuantizaciones bajas (Q2_K) y en tareas de razonamiento factual.
-- Sesgos conocidos: no documentados en la model card, pero esperables en un modelo entrenado predominantemente con datos en ingles y sin fases de alineacion documentadas.
-- Limitacion idiomatica: solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado.
-- Longitud de contexto no documentada, lo que impide planificar su uso en tareas de contexto largo.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el cumplimiento normativo del contenido generado; el usuario asume la responsabilidad legal.
-- Las cuantizaciones estaticas (sin imatrix) pueden degradar la perplejidad mas que las ponderadas, especialmente por debajo de Q4.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del funcionamiento de las cuantizaciones.
+- Modelo "uncensored" / abliterated: no aplica los rechazos del modelo base, por lo que puede generar contenido danino, ilegal o sexualmente explicito. No es adecuado para produccion sin moderacion externa y revision humana.
+- Idioma limitado al ingles: el campo `language` solo declara `en`; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: no se documentan evaluaciones de fidelidad; como todo modelo generativo, puede producir afirmaciones falsas con apariencia de veracidad.
+- Sesgos conocidos: no se documentan en la model card; la eliminacion de rechazos puede amplificar sesgos y contenido toxico presente en los datos de entrenamiento.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad legal sobre el contenido generado; la licencia no exime de cumplir normativa aplicable (por ejemplo, en materia de contenido ilegal).
+- Cuantizaciones de baja calidad: Q2_K y Q3_K_M estan marcadas por el autor como de menor calidad; para uso serio se recomienda Q4_K_M o superior.
+- Sin datos de contexto ni de parametros activos: no es posible estimar con precision el coste de inferencia en escenarios de contexto largo.
+- Fecha de creacion futura en los metadatos (2026-11-25): inconsistencia que conviene verificar antes de confiar en la fecha del repositorio.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Inkling-2-Mini-Uncensored-GGUF
 - Modelo base: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Inkling-2-Mini-Uncensored-i1-GGUF
 - Pagina de descargas del cuantizador: https://hf.tst.eu/model#Inkling-2-Mini-Uncensored-GGUF
-- README de referencia sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

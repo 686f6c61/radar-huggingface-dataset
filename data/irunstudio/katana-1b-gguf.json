@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "iRunStudio/Katana-1B-GGUF",
+  "slug": "irunstudio-katana-1b-gguf",
+  "author": "iRunStudio",
+  "url": "https://huggingface.co/iRunStudio/Katana-1B-GGUF",
+  "created_at": "2026-12-01T15:08:39.000Z",
+  "updated_at": "2026-12-01T15:13:02.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "quantized",
+    "katana",
+    "fuser",
+    "llama-cpp",
+    "irun-studio",
+    "text-generation",
+    "en",
+    "base_model:OpenBlade/Katana-1B",
+    "base_model:quantized:OpenBlade/Katana-1B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 691,
+  "trending_score": 0,
+  "parameters": 1223233608,
+  "parameters_human": "1.22B",
+  "storage_bytes": 3602809728,
+  "storage_human": "3.6 GB",
+  "context_length": 4096,
+  "base_model": "OpenBlade/Katana-1B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

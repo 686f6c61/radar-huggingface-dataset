@@ -66,6 +66,43 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt-level Strict Accuracy",
+      "value": 0.6
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Instruction-level Strict Accuracy",
+      "value": 0.666667
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Strict Match",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Flexible Extract",
+      "value": 0.45
+    },
+    {
+      "task": null,
+      "dataset": "EQ-Bench Creative Writing & Slop",
+      "metric": "Slop & Refusal Rate",
+      "value": 0
+    }
+  ],
   "sources": []
 }

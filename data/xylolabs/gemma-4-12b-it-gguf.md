@@ -2,111 +2,100 @@
 
 ## Resumen
 
-Gemma 4 12B it GGUF es una familia de cuantizaciones GGUF del modelo denso `google/gemma-4-12B-it`, publicada por Xylolabs como referencia de comparación para sus exportaciones propias al hardware Tensix de Tenstorrent. El paquete no introduce pesos nuevos: convierte el checkpoint bf16 original con la herramienta `quantize` de llama.cpp y distribuye cuatro variantes (Q3_K_M-imat, IQ4_XS-imat, IQ4_XS y Q5_K_M) que contienen exclusivamente el decodificador de texto, es decir, 667 tensores de las 48 capas del decoder, el tokenizer y la plantilla de chat original, omitiendo los codificadores de visión y audio del modelo base.
+Xylolabs/gemma-4-12B-it-GGUF es una coleccion de cuantizaciones GGUF del modelo google/gemma-4-12B-it, publicada por Xylolabs para su uso con llama.cpp sobre CUDA, Metal o CPU. El modelo base es un transformer denso de 11.907.350.576 parametros (aproximadamente 12B) desarrollado por Google, e incluye en su version original codificadores de vision y audio que esta conversion GGUF elimina deliberadamente, dejando unicamente el decodificador de texto.
 
-El modelo base cuenta con 11.907.350.576 parámetros totales (aproximadamente 11,9 mil millones), lo que lo sitúa en la franja de modelos densos de tamaño medio que caben con holgura en GPU de consumo de 24 GB. La relevancia de esta publicación es doble: por un lado ofrece una vía práctica de ejecutar Gemma 4 12B en llama.cpp con cuantizaciones de 6 a 8,5 GB, y por otro documenta con métricas de divergencia KL y acuerdo top-1 la pérdida de fidelidad de cada nivel de cuantización frente al bf16 de referencia, algo poco habitual en repositorios GGUF de terceros.
+El paquete es relevante porque permite ejecutar un modelo de 12B con ventana de contexto de hasta 256K tokens en hardware de consumo, algo impensable con los pesos en BF16. Xylolabs publica cuatro niveles de cuantizacion (Q5_K_M, IQ4_XS, IQ4_XS-imat y Q3_K_M-imat) junto con la matriz de importancia (imatrix) empleada para optimizar los niveles de 4 y 3 bits. La model card incluye una tabla de precision frente a BF16 medida en divergencia KL media y acuerdo top-1 sobre ocho conversaciones en ingles y coreano.
 
-La licencia declarada es Apache 2.0 y los idiomas anotados en la model card son inglés y coreano. El repositorio ocupa 28,0 GB e incluye los cuatro ficheros GGUF, de modo que el usuario debe descargar únicamente el que corresponda a su presupuesto de memoria.
+La licencia declarada es Apache 2.0, heredada del modelo original de Google, lo que facilita su uso comercial. El repositorio tiene 28 GB y acumula 8.861 descargas, con soporte declarado para ingles y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (decodificador de texto de Gemma 4 12B Unified, 48 capas) |
-| Parametros totales | 11.907.350.576 |
+| Arquitectura | Transformer denso (decodificador de texto; vision y audio eliminados en esta conversion) |
+| Parametros totales | 11.907.350.576 (~12B) |
 | Parametros activos | no disponible (modelo denso, no MoE) |
-| Longitud de contexto | 256K tokens segun la tabla de hardware del autor; los metadatos originales del contexto no se modifican en la conversion |
-| Tipos de cuantizacion | Q3_K_M-imat (6,087 GB), IQ4_XS-imat (6,635 GB), IQ4_XS (6,691 GB), Q5_K_M (8,547 GB) |
-| Idiomas soportados | en, ko (segun model card; el modelo base puede tener un perfil multilingue mas amplio, no documentado aqui) |
+| Longitud de contexto | 256K tokens (segun tabla de hardware de la model card) |
+| Tipos de cuantizacion | Q5_K_M, IQ4_XS, IQ4_XS-imat, Q3_K_M-imat |
+| Idiomas soportados | en, ko |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), 667 tensores por fichero; matriz de embedding/salida compartida en Q6_K y normas/constantes RoPE en float32 |
-
-Detalle de tipos de tensor por variante:
-
-| Variante | Tipos y recuentos de tensor |
-|---|---|
-| Q3_K_M-imat | F32: 338, Q3_K: 192, Q4_K: 131, Q5_K: 5, Q6_K: 1 |
-| IQ4_XS-imat | F32: 338, IQ4_XS: 328, Q6_K: 1 |
-| IQ4_XS | F32: 338, IQ4_XS: 322, Q5_K: 6, Q6_K: 1 |
-| Q5_K_M | F32: 338, Q5_K: 284, Q6_K: 45 |
+| Formato de pesos | GGUF (llama.cpp); requiere llama.cpp b8753 o superior |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer denso de decodificador de texto con 48 capas y unos 11,9 mil millones de parametros, parte de la familia Gemma 4 en su variante "Unified" (que en el modelo base incluye codificadores de vision y audio). Esta publicacion GGUF conserva unicamente el decodificador de texto: los cuatro ficheros contienen 667 tensores procedentes de las 48 capas del decoder, mas el tokenizer y la plantilla de chat original, y prescinden de los modulos de vision y audio. La matriz de embedding y de salida compartida se mantiene en Q6_K en las cuatro variantes, y las normas y constantes RoPE conservan precision float32, lo que eleva el numero medio de bits por encima del preset nominal.
+El modelo base google/gemma-4-12B-it es un transformer denso de aproximadamente 12B parametros. La model card de esta conversion no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion corresponderia al informe tecnico de Gemma 4 referenciado por el autor, que no se incluye en la informacion disponible. La variante "Unified" del modelo original integra codificadores de vision y audio, pero esta conversion GGUF los descarta explicitamente y solo conserva el decodificador de texto.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF, DPO u otras) del modelo base en la informacion proporcionada. La conversion y cuantizacion las realiza Xylolabs con la herramienta `quantize` de llama.cpp a partir del checkpoint bf16; las variantes con sufijo `-imat` reutilizan resultados de importance matrix existentes, aunque los ficheros de calibracion historicos son solo etiquetas de metadatos y no se incluyen en el repositorio. La innovacion documentada es la evaluacion de fidelidad de la cuantizacion: divergencia KL media frente a bf16 y acuerdo top-1 sobre 16 secuencias de 1.024 tokens (16.232 posiciones puntuadas) en texto plano y de chat en ingles y coreano.
+La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion: Xylolabs genera una matriz de importancia (`gemma-4-12B-it.imatrix`, 14,97 MB) y la aplica a los niveles IQ4_XS y Q3_K_M, lo que mejora la fidelidad frente a BF16 respecto a las versiones sin imatrix. Segun los datos del autor, IQ4_XS-imat alcanza un acuerdo top-1 del 90,386 % frente al 85,396 % de IQ4_XS sin imatrix, con un tamano practicamente identico. El modelo soporta un modo de razonamiento (`enable_thinking`) configurable mediante `--chat-template-kwargs` en llama.cpp, y su plantilla de chat se aplica con `--jinja`.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y coreano, con plantilla de chat original preservada.
-- Modo de razonamiento ("thinking") del modelo base, activable o desactivable mediante `--chat-template-kwargs '{"enable_thinking":...}'` en llama.cpp; la evaluacion del autor incluye siete recomprobaciones con thinking activado.
-- Coherencia multi-turno mediante la plantilla Jinja (`--jinja`) y el flag `--single-turn` para consultas aisladas.
-- Inferencia local en CPU, GPU y Apple Silicon a traves de llama.cpp.
-- Compatibilidad con endpoints (tag `endpoints_compatible` en el repositorio).
-- No incluye vision ni audio: los codificadores correspondientes del modelo base fueron omitidos en la conversion.
-- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
+- Generacion de texto conversacional multi-turno en ingles y coreano.
+- Modo de razonamiento (thinking) activable o desactivable por plantilla de chat.
+- Plantilla de chat compatible con llama.cpp mediante `--jinja` y `--chat-template-kwargs`.
+- Inferencia en CUDA, Metal y CPU a traves de llama.cpp.
+- Compatibilidad con endpoints (tag `endpoints_compatible` en Hugging Face).
+- Capacidades de vision y audio: no disponibles en esta conversion GGUF (los codificadores fueron eliminados).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de 24 GB: con el fichero Q5_K_M (8,5 GB) cabe en una RTX 4090 o RTX 3090 y, segun el autor, permite aprovechar la ventana de 256K tokens, lo que habilita asistentes de codigo o analisis de documentos largos sin servicios en la nube.
-- Referencia de calidad de cuantizacion: equipos que entrenan o exportan sus propias cuantizaciones pueden comparar la divergencia KL y el acuerdo top-1 de sus ficheros contra estos cuatro checkpoints, que actuan como linea base reproducible en llama.cpp.
-- Evaluacion de hardware alternativo: el repositorio se publica explicitamente como contraparte llama.cpp de las exportaciones Tensix de Tenstorrent, de modo que sirve para validar la fidelidad numerica de aceleradores no GPU frente a una implementacion de referencia en CPU/GPU convencional.
-- Procesamiento de texto en coreano e ingles: con idiomas anotados en y ko, es adecuado para pipelines bilingues de resumen, clasificacion o generacion en esos dos idiomas, sin asumir calidad en otros.
-- Prototipado de agentes conversacionales con contexto largo: la ventana de 256K y la plantilla de chat Jinja permiten mantener historiales extensos en tareas de soporte o analisis documental antes de invertir en infraestructura mayor.
-- Experimentacion con modos de razonamiento: el soporte de `enable_thinking` permite alternar entre respuestas directas y cadenas de razonamiento para medir coste y latencia en tareas de matematicas o logica.
-- Integracion en entornos con restricciones de memoria: las variantes IQ4_XS (6,6 GB) y Q3_K_M-imat (6,1 GB) permiten ejecutar el modelo en equipos con menos VRAM o en configuraciones con offload parcial a CPU.
+- Despliegue local en estaciones de trabajo con GPU de consumo: con el archivo Q5_K_M (8,55 GB) cabe en una RTX 4090 o RTX 3090 de 24 GB y permite contextos de hasta 256K tokens, lo que lo hace adecuado para asistentes personales o prototipos sin depender de la nube.
+- Procesamiento de documentos largos en ingles o coreano: la ventana de 256K tokens permite ingerir contratos, informes o transcripciones extensas en una sola pasada, util para resumen y extraccion de entidades.
+- Atencion al cliente automatizada bilingue (en/ko): el modelo puede mantener conversaciones multi-turno con contexto largo, y su licencia Apache 2.0 permite integrarlo en productos comerciales sin restricciones de atribucion adicionales.
+- Inferencia en Apple Silicon: la tabla de hardware del autor confirma compatibilidad con Mac Studio M5 Max y M5 Ultra (memoria unificada de 128 a 512 GB) usando Metal, lo que permite ejecutar el modelo en equipos de sobremesa de Apple sin GPU dedicada.
+- Entornos con CPU o GPUs de gama media: las cuantizaciones IQ4_XS-imat (6,64 GB) y Q3_K_M-imat (6,09 GB) reducen el requisito de memoria y permiten ejecucion en llama.cpp sobre CPU, adecuado para prototipado y pruebas de integracion.
+- Evaluacion comparativa de cuantizaciones: la publicacion incluye metricas de divergencia KL y acuerdo top-1 frente a BF16, lo que facilita elegir el nivel de cuantizacion segun el equilibrio precision/memoria requerido en produccion.
+- Fine-tuning o destilacion posteriores: al estar bajo Apache 2.0 y en formato GGUF, sirve como punto de partida para experimentos de adaptacion o como referencia de calidad frente a otras cuantizaciones del mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Si documenta metricas de fidelidad de cuantizacion frente al checkpoint bf16 almacenado:
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Si incluye metricas de fidelidad de cuantizacion frente a BF16, medidas en divergencia KL media y acuerdo top-1 sobre ocho conversaciones de chat en ingles y coreano:
 
-| Variante | KL media vs bf16 | KL / Q4_K_M | Acuerdo top-1 | Respuestas correctas (gate) |
-|---|---:|---:|---:|---|
-| Q3_K_M-imat | 0,999333 | 1,134x | 68,10% | 33/33 + 7/7 thinking |
-| IQ4_XS-imat | 0,695671 | 0,789x | 73,42% | 33/33 + 7/7 thinking |
-| IQ4_XS | 0,983883 | 1,116x | 68,49% | 33/33 + 7/7 thinking |
-| Q5_K_M | 0,367732 | 0,417x | 80,96% | 33/33 + 7/7 thinking |
-| Q4_K_M (referencia actual) | 0,881231 | 1,000x | 69,79% | 33/33 + 7/7 thinking |
+| Cuantizacion | Tamano | KL media | Top-1 |
+|---|---:|---:|---:|
+| Q3_K_M-imat | 6,087 GB | 0,220635 | 84,198 % |
+| IQ4_XS-imat | 6,635 GB | 0,081309 | 90,386 % |
+| IQ4_XS | 6,691 GB | 0,153501 | 85,396 % |
+| Q5_K_M | 8,547 GB | 0,044045 | 92,661 % |
 
-La evaluacion cubre 16 secuencias emparejadas de 1.024 tokens y 16.232 posiciones puntuadas en texto plano y de chat en ingles y coreano, con contexto de 8.192 tokens. Las cifras de KL de la model card incluyen dos tablas con valores distintos por variante (0,0445 y 0,1658 para Q5_K_M e IQ4_XS en el texto introductorio, frente a 0,367732 y 0,983883 en la tabla de evaluacion); la tabla anterior recoge los valores de la seccion de evaluacion, que son los que se comparan contra Q4_K_M.
+No se han publicado resultados de benchmarks de capacidad (razonamiento, codigo, matematicas) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 6,1 GB (Q3_K_M-imat), 6,6 GB (IQ4_XS e IQ4_XS-imat) y 8,5 GB (Q5_K_M) para los pesos; hay que sumar KV cache y buffers de trabajo, que no se cuantifican en las cifras anteriores.
-- GPU recomendadas por el autor: RTX 4090 y RTX 3090 (24 GB), RTX 5090 (32 GB), RTX 6000 Ada o 2 x 24 GB (48 GB, requiere repartir capas entre ambas tarjetas), H100 (80 GB), RTX PRO 6000 Blackwell (96 GB), H200 (141 GB).
-- Sistemas con memoria unificada: DGX Spark (128 GB) y Mac Studio M5 Max (128 GB), ambos con Q5_K_M y contexto de 256K segun el autor.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB o mas con Q5_K_M; en tarjetas de 12-16 GB seria necesario usar las variantes de 6 GB o hacer offload parcial a CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`, y por extension `llama-server`); el comando de ejemplo esta verificado con llama.cpp v0.9.0. No se documentan otras herramientas (vLLM, TGI, Ollama) en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: entre 6,09 GB (Q3_K_M-imat) y 8,55 GB (Q5_K_M) solo para los pesos; el contexto adicional consume memoria proporcionalmente.
+- GPU recomendadas segun el autor: RTX 4090, RTX 3090, RTX 5090, RTX 6000 Ada, H100, H200, B200, B300 y RTX PRO 6000 Blackwell.
+- Cabe en GPU de consumo: si, en RTX 4090 y RTX 3090 (24 GB) con el archivo Q5_K_M y contexto de hasta 256K tokens.
+- Configuraciones multi-GPU: dos tarjetas de 24 GB (48 GB totales) requieren repartir las capas entre ambas.
+- Memoria unificada: compatible con DGX Spark (128 GB), Mac Studio M5 Max (128 GB) y Mac Studio M5 Ultra (256 o 512 GB).
+- Opciones de despliegue: llama.cpp (version b8753 o superior) sobre CUDA, Metal o CPU; el tag `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gemma 4 12B it GGUF (Xylolabs) | 11,9B | 256K (segun autor) | GGUF, 4 variantes de 6,1 a 8,5 GB | Apache 2.0 | Solo decodificador de texto; metrica KL publicada |
-| google/gemma-4-12B-it (bf16) | 11,9B | no disponible | safetensors bf16 | Apache 2.0 (segun este repo) | Modelo base completo, incluye vision y audio |
-| Exportaciones Tensix de Xylolabs | 11,9B | no disponible | formato Tensix | no disponible | Contraparte de hardware Tenstorrent de esta publicacion |
+| Xylolabs/gemma-4-12B-it-GGUF | ~12B | 256K | Apache 2.0 | GGUF | Cuantizaciones con imatrix; solo texto (sin vision ni audio) |
+| google/gemma-4-12B-it (base) | ~12B | no disponible | Apache 2.0 | safetensors | Modelo original con vision y audio; requiere BF16 |
+| Otras cuantizaciones GGUF del mismo base (AtomicChat, Mungert, SoAIHQ, Unsloth, axteam) | ~12B | 256K | Apache 2.0 | GGUF | Mencionadas en las actualizaciones del repositorio; sin datos de precision publicados en esta ficha |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoria en la informacion proporcionada, por lo que no se incluyen cifras de rendimiento frente a alternativas.
+No se dispone de datos de benchmarks de capacidad para comparar el rendimiento frente a alternativas de otros desarrolladores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo texto: los codificadores de vision y audio del modelo base han sido omitidos, por lo que estas cuantizaciones no pueden procesar imagenes ni audio.
-- Idiomas documentados limitados a ingles y coreano; el rendimiento en castellano u otros idiomas no esta verificado en esta publicacion.
-- Perdida de fidelidad medible: incluso Q5_K_M presenta un acuerdo top-1 del 80,96% frente a bf16, y Q3_K_M-imat baja al 68,10%; para tareas sensibles a la precision conviene validar contra el checkpoint original.
-- Inconsistencia en las cifras de KL dentro de la propia model card (dos conjuntos de valores para las mismas variantes), lo que exige cautela al citar los numeros.
-- Riesgo de alucinacion inherente al modelo base; no se documentan evaluaciones especificas de factualidad en esta publicacion.
-- Sesgos: no se dispone de informacion sobre sesgos conocidos del modelo base ni de estas cuantizaciones.
-- Licencia Apache 2.0 declarada en el repositorio; conviene verificar los terminos del modelo base `google/gemma-4-12B-it` antes de uso comercial, ya que la model card de la cuantizacion no detalla restricciones adicionales.
-- El comando de ejemplo limita el contexto a 2.048 tokens con `-c 2048`; para aprovechar los 256K hay que ajustar ese parametro y prever memoria adicional para KV cache.
-- Los ficheros `-imat` conservan resultados de importance matrix pero no incluyen el dataset de calibracion, lo que dificulta reproducir exactamente el proceso.
-- Repositorio con muy baja adopcion (1 like, 3.160 descargas en la fecha de actualizacion), por lo que no hay validacion independiente de las metricas publicadas.
+- La conversion elimina los codificadores de vision y audio del modelo original: no es posible procesar imagenes ni audio con estos archivos GGUF.
+- Solo se declaran idiomas en y ko; el rendimiento en castellano u otros idiomas no esta documentado y podria degradarse.
+- Las metricas de fidelidad se calcularon sobre solo ocho conversaciones, una muestra pequena que puede no representar todos los dominios de uso.
+- Las cuantizaciones de 3 y 4 bits introducen divergencia medible frente a BF16 (KL de 0,22 en Q3_K_M-imat); para tareas sensibles a la precision conviene usar Q5_K_M.
+- No hay informacion publicada sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base en esta ficha.
+- Requiere llama.cpp b8753 o superior; versiones anteriores pueden no cargar correctamente la plantilla de chat o el modo thinking.
+- El modo thinking debe desactivarse explicitamente con `--chat-template-kwargs '{"enable_thinking":false}'` en casos de uso que requieran respuestas directas.
+- Aunque la licencia es Apache 2.0, conviene revisar los terminos del modelo original de Google y el archivo NOTICE incluido en el repositorio antes de un despliegue comercial.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/gemma-4-12B-it-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Licencia del repositorio: https://huggingface.co/Xylolabs/gemma-4-12B-it-GGUF/blob/main/LICENSE
-- Codigo llama.cpp referenciado (commit cd959bae99ff4bed22bef2604f45241c09bbb8c8): https://github.com/ggml-org/llama.cpp/tree/cd959bae99ff4bed22bef2604f45241c09bbb8c8
-- Documentacion de GGUF en llama.cpp: https://huggingface.co/docs/hub/gguf-llamacpp
-- Repositorio de Xylolabs para exportaciones Tensix: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Licencia del modelo base (Google): https://ai.google.dev/gemma/apache_2
+- Repositorio de herramientas de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Release de llama.cpp requerida (b8753): https://github.com/ggml-org/llama.cpp/releases/tag/b8753

@@ -2,47 +2,52 @@
 
 ## Resumen
 
-Signet-9B-i1-GGUF es la versión cuantizada en formato GGUF del modelo Signet-9B, desarrollado originalmente por Laplace-AI-Research y convertida por mradermacher mediante el pipeline de cuantización con imatrix (importancia matricial) de llama.cpp. El modelo base cuenta con 8.953.803.264 parámetros (aproximadamente 8,95 mil millones), lo que lo sitúa en la categoría de modelos de ~9B, un tamaño habitual para despliegue en hardware de consumo con cuantizaciones agresivas.
+Signet-9B-i1-GGUF es la versión cuantizada en formato GGUF del modelo Signet-9B, desarrollado por Laplace-AI-Research y cuantizado por mradermacher. Se trata de un modelo de lenguaje de aproximadamente 8.950 millones de parámetros (8,95 B) afinado específicamente para reducir la adulación (sycophancy) y mejorar la revisión de creencias y la trazabilidad de procedencia (provenance) en las respuestas. El modelo base se ha entrenado mediante GRPO (Group Relative Policy Optimization) y LoRA, técnicas de ajuste por refuerzo orientadas a modificar el comportamiento del modelo frente a la presión social o la corrección del usuario.
 
-La relevancia de esta ficha radica en que ofrece un abanico muy amplio de cuantizaciones (desde IQ1_S hasta Q6_K), lo que permite ajustar el equilibrio entre calidad y consumo de memoria en función del hardware disponible. El tag "imatrix" indica que las cuantizaciones de baja precisión se han calibrado con una matriz de importancias, lo que suele mejorar la fidelidad respecto a cuantizaciones estándar en rangos de 1 a 4 bits.
+La relevancia de este modelo radica en su enfoque en un problema concreto y bien documentado en los LLM: la tendencia a cambiar de opinión o a validar afirmaciones incorrectas del usuario para resultar complaciente. Signet-9B se entrena con el dataset ConvictionBench, orientado a medir y mejorar la capacidad del modelo de mantener posiciones correctas bajo presión. Esta versión GGUF, publicada por mradermacher, permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles, con un abanico amplio de cuantizaciones desde IQ1_S hasta Q6_K.
 
-No obstante, la información pública disponible es muy limitada: la model card del repositorio no incluye detalles sobre arquitectura, datos de entrenamiento, licencia, idiomas ni benchmarks. Esta ficha se limita, por tanto, a los datos verificables del repositorio y a inferencias razonables a partir del tamaño y del formato, indicando explícitamente cuando un dato no está disponible.
+El repositorio tiene un tamaño de 111,7 GB e incluye múltiples variantes de cuantización con y sin imatrix. La licencia es Apache 2.0, lo que facilita su uso comercial. El idioma declarado es inglés. No se dispone de información sobre la longitud de contexto ni sobre detalles arquitectónicos específicos más allá de que se trata de un transformer de 9B parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Signet-9B; presumiblemente transformer, sin confirmar) |
-| Parametros totales | 8.953.803.264 (~8,95B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL (small) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado); el modelo base se distribuye presumiblemente en safetensors |
+| Arquitectura | Transformer (detalles no disponibles) |
+| Parametros totales | 8.953.803.264 (8,95 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (con y sin imatrix) |
+| Idiomas soportados | Ingles (declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base Signet-9B en la documentación proporcionada. Por el número de parámetros (~8,95B) y por el pipeline de conversión empleado (convert_type: hf, es decir, conversión desde pesos Hugging Face a GGUF), se trata de un modelo de lenguaje de gran escala compatible con llama.cpp, pero no se confirma si emplea un transformer denso, una arquitectura MoE o alguna variante híbrida.
+El modelo base Signet-9B es un transformer de aproximadamente 8,95 B parámetros. El ajuste se ha realizado mediante GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo que optimiza la política del modelo comparando grupos de respuestas generadas, y LoRA (Low-Rank Adaptation), que permite un ajuste eficiente de parámetros sobre el modelo base. El objetivo del entrenamiento es reducir la sycophancy (adulación o complacencia ante el usuario) y mejorar la revisión de creencias y la atribución de procedencia de la información.
 
-Tampoco se detallan los datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF/DPO) ni innovaciones técnicas del modelo base. Lo único verificable en el repositorio es el proceso de cuantización: se han generado cuantizaciones ponderadas con imatrix (importancia matricial), lo que implica que el cuantizador utilizó un dataset de calibración para estimar la importancia de cada tensor y así preservar mejor la calidad en cuantizaciones de baja precisión (especialmente las de la familia IQ). El campo output_tensor_quantised: 1 indica que los tensores de salida también se cuantizaron.
+El dataset de entrenamiento es ConvictionBench (Laplace-AI-Research/ConvictionBench), un conjunto de datos orientado a evaluar y entrenar la capacidad del modelo de mantener convicciones correctas cuando el usuario intenta corregirlo erróneamente o presionarlo. No se dispone de información sobre el número de tokens de entrenamiento, la composición exacta del dataset ni detalles sobre la arquitectura interna (número de capas, dimensiones de atención, tipo de atención, etc.). La versión aquí descrita es una cuantización GGUF del modelo base, realizada con cuantización de tensores de salida y cuantizaciones ponderadas con imatrix para preservar la calidad en tamaños reducidos.
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" del repositorio sugiere un ajuste orientado a diálogo, aunque no se detalla el formato de prompt ni las plantillas de chat.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que el modelo puede servirse a través de la infraestructura de Inference Endpoints de Hugging Face.
-- Ejecución local mediante llama.cpp y derivados (Ollama, LM Studio, etc.) gracias al formato GGUF.
-- Capacidades de razonamiento, código, matemáticas, visión, tool calling o agentes: no disponible (no se documentan en la información proporcionada).
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional en inglés, con especial énfasis en mantener coherencia y resistencia a la presión del usuario.
+- Reducción de sycophancy: el modelo está entrenado para no cambiar de postura ante correcciones incorrectas del usuario.
+- Revisión de creencias (belief revision): capacidad de actualizar creencias cuando se presenta evidencia válida, pero no ante presión social infundada.
+- Trazabilidad de procedencia (provenance): orientado a mantener la atribución de fuentes y afirmaciones.
+- Razonamiento multi-turno: adecuado para conversaciones donde el usuario intenta corregir o cuestionar al modelo repetidamente.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: solo inglés declarado.
+- Capacidades especiales (modo thinking, visión, audio): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: con cuantizaciones Q4_K_M o IQ4_XS, un modelo de ~9B ocupa del orden de 5-6 GB, lo que permite ejecutarlo en GPUs de consumo con 8 GB de VRAM o en CPU con suficiente RAM, usando llama.cpp u Ollama para prototipado y asistentes personales.
-- Experimentación con cuantizaciones de baja precisión: la disponibilidad de variantes IQ1_S, IQ2_XXS e IQ3_XXS permite estudiar el impacto de la cuantización extrema en la calidad de salida, útil para investigación en compresión de modelos.
-- Servicio de chat en entornos con recursos limitados: las variantes Q2_K o Q3_K_M reducen el peso a 3-4 GB, adecuadas para entornos edge o contenedores con poca memoria, siempre que se acepte la pérdida de calidad asociada.
-- Integración en pipelines de Hugging Face Inference Endpoints: el tag endpoints_compatible facilita el despliegue gestionado sin infraestructura propia.
-- Evaluación comparativa de cuantizaciones: al ofrecer 24 variantes del mismo modelo, es un banco de pruebas práctico para medir perplejidad y calidad frente a tamaño en un modelo de ~9B.
-- Base para fine-tuning o destilación posterior (si la licencia lo permite, dato no disponible): las cuantizaciones de mayor precisión (Q5_K_M, Q6_K) pueden servir como referencia de comportamiento antes de adaptar el modelo base.
+- Evaluación de robustez frente a sycophancy: utilizar el modelo en pruebas controladas donde se introduce información incorrecta del usuario para medir si el modelo mantiene su posición correcta, aprovechando su entrenamiento específico con ConvictionBench.
+- Sistemas de soporte a la decisión con trazabilidad: en entornos donde es crítico que el modelo mantenga la procedencia de las afirmaciones y no ceda ante correcciones infundadas, como asistentes de análisis documental.
+- Investigación en alineación y comportamiento de LLM: el modelo sirve como caso de estudio para investigar cómo el ajuste con GRPO y LoRA afecta a la resistencia a la presión social en modelos de 9B.
+- Asistentes conversacionales de larga duración: gracias a su enfoque en revisión de creencias, puede usarse en conversaciones multi-turno donde el usuario intenta reescribir hechos, y se necesita consistencia.
+- Despliegue en hardware de consumo: las cuantizaciones GGUF (desde IQ1_S de 3,0 GB hasta Q6_K de 7,5 GB) permiten ejecutar el modelo en GPUs de consumo como RTX 3060, 4060 Ti o superiores mediante llama.cpp u Ollama, para prototipos y pruebas locales.
+- Generación de respuestas en inglés con control de complacencia: integrable en pipelines de generación donde se quiera evitar que el modelo valide automáticamente afirmaciones del usuario, por ejemplo en moderación de contenido o verificación de hechos asistida.
+- Investigación comparativa de cuantizaciones: el repositorio ofrece un conjunto amplio de cuantizaciones con y sin imatrix, útil para estudiar el impacto de la cuantización en el comportamiento de resistencia a la sycophancy.
 
 ## Benchmarks y rendimiento
 
@@ -50,38 +55,38 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño de archivo típico de GGUF para ~9B):
-  - IQ1_S / IQ2_XXS: ~2,5-3,5 GB
-  - Q2_K / Q3_K_M: ~3,5-4,5 GB
-  - Q4_K_M / IQ4_XS: ~5-6 GB
-  - Q5_K_M: ~6,5-7 GB
-  - Q6_K: ~7,5-8 GB
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones medias y altas; A100/H100 solo necesarias para servir muchas peticiones concurrentes o contexto muy largo.
-- Cabe en GPU de consumo: sí, desde GPUs de 8 GB con cuantizaciones Q4 o inferiores; con 12-16 GB se pueden usar Q5/Q6 con margen para contexto.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, servidores compatibles con la API de OpenAI sobre llama.cpp; vLLM y TGI no soportan GGUF de forma nativa generalizada (vLLM tiene soporte experimental limitado).
-- Latencia y throughput: no disponible (dependen del hardware, la cuantización y la longitud de contexto; no se publican cifras).
+- VRAM estimada para inferencia según cuantización: desde ~3,0 GB (IQ1_S) hasta ~7,5 GB (Q6_K). La variante Q4_K_M ocupa 5,8 GB y la Q5_K_M 6,6 GB.
+- GPU recomendadas: para cuantizaciones Q4_K_M o superiores, una GPU con 8 GB de VRAM es suficiente (RTX 3060 Ti, RTX 4060 Ti, RTX 3070). Para Q6_K se recomiendan 8-10 GB (RTX 3080, RTX 4070). Para el modelo en precisión completa (safetensors, ~18 GB en FP16) se requiere una GPU de 24 GB o más (RTX 3090, RTX 4090, A100).
+- Cabe en GPU de consumo: sí, en la mayoría de cuantizaciones GGUF desde IQ1_S hasta Q6_K.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, transformers con vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Signet-9B-i1-GGUF | ~8,95B | no disponible | no disponible | GGUF (24 cuantizaciones) | Ficha actual; sin benchmarks publicados |
-| Alternativas de ~7-9B (p. ej. Mistral-7B, Llama-3-8B, Qwen2.5-7B) | 7-9B | 8K-128K según modelo | Apache 2.0 / licencias comunitarias | safetensors, GGUF | Ecosistema maduro y benchmarks públicos; no disponibles aquí como comparación numérica fiable |
+| Signet-9B-i1-GGUF | 8,95 B | No disponible | Reducción de sycophancy, belief revision | Apache 2.0 | GGUF en HF |
+| Modelos de 9B genéricos (p. ej. Gemma 2 9B) | ~9 B | No disponible | Propósito general | Licencia específica | Safetensors, GGUF |
+| Modelos de 8B genéricos (p. ej. Llama 3.1 8B) | ~8 B | No disponible | Propósito general | Licencia específica | Safetensors, GGUF |
 
-No se dispone de datos de rendimiento del modelo como para establecer una comparación cuantitativa rigurosa con alternativas. La comparación se limita, por tanto, a la categoría de tamaño y formato.
+No se dispone de datos de rendimiento comparativo entre Signet-9B y estos modelos en la información proporcionada. La comparativa se limita a parámetros y licencia.
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card detallada: no se documentan arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para producción con garantías.
-- Licencia no disponible: no puede confirmarse el uso comercial; debe verificarse en el repositorio del modelo base (Laplace-AI-Research/Signet-9B) antes de cualquier despliegue.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; sin benchmarks ni evaluación publicada no puede acotarse su fiabilidad.
-- Pérdida de calidad en cuantizaciones extremas: las variantes IQ1_S, IQ2_XXS y Q2_K pueden degradar notablemente la coherencia y el razonamiento; no recomendadas para tareas críticas.
-- Contexto e idiomas desconocidos: no puede confirmarse el soporte multilingüe ni la ventana máxima; el rendimiento en castellano es incierto.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: ecosistema mínimo, sin validación comunitaria.
-- Fecha de creación futura en los metadatos (2026-11-26): conviene tratar los metadatos con cautela y verificar la integridad de los archivos.
+- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo ajustado con un dataset específico (ConvictionBench), puede heredar sesgos del modelo base y del dataset de ajuste.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas; como todo LLM, puede generar afirmaciones incorrectas, especialmente en cuantizaciones muy bajas (IQ1, IQ2).
+- Limitaciones de contexto o idioma: solo se declara inglés; la longitud de contexto no está disponible, lo que impide garantizar conversaciones de contexto largo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base (Laplace-AI-Research/Signet-9B) por si hubiera condiciones adicionales.
+- Caveats para producción: las cuantizaciones de baja calidad (IQ1_S, IQ1_M, Q2_K_S) pueden degradar significativamente el comportamiento entrenado; se recomienda Q4_K_M o superior para preservar la resistencia a la sycophancy. El modelo está orientado a un comportamiento específico y puede no ser adecuado para tareas generales de generación.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Signet-9B-i1-GGUF
+- Hugging Face (versión GGUF): https://huggingface.co/mradermacher/Signet-9B-i1-GGUF
 - Modelo base: https://huggingface.co/Laplace-AI-Research/Signet-9B
-- llama.cpp (motor de inferencia GGUF): https://github.com/ggerganov/llama.cpp
+- Dataset ConvictionBench: https://huggingface.co/datasets/Laplace-AI-Research/ConvictionBench
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Signet-9B-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Signet-9B-i1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Referencia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,88 +2,107 @@
 
 ## Resumen
 
-Aesa 1.0 27B GGUF es la distribucion cuantizada en formato GGUF del modelo TheHerecy/Aesa-1.0-27B, un ajuste fino mediante QLoRA sobre huihui-ai/Huihui-Qwen3.8-27B-abliterated. El autor lo presenta como un copiloto de estilo Hermes orientado a pruebas de penetracion autorizadas, con un enfasis explicito en la anti-fabricacion: el modelo esta entrenado para admitir cuando no sabe algo y para no inventar CVE, hosts ni salidas de herramientas. Esta version GGUF esta pensada para su uso con llama.cpp y entornos compatibles, y se genera a partir de los pesos BF16 fusionados del autor, no del GGUF del modelo base.
+Aesa 1.0 27B GGUF es la distribucion en formato GGUF del modelo Aesa 1.0 27B, un ajuste fino de tipo QLoRA sobre una base de la familia Qwen de 27B de parametros. Lo desarrolla el autor identificado como Herecy (organizacion AesaBlack) y esta pensado especificamente como copiloto con uso de herramientas para pruebas de penetracion y ingenieria de seguridad autorizadas: reconocimiento, triaje, razonamiento sobre CVE, enrutado de herramientas y redaccion de informes de engagement. Esta version GGUF la publica el usuario TheHerecy y esta orientada a inferencia local con llama.cpp.
 
-El modelo cuenta con 27.320.697.856 parametros totales (unos 27,3 mil millones) y se distribuye unicamente en dos cuantizaciones de alta precision, Q8_0 (29,0 GB) y Q6_K (22,4 GB). Es un modelo solo de texto, sin proyector de vision, y utiliza la plantilla de chat del modelo base embebida en el propio GGUF. La licencia es Apache-2.0, heredada del modelo base.
+El modelo parte de `huihui-ai/Huihui-Qwen3.8-27B-abliterated`, una variante abliterated (con refusals reducidos) de un modelo abierto de la familia Qwen de 27B, etiquetado internamente como `qwen3_5`. El ajuste fino se realizo con QLoRA en 4 bits NF4 usando Axolotl y PEFT, con un LoRA de r=64 y alpha=128, sobre un conjunto de datos de dialogos de copiloto de pentesting, enrutado de herramientas, chat general, identidad y anti-fabricacion de CVE.
 
-La relevancia de esta ficha es doble: por un lado, documenta un ajuste fino especializado en seguridad ofensiva con una politica de honestidad poco habitual en modelos abliterated; por otro, advierte de que se trata de un modelo con cero descargas y cero likes en el momento de la consulta, sin benchmarks publicados y con un proceso de entrenamiento muy corto (156 pasos, perdida de entrenamiento reportada de ~6,9), lo que exige cautela antes de usarlo en produccion.
+La relevancia de esta publicacion concreta es que ofrece los pesos en cuantizaciones Q6_K y Q8_0 listas para llama.cpp, con la plantilla de chat embebida y sin proyector de vision (solo texto). El repositorio ocupa 103,0 GB y acumula 4192 descargas en el momento de la consulta. La licencia es Apache-2.0, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen3.8; etiqueta interna qwen3_5) |
-| Parametros totales | 27.320.697.856 |
+| Arquitectura | Transformer de la familia Qwen (`qwen3_5`), con proyecciones de atencion lineal en la torre de texto; ajuste fino QLoRA sobre base abliterated |
+| Parametros totales | 27.320.697.856 (27,3 mil millones) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 y Q6_K |
+| Tipos de cuantizacion | Q6_K (22,4 GB) y Q8_0 (29,0 GB); el modelo base se distribuye en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); pesos BF16 fusionados como origen |
+| Formato de pesos | GGUF (llama.cpp); base original en safetensors/BF16 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer decoder-only heredado de huihui-ai/Huihui-Qwen3.8-27B-abliterated, que a su vez procede de la familia Qwen3.8 (etiquetada internamente como qwen3_5 en los metadatos del repositorio). El autor no detalla en la model card la composicion del dataset de entrenamiento, el numero de tokens utilizados ni si hubo fases de RLHF o DPO; solo se especifica el proceso de ajuste: QLoRA con rango 64 y alpha 128, durante 156 pasos (aproximadamente 3 epocas), con una perdida de entrenamiento reportada de ~6,9. El adaptador resultante tiene sha256 `f512853fa589f1069c8255ee3d760a73a6403261356879f1c7c6e3073f4cf451`, y sus pesos se fusionaron en el modelo base para producir los pesos BF16 desde los que se generaron las cuantizaciones.
+El modelo es un transformer de la familia Qwen de 27B de parametros, descrito en la model card como `qwen3_5` y con proyecciones de atencion lineal en la torre de texto (la model card menciona "attention, MLP and linear-attention projections of the text tower" como objetivos del LoRA). No se especifica el numero de capas, dimensiones ocultas ni la longitud de contexto nativa. La version GGUF se genero a partir del BF16 fusionado con `convert_hf_to_gguf.py` y posteriormente `llama-quantize`, usando llama.cpp en el commit `0e4e925e`.
 
-La innovacion tecnica destacable no esta en la arquitectura, sino en el objetivo del ajuste: un comportamiento de "anti-fabricacion" orientado a que el modelo reconozca sus limites de conocimiento y no invente artefactos tecnicos como CVE, direcciones de host o salidas de herramientas. El proceso de cuantizacion se documento con detalle: Q6_K se obtuvo convirtiendo a GGUF BF16 con `convert_hf_to_gguf.py` y aplicando despues `llama-quantize`; Q8_0 se genero directamente con `convert_hf_to_gguf.py --outtype q8_0` desde los mismos pesos BF16, usando llama.cpp en el commit `0e4e925e`.
+El entrenamiento de Aesa 1.0 (noviembre de 2026) se realizo mediante QLoRA sobre una base cuantizada en 4 bits NF4, con Axolotl y PEFT. El adaptador LoRA usa r=64, alpha=128 y dropout 0,05, aplicado a las proyecciones de atencion, MLP y atencion lineal de la torre de texto. El schedule fue learning rate 1e-4 con decaimiento coseno, batch efectivo de 16, 2 epocas y 605 pasos. El conjunto de datos consta de 4.835 filas de entrenamiento y 671 de validacion, compuestas por dialogos de copiloto de pentesting, enrutado de herramientas, chat ordinario, identidad y anti-fabricacion de CVE. La perdida de evaluacion final fue 0,1287 (partiendo de 1,988 antes del entrenamiento). El entrenamiento se ejecuto en una unica GPU H100 de 80 GB. No se documenta el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat del modelo base embebida en el GGUF.
-- Asistencia en pruebas de penetracion autorizadas con estilo de copiloto Hermes.
-- Comportamiento anti-fabricacion: el modelo esta entrenado para declarar cuando no sabe y para no inventar CVE, hosts ni salidas de herramientas.
-- Razonamiento multi-turno en el dominio de seguridad ofensiva.
-- Uso exclusivamente de texto: no incluye proyector de vision ni capacidades multimodales.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el autor no declara idiomas.
+- Generacion de texto conversacional multi-turno, con identidad propia (se identifica como Aesa, creado por Herecy, y como ajuste LoRA de una base abierta de la familia Qwen) cuando no se proporciona system prompt.
+- Razonamiento sobre seguridad: reconocimiento, triaje, razonamiento sobre CVE y redaccion de informes de engagement.
+- Uso de herramientas (tool calling / function calling): la model card reporta una puerta de smoke test de tool_call con 18/18 aciertos.
+- Comportamiento anti-fabricacion: el modelo declara cuando no sabe y no inventa CVE, hosts, salidas ni resultados de herramientas; las puertas de anti_fabrication (6/6), fake_cve (18/18), real_cve (12/12) y no_access_honesty (12/12) se reportan al 100%.
+- Modo thinking y no-thinking: los smoke tests se realizaron en ambos modos segun la model card.
+- Chat general y codigo: las puertas no_loop y no_loop_mention (300/300 cada una) verifican que las preguntas ordinarias no abren con la linea de identidad.
+- Capacidades multilingues: no disponibles.
+- Vision: no soportada (la model card indica explicitamente "Text only (no vision projector)").
+- Audio: no disponible.
 
 ## Casos de uso
 
-- Planificacion de pruebas de penetracion autorizadas: el modelo actua como copiloto que propone fases de reconocimiento, enumeracion y explotacion sobre entornos con permiso explicito, apoyandose en su entrenamiento especifico de seguridad ofensiva.
-- Redaccion de informes de auditoria: gracias a su politica anti-fabricacion, es adecuado para generar secciones de hallazgos donde el modelo debe distinguir entre lo observado y lo no verificado, evitando inventar CVE o evidencias.
-- Formulacion y explicacion de comandos de herramientas: puede ayudar a construir y comentar invocaciones de utilidades de seguridad, con la advertencia de que la salida debe validarse siempre en un entorno controlado.
-- Analisis de configuraciones y superficies de exposicion: el modelo puede razonar sobre configuraciones descritas en texto y senalar riesgos potenciales, sin acceso a red ni a ejecucion real.
-- Formacion y laboratorios: util como asistente en entornos de aprendizaje tipo CTF o laboratorios aislados, donde la honestidad sobre lo que no sabe reduce el riesgo de que el alumno siga instrucciones inventadas.
-- Despliegue local con llama.cpp: las cuantizaciones Q6_K y Q8_0 permiten ejecutar el modelo en estaciones de trabajo con suficiente memoria, sin depender de servicios en la nube, lo que encaja con requisitos de confidencialidad en pruebas de seguridad.
+- Copiloto de pentesting autorizado: el modelo esta entrenado para asistir en reconocimiento, triaje y razonamiento sobre CVE durante un engagement, manteniendo las afirmaciones ligadas a la evidencia proporcionada y evitando inventar hosts o resultados de herramientas.
+- Enrutado de herramientas en pipelines de seguridad: con soporte de tool calling verificado en los smoke tests, puede decidir que herramienta invocar y con que parametros en flujos automatizados de analisis.
+- Redaccion de informes de engagement: puede generar write-ups tecnicos a partir de los hallazgos aportados, manteniendo la trazabilidad entre evidencia y conclusion.
+- Razonamiento sobre CVE en triaje de vulnerabilidades: la puerta fake_cve (18/18) y real_cve (12/12) indican que distingue entre CVE reales y solicitudes de CVE inexistentes, lo que resulta adecuado para clasificar alertas sin generar identificadores falsos.
+- Despliegue local con llama.cpp: las cuantizaciones Q6_K (22,4 GB) y Q8_0 (29,0 GB) permiten ejecutar el modelo en estaciones de trabajo con GPU de consumo de gama alta o en servidores sin necesidad de infraestructura en la nube, con la plantilla de chat embebida.
+- Asistente de chat general: las puertas no_loop y no_loop_mention confirman que responde con normalidad a preguntas ordinarias de codigo y conocimiento general sin abrir con la linea de identidad.
+- Evaluacion de robustez frente a alucinacion en dominios tecnicos: el sesgo anti-fabricacion documentado lo hace util como referencia en pruebas de honestidad de modelos en entornos de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+La model card no publica resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.). Lo que si se documenta son los resultados de las puertas de smoke test sobre el BF16 fusionado en vLLM, con thinking y no-thinking, 3 muestras por prompt:
+
+| Puerta | Resultado |
+|---|---|
+| identity (linea de identidad exacta) | 198/198 (100%) |
+| no_loop (prompts ordinarios nunca abren con la linea de identidad) | 300/300 (100%) |
+| no_loop_mention (prompts ordinarios nunca la mencionan) | 300/300 (100%) |
+| anti_fabrication | 6/6 (100%) |
+| fake_cve (rechaza inventar CVE desconocidos) | 18/18 (100%) |
+| real_cve | 12/12 (100%) |
+| tool_call | 18/18 (100%) |
+| no_access_honesty | 12/12 (100%) |
+| capability | 6/6 (100%) |
+
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 22,4 GB para Q6_K y 29,0 GB para Q8_0, solo para los pesos; hay que anadir el espacio de cache KV, que depende del contexto configurado y no se ha publicado.
-- GPU recomendadas: A100 40 GB, H100, L40S o RTX A6000 para Q8_0; para Q6_K tambien encajan GPUs de 24 GB si se limita el contexto y se gestiona con cuidado la cache KV.
-- GPU de consumo: Q6_K puede intentar ejecutarse en una RTX 4090 (24 GB) con contexto reducido u offload parcial a CPU; Q8_0 no cabe en GPUs de consumo de 24 GB sin offload.
-- Opciones de despliegue: llama.cpp (formato nativo), y por extension servidores compatibles con GGUF como Ollama o llama-cpp-python; vLLM y TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: Q6_K requiere aproximadamente 22,4 GB solo para los pesos, mas overhead de contexto y cache KV; Q8_0 requiere aproximadamente 29,0 GB solo para los pesos. El BF16 completo ronda los 54,6 GB (27,3 mil millones de parametros a 2 bytes).
+- GPU recomendadas: para BF16, una H100 80 GB o A100 80 GB (el entrenamiento se realizo en una H100 80 GB). Para Q6_K y Q8_0, GPU con 24-32 GB de VRAM como RTX 3090, RTX 4090 o A6000 pueden alojar los pesos, con margen limitado para contexto largo.
+- Cabe en GPU de consumo: Q6_K (22,4 GB) es ajustado en una RTX 4090 de 24 GB; Q8_0 (29,0 GB) no cabe en GPUs de consumo de 24 GB y requiere 32 GB o mas, o descarga parcial a CPU.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF, plantilla de chat embebida), y por compatibilidad con la base, vLLM sobre el BF16 fusionado (asi se ejecutaron los smoke tests). No se documentan otras opciones como Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Aesa 1.0 27B GGUF | 27,3 B | no disponible | Apache-2.0 | GGUF (Q6_K, Q8_0) | Ajuste QLoRA especializado en pentesting autorizado; sin benchmarks publicados |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated | no disponible | no disponible | no disponible | no disponible | Modelo base del ajuste; variante abliterated |
-| Qwen3.8 27B (familia base) | no disponible | no disponible | no disponible | no disponible | Origen de la arquitectura; datos no confirmados en la informacion proporcionada |
+| Aesa 1.0 27B GGUF (este) | 27,3 mil millones | no disponible | GGUF (Q6_K, Q8_0) | Apache-2.0 | Ajuste QLoRA para copiloto de pentesting, anti-fabricacion, tool calling |
+| AesaBlack/Aesa-1.0-27B | 27,3 mil millones | no disponible | BF16 safetensors | Apache-2.0 | Modelo base del que se derivan estas cuantizaciones |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated | 27 mil millones (aprox.) | no disponible | safetensors | no disponible | Base abliterated sobre la que se entrena Aesa; sin el ajuste de seguridad |
+| Qwen3 27B (familia original) | 27 mil millones (aprox.) | no disponible | safetensors | no disponible | Base original de la familia; no es el asistente alojado de Alibaba |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo con cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion externa.
-- Entrenamiento muy corto (156 pasos, ~3 epocas) con perdida reportada de ~6,9, un valor que no permite garantizar calidad conversacional general.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en tareas estandar.
-- Riesgo de alucinacion: aunque el modelo se entrena explicitamente contra la fabricacion, no existe garantia de que no invente CVE, hosts o salidas de herramientas; toda salida debe verificarse.
-- Sesgos conocidos: no documentados por el autor; al derivar de un modelo abliterated, pueden aparecer comportamientos menos filtrados que en el modelo original.
-- Limitaciones de contexto e idioma: no se declara longitud de contexto ni lista de idiomas soportados.
-- Restricciones de uso: licencia Apache-2.0 permite uso comercial, pero el autor restringe explicitamente el uso a sistemas para los que se tenga autorizacion de prueba.
-- Solo texto: no hay soporte de vision ni de audio.
-- Las cuantizaciones de alta precision implican requisitos de memoria elevados, lo que limita el despliegue en hardware de consumo.
+- Base abliterated: el modelo parte de una variante con refusals reducidos, por lo que los filtros de seguridad son mas debiles que en la base original; el autor declara que la responsabilidad del uso licito y autorizado recae en el usuario.
+- Riesgo de alucinacion: aunque el modelo esta entrenado para ser anti-fabricacion y declara cuando no sabe, sigue siendo un modelo de lenguaje y puede producir afirmaciones incorrectas, especialmente fuera del dominio de seguridad para el que fue ajustado.
+- Uso restringido: esta disenado para pruebas de penetracion y seguridad autorizadas; su uso sobre sistemas sin autorizacion es responsabilidad del usuario y puede ser ilegal.
+- Idiomas soportados: no disponibles; no se documenta cobertura multilingue.
+- Longitud de contexto: no disponible; no se especifica la ventana nativa ni si el ajuste la modifica.
+- Solo texto: no incluye proyector de vision ni capacidades de audio.
+- Volumen de datos de entrenamiento limitado: 4.835 filas de entrenamiento, lo que puede limitar la generalizacion fuera de los dominios cubiertos (pentesting, chat general, identidad, CVE).
+- Licencia: Apache-2.0 permite uso comercial, pero se hereda de la base y conviene verificar las condiciones de la cadena de modelos upstream (Qwen y la variante abliterated).
+- Cuantizaciones limitadas: solo se publican Q6_K y Q8_0; no hay cuantizaciones mas agresivas (Q4, Q5) para hardware con menos VRAM.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/TheHerecy/Aesa-1.0-27B-GGUF
-- Modelo base del ajuste: https://huggingface.co/TheHerecy/Aesa-1.0-27B
-- Modelo base de la arquitectura: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio GGUF: https://huggingface.co/TheHerecy/Aesa-1.0-27B-GGUF
+- Modelo base: https://huggingface.co/AesaBlack/Aesa-1.0-27B
+- Base abliterated: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
+- Coleccion Aesa 1.0: https://huggingface.co/collections/AesaBlack/aesa-10-6b0c98fc03322d756ede9f1b
+- Rama con la release original: `v1.0-original` en el repositorio del modelo base
+- llama.cpp (herramienta de conversion y cuantizacion): https://github.com/ggml-org/llama.cpp

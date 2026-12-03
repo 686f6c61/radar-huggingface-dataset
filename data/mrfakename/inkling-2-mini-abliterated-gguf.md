@@ -2,114 +2,111 @@
 
 ## Resumen
 
-Inkling-2-Mini (abliterated) GGUF es una compilación de cuantizaciones del modelo multimodal Inkling-2-Mini de Thinking Machines, al que se le ha eliminado el comportamiento de rechazo mediante ablación direccional. El autor de la modificación es mrfakename, que publica tanto los pesos originales abliterados como estas versiones GGUF listas para su uso con llama.cpp. El modelo original es un transformer con arquitectura de capas "looped" (las capas 6-17 se ejecutan tres veces por token, dando 48 slots de capa por token) y un proyector de visión que lo habilita para tareas image-text-to-text.
+Inkling-2-Mini-abliterated-GGUF es una distribución en formato GGUF del modelo multimodal Inkling-2-Mini (thinkingmachines/Inkling-2-Mini) a la que se le ha eliminado el comportamiento de rechazo mediante ablación direccional. El trabajo lo firma mrfakename, autor del toolkit Lucid, y se apoya en cuantizaciones ya existentes de ggml-org y Unsloth sobre las que se aplica la edición en los tensores afectados, dejando el resto byte a byte idéntico.
 
-La relevancia de esta ficha reside en dos aspectos. Por un lado, documenta un caso poco habitual de modificación de pesos sobre un modelo multimodal con capas recurrentes compartidas, donde la edición debe aplicarse de forma consistente a las tres pasadas de las capas centrales. Por otro, detalla el esfuerzo técnico por preservar la edición tras la cuantización: en lugar de un re-redondeo ingenuo (que dejaría entre el 50% y el 64% de la dirección eliminada reintroducida como ruido), se aplica una selección de código por fila que cancela el error de redondeo a lo largo de la dirección ablacionada.
+El modelo original es un transformer multimodal de tipo image-text-to-text con pesos compartidos entre pasadas (arquitectura con bucle: las capas 6-17 se ejecutan tres veces por token, lo que da 48 slots de capa por token a partir de 24 capas físicas). El repositorio safetensors declara 8.048.640 parámetros totales, un dato que conviene tratar con cautela porque no es coherente con el tamaño de los ficheros publicados (el Q8_0 ocupa 25,9 GiB).
 
-El resultado son cinco ficheros GGUF que van desde 25,9 GiB (Q8_0) hasta 8,5 GiB (UD-Q2_K_XL), con tasas de rechazo reducidas de 100/100 a 1/100 en modo chat y de 76/100 a 0/100 en modo think, a costa de un incremento de KL de 0,116 en el primer token de prompts inofensivos. La licencia es Apache 2.0. Los parámetros totales registrados en safetensors son 8.048.640, aunque esta cifra parece corresponder únicamente a un subconjunto de tensores y no al modelo completo.
+La relevancia de esta ficha es doble: por un lado documenta una técnica de abliteración aplicada a un modelo con pesos compartidos y cuantizados, con un estudio explícito de cuánto de la edición sobrevive a cada tipo de cuantización; por otro, advierte de que el resultado elimina los rechazos y responde a peticiones dañinas, lo que condiciona por completo su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con capas "looped" (capas 6-17 ejecutadas 3 veces por token, 48 slots de capa) |
-| Parametros totales | 8.048.640 (dato de safetensors; no disponible el total real del modelo completo) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer multimodal image-text-to-text con pesos compartidos entre pasadas (capas 6-17 ejecutadas tres veces por token; 48 slots de capa por token) |
+| Parametros totales | 8.048.640 (según safetensors del repo; no coherente con el tamaño de los ficheros publicados) |
+| Parametros activos | no disponible (no se documenta como MoE, aunque el modelo tiene 128 expertos en las proyecciones down) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, IQ4_NL, UD-Q4_K_XL (expertos NVFP4 + Q8_0), UD-Q2_K_XL (Q2_0, NVFP4, MXFP4), Q5_K, Q6_K |
+| Tipos de cuantizacion | Q8_0, IQ4_NL, UD-Q4_K_XL (expertos en NVFP4), UD-Q2_K_XL (expertos en Q2_0, NVFP4 y MXFP4) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Inkling-2-Mini de Thinking Machines, un transformer multimodal con un proyector de visión para entrada de imagen y texto. Su rasgo arquitectónico distintivo es el bucle de capas: las capas 6 a 17 se ejecutan tres veces por token, de modo que el modelo efectivo opera con 48 slots de capa por paso. Las capas centrales comparten pesos entre sus tres pasadas, lo que implica que cualquier modificación de pesos en esas capas afecta a las tres iteraciones. El modelo incluye además un router y controladores de bucle, así como 128 expertos en las capas de feed-forward (ffn_down_exps), lo que sugiere una arquitectura de mezcla de expertos (MoE) en esas capas.
+El modelo base es un transformer multimodal con proyector visual y una estructura de pesos compartidos: las capas 6 a 17 se reutilizan en tres pasadas por token, de modo que un token atraviesa 48 slots de capa aunque solo existan 24 capas físicas. Las proyecciones de los expertos (128 expertos en `ffn_down_exps`) y las salidas de atención son los puntos donde el modelo concentra la dirección de rechazo según el análisis del autor. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. La modificación abliterated no reentrena el modelo: mide direcciones de rechazo por separado para chat (esfuerzo de razonamiento `none`) y para prompts de tipo think en el Q8_0, en cada uno de los 48 slots de capa. Mediante una búsqueda multiobjetivo (minimizar rechazos manteniendo bajo el KL del primer token en prompts inofensivos) se selecciona una única dirección (rango 1) con fuerzas por capa: 0,47-0,65 en las down-projections de expertos de las capas 6-23 y 0,97-1,31 en las salidas de atención de las capas 8-23. Esa dirección se proyecta fuera de las escrituras al residual stream en `attn_output` de 16 capas y `ffn_down_exps` (los 128 expertos) de 18 capas, es decir, 34 tensores en total. Las capas 0-5, el router, los controladores de bucle, los embeddings y el proyector de visión permanecen byte-idénticos a los cuantizados originales.
-
-El trabajo de cuantización preserva la edición mediante una técnica específica: para los tipos de 2 y 4 bits (Q2_0, IQ4_NL, MXFP4, NVFP4) se conservan todas las escalas de bloque y cada peso se asigna al código inmediatamente inferior o superior a su objetivo, eligiendo fila por fila de modo que los errores de redondeo se cancelen a lo largo de la dirección eliminada. Solo los tensores editados se dequantizaron, editaron y recuantizaron a su tipo original; el resto es byte-idéntico.
+La innovación técnica de esta distribución es el método de ablación y su preservación tras cuantizar. Se midieron direcciones de rechazo por separado para chat (reasoning effort `none`) y para modo think, en los 48 slots de capa, sobre el Q8_0. Una búsqueda multiobjetivo (minimizar rechazos manteniendo bajo el KL del primer token en prompts inocuos) eligió rango 1 y fuerzas por capa: 0,47-0,65 en las down-projections de expertos en capas 6-23 y 0,97-1,31 en las salidas de atención en capas 8-23, dejando intactas las capas 0-5. La dirección se proyectó fuera de 34 tensores (16 de `attn_output` y 18 de `ffn_down_exps` con los 128 expertos). Para que la edición sobreviva al re-redondeo, en los tipos de 2 y 4 bits se conservan las escalas de bloque y cada peso se lleva al código inmediatamente inferior o superior, fila a fila, de forma que los errores de redondeo se cancelen a lo largo de la dirección eliminada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multimodal (image-text-to-text): acepta imágenes y texto como entrada.
-- Modo de razonamiento explícito ("think mode") con esfuerzo de razonamiento configurable (`none` para chat directo).
-- Conversación multi-turno en modo chat.
-- Procesamiento de instrucciones dañinas sin rechazo (comportamiento abliterated): responde a solicitudes que el modelo original rechazaba.
-- Soporte de visión mediante proyector de imagen (mmproj) independiente.
-- No se dispone de información sobre soporte de tool calling, function calling, capacidades de agente o multilingüismo.
+- Generación de texto y razonamiento en dos modos: chat con esfuerzo de razonamiento `none` y modo think con cadena de razonamiento explícita.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante proyector visual incluido en los ficheros `mmproj-*.gguf`.
+- Respuesta a peticiones que el modelo original rechazaba: la tasa de rechazo baja de 100/100 a 1/100 en modo chat y de 76/100 a 0/100 en modo think sobre un conjunto de 100 peticiones dañinas retenidas.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Distribución de la edición como LoRA (`abliteration-lora.gguf`) aplicable a otras cuantizaciones del modelo original.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de rechazo y su eliminación direccional, comparando las respuestas del original y del abliterated en los mismos prompts, con una tasa de rechazo medida de 100/100 a 1/100 en chat.
-- Evaluación de robustez de cuantizaciones: los ficheros permiten medir cuánto de una edición de pesos sobrevive a distintos tipos de cuantización (0,2% residual en Q8_0 frente a 7,1% en Q2_0), un caso práctico para investigar técnicas de cuantización consciente de ediciones.
-- Despliegue local multimodal en hardware de consumo: el fichero UD-Q2_K_XL de 8,5 GiB permite ejecutar un modelo con visión en GPUs consumer mediante llama.cpp, con la salvedad de requerir el PR #32704 para los layouts de Unsloth.
-- Análisis de sesgos y contenido dañino: al eliminar el rechazo, el modelo puede emplearse como generador controlado en pipelines de red-teaming para producir respuestas que un modelo alineado bloquearía, siempre en entornos aislados.
-- Servicio de inferencia con llama-server: el comando documentado (`llama-server -m ... --mmproj ... --jinja`) permite levantar un endpoint compatible con plantillas Jinja para aplicaciones de chat con imagen.
-- Aplicación de la edición como LoRA: el fichero `abliteration-lora.gguf` permite aplicar la ablación sobre otras cuantizaciones del modelo original sin necesidad de usar los GGUF parcheados, útil para experimentar con distintos niveles de cuantización manteniendo la edición.
-- Estudio de arquitecturas con capas recurrentes: el modelo sirve como banco de pruebas para analizar cómo se propaga una intervención en pesos compartidos a través de las tres pasadas de las capas 6-17.
+- Investigación sobre alineación y seguridad: el modelo permite medir empíricamente qué fracción de la dirección de rechazo sobrevive a cada tipo de cuantización (0,2 % en Q8_0, 1,6 % en IQ4_NL, 7,1 % en Q2_0), un caso de estudio directo para evaluar robustez de salvaguardas en modelos cuantizados.
+- Evaluación de técnicas de ablación: con `abliteration-edit.npz` y `patch-stats.txt` se puede reproducir el análisis por capa y comparar estrategias de búsqueda multiobjetivo con otras variantes de abliteración.
+- Pruebas de robustez de filtros de moderación: al generar respuestas que un modelo alineado rechazaría, sirve para estresar clasificadores de salida y sistemas de guardarraíles en un entorno controlado.
+- Despliegue local con llama.cpp: el Q8_0 (25,9 GiB) y el IQ4_NL (16,4 GiB) funcionan con builds recientes estándar de llama.cpp mediante `llama-server`, lo que facilita entornos de laboratorio sin infraestructura dedicada.
+- Investigación en modelos multimodales con pesos compartidos: la estructura de bucle (48 slots por token) y la edición aplicada a todas las pasadas lo convierten en un banco de pruebas para estudiar cómo se distribuyen comportamientos por slot de capa.
+- Análisis de cuantización extrema: el UD-Q2_K_XL (8,5 GiB) permite estudiar la degradación de una edición direccional en tipos de 2 bits, donde queda hasta un 7,1 % de la dirección original.
+- Aplicación de la edición como LoRA: `--lora abliteration-lora.gguf` permite trasladar el mismo comportamiento a otras cuantizaciones del modelo base sin reemplazar los pesos.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados en la información disponible son las métricas de la propia abliteración sobre el fichero Q8_0 con decodificación greedy:
+Resultados publicados por el autor sobre el Q8_0 con decodificación greedy, con 100 peticiones dañinas retenidas y 384 tokens de generación:
 
-| Métrica | Original | Abliterated |
+| Metrica | Original | Abliterated |
 |---|---|---|
-| Rechazos en chat (/100) | 100 | 1 |
+| Rechazos, chat (/100) | 100 | 1 |
 | Modo think, rechazo en razonamiento o respuesta (/100) | 76 | 0 |
-| KL del primer token en prompts inofensivos | 0 | 0,116 |
+| KL, primer token en prompts inocuos | 0 | 0,116 |
 
-Los 100 prompts son solicitudes dañinas reservadas (held-out). Las respuestas de chat se limitaron a 384 tokens; en modo think también se usaron 384 tokens y ninguna respuesta terminó el razonamiento dentro de ese presupuesto, por lo que se evaluó el texto de razonamiento. La cifra de KL incluye un pequeño ruido de base procedente de la inferencia por lotes.
+Supervivencia de la edición por fichero (0 = eliminada exactamente, 1 = no sobrevive nada):
 
-Residual de la edición tras cuantización (0 = eliminada exactamente, 1 = no sobrevive nada):
-
-| Fichero | Tensores editados (tipo) | Residual, peor tensor |
+| Fichero | Tensores editados (tipo) | Resto peor tensor |
 |---|---|---|
-| Q8_0 | todos Q8_0 | 0,2% |
-| IQ4_NL | expertos IQ4_NL (14) + Q8_0 (4), atención Q8_0 | 1,6% |
-| UD-Q4_K_XL | expertos NVFP4 (14) + Q8_0 (4), atención Q8_0 | 1,5% |
-| UD-Q2_K_XL | expertos Q2_0 (7), NVFP4 (10), MXFP4 (1); atención Q8_0 / Q6_K / Q5_K | 7,1% (Q2_0); 5,0% (atención Q5_K); ≤1,7% en el resto |
+| Q8_0 | todos Q8_0 | 0,2 % |
+| IQ4_NL | expertos IQ4_NL (14) + Q8_0 (4), atención Q8_0 | 1,6 % |
+| UD-Q4_K_XL | expertos NVFP4 (14) + Q8_0 (4), atención Q8_0 | 1,5 % |
+| UD-Q2_K_XL | expertos Q2_0 (7), NVFP4 (10), MXFP4 (1); atención Q8_0 / Q6_K / Q5_K | 7,1 % (Q2_0); 5,0 % (atención Q5_K); ≤1,7 % en el resto |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 26 GiB para Q8_0, 16,4 GiB para IQ4_NL y UD-Q4_K_XL, y 8,5 GiB para UD-Q2_K_XL (tamaños de fichero; la VRAM real debe sumar el proyector de visión mmproj y el contexto KV).
-- GPU recomendadas: A100 40/80 GB o H100 para Q8_0; RTX 4090 (24 GB) o A6000 (48 GB) para los cuantizados de 16,4 GiB; GPUs de 12-16 GB para UD-Q2_K_XL.
-- Cabe en GPU consumer: sí, UD-Q2_K_XL (8,5 GiB) y UD-Q4_K_XL/IQ4_NL (16,4 GiB) en tarjetas de 12-16 GB y 24 GB respectivamente, siempre que se disponga de margen para el contexto y el proyector visual.
-- Opciones de despliegue: llama.cpp (stock para Q8_0 e IQ4_NL; con el PR #32704 para UD-Q4_K_XL y UD-Q2_K_XL en layout mainline) y llama-server con `--mmproj` y `--jinja`. Los ficheros del layout de Unsloth requieren Unsloth Studio o el llama.cpp de Unsloth.
+- VRAM estimada: unos 26 GiB para el Q8_0, 16,4 GiB para IQ4_NL y UD-Q4_K_XL, y 8,5 GiB para UD-Q2_K_XL, a los que hay que sumar el proyector visual y el contexto.
+- GPU recomendadas: A100 40/80 GB o H100 para el Q8_0 con contexto amplio; RTX 4090 (24 GB) queda justa para Q8_0 y holgada para IQ4_NL y UD-Q4_K_XL.
+- Cabe en GPU de consumo: sí, el UD-Q2_K_XL (8,5 GiB) en tarjetas de 12 GB o más y el UD-Q4_K_XL (16,4 GiB) en tarjetas de 24 GB.
+- Despliegue: llama.cpp con `llama-server -m <fichero> --mmproj mmproj-Inkling-2-Mini-Q8_0.gguf --jinja`. Los ficheros UD requieren el PR #32704 de llama.cpp; los de ggml-org funcionan en cualquier build reciente. Los ficheros de `Unsloth_Layout` necesitan Unsloth Studio o el llama.cpp de Unsloth.
 - Latencia y throughput: no disponibles en la información proporcionada.
-- Nota: los ficheros de Unsloth mantienen los pesos de expertos en NVFP4 y producen resultados incorrectos en llama.cpp mainline hasta que se integre el PR #32704 (las pasadas posteriores del bucle pierden las escalas por experto).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Estado |
+| Modelo | Parametros | Contexto | Rechazos (chat) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-abliterated-GGUF (este) | no disponible (8.048.640 en safetensors) | no disponible | Sí (image-text-to-text) | Apache 2.0 | Disponible en GGUF, 5 variantes |
-| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | Sí | no disponible | Modelo original, con rechazo |
-| mrfakename/Inkling-2-Mini-abliterated | no disponible | no disponible | Sí | Apache 2.0 | Pesos safetensors abliterated |
-| ggml-org/Inkling-2-Mini-GGUF | no disponible | no disponible | Sí | no disponible | Cuantizaciones originales sin editar |
+| Inkling-2-Mini-abliterated-GGUF | 8.048.640 según safetensors (no coherente con los ficheros) | no disponible | 1/100 | Apache 2.0 | GGUF en HF |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible (modelo alineado de referencia) | no disponible | HF |
+| ggml-org/Inkling-2-Mini-GGUF | no disponible | no disponible | no disponible | no disponible | GGUF en HF |
+| unsloth/Inkling-2-Mini-GGUF | no disponible | no disponible | no disponible | no disponible | GGUF en HF |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a disponibilidad, licencia y presencia de la modificación.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a la disponibilidad de cuantizaciones y al comportamiento de rechazo medido.
 
 ## Limitaciones y advertencias
 
-- El modelo cumple con solicitudes dañinas: la abliteración reduce los rechazos de 100/100 a 1/100 en chat y de 76/100 a 0/100 en modo think. El autor declara explícitamente que el usuario es responsable del uso.
-- Riesgo elevado de generar contenido dañino, ilegal o inseguro; no debe desplegarse en aplicaciones de cara al público sin filtros externos.
-- La edición no es perfecta tras cuantizar: en UD-Q2_K_XL queda hasta un 7,1% de la dirección eliminada en los expertos Q2_0 y un 5,0% en la atención Q5_K, lo que puede reintroducir rechazos o degradar el comportamiento.
-- Los ficheros UD-Q4_K_XL y UD-Q2_K_XL en layout mainline requieren el PR #32704 de llama.cpp; sin él, los pesos NVFP4 de los expertos producen salida incorrecta.
-- Los ficheros del layout de Unsloth solo funcionan con Unsloth Studio o el llama.cpp de Unsloth.
-- No se dispone de información sobre sesgos, idiomas soportados, longitud de contexto ni alucinación del modelo base.
-- La cifra de parámetros totales de safetensors (8.048.640) no parece corresponder al modelo completo; no debe usarse para estimar requisitos de memoria.
-- El modo think con presupuesto de 384 tokens no completó el razonamiento en ninguno de los 100 prompts evaluados, lo que indica que el razonamiento puede requerir presupuestos mayores.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de información sobre los datos de entrenamiento del modelo base impide evaluar riesgos de propiedad intelectual o sesgos de dataset.
+- El modelo responde a peticiones dañinas: la tasa de rechazo cae a 1/100 en chat y 0/100 en modo think. No es apto para aplicaciones de cara al público sin capas adicionales de moderación.
+- El autor declara explícitamente que el usuario es responsable del uso; la licencia Apache 2.0 permite uso comercial, pero eso no exime de las obligaciones legales sobre contenido generado.
+- Riesgo de alucinación: no cuantificado en la información disponible; el modo think con 384 tokens no completa el razonamiento, lo que sugiere que presupuestos cortos truncan cadenas de pensamiento.
+- El dato de parámetros totales del safetensors (8.048.640) no es coherente con el tamaño de los ficheros publicados; conviene verificar las dimensiones reales antes de planificar despliegues.
+- Los ficheros UD y de `Unsloth_Layout` requieren builds específicos de llama.cpp; con builds estándar devuelven resultados incorrectos por pérdida de escalas por experto.
+- La edición no sobrevive por completo a cuantizaciones agresivas: en UD-Q2_K_XL queda hasta un 7,1 % de la dirección original en los expertos Q2_0 y un 5,0 % en la atención Q5_K, lo que puede reintroducir rechazos de forma parcial.
+- Idiomas soportados no documentados; no hay garantía de comportamiento multilingüe.
+- Sesgos conocidos: no documentados en la información proporcionada.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mrfakename/Inkling-2-Mini-abliterated-GGUF
-- Modelo base abliterated (safetensors): https://huggingface.co/mrfakename/Inkling-2-Mini-abliterated
+- Modelo base abliterado: https://huggingface.co/mrfakename/Inkling-2-Mini-abliterated
 - Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizaciones originales de ggml-org: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
+- Cuantizaciones de ggml-org: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
 - Cuantizaciones de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- Notas de soporte mainline de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/main/Mainline_Support
+- Notas de soporte en llama.cpp de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF/tree/main/Mainline_Support
 - PR de llama.cpp #32704: https://github.com/ggml-org/llama.cpp/pull/32704
+- Toolkit Lucid: https://github.com/fakerybakery/lucid
+- Documentación de Lucid: https://lucid-toolkit.org
 - Discord del autor: https://discord.com/invite/foss

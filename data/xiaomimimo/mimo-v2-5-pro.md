@@ -2,60 +2,62 @@
 
 ## Resumen
 
-MiMo-V2.5-Pro es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por XiaomiMiMo, el equipo de investigación en IA de Xiaomi. Con 1,02 billones de parámetros totales y 42.000 millones de parámetros activos por token, se posiciona como el modelo más capaz de la familia MiMo hasta la fecha, orientado a tareas agénticas complejas, ingeniería de software y razonamiento de horizonte largo. Emplea una arquitectura de atención híbrida que intercala atención de ventana deslizante (SWA) y atención global (GA) en proporción 6:1, junto con tres módulos de predicción multi-token (MTP).
+MiMo-V2.5-Pro es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por XiaomiMiMo (Xiaomi), con 1,02 billones de parametros totales y 42.000 millones de parametros activos por token. Emplea una arquitectura de atencion hibrida que intercala Sliding Window Attention (SWA) y Global Attention (GA) en una proporcion 6:1 con ventana deslizante de 128 tokens, lo que reduce el almacenamiento de KV-cache en casi 7 veces manteniendo el rendimiento en contexto largo. Incorpora tres modulos ligeros de Multi-Token Prediction (MTP) que triplican la velocidad de salida en inferencia.
 
-La característica más diferencial es su ventana de contexto de hasta 1 millón de tokens, con un rendimiento sostenido en tareas de razonamiento de contexto largo que, según la model card, supera ampliamente a su predecesor (MiMo-V2-Pro colapsaba a 0,00 en la tarea BFS a 1M de tokens, mientras que V2.5-Pro mantiene 0,37). Está entrenado sobre 27 billones de tokens en precisión mixta FP8 con longitud de secuencia nativa de 32k, y su post-entrenamiento combina SFT, RL agéntico a gran escala y destilación on-policy multi-profesor (MOPD).
+El modelo esta disenado especificamente para tareas agenticas, ingenieria de software compleja y tareas de horizonte largo, sosteniendo trayectorias de miles de llamadas a herramientas con una ventana de contexto de hasta 1 millon de tokens. Se entreno sobre 27 billones de tokens en precision mixta FP8 con longitud de secuencia nativa de 32k, y su post-entrenamiento combina SFT, RL agentico a gran escala y Multi-Teacher On-Policy Distillation (MOPD).
 
-El modelo se distribuye con licencia MIT, lo que facilita su uso comercial, y soporta únicamente inglés y chino. Su relevancia actual radica en la combinación de contexto extremo, capacidades agénticas sostenidas a lo largo de miles de llamadas a herramientas y un formato de pesos FP8 (E4M3) que reduce los requisitos de almacenamiento frente a BF16.
+Es relevante ahora porque ofrece capacidades de nivel frontier en un paquete de pesos abiertos bajo licencia MIT, y porque su evaluacion en contexto largo (GraphWalks) muestra una degradacion mucho menor que su predecesor: a 1M de tokens mantiene 0,37 en BFS y 0,62 en Parents, frente al colapso a 0,00 de la version V2.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atención híbrida (SWA + GA, ratio 6:1, ventana deslizante de 128) y 3 módulos MTP |
+| Arquitectura | Transformer MoE con atencion hibrida (SWA + Global Attention, ratio 6:1, ventana 128) y 3 modulos MTP |
 | Parametros totales | 1.023.182.841.600 (1,02T) |
 | Parametros activos | 42B |
-| Longitud de contexto | Hasta 1M tokens (modelo post-entrenado); 256K en la variante Base |
-| Tipos de cuantizacion | Pesos publicados en FP8 (E4M3) mixto; no se detallan otras cuantizaciones en la información disponible |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Longitud de contexto | 1M tokens (modelo instruct); 256K en la variante Base |
+| Tipos de cuantizacion | Pesos publicados en FP8 (E4M3) mixto; otras cuantizaciones no disponibles en la informacion proporcionada |
+| Idiomas soportados | Ingles y chino (en, zh) |
 | Licencia | MIT |
-| Formato de pesos | safetensors (repo de 1033,4 GB) |
+| Formato de pesos | safetensors (libreria transformers, requiere custom_code) |
 
 ## Arquitectura y entrenamiento
 
-MiMo-V2.5-Pro es un transformer disperso de tipo MoE con 1,02T de parámetros totales y 42B activos. Su innovación central es la atención híbrida: intercala capas de atención de ventana deslizante (SWA) con ventana de 128 tokens y capas de atención global (GA) en una proporción 6:1. Este diseño reduce el almacenamiento de KV-cache en casi 7 veces manteniendo el rendimiento en contexto largo, gracias a un sesgo de attention sink aprendible. Además, incorpora tres módulos ligeros de predicción multi-token (MTP) con FFN densas, que triplican la velocidad de salida durante la inferencia y aceleran el rollout en el entrenamiento por RL.
+La arquitectura es un transformer MoE con atencion hibrida: intercala capas de Sliding Window Attention con ventana de 128 tokens y capas de Global Attention en proporcion 6:1, apoyandose en un sesgo de attention sink aprendible para preservar el rendimiento en contexto largo. Esta combinacion reduce el KV-cache aproximadamente 7 veces respecto a atencion global completa. Sobre el modelo se anaden tres modulos MTP con FFN densas que permiten predecir varios tokens por paso, triplicando la velocidad de decodificacion y acelerando el rollout durante el entrenamiento por RL.
 
-El pre-entrenamiento se realizó sobre 27 billones de tokens en precisión mixta FP8 con longitud de secuencia nativa de 32k, y la ventana de contexto se extiende hasta 1M de tokens. El post-entrenamiento combina supervisión fina (SFT), RL agéntico a gran escala y destilación on-policy multi-profesor (MOPD), orientados específicamente a tareas agénticas, ingeniería de software compleja y trayectorias de horizonte largo con miles de llamadas a herramientas. La variante Base, entrenada con contexto de 256K, también está disponible.
+El pre-entrenamiento se realizo sobre 27 billones de tokens en precision mixta FP8 (E4M3) con longitud de secuencia nativa de 32k, y la ventana se extiende hasta 1M de tokens. El post-entrenamiento combina Supervised Fine-Tuning (SFT), RL agentico a gran escala y Multi-Teacher On-Policy Distillation (MOPD). La model card no detalla la composicion exacta del dataset de entrenamiento ni los detalles de alineacion (RLHF/DPO) mas alla de las tecnicas citadas.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con resultados destacados en MMLU (89,4), MMLU-Redux (92,8) y BBH (88,4) en la variante Base.
-- Razonamiento matemático: GSM8K (99,6), MATH (86,2) y AIME 24&25 (37,3) en evaluación Base.
-- Generación y comprensión de código: HumanEval+ (75,6), MBPP+ (74,1), LiveCodeBench v6 (39,6) y SWE-Bench AgentLess (35,7).
-- Capacidades agénticas: soporte de trayectorias complejas con miles de llamadas a herramientas, razonamiento multi-paso y seguimiento de instrucciones sostenido en ventanas de 1M de tokens.
-- Razonamiento de contexto largo: evaluación en GraphWalks con 0,56 en BFS y 0,92 en Parents a 512k tokens; 0,37 y 0,62 respectivamente a 1M.
-- Capacidades multilingües limitadas a inglés y chino, con GlobalMMLU de 83,6, C-Eval de 91,5 y CMMLU de 90,2.
-- Decodificación acelerada mediante MTP, que triplica la velocidad de salida en inferencia.
-- Soporte de tool calling y function calling implícito en su diseño agéntico (etiqueta `agent` en el repo).
+- Generacion de texto y razonamiento general, con resultados destacados en MMLU (89,4), MMLU-Redux (92,8) y BBH (88,4).
+- Razonamiento matematico: GSM8K 99,6, MATH 86,2, AIME 24&25 37,3.
+- Generacion y comprension de codigo: HumanEval+ 75,6, MBPP+ 74,1, LiveCodeBench v6 39,6.
+- Ingenieria de software agentica: SWE-Bench (AgentLess) 35,7.
+- Soporte de tool calling y function calling, orientado a trayectorias de miles de llamadas a herramientas.
+- Capacidades agenticas y razonamiento multi-paso de horizonte largo con alta adherencia a instrucciones.
+- Contexto largo robusto: ventana de 1M tokens con rendimiento medido en GraphWalks hasta esa longitud.
+- Multilingue limitado a ingles y chino; GlobalMMLU 83,6 y C-Eval 91,5.
+- Modo de decodificacion acelerada mediante MTP (hasta 3x en velocidad de salida).
+- Vision y audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Ingeniería de software agéntica: el modelo puede resolver tareas de reparación de bugs y modificación de repositorios completos (SWE-Bench AgentLess 35,7) manteniendo coherencia a lo largo de miles de pasos de razonamiento y llamadas a herramientas, lo que lo hace adecuado para pipelines de CI/CD con agentes autónomos.
-- Análisis de bases de código extensas: con 1M de tokens de contexto puede ingerir repositorios completos o múltiples módulos interrelacionados y responder preguntas de arquitectura, dependencias o refactorizaciones sin truncar el código.
-- Automatización de atención al cliente compleja: gestión de conversaciones multi-turno con historial muy largo (hasta 1M de tokens) manteniendo coherencia y seguimiento de instrucciones, adecuado para soporte técnico especializado.
-- Investigación documental y legal: procesamiento de contratos, expedientes o corpus documentales de cientos de miles de tokens, con capacidad de búsqueda y síntesis sobre el material completo.
-- Razonamiento matemático y científico asistido: resolución de problemas de competición (GSM8K 99,6, MATH 86,2) y tareas de razonamiento de nivel graduado (GPQA-Diamond 66,7), útil en entornos educativos o de investigación.
-- Generación de código en producción: integración en asistentes de IDE o pipelines de generación de tests y documentación, con soporte de tool calling para invocar linters, compiladores o APIs externas.
-- Orquestación de agentes de horizonte largo: tareas que requieren planificación sostenida y ejecución de miles de acciones encadenadas, como automatización de flujos de trabajo empresariales o investigación autónoma.
-- Procesamiento bilingüe inglés-chino: traducción, resumen y generación en ambos idiomas con calidad medida en C-Eval (91,5) y CMMLU (90,2).
+- Agentes de ingenieria de software: resolucion de issues y parcheo de repositorios reales, apoyandose en SWE-Bench (AgentLess) 35,7 y en la capacidad de mantener trayectorias largas con tool calling.
+- Pipelines de CI/CD con agente autonomo: el modelo puede encadenar miles de llamadas a herramientas (compilar, ejecutar tests, leer logs) sin perder coherencia gracias al contexto de 1M tokens.
+- Analisis de repositorios completos: ingestión de bases de codigo extensas en una sola ventana para tareas de revision, refactorizacion o documentacion, aprovechando la atencion hibrida que reduce el KV-cache.
+- Atencion al cliente automatizada multi-turno: conversaciones de larga duracion con historial extenso, donde el contexto de 1M tokens evita truncamientos y la ventana deslizante reduce coste de memoria.
+- Razonamiento matematico y cientifico asistido: resolucion de problemas tipo MATH y GSM8K en entornos educativos o de investigacion, con resultados medidos de 86,2 y 99,6 respectivamente.
+- Procesamiento de documentos largos en chino e ingles: analisis de contratos, informes o expedientes extensos con C-Eval 91,5 y GlobalMMLU 83,6 como referencia de calidad bilingue.
+- Evaluacion de trayectorias de busqueda y grafos: tareas de razonamiento sobre estructuras largas (GraphWalks), util para benchmarking interno de agentes.
+- Despliegue self-hosted en infraestructura propia: la licencia MIT permite uso comercial e integracion en productos sin restricciones de redistribucion.
 
 ## Benchmarks y rendimiento
 
-Resultados de la variante Base publicados en la model card (comparativa con DeepSeek-V4-Pro Base, DeepSeek-V4-Flash Base y Kimi-K2 Base):
+Resultados del modelo Base (segun model card):
 
-| Categoría | Benchmark | Setting | MiMo-V2.5-Pro Base | MiMo-V2.5 Base | DeepSeek-V4-Pro Base | DeepSeek-V4-Flash Base | Kimi-K2 Base |
+| Categoria | Benchmark | Setting | MiMo-V2.5-Pro Base | MiMo-V2.5 Base | DeepSeek-V4-Pro Base | DeepSeek-V4-Flash Base | Kimi-K2 Base |
 |---|---|---|---|---|---|---|---|
-| Parámetros | Activos / Totales | - | 42B / 1,02T | 15B / 310B | 49B / 1,6T | 13B / 284B | 32B / 1,04T |
+| Parametros | Activos / Totales | - | 42B / 1,02T | 15B / 310B | 49B / 1,6T | 13B / 284B | 32B / 1,04T |
 | General | BBH | 3-shot | 88,4 | 87,2 | 87,5 | 86,9 | 88,7 |
 | General | MMLU | 5-shot | 89,4 | 86,3 | 90,1 | 88,7 | 87,8 |
 | General | MMLU-Redux | 5-shot | 92,8 | 89,8 | 90,8 | 89,4 | 90,2 |
@@ -66,48 +68,48 @@ Resultados de la variante Base publicados en la model card (comparativa con Deep
 | General | WinoGrande | 5-shot | 85,6 | 84,7 | 81,5 | 79,5 | 85,3 |
 | General | TriviaQA | 5-shot | 81,3 | 80,7 | 85,6 | 82,8 | 85,1 |
 | General | GPQA-Diamond | 5-shot | 66,7 | 58,1 | - | - | 48,1 |
-| Matemáticas | GSM8K | 8-shot | 99,6 | 83,3 | 92,6 | 90,8 | 92,1 |
-| Matemáticas | MATH | 4-shot | 86,2 | 67,7 | 64,5 | 57,4 | 70,2 |
-| Matemáticas | AIME 24&25 | 2-shot | 37,3 | 36,9 | - | - | 31,6 |
-| Código | HumanEval+ | 1-shot | 75,6 | 71,3 | - | - | 84,8 |
-| Código | MBPP+ | 3-shot | 74,1 | 70,9 | - | - | 73,8 |
-| Código | LiveCodeBench v6 | 1-shot | 39,6 | 35,5 | - | - | 26,3 |
-| Código | SWE-Bench (AgentLess) | 3-shot | 35,7 | 30,8 | - | - | 28,2 |
-| Chino | C-Eval | 5-shot | 91,5 | 88,6 | 93,1 | 92,1 | 92,5 |
-| Chino | CMMLU | 5-shot | 90,2 | 88,2 | 90,8 | 90,4 | 90,9 |
-| Multilingüe | GlobalMMLU | 5-shot | 83,6 | 77,4 | - | - | 80,7 |
+| Math | GSM8K | 8-shot | 99,6 | 83,3 | 92,6 | 90,8 | 92,1 |
+| Math | MATH | 4-shot | 86,2 | 67,7 | 64,5 | 57,4 | 70,2 |
+| Math | AIME 24&25 | 2-shot | 37,3 | 36,9 | - | - | 31,6 |
+| Code | HumanEval+ | 1-shot | 75,6 | 71,3 | - | - | 84,8 |
+| Code | MBPP+ | 3-shot | 74,1 | 70,9 | - | - | 73,8 |
+| Code | LiveCodeBench v6 | 1-shot | 39,6 | 35,5 | - | - | 26,3 |
+| Code | SWE-Bench (AgentLess) | 3-shot | 35,7 | 30,8 | - | - | 28,2 |
+| Chinese | C-Eval | 5-shot | 91,5 | 88,6 | 93,1 | 92,1 | 92,5 |
+| Chinese | CMMLU | 5-shot | 90,2 | 88,2 | 90,8 | 90,4 | 90,9 |
+| Multilingual | GlobalMMLU | 5-shot | 83,6 | 77,4 | - | - | 80,7 |
 
-Resultados de contexto largo (GraphWalks, benchmark de OpenAI): MiMo-V2.5-Pro obtiene 0,56 en BFS y 0,92 en Parents a 512k tokens; 0,37 y 0,62 a 1M. Su predecesor V2-Pro colapsaba a 0,00 en ambas subtareas a 1M.
+Evaluacion de contexto largo (GraphWalks, segun model card): a 512k tokens obtiene 0,56 en BFS y 0,92 en Parents; a 1M tokens, 0,37 en BFS y 0,62 en Parents. La version V2 Pro colapsa a 0,00 en ambos subtests a 1M.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos publicados en FP8 (E4M3) ocupan aproximadamente 1 TB (repo de 1033,4 GB), por lo que la inferencia requiere múltiples aceleradores de alta capacidad. No se dispone de cifras oficiales de VRAM mínima en la información proporcionada.
-- GPU recomendadas: por el tamaño del modelo, se requiere un clúster multi-GPU con GPUs de centro de datos tipo H100, H200 o B200 con interconnect de alta velocidad (NVLink). No se detallan configuraciones exactas en la model card.
-- No cabe en GPUs de consumo (RTX 4090, 5090, etc.) en su formato completo; se requeriría cuantización agresiva y aun así excedería la memoria de una sola tarjeta consumer.
-- Opciones de despliegue: la librería indicada es transformers con `custom_code`. No se confirman en la información disponible integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: los tres módulos MTP triplican la velocidad de salida durante la inferencia según el autor, pero no se publican cifras absolutas de tokens por segundo ni latencia.
+- VRAM estimada para inferencia: el repositorio ocupa 1033,4 GB en FP8 (E4M3). En precision FP8 se requiere aproximadamente 1 TB de VRAM agregada; no se dispone de datos de cuantizaciones de menor precision en la informacion proporcionada.
+- GPU recomendadas: despliegue multi-GPU con H100 (80 GB) o A100 (80 GB); el modelo no cabe en una sola GPU consumer.
+- GPU consumer: no viable en RTX 4090 ni similares por el tamano total de parametros; requeriria cuantizaciones extremas no documentadas.
+- Opciones de despliegue: transformers (libreria indicada, con custom_code); soporte de vLLM, llama.cpp, Ollama o TGI no confirmado en la informacion proporcionada.
+- Latencia y throughput: no disponibles de forma numerica; la model card indica que los tres modulos MTP triplican la velocidad de salida en inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros activos / totales | Contexto | MMLU | GSM8K | HumanEval+ | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| MiMo-V2.5-Pro | 42B / 1,02T | 1M | 89,4 | 99,6 | 75,6 | MIT | Hugging Face, ModelScope |
-| DeepSeek-V4-Pro | 49B / 1,6T | no disponible | 90,1 | 92,6 | no disponible | no disponible | no disponible |
-| DeepSeek-V4-Flash | 13B / 284B | no disponible | 88,7 | 90,8 | no disponible | no disponible | no disponible |
-| Kimi-K2 | 32B / 1,04T | no disponible | 87,8 | 92,1 | 84,8 | no disponible | no disponible |
+| Modelo | Parametros activos/totales | Contexto | MMLU | GSM8K | SWE-Bench (AgentLess) | Licencia |
+|---|---|---|---|---|---|---|
+| MiMo-V2.5-Pro | 42B / 1,02T | 1M | 89,4 | 99,6 | 35,7 | MIT |
+| DeepSeek-V4-Pro | 49B / 1,6T | no disponible | 90,1 | 92,6 | no disponible | no disponible |
+| DeepSeek-V4-Flash | 13B / 284B | no disponible | 88,7 | 90,8 | no disponible | no disponible |
+| Kimi-K2 | 32B / 1,04T | no disponible | 87,8 | 92,1 | 28,2 | no disponible |
 
-MiMo-V2.5-Pro destaca frente a estos competidores en matemáticas (GSM8K 99,6, MATH 86,2), razonamiento científico (GPQA-Diamond 66,7) y contexto largo (1M con rendimiento sostenido), mientras que queda por debajo en MMLU-Pro (68,5 frente a 73,5 de DeepSeek-V4-Pro) y en HumanEval+ frente a Kimi-K2 (75,6 frente a 84,8). Su licencia MIT es la más permisiva de la comparativa.
+MiMo-V2.5-Pro destaca en matematicas (GSM8K 99,6 y MATH 86,2, por encima de los comparados) y en SWE-Bench AgentLess (35,7), mientras que DeepSeek-V4-Pro lidera en MMLU-Pro (73,5) y Kimi-K2 en HumanEval+ (84,8). Los datos de contexto de los modelos comparados no se detallan en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés y chino; no hay evidencia de capacidades en castellano ni en otros idiomas, lo que limita su uso en entornos hispanohablantes sin adaptación.
-- Riesgo de alucinación inherente a los modelos de lenguaje de gran escala; la model card no documenta evaluaciones específicas de factualidad o tasa de alucinación.
-- Sesgos conocidos: no se documentan en la información disponible análisis de sesgos demográficos, culturales o políticos.
-- El rendimiento en contexto largo decae con la longitud: en GraphWalks baja de 0,56/0,92 a 512k a 0,37/0,62 a 1M, por lo que no debe asumirse calidad uniforme en toda la ventana.
-- Requisitos de hardware extremos (aproximadamente 1 TB de pesos en FP8), lo que excluye el despliegue en infraestructura convencional y encarece la inferencia.
-- La licencia MIT permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar las condiciones de los datos de entrenamiento, no detalladas en la model card.
-- No se confirma soporte en frameworks de inferencia de alto rendimiento (vLLM, TGI, llama.cpp); la integración indicada es transformers con código personalizado, lo que puede complicar el despliegue en producción.
-- El modelo está orientado a tareas agénticas y de código; su comportamiento en dominios especializados (médico, legal) no ha sido evaluado en la información disponible.
+- Idiomas: solo se declaran ingles y chino; el rendimiento en castellano u otras lenguas no esta documentado.
+- Riesgo de alucinacion: no se documentan tasas especificas de alucinacion en la informacion proporcionada.
+- Sesgos: no se detallan evaluaciones de sesgo o seguridad en la model card.
+- Contexto: aunque soporta 1M tokens, el rendimiento en GraphWalks decae a 0,37 (BFS) a esa longitud, por lo que tareas de recuperacion precisa en contextos muy largos pueden degradarse.
+- Requisitos de infraestructura: 1 TB de pesos en FP8 exige despliegue multi-GPU; no es viable en hardware consumer.
+- Licencia MIT: permite uso comercial y modificacion, pero conviene verificar las dependencias de custom_code y las obligaciones de atribucion.
+- Datos de entrenamiento: no se detalla la composicion del dataset ni los detalles de alineacion, lo que limita la evaluacion de riesgos en produccion.
+- Idiomas y dominios no cubiertos: sin soporte declarado de vision o audio; usos multimodales no disponibles.
 
 ## Enlaces
 
@@ -115,10 +117,10 @@ MiMo-V2.5-Pro destaca frente a estos competidores en matemáticas (GSM8K 99,6, M
 - ModelScope: https://modelscope.cn/models/XiaomiMiMo/MiMo-V2.5-Pro
 - Variante Base en Hugging Face: https://huggingface.co/XiaomiMiMo/MiMo-V2.5-Pro-Base
 - Blog oficial: https://mimo.xiaomi.com/mimo-v2-5-pro
-- Plataforma API de Xiaomi MiMo: https://platform.xiaomimimo.com/
+- Plataforma API: https://platform.xiaomimimo.com/
 - Xiaomi MiMo Studio: https://aistudio.xiaomimimo.com
-- Repositorio GitHub de MiMo: https://github.com/XiaomiMiMo/MiMo
-- Repositorio GitHub de MiMo-V2-Flash: https://github.com/XiaomiMiMo/MiMo-V2-Flash
+- Repositorio GitHub MiMo: https://github.com/XiaomiMiMo/MiMo
+- Repositorio MiMo-V2-Flash: https://github.com/XiaomiMiMo/MiMo-V2-Flash
 - Discord: https://discord.gg/kKC2kNnQEX
 - Telegram: https://t.me/+3T-I0pekOVIyNDBl
 - Reddit: https://www.reddit.com/r/XiaomiMiMo_Official/

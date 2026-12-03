@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "zvnx/ERNIE-5.5-Flash-Base-GGUF",
+  "slug": "zvnx-ernie-5-5-flash-base-gguf",
+  "author": "zvnx",
+  "url": "https://huggingface.co/zvnx/ERNIE-5.5-Flash-Base-GGUF",
+  "created_at": "2026-12-02T03:32:02.000Z",
+  "updated_at": "2026-12-02T03:50:11.000Z",
+  "license": "ernie-5.5-flash-base-model-license-v1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "gguf",
+    "ERNIE5.5",
+    "MoE",
+    "imatrix",
+    "text-generation",
+    "en",
+    "zh",
+    "base_model:baidu/ERNIE-5.5-Flash-Base-BF16",
+    "base_model:quantized:baidu/ERNIE-5.5-Flash-Base-BF16",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 522,
+  "trending_score": 0,
+  "parameters": 279591615959,
+  "parameters_human": "279.59B",
+  "storage_bytes": 288067278560,
+  "storage_human": "288.1 GB",
+  "context_length": 1048576,
+  "base_model": "baidu/ERNIE-5.5-Flash-Base-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

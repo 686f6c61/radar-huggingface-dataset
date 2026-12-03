@@ -2,106 +2,102 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-abliterated-GGUF es una cuantización en formato GGUF del modelo DeepSeek-V4.1-Flash-1017, un transformer de tipo Mixture-of-Experts (MoE) con 763.000 millones de parámetros publicado originalmente por DeepSeek. Esta versión, distribuida por orcarouter, aplica una técnica de "abliteration" que elimina la dirección de rechazo del espacio residual, reduciendo sustancialmente la alineación de seguridad del modelo base. El resultado es un modelo que responde a peticiones que el original rechazaría, orientado a investigación en interpretabilidad, estudio de mecanismos de rechazo y red teaming.
+DeepSeek-V4.1-Flash-1017-abliterated-GGUF es una compilación en formato GGUF del modelo `deepseek-ai/DeepSeek-V4.1-Flash-1017`, publicada por orcarouter. Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con 763 mil millones de parámetros totales, atención dispersa comprimida, una memoria n-grama "Engram" de 197 mil millones de parámetros y una ventana de contexto de 1 millón de tokens. La variante "abliterated" elimina la dirección de rechazo de las matrices que escriben en el flujo residual, lo que reduce sustancialmente la alineación de seguridad del modelo original.
 
-La arquitectura destaca por tres elementos: 384 expertos enrutados con activación top-6, una memoria n-grama Engram de 197.000 millones de parámetros que actúa como tabla de búsqueda, y atención dispersa comprimida con una ventana de contexto de hasta 1 millón de tokens. La cuantización se ha realizado con precisión mixta guiada por divergencia KL medida por capa, no por reglas heurísticas, lo que permite que la build principal (Mix-256G) mantenga el 93,7% de coincidencia top-1 con el modelo sin cuantizar.
+La relevancia de esta publicación reside en su estrategia de cuantización mixta: cada experto enrutado recibe su propia precisión calculada a partir de la divergencia KL medida, en lugar de aplicar una regla uniforme. El resultado es una build (`Mix-256G`) que ocupa 235,8 GB en memoria y mantiene una coincidencia del 93,7% en la elección del siguiente token respecto al modelo sin cuantizar, con un incremento de perplejidad de solo el 2,4%.
 
-El modelo es relevante porque demuestra que un MoE de 763B puede ejecutarse en una sola máquina con 256 GB de memoria unificada o RAM, gracias a que la tabla Engram se mapea desde disco y se lee bajo demanda. El repositorio ocupa 574,5 GB e incluye dos builds (Mix-256G y Mix-128G) con compromisos distintos entre calidad y requisitos de memoria.
+El modelo está pensado para investigación en seguridad de IA, interpretabilidad, estudio de mecanismos de rechazo y red-teaming. Requiere aceptar condiciones de acceso en Hugging Face (modelo restringido) y está licenciado bajo MIT, heredado del modelo base. Solo soporta inglés y chino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con 384 expertos enrutados (top-6), memoria Engram n-grama y atención dispersa comprimida |
+| Arquitectura | Transformer MoE con atención dispersa comprimida y memoria Engram (n-grama) |
 | Parametros totales | 748.494.643.824 (763B según model card) |
-| Parametros activos | no disponible (top-6 de 384 expertos; el dato exacto de parámetros activos no se especifica) |
-| Longitud de contexto | 1.000.000 tokens (según model card) |
-| Tipos de cuantizacion | GGUF con precisión mixta por experto: 3,36 bpw (Mix-256G) y 1,59 bpw / IQ1_S (Mix-128G) |
-| Idiomas soportados | inglés (en) y chino (zh) |
+| Parametros activos | no disponible (MoE con 384 expertos enrutados, top-6) |
+| Longitud de contexto | 1.000.000 tokens |
+| Tipos de cuantizacion | GGUF mixta: `Mix-256G` (3,36 bpw en expertos) y `Mix-128G` (1,59 bpw en expertos, IQ1_S) |
+| Idiomas soportados | en, zh |
 | Licencia | MIT |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 384 expertos enrutados y activación top-6 por token, complementado por una memoria Engram de 197.000 millones de parámetros que funciona como tabla de búsqueda n-grama: lee 48 filas por token y se mapea desde disco en llama.cpp, por lo que no necesita residir en RAM. La atención es dispersa comprimida, lo que permite sostener una ventana de 1 millón de tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo base.
+El modelo base es un MoE con 384 expertos enrutados y activación top-6, combinado con un módulo Engram de 197 mil millones de parámetros que funciona como memoria n-grama: una tabla de búsqueda que lee 48 filas por token. Incorpora además atención dispersa comprimida y un contexto de 1 millón de tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO en la información proporcionada.
 
-La innovación principal de esta distribución es el proceso de cuantización: cada capa de expertos recibió su propia precisión a partir de la divergencia KL medida empíricamente, en lugar de aplicar una regla uniforme. La build Mix-256G usa 3,36 bits por peso de experto y alcanza una KLD de 0,051 con un 93,7% de coincidencia top-1 frente al modelo sin cuantizar, con un incremento de perplejidad del 2,4%. La build Mix-128G baja a 1,59 bpw, dispara la KLD a 0,520 y eleva la perplejidad un 54,7%, con uno de cada cinco tokens distinto del original. La abliteration se aplica ortogonalizando la dirección de rechazo en todas las matrices que escriben en el flujo residual.
+La innovación técnica de esta publicación es la cuantización mixta guiada por divergencia KL: la precisión de cada experto se asigna según la divergencia KL medida, no mediante una regla predefinida. La build `Mix-256G` usa 3,36 bits por peso de experto; la `Mix-128G` baja a 1,59 bpw con tipo IQ1_S. El módulo Engram se mapea desde disco mediante llama.cpp y se lee bajo demanda, por lo que reside en el SSD y no consume RAM. La variante abliterated ortogonaliza la dirección de rechazo en todas las matrices que escriben en el flujo residual.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 1 millón de tokens.
-- Razonamiento explícito (etiqueta `reasoning` en la model card).
-- Function calling / tool calling (etiqueta `function-calling`).
-- Soporte de agentes y razonamiento multi-paso.
-- Capacidades multilingües limitadas a inglés y chino.
-- Modo sin censura: responde a solicitudes que el modelo base rechazaría, por diseño de la abliteration.
-- Orientado a red teaming de IA y evaluación de robustez (etiqueta `ai-red-team`).
-- Compatible con endpoints OpenAI (etiqueta `endpoints_compatible`).
-- No se documentan capacidades de visión ni de audio.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento (etiqueta `reasoning` en la model card).
+- Function calling / tool calling.
+- Soporte de contexto largo: hasta 1 millón de tokens.
+- Memoria n-grama Engram para recuperación de patrones léxicos.
+- Modo "uncensored": responde a solicitudes que el modelo original rechazaría, por eliminación de la dirección de rechazo.
+- Orientado a red-teaming y evaluación de robustez (etiqueta `ai-red-team`).
+- No se documentan capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Investigación en mecanismos de rechazo: el modelo permite estudiar qué representaciones internas se asocian a la negativa a responder, comparando sus respuestas con las del DeepSeek-V4.1-Flash-1017 original sobre el mismo conjunto de prompts.
-- Red teaming y evaluación de robustez: útil para generar ataques adversariales y prompts dañinos controlados que permitan medir la eficacia de filtros y moderadores antes de desplegarlos en producción.
-- Análisis de interpretabilidad con contexto largo: la ventana de 1M tokens permite alimentar corpus completos de documentación o trazas de agentes y analizar cómo se distribuye la atención a lo largo de secuencias extensas.
-- Asistencia de código en local con function calling: integrable en pipelines de CI/CD mediante llama.cpp para tareas de revisión, generación de parches y llamadas a herramientas, siempre que se añada una capa de moderación propia.
-- Procesamiento de documentos extensos en inglés o chino: resumen y extracción de información sobre contratos, informes o bases de conocimiento que superan el contexto de modelos más pequeños.
-- Despliegue de agentes autónomos multi-paso en una sola máquina: la build Mix-256G cabe en 256 GB de memoria unificada y permite ejecutar el modelo sin depender de APIs externas, con la tabla Engram residiendo en SSD.
-- Experimentación académica con cuantización extrema: la build Mix-128G sirve para estudiar el impacto de la cuantización a 1,59 bpw en la calidad del razonamiento, comparando sus salidas con la build de mayor precisión.
+- Investigación en mecanismos de rechazo: comparar las respuestas del modelo abliterated con las del base para aislar qué componentes del flujo residual codifican la negativa a responder.
+- Red-teaming y evaluación de robustez: generar intentos adversarios controlados para probar clasificadores de seguridad y capas de moderación propias antes de desplegarlas.
+- Interpretabilidad de MoE: analizar el enrutamiento top-6 entre 384 expertos y la contribución del módulo Engram en tareas de recuperación léxica.
+- Estudio de cuantización mixta: reproducir la metodología de asignación de precisión por experto basada en divergencia KL y medir su efecto en perplejidad y top-1.
+- Procesamiento de documentos largos en inglés o chino: con 1M de tokens de contexto, resumir o extraer información de corpus extensos en una sola pasada.
+- Asistentes de código con tool calling: integrar el modelo en pipelines que requieran llamadas a funciones, siempre con capas de moderación propias dado el carácter uncensored.
+- Despliegue local en hardware de gama alta: ejecutar la build `Mix-256G` en una máquina con 256 GB de RAM o memoria unificada, manteniendo los pesos en SSD y cargando solo lo necesario en memoria.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Mix-256G | Mix-128G |
-|---|---:|---:|
-| Memoria en RAM/VRAM | 235,8 GB | 114,0 GB |
-| Tamano de descarga | 346,5 GB | 225,0 GB |
-| Bits por peso de experto | 3,36 bpw | 1,59 bpw (IQ1_S) |
-| Divergencia KL (KLD ↓) | 0,051 | 0,520 |
-| Coincidencia top-1 (↑) | 93,7% | 78,5% |
-| Perplejidad vs. original | +2,4% | +54,7% |
+Datos de cuantización publicados en la model card (no son benchmarks de tareas):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Build | Memoria | Descarga | Expertos | KLD ↓ | Top-1 ↑ | PPL vs. original |
+|---|---:|---:|---:|---:|---:|---:|
+| Mix-256G | 235,8 GB | 346,5 GB | 3,36 bpw | 0,051 | 93,7% | +2,4% |
+| Mix-128G | 114,0 GB | 225,0 GB | 1,59 bpw | 0,520 | 78,5% | +54,7% |
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Build Mix-256G: requiere 256 GB de RAM, memoria unificada o VRAM. El repositorio completo pesa 574,5 GB, por lo que se necesita espacio en disco suficiente para alojar los pesos y la tabla Engram.
-- Build Mix-128G: requiere 128 GB de memoria. Según el autor, está en el suelo absoluto de la cuantización (todos los expertos en IQ1_S ya ocupan 111 GB) y no debe usarse como sustituto de la build principal.
-- La tabla Engram (197B parámetros) se mapea desde SSD y se lee bajo demanda: no consume RAM, pero exige almacenamiento rápido para evitar cuellos de botella en la latencia.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el volumen de memoria, no cabe en GPUs de consumo como RTX 4090 (24 GB) ni en configuraciones multi-GPU convencionales sin memoria unificada de gran capacidad; encaja en plataformas con memoria unificada tipo Apple Silicon de gama alta o servidores con 256 GB de RAM.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama (según la model card) y endpoints compatibles con la API de OpenAI a través de OrcaRouter.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM para `Mix-256G`: 235,8 GB en memoria (RAM, memoria unificada o VRAM); descarga de 346,5 GB.
+- VRAM/RAM para `Mix-128G`: 114,0 GB en memoria; descarga de 225,0 GB. Todos los expertos en IQ1_S ya ocupan 111 GB, por lo que 128 GB es el mínimo absoluto y la perplejidad sube un 55%.
+- El módulo Engram (197B) no necesita estar en RAM: llama.cpp lo mapea desde el SSD y lo lee bajo demanda, por lo que se recomienda almacenamiento rápido (NVMe).
+- No cabe en GPU de consumo (RTX 4090, 24 GB). Requiere configuraciones multi-GPU de centro de datos (A100/H100) o servidores con 256 GB de memoria unificada.
+- Despliegue mediante llama.cpp (formato GGUF nativo). No se documentan otras opciones (vLLM, TGI, Ollama) en la información disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---:|---|---|---|
-| DeepSeek-V4.1-Flash-1017-abliterated-GGUF (este) | 763B (MoE, top-6) | 1M | MIT | GGUF | Sin censura, cuantización mixta por experto |
-| DeepSeek-V4.1-Flash-1017 (base) | 763B (MoE, top-6) | 1M | MIT | safetensors | Alineación de seguridad intacta |
-| DeepSeek V4.1 Flash Abliterated (hosted en OrcaRouter) | 763B (MoE) | 1M | MIT | API | Misma familia, servida como API compatible con OpenAI |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017-abliterated (este) | 763B (MoE, 384 expertos top-6) + Engram 197B | 1M | MIT | GGUF, acceso restringido |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 (base) | 763B (MoE) + Engram 197B | 1M | MIT | Modelo original con alineación de seguridad |
+| OrcaCyber Flash 1.0 (hosted) | Basado en este modelo | 1M | no disponible | API OpenAI-compatible en OrcaRouter |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
 - La alineación de seguridad está sustancialmente reducida: el modelo cumplirá muchas solicitudes dañinas, poco éticas, ofensivas o ilegales que el original rechazaría.
-- Uso previsto exclusivamente para investigación legítima: interpretabilidad, seguridad de IA, estudio de mecanismos de rechazo, red teaming y evaluación de robustez.
+- Uso previsto estrictamente para investigación legítima: interpretabilidad, seguridad de IA, estudio de mecanismos de rechazo, red-teaming y evaluación de robustez.
 - El usuario asume toda la responsabilidad sobre el uso y las salidas; es obligatorio añadir capas propias de seguridad, moderación y prevención de abuso antes de cualquier despliegue.
-- Riesgo elevado de alucinación y de generar contenido dañino sin filtro; no apto para aplicaciones de cara al público sin salvaguardas adicionales.
-- Idiomas limitados a inglés y chino; no se garantiza un rendimiento adecuado en castellano.
-- La build Mix-128G degrada gravemente la calidad (perplejidad +54,7%, uno de cada cinco tokens distinto) y solo sirve para pruebas exploratorias.
-- El acceso al repositorio está restringido (gated): requiere aceptar condiciones en Hugging Face.
-- La licencia MIT del modelo base se hereda, pero el uso debe cumplir la legislación aplicable; los autores declinan toda responsabilidad por mal uso.
-- El despliegue exige hardware con 256 GB de memoria y almacenamiento rápido para la tabla Engram, lo que limita su viabilidad en entornos convencionales.
+- Riesgo elevado de alucinación y de contenido dañino; no apto para producción sin filtros adicionales.
+- Solo soporta inglés y chino; no hay soporte documentado de castellano.
+- La build `Mix-128G` degrada gravemente la calidad (perplejidad +54,7%, top-1 78,5%); no es sustituto de `Mix-256G`.
+- Requiere hardware de 256 GB de memoria y almacenamiento NVMe rápido para el Engram; el acceso al repositorio está restringido y exige aceptar condiciones en Hugging Face.
+- La licencia MIT permite uso comercial, pero ello no exime de cumplir la legislación aplicable ni de implementar moderación propia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1017-abliterated-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- OrcaRouter: https://www.orcarouter.ai
-- Modelo hosted OrcaCyber Flash 1.0: https://www.orcarouter.ai/models/orca/orcacyber-flash-1.0
-- Orca Connect: https://www.orcarouter.ai/solutions/orca-connect
-- X (Twitter): https://x.com/OrcaRouter
+- OrcaRouter AI Gateway: https://www.orcarouter.ai
+- OrcaCyber Flash 1.0 (API hosted): https://www.orcarouter.ai/models/orca/orcacyber-flash-1.0
+- OrcaCyber Zero 1.5: https://www.orcarouter.ai/models/orca/orcacyber-zero-1.5
+- OrcaPod: https://www.orcarouter.ai/pod
+- X: https://x.com/OrcaRouter
 - Discord: https://discord.gg/yAh6Tex6kx
 - GitHub: https://github.com/Continuum-AI-Corp
-- Catálogo de modelos: https://www.orcarouter.ai/models
 - Licencia MIT: https://opensource.org/license/mit

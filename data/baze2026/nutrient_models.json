@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Baze2026/nutrient_models",
+  "slug": "baze2026-nutrient_models",
+  "author": "Baze2026",
+  "url": "https://huggingface.co/Baze2026/nutrient_models",
+  "created_at": "2026-12-01T06:43:43.000Z",
+  "updated_at": "2026-12-02T09:06:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "agriculture",
+    "soil-nutrient",
+    "lora",
+    "zh",
+    "base_model:BAAI/RoboBrain2.0-7B-FP8",
+    "base_model:adapter:BAAI/RoboBrain2.0-7B-FP8",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 347,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 10313287572,
+  "storage_human": "10.3 GB",
+  "context_length": null,
+  "base_model": "BAAI/RoboBrain2.0-7B-FP8",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

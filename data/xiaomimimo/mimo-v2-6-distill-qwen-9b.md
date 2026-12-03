@@ -2,61 +2,67 @@
 
 ## Resumen
 
-MiMo-V2.6-Distill-Qwen-9B es un modelo de 9.409.813.744 parámetros desarrollado por Xiaomi MiMo mediante ajuste supervisado (SFT) sobre Qwen/Qwen3.5-9B. Está orientado a tareas agénticas: código, uso de herramientas, tareas generales de agente, codificación visual y ciberseguridad. Xiaomi lo publica como punto de partida para investigación abierta en aprendizaje por refuerzo agéntico, no como un modelo final de RL.
+MiMo-V2.6-Distill-Qwen-9B es un modelo de 9.409.813.744 parámetros desarrollado por el equipo Xiaomi MiMo (Xiaomi) mediante ajuste supervisado (SFT) sobre Qwen3.5-9B. El modelo está orientado a tareas agénticas: programación, uso de herramientas, tareas generales de agente, codificación visual y ciberseguridad. Se publica como punto de partida para investigación abierta en aprendizaje por refuerzo agéntico, según indica la propia model card.
 
-El modelo parte de la arquitectura de Qwen3.5-9B (transformer denso, pipeline image-text-to-text, librería transformers, formato safetensors) y añade una plantilla de chat propia de MiMo v2.6, además de un parser de razonamiento específico (`--reasoning-parser mimo`) para servidores SGLang. Incorpora un modo de pensamiento explícito que se activa con `enable_thinking: True` y expone el contenido de razonamiento en el campo `reasoning_content`.
+El modelo parte de la arquitectura de Qwen3.5-9B (familia transformer densa, pipeline image-text-to-text) y ha sido especializado con una mezcla de datos generada por MiMo que totaliza 77.400 millones de tokens, de los cuales 27.200 millones son tokens con pérdida. La distribución del corpus está dominada por código (29,9 % del total), seguido de tareas generales (28,5 %), visión (27,4 %) y ciberseguridad (14,2 %).
 
-Su relevancia actual radica en que combina un tamaño manejable (9B) con un salto notable en benchmarks agénticos respecto al modelo base: por ejemplo, AutomationBench pasa de 5,0 a 30,3, Terminal Bench 2.1 de 27,0 a 37,1 y MiMo Code (mini) de 19,5 a 51,6. La licencia MIT facilita su adopción comercial, aunque la model card incluye restricciones de uso adicionales que conviene revisar.
+Su relevancia actual radica en que ofrece, con licencia MIT, un checkpoint SFT de 9B con capacidad multimodal y un modo de razonamiento explícito (`enable_thinking`), pensado para servir de base en pipelines de RL agéntico y despliegues de agentes en producción. Con más de 41.000 descargas y 708 likes en Hugging Face, es una de las referencias abiertas de la familia MiMo V2.6.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (heredada de Qwen3.5-9B), pipeline image-text-to-text |
-| Parametros totales | 9.409.813.744 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer denso (familia Qwen3.5, tag `qwen3_5`); multimodal image-text-to-text |
+| Parámetros totales | 9.409.813.744 |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantización | No disponible en la información proporcionada (repo en safetensors; el ecosistema Qwen3.5 permite cuantizaciones GGUF/AWQ vía terceros, no confirmado por el autor) |
+| Idiomas soportados | No disponible en la información proporcionada |
 | Licencia | MIT |
-| Formato de pesos | safetensors (librería transformers; repo de 18,8 GB) |
+| Formato de pesos | safetensors (librería `transformers`) |
+| Modelo base | Qwen/Qwen3.5-9B (finetune) |
+| Tamaño del repositorio | 18,8 GB |
+| Plantilla de chat | Incluida (MiMo v2.6 chat template) |
+| Parser de razonamiento | `mimo` (SGLang) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tuning supervisado de Qwen3.5-9B, un transformer denso de aproximadamente 9,4 mil millones de parámetros. Xiaomi no detalla en la información disponible innovaciones arquitectónicas propias más allá de la plantilla de chat MiMo v2.6 y el parser de razonamiento `mimo` para SGLang; el pipeline declarado es image-text-to-text, lo que indica soporte multimodal de entrada (imagen y texto), coherente con la inclusión de tareas de codificación visual en la evaluación.
+El modelo es un ajuste fino supervisado de Qwen3.5-9B, un transformer denso de la familia Qwen3.5 con capacidad de entrada imagen-texto. Xiaomi MiMo no modifica la arquitectura base: parte del checkpoint preentrenado y lo especializa con datos generados por la propia familia MiMo V2.6. El pipeline declarado es `image-text-to-text`, lo que confirma soporte de entrada visual además de texto.
 
-El entrenamiento consiste en SFT sobre datos generados por MiMo, con una mezcla ponderada de 77,4B tokens totales, de los cuales 27,2B son tokens con pérdida (loss-bearing). La composición por dominio es: código 23,2B (29,9 %), ciber 11,0B (14,2 %), general 22,0B (28,5 %) y visual 21,2B (27,4 %). No se indica en la información proporcionada si hubo RLHF, DPO ni una fase de RL posterior; de hecho, el checkpoint se presenta explícitamente como base para investigación en RL agéntico.
+El entrenamiento SFT empleó una mezcla ponderada de 77.400 millones de tokens totales, con 27.200 millones de tokens con pérdida. El desglose por dominio es: código 23.200 M (29,9 % del total, 7.300 M con pérdida), ciberseguridad 11.000 M (14,2 %, 4.800 M con pérdida), tareas generales 22.000 M (28,5 %, 5.700 M con pérdida) y visión 21.200 M (27,4 %, 9.400 M con pérdida). No se documentan en la información disponible fases de RLHF o DPO para este checkpoint; la model card lo presenta explícitamente como un punto de partida SFT para investigación posterior en RL. El modelo soporta un modo de razonamiento explícito activable mediante `chat_template_kwargs.enable_thinking`, con parser dedicado en SGLang.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo de pensamiento explícito (`enable_thinking`), que separa el contenido de razonamiento del contenido final de la respuesta.
-- Generación y edición de código, incluyendo resolución de issues en repositorios reales (evaluado en SWE Verified y SWE Pro).
-- Uso de herramientas y function calling, con soporte para tareas multi-paso (Toolathlon-Verified, Terminal Bench 2.1).
-- Capacidades agénticas generales: automatización de flujos, operación de terminal y tareas de oficina (AutomationBench, OfficeQA, JobBench).
-- Codificación visual (entrada image-text-to-text), evaluada en MiMo Visual Coding.
-- Conocimientos de ciberseguridad, evaluados en MiMo Cyber (mini).
+- Generación de texto y razonamiento con modo thinking explícito (contenido separado en `reasoning_content`).
+- Programación y resolución de issues en repositorios reales (evaluado en SWE Verified y SWE Pro).
+- Uso de herramientas y function calling (evaluado en Toolathlon-Verified).
+- Tareas agénticas multi-paso en terminal y automatización (Terminal Bench 2.1, AutomationBench, JobBench).
+- Codificación visual: entrada de imágenes combinada con tareas de código (pipeline image-text-to-text, evaluación MiMo Visual Coding).
+- Ciberseguridad: tareas de análisis y razonamiento en dominio cyber (evaluación MiMo Cyber).
+- Tareas de oficina y QA documental (OfficeQA).
 - Capacidades multilingües: no disponibles en la información proporcionada.
+- Integración con API compatible con OpenAI mediante SGLang (`/v1`).
 
 ## Casos de uso
 
-- Resolución automática de issues en repositorios: el modelo puede recibir un issue y el contexto del repositorio, localizar los ficheros relevantes y proponer un parche. Su rendimiento en SWE Verified (61,1 avg@3) y SWE Pro (44,6 avg@3) lo hace adecuado para integrarse en pipelines de revisión asistida.
-- Agentes de terminal y automatización de operaciones: con 37,1 en Terminal Bench 2.1, puede ejecutar secuencias de comandos multi-paso en entornos controlados, útil para tareas de administración de sistemas con supervisión humana.
-- Orquestación de herramientas en asistentes corporativos: el soporte de tool calling y su puntuación en Toolathlon-Verified (35,2) permiten construir asistentes que consultan APIs, bases de datos y servicios internos de forma encadenada.
-- Automatización de tareas de oficina y ofimática: con 19,5 en OfficeQA y 18,3 en JobBench, puede emplearse para extraer y transformar información de documentos, hojas de cálculo y flujos administrativos repetitivos.
-- Codificación visual: al aceptar entradas de imagen y texto, puede interpretar capturas de interfaz, diagramas o mockups y generar código de UI o corregir maquetación.
-- Análisis de seguridad defensiva: su mejora en MiMo Cyber (mini), de 5,7 a 31,3, lo hace útil para triaje de alertas, revisión de código en busca de patrones inseguros y generación de informes de vulnerabilidades en entornos autorizados.
-- Base para investigación en RL agéntico: al ser un checkpoint SFT con licencia MIT, sirve como punto de partida para experimentos de refuerzo sobre tareas de agente y código.
+- Agentes de resolución de issues en repositorios: el modelo está entrenado para SWE Verified y SWE Pro, por lo que puede integrarse en pipelines que reciben un issue, navegan el código y proponen un parche, con un 61,1 en SWE Verified (avg@3) frente a 60,0 del base.
+- Automatización de terminal y operaciones: con 37,1 en Terminal Bench 2.1 (avg@1), es adecuado para agentes que ejecutan comandos, interpretan salidas y encadenan pasos en entornos shell.
+- Orquestación de herramientas en flujos de negocio: su 35,2 en Toolathlon-Verified permite construir asistentes que llaman APIs externas, consultan bases de datos y combinan resultados en una respuesta final.
+- Asistentes de oficina y análisis documental: con 19,5 en OfficeQA, puede emplearse para extraer y razonar sobre documentos estructurados en tareas de back-office.
+- Codificación asistida sobre capturas o diagramas: al ser image-text-to-text, admite entradas visuales para generar o corregir código a partir de mockups, errores en pantalla o diagramas de arquitectura.
+- Analítica de seguridad defensiva: con 31,3 en MiMo Cyber (mini), sirve para triaje de alertas, explicación de hallazgos y generación de reglas, siempre con supervisión humana según las restricciones de uso.
+- Base para investigación en RL agéntico: al publicarse como checkpoint SFT con licencia MIT, es un punto de partida para experimentos de refuerzo sobre tareas de agente y código.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en el informe técnico de MiMo-V2.6 para el checkpoint SFT, comparados con el modelo base Qwen3.5-9B:
+Resultados publicados en la model card (checkpoint SFT, según el informe técnico de MiMo-V2.6):
 
 | Dominio | Benchmark | Métrica | Qwen3.5-9B | MiMo-V2.6-Distill-Qwen-9B (SFT) |
 |---|---|---|---|---|
 | Código | SWE Verified | avg@3 | 60,0 | 61,1 |
 | Código | SWE Pro | avg@3 | 32,0 | 44,6 |
 | Código | MiMo Code (mini)† | avg@3 | 19,5 | 51,6 |
-| Ciber | MiMo Cyber (mini)† | avg@3 | 5,7 | 31,3 |
+| Cyber | MiMo Cyber (mini)† | avg@3 | 5,7 | 31,3 |
 | General | AutomationBench v1.0.6 | avg@1 | 5,0 | 30,3 |
 | General | Terminal Bench 2.1 | avg@1 | 27,0 | 37,1 |
 | General | Toolathlon-Verified | avg@1 | 25,9 | 35,2 |
@@ -67,41 +73,42 @@ Resultados reportados en el informe técnico de MiMo-V2.6 para el checkpoint SFT
 
 † Conjuntos de evaluación internos.
 
-No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+No se han publicado en la información disponible resultados de MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamaño (9,4B parámetros), en FP16 se requieren aproximadamente 19 GB de pesos, en FP8 unos 9,5 GB y en cuantizaciones de 4 bits alrededor de 5-6 GB, sin contar caché KV ni overhead del runtime.
-- GPU recomendadas: no especificadas por el autor. Para FP16 son necesarias GPUs con 24 GB o más (RTX 4090, L40S, A100 40 GB, H100). Para cuantizaciones de 8 bits o inferiores, GPUs consumer de 12-16 GB podrían ser suficientes, aunque no hay confirmación oficial.
-- Despliegue: el autor documenta SGLang con soporte de Qwen3.5 y `--reasoning-parser mimo`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16/FP16: aproximadamente 18,8 GB solo para pesos, más overhead de KV cache y activaciones; en la práctica se recomienda 24 GB o más.
+- GPU profesionales recomendadas: A100 (40/80 GB), H100 (80 GB), L40S (48 GB) para despliegues con contexto largo y concurrencia.
+- GPU de consumo: viable en RTX 4090 (24 GB) en BF16 con contexto moderado; en RTX 3090 (24 GB) requiere control de longitud de contexto y batch. Para 16 GB o menos es necesaria cuantización (no publicada por el autor).
+- Opciones de despliegue: SGLang es la vía documentada por el autor (build reciente con soporte Qwen3.5, `--reasoning-parser mimo`). El repo es compatible con `transformers`. No se documentan en la información disponible recetas oficiales para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Orientación | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiMo-V2.6-Distill-Qwen-9B | 9,4B | No disponible | MIT | Agéntica (código, herramientas, ciber, visual) | Hugging Face |
-| Qwen3.5-9B (base) | ~9B | No disponible | No disponible en la información | Generalista | Hugging Face |
-| MiMo-V2.6-Pro-RL | No disponible | No disponible | No disponible | RL agéntico (modelo de referencia del informe) | Hugging Face |
+| MiMo-V2.6-Distill-Qwen-9B | 9,41 B (denso) | No disponible | Agéntico multimodal + código + cyber (SFT) | MIT | Hugging Face |
+| Qwen3.5-9B (base) | ~9 B (denso) | No disponible | Modelo generalista multimodal | No disponible en la información | Hugging Face |
+| MiMo-V2.6-Pro-RL | No disponible | No disponible | RL agéntico (modelo de referencia de la familia) | No disponible en la información | Hugging Face |
 
-La comparación con alternativas de otros fabricantes del mismo tamaño no está disponible en la información proporcionada.
+La comparación cuantitativa directa solo es posible frente a Qwen3.5-9B, del que se dispone de resultados en la tabla de benchmarks. Para MiMo-V2.6-Pro-RL no se han proporcionado especificaciones ni métricas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint SFT, no un modelo entrenado con RL: el autor lo presenta como base para investigación, por lo que su robustez en producción puede ser inferior a la de modelos con fases posteriores de alineamiento.
-- Riesgo de alucinación inherente a los modelos generativos; no se han publicado tasas de error específicas.
+- Es un checkpoint SFT, no un modelo final entrenado con RL: su rendimiento puede mejorar sustancialmente con post-entrenamiento por refuerzo, y el autor lo presenta como base de investigación.
+- Riesgo de alucinación inherente a modelos de 9B en tareas de razonamiento largo y generación de código; los resultados de benchmarks son medias agregadas y no garantizan corrección en casos individuales.
+- No se documentan idiomas soportados ni evaluación multilingüe; el rendimiento fuera del inglés no está verificado.
+- No se documenta la longitud de contexto soportada; planificar despliegues con contexto conservador hasta verificación empírica.
 - Sesgos conocidos: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; no hay garantía documentada de rendimiento fuera de los idiomas presentes en los datos de entrenamiento.
-- Longitud de contexto no documentada, lo que dificulta planificar cargas con documentos largos o repositorios extensos.
-- Aunque la licencia es MIT, la model card incluye una lista de restricciones de uso (fines ilícitos, militares, ciberactividades maliciosas, tratamiento de datos personales sin base legal, ejecución autónoma de acciones de alto riesgo sin supervisión). El propio aviso indica que no modifica la licencia, pero conviene evaluarlo con asesoría legal antes de usos sensibles.
-- Requiere un build reciente de SGLang con soporte de Qwen3.5 y el parser `mimo`; otros runtimes no están documentados.
-- No se han publicado datos de cuantización oficiales, por lo que el rendimiento tras cuantizar debe validarse empíricamente.
+- Restricciones de uso: aunque la licencia es MIT, la model card incluye una lista de usos prohibidos (fines ilícitos, infracción de derechos, daño a personas, uso militar, actividades cibermaliciosas, tratamiento de datos personales sin base legal, scraping no autorizado y ejecución autónoma de acciones de alto riesgo sin supervisión humana). El propio aviso indica que no modifica la licencia, pero debe tenerse en cuenta en políticas de despliegue.
+- Para producción en ciberseguridad se recomienda supervisión humana obligatoria, dado el dominio sensible del entrenamiento.
+- El despliegue documentado depende de SGLang con soporte Qwen3.5; otras pilas de inferencia no están validadas por el autor.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
+- Modelo en Hugging Face: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo de referencia del informe (MiMo-V2.6-Pro-RL): https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL
+- Modelo de referencia de la familia (citado en la model card): https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Pro-RL
 - Documentación de SGLang: https://docs.sglang.io/get_started/install.html
-- Sitio de Xiaomi MiMo: https://mimo.xiaomi.com
-- Contacto legal: mimo-legal@xiaomi.com
+- Sitio de Xiaomi MiMo: https://mimo.xiaomi.com/
+- Contacto legal y de uso: mimo-legal@xiaomi.com

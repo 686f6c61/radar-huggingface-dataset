@@ -2,93 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-27B-Med-Ablit-Heretic-i1-GGUF es una cuantizacion GGUF realizada por mradermacher a partir del modelo sci4ai/Qwen3.8-27B-Med-Ablit-Heretic, una variante del modelo Qwen con tecnicas de abliteration (eliminacion de direcciones de rechazo) y orientacion medica. El modelo original cuenta con 26.895.998.464 parametros (aproximadamente 26,9 mil millones) y esta empaquetado en formato GGUF para su uso con llama.cpp y herramientas compatibles.
+Qwen3.8-27B-Med-Ablit-Heretic-i1-GGUF es una recopilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo sci4ai/Qwen3.8-27B-Med-Ablit-Heretic, una variante "abliterated" (sin rechazo) y orientada a dominio médico del modelo Qwen3.8 de 27B. El modelo base parte de la familia Qwen y ha sido modificado mediante técnicas de abliteration para eliminar los mecanismos de rechazo, además de un ajuste específico para tareas médicas. Esta versión concreta no es un modelo nuevo, sino un conjunto de pesos cuantizados con imatrix (importancia matricial) que permiten ejecutar el modelo en hardware de consumo.
 
-Este repositorio no contiene pesos en precision completa ni safetensors, sino un conjunto de cuantizaciones de tipo i1 (imatrix) generadas con el metodo de mradermacher, que combina matrices de importancia (imatrix) con tecnicas de cuantizacion IQ para preservar la calidad en tamanos reducidos. El repositorio ocupa 300,3 GB e incluye desde cuantizaciones extremas de 7,2 GB (i1-IQ1_S) hasta i1-Q6_K de 22,2 GB.
+El interés de esta ficha reside en que ofrece un modelo de ~27B parámetros en formato GGUF con múltiples niveles de cuantización (desde IQ1_S de 7,2 GB hasta Q6_K de 22,2 GB), lo que facilita su despliegue en GPU consumer y en CPU. La naturaleza "abliterated" y "uncensored" lo hace relevante para investigación sobre alineación, sesgos y comportamiento de modelos sin restricciones, así como para aplicaciones médicas donde se requiere acceso a información sensible sin filtros excesivos, aunque con los riesgos asociados.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de ~27B en hardware de consumo mediante cuantizacion agresiva, con la particularidad de estar orientado a dominios medicos y de haber sido "abliterated" (sin las capas de rechazo habituales). Es un modelo de investigacion, no un modelo de produccion, y su licencia no esta declarada en la informacion disponible.
+La información disponible es limitada: no se especifican la longitud de contexto, los datos de entrenamiento ni los benchmarks. El modelo base declara únicamente el idioma inglés y no se indica licencia. El repositorio tiene un tamaño de 300,3 GB y acumula 6.637 descargas, lo que sugiere un uso moderado dentro de la comunidad de investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen; detalles de la variante no disponibles) |
+| Arquitectura | Transformer (familia Qwen, detalles no disponibles) |
 | Parametros totales | 26.895.998.464 (~26,9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (i1/imatrix) |
+| Idiomas soportados | en (inglés) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (imatrix/i1); safetensors disponible solo en el modelo base |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un transformer derivado de la familia Qwen, segun indican los tags del repositorio ("qwen"). El modelo base es sci4ai/Qwen3.8-27B-Med-Ablit-Heretic, del que no se dispone de informacion detallada sobre numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO. El sufijo "Med" sugiere un ajuste orientado a dominio medico, y "Ablit-Heretic" indica que se ha aplicado abliteration, una tecnica que elimina las direcciones de activacion asociadas al rechazo de peticiones, dando como resultado un modelo "uncensored".
+No se dispone de información detallada sobre la arquitectura interna del modelo base. Por el nombre y el tamaño (26,9B parámetros), se trata de un transformer denso de la familia Qwen3.8, presumiblemente con atención multi-cabeza estándar y posiblemente con mejoras de eficiencia propias de la serie Qwen3. El modelo base sci4ai/Qwen3.8-27B-Med-Ablit-Heretic ha sido sometido a un proceso de abliteration, que consiste en identificar y eliminar las direcciones de activación responsables del rechazo a peticiones, y posteriormente ajustado para dominio médico (sufijo "Med"). No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
-La innovacion tecnica de este repositorio concreto es el proceso de cuantizacion i1 de mradermacher, que utiliza un fichero imatrix (matriz de importancia) de 0,1 GB para ponderar la cuantizacion de los tensores. El autor incluye notas de calidad comparativa entre cuantizaciones (por ejemplo, que i1-IQ3_S supera a Q3_K*, o que i1-Q4_K_S es el punto optimo de tamano/velocidad/calidad). No se dispone de informacion sobre decodificacion especulativa, attention lineal ni otras innovaciones del modelo original.
+Las cuantizaciones i1 han sido generadas con imatrix (matriz de importancia) calculada a partir de un corpus de calibración, lo que mejora la calidad de las cuantizaciones de baja precisión en comparación con las cuantizaciones estáticas. El repositorio incluye el archivo imatrix.gguf para que otros usuarios puedan generar sus propias cuantizaciones. No se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag "conversational").
-- Orientacion a dominio medico por el ajuste del modelo base ("Med").
-- Comportamiento "uncensored" por la abliteration aplicada: menor tendencia a rechazar peticiones.
-- Uso en investigacion (tag "research").
-- Idiomas: unicamente ingles declarado.
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades de vision o audio: no disponibles.
-- Modo thinking explicito: no disponible en la informacion.
+- Generación de texto conversacional en inglés, con especialización en dominio médico según el nombre del modelo base.
+- Modo "uncensored": ausencia de mecanismos de rechazo, lo que permite responder a peticiones que otros modelos alineados rechazarían.
+- Posible soporte de visión: la model card indica "This is a vision model - mmproj files (if any) will be in the static repository", aunque no se confirma la disponibilidad de archivos mmproj en este repositorio.
+- Capacidades multilingües limitadas al inglés según la etiqueta de idioma.
+- No se documenta soporte explícito de tool calling, function calling ni razonamiento multi-paso.
+- No se documenta modo "thinking" ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y abliteration: el modelo permite estudiar el comportamiento de un modelo sin capas de rechazo, comparandolo con su version original para analizar como cambia la distribucion de respuestas en dominios sensibles.
-- Experimentacion medica en local: al estar orientado a dominio medico y caber en hardware de consumo en cuantizaciones Q4, sirve para prototipar asistentes de consulta medica en entornos aislados sin conexion.
-- Despliegue en estaciones de trabajo sin GPU de datacenter: con la cuantizacion i1-Q4_K_M (16,6 GB) puede ejecutarse en una GPU consumer de 24 GB, permitiendo pruebas de inferencia local.
-- Evaluacion de cuantizaciones: el repositorio ofrece 23 variantes de cuantizacion, lo que permite medir el impacto de la cuantizacion en la perplejidad y calidad de un modelo de ~27B con fines de investigacion.
-- Generacion de texto en ingles sin restricciones de contenido: para tareas creativas o de exploracion donde las capas de rechazo del modelo original resultan limitantes.
-- Benchmarking de llama.cpp: como modelo de referencia de ~27B para medir throughput y latencia en distintas configuraciones de hardware y cuantizacion.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, comparando respuestas con su versión alineada para analizar sesgos y direcciones de activación.
+- Despliegue en hardware de consumo: las cuantizaciones desde IQ1_S (7,2 GB) hasta Q4_K_M (16,6 GB) permiten ejecutar un modelo de ~27B en GPU con 8-24 GB de VRAM, ideal para prototipado local.
+- Aplicaciones médicas experimentales: el ajuste "Med" sugiere uso en consultas de información sanitaria, aunque sin validación clínica documentada; adecuado para investigación, no para diagnóstico.
+- Generación de texto sin filtros en entornos controlados: útil para pruebas de robustez, red teaming y evaluación de sesgos en pipelines de investigación.
+- Inferencia en CPU: los formatos GGUF con cuantizaciones bajas (Q4_K_S, Q4_0) permiten ejecución en CPU con llama.cpp, facilitando pruebas sin GPU dedicada.
+- Fine-tuning posterior: el archivo imatrix.gguf permite generar cuantizaciones personalizadas para dominios específicos, adaptando el modelo a vocabulario técnico.
+- Docencia y experimentación: al ser un modelo abliterated, sirve para demostrar en cursos de IA los efectos de la eliminación de rechazos y las implicaciones éticas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion (tamano de fichero como referencia): i1-IQ1_S 7,2 GB; i1-IQ2_M 10,1 GB; i1-IQ3_M 12,7 GB; i1-IQ4_XS 15,2 GB; i1-Q4_K_M 16,6 GB; i1-Q5_K_M 19,3 GB; i1-Q6_K 22,2 GB.
-- Para i1-Q4_K_M (16,6 GB) se necesita una GPU con al menos 20-24 GB de VRAM, como RTX 3090, RTX 4090 o A100 40 GB.
-- Las cuantizaciones IQ2 e IQ3 (8,5-14,4 GB) caben en GPUs de 12-16 GB, como RTX 3060 12 GB o RTX 4070 Ti.
-- Las cuantizaciones IQ1 (7,2-7,7 GB) caben en GPUs de 8 GB, aunque el autor las califica como "for the desperate" y "mostly desperate".
-- Despliegue: llama.cpp y derivados (Ollama, LM Studio, koboldcpp) son los formatos naturales para GGUF; vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (según cuantización):
+  - IQ1_S: ~7,2 GB
+  - IQ2_M: ~10,1 GB
+  - IQ3_M: ~12,7 GB
+  - Q4_K_M: ~16,6 GB
+  - Q5_K_M: ~19,3 GB
+  - Q6_K: ~22,2 GB
+- GPU recomendadas: RTX 3090/4090 (24 GB) para Q4_K_M o Q5_K_M; A100/H100 para cuantizaciones altas o despliegue con mayor contexto; GPUs de 8-12 GB pueden usar IQ1-IQ3 con calidad reducida.
+- Cabe en GPU consumer: sí, desde GTX 1060 6GB (IQ1_S) hasta RTX 4090 (Q6_K).
+- Opciones de despliegue: llama.cpp, Ollama, text-generation-webui, LM Studio; no se documenta soporte para vLLM o TGI (orientados a safetensors).
+- Latencia y throughput: no disponibles; dependen del hardware y la cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Med-Ablit-Heretic-i1-GGUF (este) | ~26,9B | no disponible | no disponible | GGUF i1 | Abliterated, dominio medico, solo ingles |
-| sci4ai/Qwen3.8-27B-Med-Ablit-Heretic (base) | ~26,9B | no disponible | no disponible | safetensors | Modelo original sin cuantizar |
-| mradermacher/Qwen3.8-27B-Med-Ablit-Heretic-GGUF | ~26,9B | no disponible | no disponible | GGUF estatico | Cuantizaciones estaticas del mismo modelo |
+| Qwen3.8-27B-Med-Ablit-Heretic-i1-GGUF (este) | ~26,9B | no disponible | no disponible | GGUF | Abliterated, dominio médico, inglés |
+| Qwen3.8-27B-Med-Ablit-Heretic (base) | ~26,9B | no disponible | no disponible | safetensors | Modelo original sin cuantizar |
+| Qwen3.8-27B-Med-Ablit-Heretic-GGUF (static) | ~26,9B | no disponible | no disponible | GGUF | Cuantizaciones estáticas, sin imatrix |
+| Otros modelos Qwen3.8 de 27B | ~27B | no disponible | no disponible | varios | No se dispone de datos comparativos |
 
-No se dispone de informacion sobre modelos comparables de otros autores con caracteristicas equivalentes (abliterated + dominio medico + ~27B).
+No se dispone de información suficiente para comparar rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada, lo que impide determinar si se permite uso comercial; debe consultarse el modelo base antes de cualquier uso en produccion.
-- El modelo esta marcado como "uncensored" y "abliterated": no aplica filtros de rechazo, por lo que puede generar contenido inapropiado, danino o inexacto sin advertencia.
-- La orientacion medica no implica validacion clinica; las respuestas medicas pueden ser incorrectas o peligrosas y no deben usarse como consejo medico.
-- Riesgo elevado de alucinacion, especialmente en cuantizaciones bajas (IQ1, IQ2, Q2_K), que el propio autor desaconseja para uso serio.
-- Solo soporta ingles declarado; el rendimiento en castellano no esta garantizado.
-- Las cuantizaciones IQ1 e IQ2 sacrifican calidad de forma significativa; el autor recomienda i1-Q4_K_S o superiores para uso real.
-- Es un modelo de investigacion, no un modelo listo para produccion.
-- No hay informacion sobre sesgos, contexto maximo ni datos de entrenamiento, lo que dificulta la evaluacion de riesgos.
+- El modelo es "uncensored" y "abliterated": puede generar contenido ofensivo, peligroso o inexacto sin filtros, lo que supone un riesgo en producción.
+- Riesgo elevado de alucinación en dominio médico: no hay validación clínica ni benchmarks publicados; no debe usarse para diagnóstico o tratamiento.
+- Sesgos conocidos: no documentados, pero la abliteration puede amplificar sesgos presentes en los datos de entrenamiento.
+- Limitación de idioma: solo inglés según la etiqueta; el rendimiento en castellano no está garantizado.
+- Licencia no disponible: no se puede confirmar el uso comercial; se recomienda contactar con el autor del modelo base antes de usarlo en producción.
+- Longitud de contexto no disponible: puede limitar aplicaciones que requieran ventanas largas.
+- El repositorio tiene 300,3 GB, lo que requiere espacio de almacenamiento considerable para descargar todas las cuantizaciones.
+- La model card indica que es un modelo de visión, pero no se confirma la presencia de archivos mmproj en este repositorio; verificar antes de usar capacidades multimodales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen3.8-27B-Med-Ablit-Heretic-i1-GGUF
+- Hugging Face (este repositorio): https://huggingface.co/mradermacher/Qwen3.8-27B-Med-Ablit-Heretic-i1-GGUF
 - Modelo base: https://huggingface.co/sci4ai/Qwen3.8-27B-Med-Ablit-Heretic
-- Cuantizaciones estaticas del mismo modelo: https://huggingface.co/mradermacher/Qwen3.8-27B-Med-Ablit-Heretic-GGUF
-- Pagina de resumen del autor: https://hf.tst.eu/model#Qwen3.8-27B-Med-Ablit-Heretic-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitud de modelos del autor: https://huggingface.co/mradermacher/model_reque
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Qwen3.8-27B-Med-Ablit-Heretic-GGUF
+- Página de resumen del autor: https://hf.tst.eu/model#Qwen3.8-27B-Med-Ablit-Heretic-i1-GGUF
+- README de referencia para GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png

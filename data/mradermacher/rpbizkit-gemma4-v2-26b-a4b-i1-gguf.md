@@ -2,48 +2,50 @@
 
 ## Resumen
 
-RPBizkit-Gemma4-v2-26B-A4B-i1-GGUF es una cuantizacion GGUF del modelo RPBizkit-Gemma4-v2-26B-A4B, un merge de modelos construido con la herramienta ht-mergekit a partir de la familia Gemma. El modelo original lo desarrolla el usuario RicardoEstep y esta cuantizado por mradermacher, un conocido publicador de cuantizaciones GGUF para llama.cpp. El nombre sugiere una arquitectura tipo Gemma con 26B de parametros totales y 4B activos (sufijo A4B), lo que apunta a un diseno Mixture of Experts, aunque la model card no lo confirma explicitamente.
+RPBizkit-Gemma4-v2-26B-A4B-i1-GGUF es un conjunto de cuantizaciones GGUF generadas por mradermacher a partir del modelo de fusión RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B. El modelo base es un merge construido con mergekit (etiqueta ht-mergekit) que combina componentes de la familia Gemma, con 25.233.142.046 parámetros totales según los pesos en safetensors y una nomenclatura "A4B" que sugiere una arquitectura de mezcla de expertos (MoE) con aproximadamente 4.000 millones de parámetros activos por token.
 
-El modelo resuelve el problema de desplegar un modelo conversacional de gran tamano en hardware de consumo mediante cuantizaciones de 2 a 6 bits con tecnicas imatrix (importancia de pesos), que preservan mas calidad que las cuantizaciones estaticas a igual tamano de archivo. Es relevante para desarrolladores que quieren ejecutar un modelo de ~26B en GPUs consumer o en CPU sin renunciar demasiado a la calidad, aunque su naturaleza de merge experimental y la falta de documentacion detallada lo hacen poco adecuado para produccion sin una evaluacion previa.
+Este repositorio no contiene el modelo original, sino sus versiones cuantizadas en formato GGUF con calibración imatrix (etiqueta i1), pensadas para inferencia local eficiente con llama.cpp y derivados. La relevancia práctica reside en que permite ejecutar un modelo de ~25B parámetros con un coste de cómputo por token reducido gracias al enrutamiento MoE, y con huellas de memoria que van desde los 8,4 GB de la cuantización IQ1_S hasta los 22,7 GB de Q6_K.
 
-La informacion disponible es escasa: la model card del cuantizador se limita a listar los archivos GGUF y enlazar al modelo base, sin especificaciones de contexto, licencia ni benchmarks. El modelo base es un merge etiquetado como "not-for-all-audiences" y solo en ingles.
+El modelo está etiquetado como vision model en la model card del cuantizador, aunque los ficheros mmproj (proyector multimodal) residen en el repositorio de cuantizaciones estáticas, no en este. La información publicada es escasa: no se detallan datos de entrenamiento, benchmarks ni licencia, y el idioma declarado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Gemma (detalles no disponibles); posible MoE por el sufijo A4B, no confirmado |
-| Parametros totales | 25.233.142.046 (~25,2B) |
-| Parametros activos | no disponible (el sufijo A4B sugiere ~4B activos, sin confirmar) |
+| Arquitectura | Transformer con mezcla de expertos (MoE) segun nomenclatura A4B; fusion via mergekit (ht-mergekit) |
+| Parametros totales | 25.233.142.046 |
+| Parametros activos | no disponible (la nomenclatura A4B sugiere ~4B activos, sin confirmacion oficial) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-IQ3_M, i1-Q4_K_S (listados en la model card); la lista completa de quants incluye Q2_K, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_L, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, small-IQ4_NL, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, mas fichero imatrix |
+| Idiomas soportados | en |
 | Licencia | no disponible |
 | Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base RPBizkit-Gemma4-v2-26B-A4B es un merge creado con ht-mergekit, una herramienta de fusion de modelos. La model card no detalla la receta de merge (tipo de merge, modelos fuente, pesos de interpolacion) ni los datos de entrenamiento, ya que un merge no entrena desde cero sino que combina pesos de modelos existentes. El sufijo A4B en el nombre sugiere una arquitectura Mixture of Experts con aproximadamente 4B de parametros activos sobre 26B totales, pero esta informacion no aparece confirmada en la documentacion disponible.
+El modelo base es una fusión de modelos construida con mergekit, segun la etiqueta ht-mergekit de la model card. La nomenclatura "26B-A4B" indica 26.000 millones de parámetros totales con 4.000 millones activos, patrón típico de las arquitecturas MoE de la familia Gemma, en las que cada token se enruta únicamente a un subconjunto de expertos. No se especifica la configuración exacta de expertos, el número de capas ni la dimensión oculta.
 
-La cuantizacion la realiza mradermacher con tecnicas imatrix, que calculan la importancia de cada peso usando un dataset de calibracion para asignar mas bits a los pesos criticos. Esto produce cuantizaciones de mejor calidad que las estaticas a igual tamano. La model card indica que el modelo es de vision (existe un mmproj en el repositorio estatico), aunque no se detalla el encoder visual ni los datos multimodales usados. No hay informacion sobre RLHF, DPO ni composicion del dataset.
+No hay información publicada sobre el proceso de entrenamiento: ni volumen de tokens, ni composición del dataset, ni si se aplicaron etapas de RLHF, DPO o ajuste supervisado. Tampoco se documentan innovaciones técnicas adicionales más allá del propio enrutamiento MoE. Las cuantizaciones de este repositorio se generaron con calibración imatrix (fichero de 0,2 GB incluido), lo que mejora la calidad de las cuantizaciones de baja precisión respecto a las estáticas equivalentes, disponibles en el repositorio paralelo RPBizkit-Gemma4-v2-26B-A4B-GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (tag "conversational").
-- Posible soporte de vision: la model card indica que es un modelo de vision y que los archivos mmproj estan en el repositorio estatico, aunque no se detalla la capacidad.
-- No hay informacion sobre tool calling, function calling ni soporte de agentes.
-- No hay informacion sobre modo thinking, razonamiento multi-paso o capacidades de codigo y matematicas.
-- Capacidad multilingue limitada al ingles segun los metadatos.
-- Al ser un merge de Gemma, es probable que herede capacidades generales de la familia, pero no hay datos que lo confirmen.
+- Generación de texto conversacional: la etiqueta conversational indica ajuste para diálogo multi-turno.
+- Razonamiento y generación de código: capacidades esperables de la familia Gemma, sin verificación documentada en esta ficha.
+- Visión: la model card del cuantizador lo declara vision model, con ficheros mmproj en el repositorio de cuantizaciones estáticas.
+- Soporte multimodal condicionado: la inferencia de imagen requiere descargar el proyector desde el repositorio estático y usar un runtime compatible (llama.cpp con soporte mmproj).
+- Idiomas: únicamente inglés declarado; el rendimiento en castellano no está documentado.
+- Tool calling y function calling: no disponible en la información publicada.
+- Modo thinking o razonamiento extendido: no disponible.
+- Capacidades de agente multi-paso: no disponible.
 
 ## Casos de uso
 
-- Prototipado local de asistentes conversacionales: las cuantizaciones i1-Q4_K_S (15,6 GB) permiten ejecutar el modelo en una GPU consumer de 16-24 GB con llama.cpp u Ollama, adecuado para experimentar con un modelo de ~25B sin infraestructura de datacenter.
-- Evaluacion de merges comunitarios: util para investigadores que quieren comparar el comportamiento de merges de la familia Gemma frente a los modelos originales antes de invertir en despliegue.
-- Generacion de texto en ingles en entornos sin conectividad: los GGUF de 10-12 GB (Q2_K, IQ3_M) caben en GPUs de 12 GB o incluso en CPU con RAM suficiente, permitiendo inferencia offline.
-- Experimentacion con vision (si el mmproj es compatible): el repositorio estatico incluye archivos mmproj, lo que permitiria probar tareas de imagen-texto en local, aunque la calidad no esta documentada.
-- Fine-tuning o destilacion como modelo profesor: al ser un merge de 25B, puede servir como fuente de datos sinteticos en ingles para entrenar modelos mas pequenos.
-- Pruebas de cuantizacion y benchmarking de llama.cpp: los distintos niveles de quant (de Q2 a Q6) permiten medir el impacto de la cuantizacion en la perplejidad y la velocidad en hardware concreto.
+- Asistente conversacional local en inglés: con la cuantización i1-Q4_K_M (16,9 GB) el modelo cabe en una GPU de 24 GB y ofrece diálogo multi-turno sin depender de APIs externas, adecuado para prototipos y entornos con requisitos de privacidad.
+- Despliegue en estaciones de trabajo con una sola GPU consumer: la variante i1-IQ3_M (12,5 GB) permite ejecutar el modelo en tarjetas de 16 GB, útil para pruebas de concepto y evaluación de calidad antes de escalar.
+- Procesamiento de documentos con componente visual: descargando el mmproj del repositorio estático, puede emplearse para describir imágenes o extraer información de capturas y figuras en pipelines de documentación técnica.
+- Generación de texto por lotes en CPU: las cuantizaciones IQ2 (9,4-10,5 GB) permiten inferencia en servidores sin GPU mediante llama.cpp, con throughput bajo pero suficiente para tareas asíncronas de resumen o clasificación.
+- Base para ajuste fino ligero o experimentación con merges: al ser un modelo de fusión, sirve como punto de partida para estudiar el comportamiento de merges MoE y comparar contra el modelo base en safetensors.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye 23 variantes más el fichero imatrix, lo que facilita medir la degradación de perplejidad entre niveles de cuantización en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
@@ -51,40 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: i1-Q2_K ~10,7 GB; i1-IQ3_M ~12,5 GB; i1-Q4_K_S ~15,6 GB. Los quants mayores (Q5_K_M, Q6_K) no tienen tamano listado en la model card, pero por la progresion se situarian por encima de 18-20 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_S y superiores con margen; RTX 4080/4070 Ti Super (16 GB) para IQ3_M o Q4_K_S justo; RTX 3060 12 GB o RTX 4070 (12 GB) para Q2_K o IQ3_M.
-- Cabe en GPU consumer: si, en modelos de 12 GB o mas con cuantizaciones bajas; en 24 GB con cuantizaciones medias-altas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; tambien es compatible con endpoints (tag endpoints_compatible). Para el modelo base en safetensors, transformers con el formato adecuado.
-- Latencia y throughput: no disponibles; dependen del hardware y la cuantizacion. Como referencia general, un modelo de ~25B con 4B activos (si es MoE) tendria throughput alto en GPU, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia: desde ~8,4 GB (i1-IQ1_S) hasta ~22,7 GB (i1-Q6_K), pasando por ~12,5 GB (i1-IQ3_M), ~16,9 GB (i1-Q4_K_M) y ~19,2 GB (i1-Q5_K_M). Añadir margen para el contexto KV cache y, en su caso, el proyector mmproj.
+- GPU recomendadas: RTX 4090 o RTX 3090 (24 GB) para Q4_K_M y Q5_K_M; RTX 4080/A5000 (16 GB) para IQ3_M o Q4_K_S; A100/H100 solo necesarias para servir muchas peticiones concurrentes o contexto muy largo.
+- Cabe en GPU consumer: sí, en RTX 4090/3090 con cuantizaciones Q4-Q5; en GPUs de 16 GB con IQ3; en GPUs de 12 GB solo con cuantizaciones IQ2, con pérdida de calidad notable.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio y servidores compatibles con GGUF; vLLM y TGI no consumen GGUF de forma nativa y requerirían el modelo base en safetensors.
+- Latencia y throughput: no disponibles. Al ser MoE con ~4B activos, el throughput por token debería ser sustancialmente mayor que el de un denso de 25B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| RPBizkit-Gemma4-v2-26B-A4B-i1-GGUF | ~25,2B (posible ~4B activos) | no disponible | no disponible | GGUF | Merge comunitario, solo ingles, cuantizado por mradermacher |
-| Gemma 2 27B (referencia de familia) | 27B | 8K (Gemma 2) | Gemma Terms of Use | safetensors, GGUF | Modelo oficial de Google, mas documentado y con benchmarks publicos |
-| Mistral Small 24B | 24B | 32K-128K segun version | Apache 2.0 (segun version) | safetensors, GGUF | Alternativa abierta con licencia permisiva y contexto mayor |
-| Qwen2.5 32B | 32B | 32K-128K | Apache 2.0 (segun version) | safetensors, GGUF | Mayor contexto y multilingue, con benchmarks publicos |
-
-La comparativa es aproximada: no hay datos de rendimiento del modelo evaluado, por lo que no se puede establecer una comparacion cuantitativa con las alternativas.
+| RPBizkit-Gemma4-v2-26B-A4B-i1-GGUF (este) | 25,2B totales, ~4B activos (segun nomenclatura) | no disponible | no disponible | GGUF | Merge comunitario con calibracion imatrix |
+| RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B | 25,2B | no disponible | no disponible | safetensors | Modelo base del que derivan estas cuantizaciones |
+| mradermacher/RPBizkit-Gemma4-v2-26B-A4B-GGUF | 25,2B | no disponible | no disponible | GGUF | Cuantizaciones estáticas del mismo modelo base, incluye mmproj |
+| Gemma 3 27B (referencia de familia) | 27B densos | no disponible en esta ficha | Gemma Terms of Use | safetensors, GGUF | Denso, sin enrutamiento MoE; comparación orientativa, no verificada contra este merge |
 
 ## Limitaciones y advertencias
 
-- La model card no especifica licencia; no se puede asumir uso comercial sin verificar los terminos del modelo base y de los modelos fusionados.
-- El tag "not-for-all-audiences" indica que el modelo puede generar contenido inapropiado; no es adecuado para aplicaciones orientadas al publico sin filtros.
-- Solo soporta ingles segun los metadatos; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
-- Al ser un merge experimental sin benchmarks, el riesgo de alucinacion y de comportamiento inconsistente es alto; no se recomienda en produccion sin evaluacion propia.
-- No hay informacion sobre longitud de contexto, lo que impide planificar casos de uso con documentos largos.
-- La cuantizacion a 2-3 bits (Q2_K, IQ3_M) degrada la calidad de forma notable; para uso serio se recomienda Q4_K_S o superior.
-- El modelo base no documenta sesgos; los merges pueden heredar y amplificar sesgos de los modelos fuente.
-- La fecha de creacion (2026) y la ausencia de descargas o likes sugieren un modelo muy reciente y sin validacion comunitaria.
+- Licencia no declarada: no se puede confirmar si el uso comercial está permitido; verificar la licencia del modelo base y de los componentes fusionados antes de desplegar en producción.
+- Etiqueta not-for-all-audiences: el modelo puede generar contenido no apto para todos los públicos; requiere filtrado y moderación en aplicaciones abiertas al usuario.
+- Idioma limitado al inglés: el rendimiento en castellano no está documentado y probablemente sea deficiente.
+- Riesgo de alucinación: inherente a los modelos generativos; sin benchmarks publicados no hay forma de cuantificarlo.
+- Sesgos desconocidos: al ser un merge comunitario sin documentación de datos de entrenamiento, no se pueden evaluar sesgos de origen.
+- Contexto no documentado: se desconoce la ventana máxima; no asumir contextos largos sin probarlo empíricamente.
+- Calidad de cuantizaciones extremas: las variantes IQ1 e IQ2 están marcadas por el propio autor como "for the desperate" o "very low quality"; no recomendadas para producción.
+- Visión condicionada: los ficheros mmproj no están en este repositorio; requieren descarga adicional desde el repositorio estático.
+- Naturaleza de fusión: los merges pueden heredar inconsistencias de sus componentes; conviene validar con evaluaciones propias antes de adoptarlo.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/RPBizkit-Gemma4-v2-26B-A4B-i1-GGUF
 - Modelo base: https://huggingface.co/RicardoEstep/RPBizkit-Gemma4-v2-26B-A4B
-- Quants estaticos: https://huggingface.co/mradermacher/RPBizkit-Gemma4-v2-26B-A4B-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#RPBizkit-Gemma4-v2-26B-A4B-i1-GGUF
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de quant (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/RPBizkit-Gemma4-v2-26B-A4B-GGUF
+- Página de resumen de descargas del cuantizador: https://hf.tst.eu/model#RPBizkit-Gemma4-v2-26B-A4B-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafo comparativo de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

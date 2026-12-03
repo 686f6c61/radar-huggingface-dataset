@@ -2,112 +2,117 @@
 
 ## Resumen
 
-OpenThai2.2-OCR-Markdown-20261127 es un modelo especializado en conversion de documentos a Markdown desarrollado por iApp Technology (anteriormente OpenThaiGPT), lanzado junto con AIEAT. Se trata de un fine-tune tailandes de 0,6 mil millones de parametros sobre NVIDIA Nemotron 3.5 Parse, disenado para convertir paginas de documentos tailandeses e ingleses en Markdown estructurado, con tablas representadas como HTML (incluyendo `rowspan` y `colspan`) y formulas en sintaxis `$$...$$`. El modelo conserva la pila de servicio, las cajas de maquetacion, las clases de bloque y el orden de lectura de Nemotron Parse, por lo que puede desplegarse en cualquier infraestructura compatible con el modelo base.
+OpenThai2.2-OCR-Markdown-20261127 es un modelo especializado en conversion de documentos a Markdown, desarrollado por iApp Technology dentro de la familia OpenThai (anteriormente OpenThaiGPT) y lanzado junto con AIEAT. Se trata de un fine-tune sobre NVIDIA Nemotron 3.5 Parse, orientado a paginas de documentos en tailandes e ingles, que produce Markdown con tablas representadas como HTML (con rowspan y colspan) y formulas en notacion $$...$$. Con 630,8 millones de parametros, es un modelo compacto pensado para despliegue en produccion con vLLM.
 
-La relevancia del modelo radica en su enfoque en tailandes, un idioma escasamente cubierto por los sistemas OCR de proposito general. Segun la model card, supera a Typhoon OCR V2 0.8B en documentos tailandeses con tablas (95,0 frente a 89,0) y en texto impreso tailandes (90,55 frente a 85,06), con una latencia de 0,51 s por pagina en una H100 cuando se sirve con el borrador especulativo DFlash2. La version 2.2 introduce pesos reentrenados sobre 9.000 fotografias simuladas de telefonos y pantallas fotografiadas, ademas de pasos opcionales de orientacion y aplanado (dewarp) para fotos de movil.
+El modelo resuelve el problema del parseo estructurado de documentos (OCR con preservacion de layout, orden de lectura y estructura tabular) en un idioma con poca cobertura de herramientas de calidad, el tailandes. Mantiene las cajas de layout, las clases de bloque y el orden de lectura del modelo base, de modo que funciona con el mismo stack de serving que Nemotron Parse (paquete `nemotron_parse` y la clase `DocumentParser`).
 
-El modelo se distribuye en formato safetensors y ONNX, con un tamano de repositorio de 7,8 GB y licencia OpenMDW 1.1. Su pipeline es `image-text-to-text` y esta pensado para integrarse en flujos de parseo documental mediante la clase `DocumentParser` de NVIDIA y servidores vLLM.
+La version 2.2 incorpora nuevos pesos entrenados con 9.000 fotos de movil en angulo pronunciado y pantallas fotografiadas, y anade dos pasos opcionales de preprocesado (enderezado de orientacion y aplanado de perspectiva) que elevan los resultados en fotos de movil. Ademas incluye un borrador especulativo (DFlash2 de NVIDIA) que acelera la inferencia aproximadamente 3 veces respecto al serving por defecto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Nemotron Parse (transformer multimodal image-text-to-text, `custom_code`) |
-| Parametros totales | 630.800.504 (0,63 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible de forma explicita; la configuracion de servicio recomienda `--max-model-len 16384` |
-| Tipos de cuantizacion | No disponible (el repo incluye safetensors y ONNX; no se detallan variantes GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Tailandes (th), ingles (en) |
-| Licencia | OpenMDW 1.1 (`license: other`, `license_name: openmdw-1.1`) |
-| Formato de pesos | safetensors, ONNX |
+| Arquitectura | Transformer multimodal image-text-to-text (Nemotron Parse, con cabezas de layout y clases de bloque); incluye cabeza de borrador especulativo de un token y borrador DFlash2 opcional |
+| Parametros totales | 630.800.504 |
+| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible de forma explicita; el ejemplo de serving con DFlash2 usa `--max-model-len 16384` |
+| Tipos de cuantizacion | no disponible (el repo incluye pesos safetensors y ONNX para componentes auxiliares) |
+| Idiomas soportados | tailandes (th), ingles (en) |
+| Licencia | openmdw-1.1 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | safetensors; ONNX para los componentes auxiliares (UVDoc de dewarp y modelo de orientacion) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de NVIDIA Nemotron 3.5 Parse, un transformer multimodal de tipo image-text-to-text orientado al parseo de documentos. Mantiene la salida estructurada del modelo base: cajas de maquetacion, clases de bloque por elemento y orden de lectura, ademas de la generacion de Markdown con tablas HTML y formulas en LaTeX. El modelo requiere `trust-remote-code` en vLLM, lo que indica componentes personalizados en el codigo de inferencia.
+El modelo parte de NVIDIA Nemotron 3.5 Parse, un modelo image-text-to-text que combina un codificador visual con un decodificador de lenguaje y devuelve, ademas del Markdown, una caja delimitadora y una clase para cada bloque en orden de lectura. iApp ha realizado un fine-tune sobre este modelo base para adaptarlo al tailandes y al ingles, conservando la interfaz de inferencia (clase `DocumentParser` del paquete `nemotron_parse`) y el stack de serving con vLLM.
 
-El entrenamiento parte de Nemotron 3.5 Parse y se especializa mediante fine-tuning en documentos tailandeses e ingleses. La version 2.2 anade 9.000 fotografias simuladas de telefonos con inclinacion pronunciada y pantallas fotografiadas, lo que mejora el rendimiento en escenarios de captura movil. La model card reporta mejoras frente a 2.1 en documentos tailandeses con tablas (95,0 frente a 94,0) y en texto tailandes (90,55 frente a 90,24), con un ligero descenso en tablas de ThaiOCRBench (67,9 frente a 69,5). No se detalla en la informacion disponible el volumen total de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO.
-
-Una innovacion destacable es el uso de decodificacion especulativa con DFlash2, el borrador de bloques de NVIDIA incluido en el subdirectorio `dflash2/`, que reduce la latencia a aproximadamente un tercio (0,51 s por pagina frente a 1,5 s con el borrador de un token integrado y 2,6 s sin borrador), sin perdida apreciable de precision.
+En cuanto a datos de entrenamiento, la model card indica que la version 2.2 se entreno adicionalmente sobre 9.000 imagenes simuladas de fotos de movil en angulo pronunciado y pantallas fotografiadas. No se detalla el numero total de tokens ni la composicion completa del dataset, ni se menciona el uso de RLHF o DPO. La innovacion tecnica mas destacable es la integracion de decodificacion especulativa mediante DFlash2 (un block drafter de NVIDIA con 32 tokens especulativos), que reduce el tiempo por pagina de aproximadamente 1,5 s (con la cabeza de borrador integrada de un token) a 0,51 s en una H100, sin perdida apreciable de precision. Tambien se anaden modulos opcionales de preprocesado: un modelo de orientacion (iapp/OpenThai2.2-OCR-Text, 8 MB) y un modelo de dewarp basado en UVDoc en ONNX (32 MB).
 
 ## Capacidades
 
-- Conversion de paginas de documentos (escaneos, PDFs, capturas de pantalla) a Markdown estructurado.
-- Representacion de tablas como HTML con `rowspan` y `colspan`.
-- Renderizado de formulas matematicas en sintaxis `$$...$$`.
-- Extraccion de bloques con caja delimitadora y clase para cada elemento, en orden de lectura.
-- Procesamiento de documentos en tailandes e ingles.
-- Manejo de fotografias de movil mediante pasos opcionales de orientacion (giro de paginas laterales o invertidas) y aplanado (dewarp) de fotos curvadas o inclinadas.
-- Servicio mediante vLLM con soporte de decodificacion especulativa DFlash2.
-- Integracion con `DocumentParser` de NVIDIA para flujos de parseo documental.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes multi-paso, audio o modos de razonamiento extendido.
+- Conversion de paginas de documento (escaneos, PDFs, capturas de pantalla y fotos de movil) a Markdown.
+- Representacion de tablas como HTML con `rowspan` y `colspan` preservando la estructura.
+- Representacion de formulas matematicas en notacion `$$...$$`.
+- Extraccion de layout: caja delimitadora y clase para cada bloque, en orden de lectura.
+- Enderezado opcional de paginas giradas o invertidas (modelo de orientacion separado).
+- Aplanado opcional de fotos curvadas o inclinadas (dewarp UVDoc).
+- Procesamiento por lotes (el benchmark reporta 16 paginas simultaneas).
+- Soporte de tailandes e ingles; no se documentan otras lenguas.
+- Inferencia acelerada con decodificacion especulativa DFlash2.
+- No se documentan capacidades de tool calling, agentes, audio ni vision general mas alla del parseo de documentos.
 
 ## Casos de uso
 
-- Digitalizacion de archivos administrativos tailandeses: el modelo convierte escaneos de documentos oficiales en Markdown con tablas HTML, preservando la estructura de filas y columnas, lo que facilita su ingestion en sistemas de gestion documental.
-- Extraccion de tablas financieras en informes tailandeses: gracias a la representacion HTML con `rowspan`/`colspan`, las tablas complejas de balances y estados de resultados pueden reconstruirse fielmente para su posterior procesamiento en hojas de calculo o bases de datos.
-- Procesamiento masivo de PDFs en pipelines de datos: con 0,51 s por pagina en H100 y procesamiento por lotes de 16 paginas en 2,35 s, es adecuado para ingerir grandes volumenes de documentos en pipelines de RAG o busqueda empresarial.
-- Captura de documentos con movil en aplicaciones de campo: los pasos opcionales de orientacion y dewarp permiten procesar fotos tomadas con telefono en condiciones adversas (paginas inclinadas, curvadas o giradas), con un coste adicional de aproximadamente 1,15 s de CPU por foto de 12 megapixeles.
-- Conversion de material academico y tecnico tailandes: la salida en Markdown con formulas en `$$...$$` permite transformar apuntes, articulos y manuales en formatos listos para publicacion web o wikis internas.
-- Digitalizacion de facturas y recibos: la deteccion de bloques con clase y orden de lectura facilita la extraccion estructurada de campos en documentos comerciales tailandeses e ingleses.
-- Migracion de documentacion legacy a Markdown: equipos que mantienen documentacion en PDF o escaneos pueden convertirla a Markdown para repositorios Git o sistemas de documentacion estaticos.
+- Digitalizacion de archivos administrativos tailandeses: el modelo convierte escaneos de documentos con tablas a Markdown estructurado, preservando la estructura tabular como HTML, lo que facilita la ingestion en sistemas de gestion documental.
+- Extraccion de datos de facturas y formularios: gracias a la salida de bloques con cajas y clases, se pueden mapear campos a un esquema posterior y validar posiciones en la pagina.
+- Procesamiento de documentos fotografados con movil: con los pasos opcionales de orientacion y dewarp, es adecuado para aplicaciones de campo donde el usuario fotografia documentos en angulo (por ejemplo, inspecciones o tramites).
+- Construccion de corpus para RAG sobre documentacion tecnica en tailandes: la salida Markdown con tablas HTML permite indexar contenido estructurado en pipelines de recuperacion aumentada.
+- Digitalizacion de documentacion bilingue tailandes-ingles: el soporte de ambos idiomas permite procesar expedientes mixtos sin cambiar de modelo.
+- Serving de alto rendimiento en produccion: con vLLM y DFlash2 alcanza 0,51 s por pagina en una H100 y 2,35 s para 16 paginas simultaneas, lo que lo hace viable para volumenes altos por GPU.
+- Preprocesado de pipelines de NLP: la salida estructurada (Markdown mas bloques) sirve como etapa previa a traduccion automatica, resumen o extraccion de entidades.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes provienen de la model card del autor y comparan con Typhoon OCR V2 0.8B sobre las mismas paginas y el mismo sistema de puntuacion. Mayor es mejor.
+Resultados publicados en la model card frente a Typhoon OCR V2 0.8B (mismas paginas y mismo scoring; mayor es mejor):
 
 | Benchmark | OpenThai2.2 0.6B | Typhoon OCR V2 0.8B | Resultado |
 |---|---|---|---|
 | Documentos tailandeses con tablas | 95,0 | 89,0 | Victoria (+6,0) |
 | Texto impreso tailandes (12 conjuntos) | 90,55 | 85,06 | Victoria (+5,5) |
-| Tablas ThaiOCRBench | 67,9 | 67,9 | Empate |
+| ThaiOCRBench tablas | 67,9 | 67,9 | Empate |
 | Fotos de movil (MDPBench) | 86,1 | 84,7 | Empate |
 | Fotos solo tailandesas | 84,4 | 81,0 | Empate |
-| Paginas fallidas | 0 de 2.270 | No disponible | No disponible |
+| Paginas fallidas | 0 de 2.270 | no disponible | no disponible |
 | Velocidad, una pagina a la vez | 0,51 s | 1,71 s | 3,4x mas rapido |
 | Velocidad, 16 paginas a la vez | 2,35 s | 4,70 s | 2,0x mas rapido |
 
-Segun la model card, Typhoon OCR V2 0.8B supera a este modelo en benchmarks con predominio de ingles y formulas: olmOCR-bench 81,7 frente a 72,4, OmniDocBench v1.6 89,4 frente a 77,9 (las formulas son el punto mas debil de OpenThai2.2) y SEA-DocBench con error por pagina 0,108 frente a 0,124. Las mediciones de velocidad se realizaron en una H100, cada modelo con su propio borrador (DFlash2 con 32 tokens para OpenThai2.2; cabeza EAGLE-3 con 3 tokens para Typhoon), alternando servidores nuevos y tomando la mediana por pagina en documentos tailandeses el 27 de noviembre de 2026.
+Benchmarks donde Typhoon OCR V2 0.8B supera al modelo (segun el informe de Typhoon):
+
+| Benchmark | OpenThai2.2 0.6B | Typhoon OCR V2 0.8B |
+|---|---|---|
+| olmOCR-bench | 72,4 | 81,7 |
+| OmniDocBench v1.6 | 77,9 | 89,4 |
+| SEA-DocBench (error por pagina) | 0,124 | 0,108 |
+
+Notas de medicion: velocidades medidas en una H100 con el borrador especulativo de cada modelo (DFlash2 con 32 tokens para OpenThai2.2; cabeza EAGLE-3 con 3 tokens para Typhoon), con servidores nuevos alternados y tiempo mediano por pagina en documentos tailandeses, el 27 de noviembre de 2026. Los intervalos de confianza al 95% se obtuvieron por remuestreo: documentos con tablas +2,8 a +9,8; texto tailandes +4,0 a +7,1; ThaiOCRBench tablas -3,9 a +4,1; MDPBench -0,9 a +3,6; fotos tailandesas -0,1 a +6,8.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada; con 630,8 M de parametros, en precision FP16 el peso ronda 1,3 GB, por lo que la VRAM necesaria seria modesta, pero no se confirma en la model card.
-- GPU recomendadas: H100 para las mediciones de velocidad reportadas; el modelo deberia caber en GPUs consumer con suficiente VRAM, aunque no se documentan pruebas en RTX 4090 u otras.
-- Despliegue: vLLM (Linux o WSL2 en Windows) con `--trust-remote-code`; para DFlash2 se requiere vLLM 0.34.0 o una build con soporte nativo de Nemotron Parse y DFlash2, en un entorno separado sin el extra `[vllm]` del paquete.
-- Pasos opcionales de fotos: `onnxruntime`, `opencv-python-headless` y `pyclipper`; UVDoc ONNX (32 MB) para dewarp y OpenThai2.2-OCR-Text (8 MB) para orientacion.
-- Latencia: 0,51 s por pagina en H100 con DFlash2; 2,35 s para 16 paginas simultaneas; orientacion aproximadamente 0,7 s de CPU por foto de 12 MP y aplanado aproximadamente 0,45 s.
-- No se documentan opciones de despliegue con llama.cpp, Ollama o TGI en la informacion disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 630,8 millones de parametros en safetensors (repo de 7,8 GB), la inferencia en fp16 requiere del orden de 1,3 GB solo para pesos, mas overhead de KV cache y codificador visual. Cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: los benchmarks se realizaron en NVIDIA H100. Por tamano, deberia funcionar en RTX 4090, RTX 3090 y GPUs con 8 GB o mas de VRAM, aunque no se publican mediciones en estas.
+- Cabe en GPU de consumo: si, segun el tamano del modelo, aunque no se confirma con mediciones publicadas.
+- Opciones de despliegue: vLLM (recomendado, con `--trust-remote-code`), con soporte de decodificacion especulativa DFlash2 que requiere vLLM 0.34.0 o una build con soporte nativo de Nemotron Parse y DFlash2. En Windows, vLLM funciona bajo WSL2. Los componentes de preprocesado (orientacion y dewarp) usan onnxruntime y OpenCV.
+- Latencia y throughput: 0,51 s por pagina con DFlash2 en una H100 (una pagina a la vez) y 2,35 s para 16 paginas simultaneas; aproximadamente 1,5 s por pagina con la cabeza de borrador integrada y 2,6 s sin drafting. El enderezado cuesta unos 0,7 s de CPU para una foto de 12 megapixeles y el aplanado unos 0,45 s.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Rendimiento destacado |
 |---|---|---|---|---|---|
-| OpenThai2.2-OCR-Markdown-20261127 | 0,63 B | No disponible (servicio recomendado a 16.384) | OpenMDW 1.1 | OCR documental tailandes/ingles a Markdown | Hugging Face |
-| Typhoon OCR V2 0.8B | 0,8 B | No disponible | No disponible en la informacion | OCR documental (referencia en la model card) | No disponible en la informacion |
-| NVIDIA Nemotron 3.5 Parse | No disponible | No disponible | No disponible en la informacion | Parseo documental (modelo base) | Hugging Face (nvidia/Nemotron-3.5-Parse) |
+| OpenThai2.2-OCR-Markdown 0.6B | 630,8 M | no disponible (ejemplo con 16.384) | th, en | openmdw-1.1 | 95,0 en documentos tailandeses con tablas; 0,51 s por pagina en H100 |
+| Typhoon OCR V2 0.8B | 0,8 B (segun nombre) | no disponible | no disponible | no disponible | 81,7 en olmOCR-bench; 89,4 en OmniDocBench v1.6; 0,108 de error en SEA-DocBench |
+| NVIDIA Nemotron 3.5 Parse (modelo base) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-En rendimiento, OpenThai2.2 supera a Typhoon OCR V2 0.8B en documentos tailandeses con tablas y texto impreso tailandes, empata en tablas ThaiOCRBench, MDPBench y fotos tailandesas, y es entre 2 y 3,4 veces mas rapido en las condiciones medidas. Typhoon OCR V2 0.8B es superior en ingles y formulas (olmOCR-bench, OmniDocBench v1.6) y en SEA-DocBench. No se dispone de datos comparativos frente a Nemotron 3.5 Parse en la informacion proporcionada.
+OpenThai2.2 es mas pequeno que Typhoon OCR V2 y esta optimizado para tailandes, donde supera a Typhoon en documentos con tablas y texto impreso, y es notablemente mas rapido. En cambio, Typhoon es superior en benchmarks de ingles y con muchas formulas (olmOCR-bench y OmniDocBench v1.6), que la propia model card identifica como el punto debil de OpenThai2.2.
 
 ## Limitaciones y advertencias
 
-- El rendimiento en ingles y formulas es inferior al de Typhoon OCR V2 0.8B: olmOCR-bench 72,4 frente a 81,7 y OmniDocBench v1.6 77,9 frente a 89,4; las formulas son el punto mas debil declarado por el autor.
-- Cobertura linguistica limitada a tailandes e ingles; no se documentan otros idiomas.
-- La licencia OpenMDW 1.1 debe revisarse antes de uso comercial; la model card la marca como `license: other` con enlace a openmdw.ai, y no se detallan en la informacion disponible las restricciones concretas.
-- Los pasos de orientacion y dewarp estan desactivados por defecto y requieren dependencias adicionales (ONNX Runtime, OpenCV, pyclipper, UVDoc y OpenThai2.2-OCR-Text); sin ellos, el rendimiento en fotos de movil baja (MDPBench 82,5 sin pasos opcionales frente a 86,1 con ellos).
-- Las builds de vLLM con DFlash2 devuelven el caracter tailandes `ำ` como dos caracteres; `DocumentParser` lo recompone con `standard_output=True` (valor por defecto).
-- Debe evitarse la palabra "dflash" en la ruta de la carpeta del modelo, ya que vLLM deduce el metodo de borrador a partir de la ruta.
-- No se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible.
-- El modelo requiere `trust-remote-code`, lo que implica ejecutar codigo personalizado del repositorio.
-- No se dispone de informacion sobre el contexto maximo nativo ni sobre cuantizaciones soportadas mas alla de safetensors y ONNX.
+- El rendimiento en formulas matematicas es el punto mas debil: 77,9 en OmniDocBench v1.6 frente a 89,4 de Typhoon OCR V2.
+- Inferior en benchmarks centrados en ingles (olmOCR-bench 72,4 frente a 81,7) y en SEA-DocBench (error 0,124 frente a 0,108).
+- Solo soporta tailandes e ingles; no se documentan otros idiomas.
+- Los pasos de orientacion y dewarp estan desactivados por defecto y requieren descargar modelos auxiliares adicionales; sin ellos, el rendimiento en fotos de movil baja (MDPBench 82,5 frente a 86,1).
+- La decodificacion DFlash2 requiere una version especifica de vLLM (0.34.0 o equivalente) y un entorno separado sin el extra `[vllm]` del paquete; ademas, la palabra "dflash" no debe aparecer en la ruta de la carpeta del modelo porque vLLM infiere el metodo de drafting de la ruta.
+- Ciertas builds de vLLM devuelven el caracter tailandes ำ como dos caracteres; `DocumentParser` lo recompone con `standard_output=True` (por defecto).
+- La licencia openmdw-1.1 esta etiquetada como `other`; conviene revisar sus terminos en el enlace oficial antes de un uso comercial.
+- Riesgo de alucinacion en contenido textual no presente en la imagen: no se documenta en la informacion disponible, pero es un riesgo inherente a los modelos generativos de OCR.
+- No se publican datos sobre sesgos, contexto maximo exacto ni cuantizaciones soportadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/iapp/OpenThai2.2-OCR-Markdown-20261127
-- Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Parse
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/
 - Guia de ejecucion (ingles): https://iapp.co.th/en/blog/openthai2p0-ocr-how-to-run
 - Guia de ejecucion (tailandes): https://iapp.co.th/blog/openthai2p0-ocr-how-to-run
 - Guia de ejecucion (chino): https://iapp.co.th/zh-CN/blog/openthai2p0-ocr-how-to-run
-- Modelo auxiliar de orientacion: https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127
-- UVDoc ONNX (dewarp): https://huggingface.co/PaddlePaddle/UVDoc_onnx
-- Assets de la model card: https://huggingface.co/datasets/iapp/OpenThai2.0-model-card-assets
-- Paper referenciado: arXiv:2611.27494
+- Modelo base: https://huggingface.co/nvidia/Nemotron-3.5-Parse
+- Modelo de orientacion: https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127
+- Modelo de dewarp (UVDoc ONNX): https://huggingface.co/PaddlePaddle/UVDoc_onnx
+- Paper referenciado en los tags (arXiv:2611.27494): https://arxiv.org/abs/2611.27494

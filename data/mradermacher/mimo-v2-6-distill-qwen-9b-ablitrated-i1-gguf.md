@@ -2,95 +2,88 @@
 
 ## Resumen
 
-MiMo-V2.6-Distill-Qwen-9B-Ablitrated-i1-GGUF es un conjunto de cuantizaciones GGUF del modelo Hikari07jp/MiMo-V2.6-Distill-Qwen-9B-Ablitrated, publicado por mradermacher. Se trata de un modelo destilado de 8.953.803.264 parámetros (aproximadamente 9B) construido sobre una base Qwen, orientado a uso agéntico y tool-use, al que se le ha aplicado una técnica de "abliteración" (eliminación de la dirección de rechazo en el espacio de activaciones) para reducir los comportamientos de negativa del modelo.
+MiMo-V2.6-Distill-Qwen-9B-Ablitrated-i1-GGUF es la cuantizacion en formato GGUF, generada con imatrix, del modelo Hikari07jp/MiMo-V2.6-Distill-Qwen-9B-Ablitrated. El trabajo de cuantizacion lo firma mradermacher, un publicador habitual de versiones GGUF de modelos abiertos. El modelo subyacente es un destilado de la familia MiMo V2.6 sobre una base Qwen de 9B parametros, al que se le ha aplicado una ablacion de rechazos (abliteration) mediante steering de activaciones con pesos "horneados" y sin hooks en tiempo de ejecucion.
 
-La relevancia de esta ficha reside en dos factores. En primer lugar, el autor original aplica abliteración mediante steering de activaciones con pesos "horneados" (baked weights) y sin hooks en tiempo de ejecución, lo que facilita el despliegue. En segundo lugar, mradermacher proporciona un conjunto muy amplio de cuantizaciones con imatrix (desde IQ1_S de 2,8 GB hasta Q6_K), lo que permite ejecutar el modelo en hardware de consumo modesto.
+El interes practico de esta publicacion es doble. Por un lado, ofrece un modelo de ~9B en decenas de variantes de cuantizacion (desde IQ1_S de 2,8 GB hasta Q6_K), lo que permite desplegarlo en hardware de consumo. Por otro, la ablacion de rechazos elimina el sesgo de negativa del modelo original, algo relevante para investigadores que estudian alineamiento, robustez y comportamiento de modelos abiertos, y para desarrolladores que necesitan un modelo local con menos friccion en tareas de agente.
 
-No obstante, conviene señalar que se trata de un derivado de terceros sobre un modelo base a su vez derivado, que la model card no documenta datos de entrenamiento, contexto ni benchmarks, y que la licencia declarada es MIT. Toda la información técnica sustantiva sobre arquitectura y entrenamiento del modelo base no está disponible en la documentación proporcionada.
+La model card es escasa: no documenta longitud de contexto, composicion del dataset de entrenamiento ni resultados de benchmarks. Los datos tecnicos disponibles provienen de los metadatos del repositorio y de la lista de cuantizaciones publicada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base derivado de Qwen; detalles no documentados) |
-| Parametros totales | 8.953.803.264 (aproximadamente 9B) |
+| Arquitectura | Transformer (derivada de Qwen, segun el nombre del modelo); detalles no disponibles |
+| Parametros totales | 8.953.803.264 (~8,95B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (y variantes estáticas en el repo GGUF hermano) |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (tambien hay cuantizaciones estaticas en repo separado) |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizado); el modelo base en transformers usa safetensors |
+| Formato de pesos | GGUF (repo de cuantizaciones); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no documenta la arquitectura interna del modelo base: no se especifica si es un transformer denso, un MoE o una arquitectura híbrida, ni el número de capas, dimensión oculta o cabezas de atención. Por el nombre y el tamaño (9B) y por la referencia a Qwen, se trata presumiblemente de una destilación sobre una base de la familia Qwen, pero este extremo no está confirmado en la documentación.
+La informacion disponible no detalla la arquitectura interna mas alla de que se trata de un transformer derivado de Qwen con 8.953.803.264 parametros. El nombre indica que es un modelo destilado (Distill) de MiMo V2.6 sobre una base Qwen de 9B, pero no se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-El aspecto técnico diferencial documentado es la abliteración: se ha eliminado la dirección de rechazo mediante steering de activaciones, con los pesos resultantes "horneados" en el modelo final (baked weights) y sin necesidad de hooks en tiempo de ejecución. El modelo se presenta con etiquetas de destilación, uso agéntico y tool-use. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicó RLHF o DPO. Las cuantizaciones i1 de mradermacher emplean ficheros imatrix para preservar la calidad en niveles bajos de bits.
+La innovacion tecnica documentada es la ablacion de rechazos: el modelo base Hikari07jp/MiMo-V2.6-Distill-Qwen-9B-Ablitrated incorpora "baked weights" y steering de activaciones sin hooks (no-hook), es decir, la modificacion del comportamiento de rechazo esta integrada en los pesos en lugar de aplicarse mediante intervenciones en tiempo de inferencia. Las etiquetas del repositorio indican tambien orientacion agentica (agentic), destilacion y uso de herramientas (tool-use). Esta version concreta anade cuantizacion con imatrix (i1), que calibra los tensores con un dataset de calibracion para mejorar la calidad respecto a cuantizaciones estaticas del mismo tamano.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Uso agéntico y tool-use / function calling (según las etiquetas del autor).
-- Razonamiento multi-paso orientado a tareas de agente.
-- Capacidad de destilación: el modelo se presenta como destilado de un modelo mayor (no se especifica cuál).
-- Comportamiento de rechazo reducido mediante abliteración (refusal-ablation), lo que altera la política de negativas del modelo base.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se documentan capacidades de visión, audio ni modo "thinking" explícito.
+- Generacion de texto conversacional en ingles (etiqueta conversational).
+- Uso de herramientas y function calling (etiquetas tool-use y agentic).
+- Razonamiento multi-paso orientado a agentes, segun las etiquetas del repositorio.
+- Capacidades de vision: la model card del cuantizador indica que es un modelo de vision y remite a los ficheros mmproj del repositorio estatico; no se detalla el soporte multimodal mas alla de esa mencion.
+- Comportamiento con rechazos ablacionados: menor tendencia a negarse a responder, por diseno del modelo base.
+- Capacidades multilingues: limitadas al ingles segun el campo language.
 
 ## Casos de uso
 
-- Automatización de agentes con tool calling: el modelo está etiquetado como agentic y tool-use, por lo que puede integrarse en bucles de agente que invocan APIs y funciones externas, siempre que se validen las salidas en producción.
-- Asistentes conversacionales autoalojados en inglés: con cuantizaciones Q4_K_M de 5,7 GB puede desplegarse en una GPU de consumo para atención al cliente o asistentes internos.
-- Prototipado rápido en local: las variantes IQ2/IQ3 (3-5 GB) permiten experimentar en portátiles con GPU modesta o incluso CPU.
-- Generación de código asistida en pipelines internos: al ser un modelo destilado de base Qwen, es plausible su uso para autocompletado y generación de scripts, aunque no hay benchmarks que lo respalden.
-- Investigación sobre abliteración y steering de activaciones: útil para estudiar el efecto de eliminar la dirección de rechazo en modelos destilados pequeños.
-- Evaluación de cuantizaciones: el amplio conjunto de quants con imatrix permite comparar degradación de calidad entre niveles de bits en un mismo modelo.
-- Fine-tuning o experimentación con licencia permisiva: la licencia MIT facilita su uso y modificación en entornos comerciales, con las cautelas indicadas más abajo.
+- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como cambia el comportamiento al eliminar la ablacion de rechazos, comparando respuestas con el modelo base sin ablacionar en el mismo hardware.
+- Agentes locales con tool calling: al estar disponible en GGUF y con etiqueta agentic, puede ejecutarse con llama.cpp u Ollama en una estacion de trabajo y conectarse a herramientas locales (shell, APIs internas) sin depender de la nube.
+- Prototipado de asistentes conversacionales en ingles: las variantes Q4_K_M (5,7 GB) o Q5_K_M permiten iterar rapidamente en una GPU de consumo con latencia baja.
+- Evaluacion de cuantizaciones: el repositorio ofrece mas de veinte variantes i1, lo que facilita medir la degradacion de calidad entre IQ2 y Q6_K en tareas concretas antes de fijar una version para produccion.
+- Despliegue en entornos con recursos limitados: la variante IQ1_S (2,8 GB) o IQ2_M (3,7 GB) permite ejecutar el modelo en equipos con poca VRAM o incluso en CPU, a costa de calidad.
+- Pipelines de generacion de codigo y texto en local: con licencia MIT y pesos GGUF, puede integrarse en flujos internos donde no se permite enviar datos a servicios externos.
+- Docencia y experimentacion: servir el modelo con llama.cpp en un portatil con GPU discreta para demostrar tecnicas de cuantizacion y ablacion en cursos de IA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
-  - IQ1_S (2,8 GB) e IQ1_M (3,0 GB): viables en GPU de 4 GB o en CPU.
-  - IQ2_XXS a IQ2_M (3,2-3,7 GB): GPU de 4-6 GB.
-  - IQ3_XXS a Q3_K_L (4,0-5,0 GB): GPU de 6-8 GB.
-  - IQ4_XS a Q4_1 (5,3-5,9 GB): GPU de 8 GB.
-  - Q4_K_M (5,7 GB): recomendado por el autor como equilibrio velocidad/calidad; GPU de 8 GB.
-  - Q5_K_S a Q5_K_M (6,4 GB en adelante): GPU de 8-10 GB.
-  - Q6_K: GPU de 10-12 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090, A100 y H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: sí, desde una GTX 1650 4 GB con cuantizaciones IQ1/IQ2 hasta una RTX 4090 con Q6_K.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con la API de OpenAI (el tag endpoints_compatible lo sugiere). Para el modelo base en transformers, vLLM o TGI si se dispone de los pesos safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (peso de los pesos, sin contar KV cache): IQ1_S ~2,8 GB; IQ2_M ~3,7 GB; IQ3_M ~4,5 GB; IQ4_XS ~5,3 GB; Q4_K_M ~5,7 GB; Q5_K_M y Q6_K por encima de 6 GB (el tamano exacto de Q6_K no figura en la lista proporcionada).
+- GPU de consumo: las variantes hasta Q4_K_M caben en GPUs de 8 GB (RTX 3060 Ti, RTX 4060, RTX 3070); Q5_K_M y Q6_K requieren 8-12 GB (RTX 4070, RTX 3080) dejando margen para el contexto.
+- GPU profesionales: A100, H100 o L40S permiten servir el modelo en BF16/FP16 con throughput alto y contexto largo, aunque el contexto maximo no esta documentado.
+- Despliegue: llama.cpp y Ollama son las opciones naturales para GGUF; tambien es posible usar llama-cpp-python. vLLM y TGI no consumen GGUF de forma nativa, por lo que requeririan el modelo base en safetensors.
+- Vision: si se usa la capacidad multimodal, hay que descargar los ficheros mmproj del repositorio estatico de mradermacher.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MiMo-V2.6-Distill-Qwen-9B-Ablitrated-i1-GGUF | 8,95B | no disponible | MIT | GGUF | Abliterado, orientado a agentes, solo inglés |
-| Hikari07jp/MiMo-V2.6-Distill-Qwen-9B-Ablitrated | 8,95B | no disponible | MIT | safetensors | Modelo base sin cuantizar del que deriva esta ficha |
-| mradermacher/MiMo-V2.6-Distill-Qwen-9B-Ablitrated-GGUF | 8,95B | no disponible | MIT | GGUF | Quants estáticos (sin imatrix) del mismo modelo |
+| MiMo-V2.6-Distill-Qwen-9B-Ablitrated-i1-GGUF (este) | ~8,95B | no disponible | MIT | GGUF (i1) | Ablacion de rechazos, orientado a agentes |
+| Hikari07jp/MiMo-V2.6-Distill-Qwen-9B-Ablitrated | ~8,95B | no disponible | MIT | safetensors | Modelo base sin cuantizar del que deriva este |
+| mradermacher/MiMo-V2.6-Distill-Qwen-9B-Ablitrated-GGUF | ~8,95B | no disponible | MIT | GGUF (estatico) | Misma base, cuantizaciones estaticas en lugar de imatrix |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de datos de rendimiento para comparar con alternativas de otros autores; la comparativa se limita a variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina la dirección de rechazo del modelo, lo que puede aumentar la probabilidad de generar contenido dañino, inseguro o no alineado. No se recomienda su uso en producción orientada a usuarios finales sin filtros adicionales.
-- Riesgo de alucinación no cuantificado: no hay benchmarks ni evaluaciones publicadas.
-- Solo soporta inglés según la model card; el rendimiento en castellano no está garantizado.
-- Longitud de contexto no documentada; no se puede planificar su uso en tareas de contexto largo sin verificación empírica.
-- Es un derivado de terceros sobre un modelo base a su vez derivado; la trazabilidad del entrenamiento y de los datos es limitada.
-- La licencia MIT se declara en el repo, pero conviene verificar la licencia del modelo base original (Qwen) por si impone restricciones adicionales.
-- Las cuantizaciones IQ1 e IQ2 degradan notablemente la calidad; el propio autor las describe como "for the desperate" o "mostly desperate".
-- No se documentan sesgos específicos, pero al ser un modelo solo en inglés y derivado de Qwen, es probable que herede sesgos del corpus de entrenamiento original.
+- Solo ingles: el campo language declara exclusivamente en, por lo que el rendimiento en castellano no esta garantizado.
+- Ablacion de rechazos: el modelo ha sido modificado para reducir negativas; puede generar contenido que el modelo original rechazaria. No es adecuado para aplicaciones donde se requiera un filtrado de seguridad estricto sin capas adicionales.
+- Riesgo de alucinacion: no hay evaluaciones publicadas de fidelidad; como todo modelo de ~9B, la tasa de alucinacion puede ser significativa en dominios especializados.
+- Sesgos: no documentados; al derivar de Qwen y de un proceso de destilacion, hereda los sesgos de sus datos de origen, que no se detallan.
+- Contexto desconocido: no se especifica la ventana de contexto, lo que impide planificar tareas de documento largo con garantias.
+- Cuantizaciones muy agresivas: las variantes IQ1 e IQ2 degradan la calidad de forma notable; el propio autor las etiqueta como "for the desperate" o "mostly desperate".
+- Licencia MIT: permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no documentadas en esta ficha; conviene revisar el repositorio original.
+- Model card incompleta: no hay informacion sobre dataset, proceso de destilacion ni evaluaciones, lo que limita la confianza para produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face (esta ficha): https://huggingface.co/mradermacher/MiMo-V2.6-Distill-Qwen-9B-Ablitrated-i1-GGUF
-- Modelo base (abliterado): https://huggingface.co/Hikari07jp/MiMo-V2.6-Distill-Qwen-9B-Ablitrated
-- Quants estáticos del mismo modelo: https://huggingface.co/mradermacher/MiMo-V2.6-Distill-Qwen-9B-Ablitrated-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#MiMo-V2.6-Distill-Qwen-9B-Ablitrated-i1-GGUF
-- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/MiMo-V2.6-Distill-Qwen-9B-Ablitrated-i1-GGUF
+- Repositorio GGUF estatico: https://huggingface.co/mradermacher/MiMo-V2.6-Distill-Qwen-9B-Ablitrated-GGUF
+- Modelo base: https://huggingface.co/Hikari07jp/MiMo-V2.6-Distill-Qwen-9B-Ablitrated
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#MiMo-V2.6-Distill-Qwen-9B-Ablitrated-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

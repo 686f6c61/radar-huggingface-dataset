@@ -2,102 +2,119 @@
 
 ## Resumen
 
-Inkling-2-Mini es un modelo multimodal (texto e imagen) desarrollado por Thinking Machines, publicado originalmente en formato safetensors y aquí redistribuido en cuantizaciones GGUF por el usuario abenzerps bajo el esquema denominado GSQ-RCO (mixed-precision). Se trata de un transformer de tipo Looped Sparse MoE con 26.070.385.152 parámetros totales, 128 expertos con enrutamiento top-8 y una ventana de contexto de hasta 1M de tokens mediante atención híbrida de ventana deslizante y atención global.
+Inkling-2-Mini es un modelo multimodal de tipo Looped Sparse MoE desarrollado por Thinking Machines, distribuido en este repositorio como cuantizaciones GGUF de precisión mixta (esquema GSQ-RCO) para su uso con `llama.cpp`. El modelo combina entrada de imagen y texto (pipeline `image-text-to-text`) con generación de texto y razonamiento, y cuenta con 26.070.385.536 parámetros totales según los pesos en safetensors del modelo base, de los cuales aproximadamente 3,4B son activos en bruto y 5,4B efectivos, distribuidos en 128 expertos con enrutamiento top-8.
 
-El modelo resuelve el problema de ejecutar un MoE multimodal de gran tamaño en hardware de consumo: las cuantizaciones publicadas van desde 2,25 bpw (7,32 GB) hasta 4,25 bpw (13,84 GB), lo que permite inferencia con 8, 12, 16 o 24 GB de VRAM. Incluye un proyector de visión independiente (mmproj) en BF16 y Q8_0, y soporta decodificación especulativa opcional mediante un modelo draft DSpark.
+La relevancia de esta ficha concreta reside en el trabajo de cuantización: el autor ofrece tres variantes (IQ2_XS, IQ3_XS e IQ4_XS) que comprimen el modelo desde los 52,23 GB del BF16 de referencia hasta 8,48 GB en el caso más agresivo, manteniendo una fidelidad alta respecto al original. Según los datos de la model card, la variante IQ3_XS alcanza una puntuación global de 87,80 frente a los 87,66 del BF16 en el conjunto de evaluación del autor, lo que la convierte en la opción recomendada para equipos con 16 GB de VRAM.
 
-Su relevancia actual radica en la combinación de contexto extremadamente largo (128k verificados en 12 GB de VRAM con caché KV cuantizada), capacidades de razonamiento multi-paso y multimodalidad nativa, todo ello bajo licencia Apache 2.0 y ejecutable en llama.cpp y Ollama. El repositorio acumula 16.479 descargas y 33 likes desde su publicación el 22 de noviembre de 2026.
+El modelo soporta una ventana de contexto de hasta 1M de tokens mediante una combinación de atención deslizante híbrida y atención global, e incluye add-ons opcionales para proyección visual (`mmproj`) y decodificación especulativa (`dspark`). La licencia es Apache 2.0 y el repositorio acumula 39.350 descargas y 56 likes en el momento de la consulta.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Looped Sparse MoE (transformer con capas medias en bucle) + vision encoder |
-| Parametros totales | 26.070.385.152 (26,1B) |
-| Parametros activos | 3,4B brutos / 5,4B efectivos (3x capas medias en bucle, 128 expertos top-8) |
-| Longitud de contexto | Hasta 1M tokens (atencion hibrida: ventana deslizante + global); 128k verificados en configuraciones de 12-24 GB |
-| Tipos de cuantizacion | IQ1_M (2,25 bpw), IQ2_XS (2,75 bpw), IQ3_XS (3,25 bpw), IQ3_M (3,75 bpw), IQ4_XS (4,25 bpw); mmproj en BF16 y Q8_0; draft DSpark en Q8_0 y BF16 |
+| Arquitectura | Looped Sparse MoE (mezcla de expertos con bucle de capas), multimodal visión + texto |
+| Parámetros totales | 26.070.385.536 (26,1B) |
+| Parámetros activos | 3,4B en bruto / 5,4B efectivos; 128 expertos, top-8 |
+| Longitud de contexto | Hasta 1M tokens (atención deslizante híbrida + atención global) |
+| Tipos de cuantización | GGUF: IQ2_XS (2,60 bpw), IQ3_XS (3,55 bpw), IQ4_XS (4,15 bpw); referencia BF16 (16,00 bpw) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
+| Formato de pesos | GGUF (para `llama.cpp`); add-ons `mmproj` (BF16, Q8_0) y `dspark` (Q8_0, BF16) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un MoE disperso con bucle (Looped Sparse MoE): las capas medias se ejecutan tres veces, lo que eleva los parámetros activos efectivos de 3,4B a 5,4B sin incrementar el coste de memoria. El enrutamiento top-8 sobre 128 expertos está diseñado para preservar el enrutamiento sin pérdida tras la cuantización, según el autor de la conversión. La atención es híbrida, combinando ventana deslizante con atención global, lo que habilita la ventana de 1M de tokens. El modelo integra un proyector de visión separado para entrada image-text-to-text.
+La arquitectura es un Looped Sparse MoE, es decir, una mezcla de expertos dispersa en la que las capas se recorren en bucle (48 pasadas de router según la documentación de benchmarks del autor). El modelo cuenta con 128 expertos y activa los 8 mejores por token (top-8), lo que da lugar a 3,4B parámetros activos en bruto y 5,4B efectivos sobre un total de 26,1B. Esta configuración permite un coste de inferencia muy inferior al de un modelo denso del mismo tamaño, a cambio de una mayor complejidad en el enrutamiento. El modelo es multimodal: procesa imagen y texto, con un proyector visual separado (`mmproj`) que se carga opcionalmente.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en la información proporcionada. La innovación técnica destacable en esta distribución es la cuantización mixed-precision GSQ-RCO, orientada a mantener la calidad del enrutamiento de expertos, junto con el soporte de decodificación especulativa mediante el draft DSpark (PR #32218 de llama.cpp) y la gestión de caché KV cuantizada (q4_0/q8_0) para maximizar el contexto útil en VRAM limitada.
+El contexto se gestiona mediante una combinación de atención deslizante por ventanas y atención global, lo que permite alcanzar hasta 1M de tokens. El autor de la cuantización documenta una métrica específica de fidelidad del router ("48-Pass Router Overlap") que mide la coincidencia de selección de expertos top-8 con el BF16 a lo largo de las 48 pasadas de capas bucleadas; los valores oscilan entre el 80,15% de IQ2_XS y el 83,69% de IQ4_XS. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso, con modo de razonamiento explícito (tag `reasoning`).
-- Procesamiento de imagen y texto de forma nativa (pipeline image-text-to-text) mediante `--mmproj`.
-- Generación de código y matemáticas, con aceleración específica mediante decodificación especulativa DSpark en cargas estructuradas de código y matemáticas en inglés.
-- Conversación multi-turno con plantilla Jinja (`--jinja`).
-- Contexto largo de hasta 1M de tokens, con 128k prácticos en 12 GB de VRAM.
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y despliegue en llama.cpp, llama-server, LM Studio y Ollama.
-- Capacidades multilingües: no disponible (no se especifican idiomas en la información).
+- Generación de texto y razonamiento, con soporte de modo de razonamiento (`--reasoning-format auto`, `reasoning_effort=high` en la evaluación del autor).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), mediante el proyector visual opcional `mmproj`.
+- Generación de código: evaluado con HumanEval+ en la model card.
+- Matemáticas y código: evaluado en el desglose de fidelidad por dominio (Code+Math).
+- Tool calling / function calling: evaluado con BFCL Multiple en la model card.
+- Razonamiento multi-paso y uso agéntico: evaluado en el dominio Tool/Agentic del desglose de fidelidad.
+- Capacidad de contexto largo: evaluado con la prueba Needle a 32k/64k.
+- Decodificación especulativa mediante el add-on `dspark` (cabeza Markov en BF16, sin pérdida según el autor).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Análisis de documentos extensos: con 128k tokens de contexto en 12 GB de VRAM (IQ2_XS, caché KV q4_0), el modelo puede procesar informes completos, expedientes o bases de código sin fragmentación, manteniendo coherencia entre secciones distantes.
-- Asistente de código en local: la cuantización IQ3_XS (10,58 GB) cabe en GPU de 12-16 GB y, combinada con el draft DSpark, acelera la generación de código estructurado en inglés dentro de flujos de autocompletado o revisión.
-- Procesamiento de capturas y documentos escaneados: el proyector de visión BF16 (642 MB, aproximadamente 9 veces más rápido en GPU que Q8_0) permite extraer y razonar sobre texto e imágenes en un mismo prompt, útil para digitalización con comprensión semántica.
-- Razonamiento matemático y resolución de problemas: el modo de razonamiento multi-paso y la decodificación especulativa en matemáticas lo hacen adecuado para tutoría o verificación de cálculos en entornos sin conexión.
-- Despliegue en estaciones de trabajo con 24 GB: con IQ4_XS (13,84 GB) y caché KV q8_0 se obtiene una calidad casi sin pérdida y 128k de contexto, apto para pipelines de análisis internos que requieren privacidad de datos.
-- Prototipado rápido en portátiles Apple Silicon: IQ2_XS (8,95 GB) e IQ3_M (12,21 GB) están indicados para Mac de 16 y 24 GB respectivamente, permitiendo experimentar con un MoE multimodal sin infraestructura de servidor.
-- Automatización de agentes con contexto largo: la ventana extendida y el soporte de plantilla Jinja facilitan cadenas de razonamiento multi-paso sobre historiales extensos de herramientas y observaciones.
+- Asistencia conversacional multi-turno con documentos extensos: gracias a su ventana de hasta 1M tokens y a la atención híbrida, el modelo puede mantener el hilo de conversaciones con historiales muy largos o con corpus de referencia completos sin truncar.
+- Generación de código en pipelines de desarrollo: el modelo obtiene un 94,5% en HumanEval+ en las variantes IQ3_XS e IQ4_XS según la model card, y puede integrarse en flujos de autocompletado o revisión de código con `llama-server`.
+- Automatización de tareas agénticas con llamadas a herramientas: la evaluación BFCL Multiple (82,0% en IQ3_XS, 87,0% en IQ4_XS) indica que el modelo es adecuado para orquestar funciones y APIs en flujos multi-paso.
+- Análisis de documentos con imágenes: al ser multimodal, puede procesar capturas, diagramas o formularios escaneados junto con texto, usando el proyector `mmproj` en BF16 (642 MB) o Q8_0 (346 MB).
+- Despliegue en estaciones de trabajo con GPU de consumo: la variante IQ2_XS (8,48 GB) permite servir 128k de contexto con tan solo 11,0 GiB de VRAM, según la tabla de hardware del autor, lo que habilita prototipos locales en tarjetas de 12 GB.
+- Servicio de inferencia con throughput mejorado: el add-on `dspark` (Q8_0, 504 MB) añade decodificación especulativa sin pérdida sobre `llama.cpp` mainline, útil para reducir la latencia en producción.
+- Evaluación de instrucciones y cumplimiento de formato: con un 95,0% en IFEval en IQ3_XS, el modelo es adecuado para tareas de extracción estructurada y generación con formato estricto.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluaciones oficiales del modelo base que compara Inkling 2 Mini con Gemma 4 31B, Muse Glimmer, Qwen3.8-27B y Nemotron 3.5 Super VL, pero los valores numéricos de dicha tabla no están disponibles en la información proporcionada.
+Resultados publicados en la model card del autor, evaluados con `llama.cpp b12717`, `-fa on`, `-ctk f16 -ctv f16`, `--jinja`, `--reasoning-format auto`, `temp=1.0`, `top_p=1.0`, `reasoning_effort=high` y sin recuperación en salidas truncadas. La puntuación global es la media macro equiponderada de las 5 tareas.
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Modelo | bpw | Tamaño | IFEval | 32k/64k Needle | HumanEval+ | BFCL Multiple | MMLU-Pro | Global | vs BF16 |
+|---|---|---|---|---|---|---|---|---|---|
+| BF16 (referencia) | 16,00 | 52,23 GB | 92,0% | 100,0% | 93,3% | 84,5% | 68,5% | 87,66 | 100,0% |
+| IQ4_XS | 4,15 | 13,58 GB | 89,0% | 100,0% | 94,5% | 87,0% | 69,5% | 88,00 | 100,4% |
+| IQ3_XS (recomendado) | 3,55 | 11,64 GB | 95,0% | 100,0% | 94,5% | 82,0% | 67,5% | 87,80 | 100,2% |
+| IQ2_XS | 2,60 | 8,48 GB | 91,0% | 95,8% | 92,1% | 78,5% | 62,5% | 83,98 | 95,8% |
+
+Desglose de fidelidad por dominio (KLD, Same Top Token, perplejidad y solapamiento del router en 48 pasadas):
+
+| Modelo | Tamaño | Wiki KLD (Top-1 / PPL) | Code+Math KLD (Top-1 / PPL) | Tool KLD (Top-1 / PPL) | Router overlap |
+|---|---|---|---|---|---|
+| IQ4_XS | 13,58 GB | 0,0159 (94,90% / 6,86) | 0,0052 (97,85% / 2,32) | 0,0052 (98,01% / 1,95) | 83,69% |
+| IQ3_XS | 11,64 GB | 0,0336 (92,28% / 6,96) | 0,0134 (96,63% / 2,35) | 0,0126 (96,43% / 1,96) | 82,76% |
+| IQ2_XS | 8,48 GB | 0,1178 (86,15% / 7,49) | 0,0382 (94,39% / 2,42) | 0,0393 (93,96% / 1,98) | 80,15% |
+
+Fidelidad global de la cuantización (media sobre WikiText-2, Code+Math y Tool/Agentic, 120 × 512 fragmentos frente a BF16):
+
+| Fichero | bpw | Tamaño | KLD medio | Same Top Token |
+|---|---|---|---|---|
+| IQ2_XS | 2,60 | 8,48 GB | 0,0651 | 91,5% |
+| IQ3_XS | 3,55 | 11,64 GB | 0,0199 | 95,1% |
+| IQ4_XS | 4,15 | 13,58 GB | 0,0088 | 96,9% |
 
 ## Requisitos de hardware
 
-- VRAM estimada (solo pesos): IQ1_M 7,32 GB; IQ2_XS 8,95 GB; IQ3_XS 10,58 GB; IQ3_M 12,21 GB; IQ4_XS 13,84 GB. Añadir 346-642 MB si se usa visión con mmproj.
-- 8 GB de VRAM: IQ1_M, uso ultracompacto.
-- 12 GB de VRAM: IQ2_XS con 128k de contexto y caché KV q4_0 (11,7 GiB medidos); IQ3_XS como punto óptimo de compromiso.
-- 16 GB de VRAM: IQ3_M con 128k de contexto (14,3 GiB medidos con `-ub 64 -ctk q4_0 -ctv q4_0`).
-- 24 GB de VRAM: IQ3_M con 128k y caché KV q8_0 (20,1 GiB medidos con `-ub 256`); IQ4_XS para calidad casi sin pérdida.
-- Mac Apple Silicon: IQ2_XS en 16 GB; IQ4_XS en 24 GB.
-- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090) en la información; los datos de VRAM apuntan a GPUs de consumo de 8-24 GB y a Mac unificados.
-- Despliegue: llama.cpp / llama-server, LM Studio, Ollama (`ollama run hf.co/abenzerps/Inkling-2-Mini-GSQ-RCO-GGUF:IQ3_XS`). No se mencionan vLLM ni TGI para estos GGUF.
-- Ajustes clave: Flash Attention activada (`-fa on`), `-np 1`, `-b 2048`, y `-ub` entre 64 y 128 (el batch físico escala el buffer de cómputo linealmente con el contexto; `-b` no). Evitar caché KV mixta q8_0/q4_0. Muestreo recomendado: temperature 1.0, top_p 1.0, top_k 0, min_p 0.0.
-- Latencia y throughput: no disponibles como cifras absolutas; la model card solo indica que DSpark acelera código y matemáticas estructuradas en inglés y ralentiza chat general o generación no inglesa cuando baja la tasa de aceptación.
+- VRAM estimada para 128k de contexto (según tabla del autor):
+  - IQ2_XS (8,48 GB): 11,0 GiB con caché KV `q4_0` y `-ub 96`; indicado para GPU de 12 GB o Mac de 16 GB.
+  - IQ3_XS (11,64 GB): 14,9 GiB con caché KV `q8_0` y `-ub 96`; indicado para GPU de 16 GB o Mac de 24 GB.
+  - IQ4_XS (13,58 GB): 16,7 GiB con caché KV `q8_0` y `-ub 256`; indicado para GPU de 24 GB o Mac de 32 GB.
+- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090) en la información disponible; las cifras de VRAM permiten inferir compatibilidad con tarjetas de consumo de 12, 16 y 24 GB.
+- Cabe en GPU de consumo: sí, las tres variantes según los umbrales anteriores.
+- Opciones de despliegue: `llama.cpp` (binario `llama-server` con `-hf`), con soporte de `--jinja`, `-fa on`, caché KV cuantizada (`-ctk`/`-ctv`), `--reasoning-format auto` y decodificación especulativa con `-md` para el drafter `dspark`.
+- Add-ons: `mmproj-Inkling-2-Mini-BF16.gguf` (642 MB, codificación de imagen en GPU ~9× más rápida) o `mmproj-Inkling-2-Mini-Q8_0.gguf` (346 MB); `dspark-Inkling-2-Mini-Q8_0.gguf` (504 MB) o `dspark-Inkling-2-Mini-BF16.gguf` (749 MB).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-La model card del autor compara el modelo base con las siguientes alternativas, aunque sin valores numéricos disponibles:
+No se dispone de datos de otros modelos comparables en la información proporcionada. La comparación disponible se limita a las distintas cuantizaciones del propio modelo frente a su referencia BF16:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Inkling-2-Mini (este) | 26,1B totales / 5,4B efectivos | Hasta 1M (128k prácticos en 12 GB) | Apache 2.0 | GGUF en HF, llama.cpp, Ollama |
-| Gemma 4 31B | 31B (dato de la model card) | no disponible | no disponible | no disponible |
-| Muse Glimmer | no disponible | no disponible | no disponible | no disponible |
-| Qwen3.8-27B | 27B (dato de la model card) | no disponible | no disponible | no disponible |
-| Nemotron 3.5 Super VL | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento comparado en la información proporcionada.
+| Versión | bpw | Tamaño | Global | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BF16 (referencia) | 16,00 | 52,23 GB | 87,66 | Apache 2.0 | Pesos del modelo base |
+| IQ4_XS | 4,15 | 13,58 GB | 88,00 | Apache 2.0 | GGUF en este repo |
+| IQ3_XS | 3,55 | 11,64 GB | 87,80 | Apache 2.0 | GGUF en este repo |
+| IQ2_XS | 2,60 | 8,48 GB | 83,98 | Apache 2.0 | GGUF en este repo |
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo base en la información disponible.
-- Riesgo de alucinación inherente a los modelos generativos; no se aportan tasas de error ni evaluaciones de fidelidad.
-- Idiomas soportados no especificados; la decodificación especulativa DSpark solo beneficia a código y matemáticas en inglés y puede degradar el rendimiento en otros idiomas.
-- La cuantización IQ1_M e IQ2_XS puede degradar la calidad respecto al modelo base; el autor solo garantiza "enrutamiento sin pérdida" como objetivo del esquema GSQ-RCO, sin métricas publicadas que lo respalden.
-- DSpark requiere una compilación de llama.cpp con soporte específico (PR #32218) y no funciona en LM Studio estándar; además puede ralentizar cargas no estructuradas.
-- El contexto de 1M no está verificado en las configuraciones de VRAM listadas; los valores medidos llegan a 128k. El autor menciona un PR pendiente (#32740) para maximizar el contexto utilizable.
-- Licencia Apache 2.0: permite uso comercial, pero debe conservarse el aviso de licencia y atribución correspondiente.
-- El repositorio es una cuantización de terceros (abenzerps), no una publicación oficial de Thinking Machines; la responsabilidad sobre la fidelidad de los pesos recae en el conversor.
-- Tamaño del repo de 54,9 GB: requiere espacio en disco considerable para descargar varias cuantizaciones.
+- La variante IQ2_XS pierde fidelidad de forma apreciable: KLD medio de 0,0651 frente a 0,0199 de IQ3_XS, Same Top Token del 91,5% y caída al 62,5% en MMLU-Pro. No es recomendable para tareas que requieran razonamiento complejo.
+- El solapamiento del router MoE con BF16 se sitúa entre el 80,15% y el 83,69%, lo que implica que en torno a un 16-20% de las selecciones de expertos difieren del modelo original; el impacto es mayor en contextos de código y herramientas.
+- Los benchmarks publicados son del autor de la cuantización, no de Thinking Machines; las cifras de BF16 incluidas como referencia proceden de la misma evaluación y deben interpretarse en ese marco.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos en la documentación disponible.
+- El uso comercial está permitido por la licencia Apache 2.0, pero conviene verificar las condiciones del modelo base `thinkingmachines/Inkling-2-Mini` por si añade restricciones adicionales.
+- El contexto de 1M tokens requiere caché KV cuantizada para caber en VRAM de consumo; sin ella, los requisitos de memoria aumentan significativamente.
+- La decodificación especulativa con `dspark` requiere una versión de `llama.cpp` mainline compatible; el autor indica que la cabeza Markov es sin pérdida en BF16, pero no se detallan pruebas de regresión en todas las configuraciones.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/abenzerps/Inkling-2-Mini-GSQ-RCO-GGUF
+- Repositorio Hugging Face: https://huggingface.co/abenzerps/Inkling-2-Mini-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Solicitud de modelos del autor: https://abenzerps.com/request-a-model/
 - GitHub del autor: https://github.com/abenzerps
-- Paper referenciado (arXiv 2604.18556): https://arxiv.org/abs/2604.18556
-- Paper referenciado (arXiv 2605.00649): https://arxiv.org/abs/2605.00649
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Paper de referencia citado en los tags: arxiv:2604.18556
+- Paper de referencia citado en los tags: arxiv:2605.00649

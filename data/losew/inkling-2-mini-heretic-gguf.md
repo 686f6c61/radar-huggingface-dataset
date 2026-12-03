@@ -2,93 +2,90 @@
 
 ## Resumen
 
-Inkling-2-Mini Heretic GGUF es una conversión a formato GGUF del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario Losew en Hugging Face. Se trata de una adaptación experimental que combina dos operaciones: una conversión de pesos a GGUF con múltiples niveles de cuantización (desde BF16 hasta IQ1_S) y una modificación inspirada en las técnicas "Heretic" aplicada exclusivamente a las proyecciones de atención mediante LoRA de rango 4. El modelo subyacente conserva la arquitectura del original; no se ha sustituido por otra distinta.
+Inkling-2-Mini Heretic GGUF es una distribución experimental de cuantizaciones GGUF del modelo base `thinkingmachines/Inkling-2-Mini`, publicada por el usuario Losew. No se trata de un modelo oficial de Thinking Machines Lab, sino de una derivación independiente que aplica una adaptación experimental del método ARA de Heretic sobre las capas recurrentes de la arquitectura Inkling, con el objetivo declarado de reducir las tasas de rechazo (refusals) del modelo original. El resultado se distribuye en 13 variantes de cuantización que van desde BF16 (48,64 GiB) hasta IQ1_S (7,97 GiB).
 
-El modelo base es un MoE (Mixture of Experts) orientado a código, según las etiquetas del repositorio, con licencia Apache 2.0. El autor de esta conversión advierte explícitamente de que se trata de un trabajo limitado y experimental: los ficheros han pasado comprobaciones breves de carga y generación, pero no se han evaluado de forma sistemática la calidad de las respuestas, el rendimiento en programación, el comportamiento de seguridad ni las capacidades multimodales.
+El modelo base cuenta con 26.070.385.152 parámetros totales según los safetensors del repositorio, lo que lo sitúa en la categoría de modelos de aproximadamente 26B parámetros con arquitectura MoE (los tags incluyen `moe`) y capas recurrentes propias de la familia Inkling. La licencia es Apache 2.0, lo que permite uso comercial, y los pesos se distribuyen exclusivamente en formato GGUF para su uso con aplicaciones basadas en llama.cpp que soporten la arquitectura `inkling2_loop`.
 
-La relevancia de esta ficha es doble: por un lado, documenta una de las pocas conversiones GGUF disponibles de un modelo MoE con soporte declarado para código; por otro, sirve como caso de estudio de los riesgos de las adaptaciones comunitarias no validadas, donde la carga correcta de un fichero no garantiza en absoluto respuestas útiles o correctas. El tamaño de los ficheros (desde 7,97 GiB en IQ1_S hasta 48,64 GiB en BF16) condiciona fuertemente su despliegue en hardware de consumo.
+La relevancia de esta ficha radica en que documenta una release con advertencias metodológicas explícitas del propio autor: el proceso de cuantización, la matriz de importancia y la adaptación Heretic son experimentales, con validación limitada y sin benchmarks publicados. Es un artefacto para evaluación propia, no una distribución lista para producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) transformer, según etiquetas del repositorio; detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE con capas recurrentes (familia Inkling, identificador `inkling2_loop` en llama.cpp) |
+| Parámetros totales | 26.070.385.152 |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K, MXFP4 (MXFP4_MOE), FP4 (NVFP4 mixto), IQ4_XS, IQ3_XXS, IQ2_XXS, IQ1_M, IQ1_S |
+| Tipos de cuantización | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K, MXFP4 (MXFP4_MOE), FP4 (mixta NVFP4), IQ4_XS, IQ3_XXS, IQ2_XXS, IQ1_M, IQ1_S |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); proyector de imagen separado en `mmproj-Inkling-2-Mini-Heretic-BF16.gguf` (~0,60 GiB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE según las etiquetas del repositorio, aunque la model card de esta conversión no detalla el número de parámetros totales, parámetros activos, número de expertos ni longitud de contexto. La conversión a GGUF se realizó con un conversor personalizado de Inkling sobre llama.cpp, y los ficheros generados requieren una build de llama.cpp que soporte esta arquitectura y los tipos de cuantización empleados; el autor advierte de que no se puede asumir compatibilidad con todas las versiones o aplicaciones.
+La arquitectura corresponde a Inkling-2-Mini de Thinking Machines Lab, un transformer con mezcla de expertos (MoE) y capas recurrentes, según los tags del repositorio y la referencia al soporte de `inkling2_loop` en llama.cpp. El número de expertos, el ratio de activación y la composición exacta del dataset de entrenamiento original no están disponibles en la información proporcionada.
 
-La adaptación "Heretic" se aplicó a las proyecciones de atención con LoRA de rango 4, usando cuatro ejemplos positivos y cuatro negativos, y un único paso de optimización ARA. Los parámetros de los expertos MoE no se modificaron directamente con esta adaptación. Es importante señalar que el checkpoint original ya contenía pesos cuantizados, por lo que la conversión a BF16 no recupera precisión ya perdida en el checkpoint de origen.
-
-Las variantes IQ se generaron con una importance matrix (imatrix) orientada a programación y tareas técnicas, calibrada con HuggingFaceH4/CodeAlpaca_20K (revisión 798c567f69c8f4b12fc191015e59ee34e9afe00d). La calibración usó solo 448 tokens, con 2.965 de 3.072 pares de routing capa/experto observados; los expertos no observados recibieron ponderación equitativa. Además, algunos valores recogidos en GPU durante la calibración resultaron no finitos, por lo que la matriz final se recogió en CPU, sin que se haya establecido la causa. El autor subraya que la orientación a código de la imatrix no demuestra mejor calidad de programación.
+Sobre esta base, el autor aplica una adaptación experimental del método ARA (Ablation of Refusal Activations) de Heretic, limitada a la atención y ajustada para las capas recurrentes de Inkling. El proceso consistió en una búsqueda de 100 ensayos con 384 prompts en cada uno de dos grupos de entrenamiento y 32 prompts reservados por objetivo de evaluación; el candidato seleccionado fue el ensayo 94. Los parámetros de los expertos MoE no fueron modificados directamente por ARA. Es importante señalar que el checkpoint original ya estaba cuantizado: la conversión a BF16 no recupera la precisión perdida previamente. Las cuantizaciones IQ emplean una importance matrix orientada a código recogida de `HuggingFaceH4/CodeAlpaca_20K` con solo 448 tokens de calibración y 2.965 de 3.072 pares capa/experto observados, una muestra muy pequeña que el propio autor califica de no concluyente.
 
 ## Capacidades
 
-- Generación de texto: los ficheros han pasado pruebas breves de carga y generación de texto (mayoritariamente de dos tokens, ocho en Q4_K_M).
-- Código: el modelo base está etiquetado como orientado a código y las variantes IQ usan calibración de CodeAlpaca, pero no se ha validado el rendimiento real en programación.
-- MoE: arquitectura de mezcla de expertos heredada del modelo base.
-- Multimodal (visión): se incluye un proyector de imagen separado, pero la entrada de imagen no se ha probado y su presencia no establece compatibilidad con visión.
+- Generación de texto conversacional: el tag `conversational` y el pipeline asociado indican uso para diálogo multi-turno, aunque el pipeline exacto figura como no disponible.
+- Generación de código: el tag `code` y la importance matrix orientada a programación sugieren un enfoque hacia tareas de programación, sin validación publicada que lo respalde.
+- Razonamiento y matemáticas: no disponible en la información proporcionada.
 - Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
+- Capacidades multilingües: no disponible (idiomas no declarados).
+- Visión: el autor indica explícitamente que la entrada de visión no está validada en esta conversión GGUF.
 - Modo thinking: no disponible.
-- Comportamiento tras la adaptación Heretic: el efecto sobre rechazos y otros comportamientos no se ha medido; no se afirma que el modelo esté totalmente descensurado ni que iguale los resultados de una ejecución Heretic estándar.
 
 ## Casos de uso
 
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 14 variantes de cuantización del mismo modelo, lo que permite medir en un mismo hardware el compromiso entre tamaño (de 7,97 a 48,64 GiB) y calidad de generación, siempre con la advertencia de que la calidad no está validada.
-- Despliegue local en hardware de consumo con llama.cpp: las variantes Q2_K (10,12 GiB), IQ2_XXS (8,94 GiB) e IQ1_M (8,34 GiB) permiten probar el modelo en GPUs de 12-16 GB con offload parcial, como el RTX 4080 usado en las pruebas del autor.
-- Experimentación con adaptaciones Heretic: útil para investigadores que quieran estudiar el efecto de una modificación LoRA de rango 4 sobre proyecciones de atención en un MoE, aunque sin métricas de rechazo publicadas.
-- Pruebas de integración con llama.cpp: sirve para validar builds personalizadas que soporten la arquitectura Inkling y los tipos MXFP4/NVFP4, dado que el autor advierte de incompatibilidades potenciales entre versiones.
-- Investigación sobre imatrix y calibración: el repositorio documenta un caso de calibración con solo 448 tokens y valores no finitos en GPU, útil como referencia metodológica sobre los límites de las imatrices pequeñas.
-- Pipeline de código en local (con reservas): el modelo base está orientado a código y las variantes IQ usan calibración de CodeAlpaca, por lo que puede probarse como asistente de programación en entornos sin conexión, aunque la calidad no está demostrada y debe validarse en cada carga de trabajo.
+- Evaluación de la reducción de rechazos: comparar las respuestas del modelo Heretic frente al Inkling-2-Mini original en un conjunto propio de prompts para medir empíricamente el efecto de la adaptación ARA, dado que el autor no publica métricas de refusal fiables.
+- Prototipado local de asistentes conversacionales: las variantes Q4_K_M (16,28 GiB) e IQ4_XS (13,39 GiB) permiten desplegar un modelo de 26B parámetros en estaciones de trabajo con GPU de 24 GB, usando llama.cpp para iterar sobre prompts y flujos de diálogo.
+- Experimentación con cuantizaciones extremas: las variantes IQ2_XXS (8,94 GiB) e IQ1_S (7,97 GiB) permiten estudiar la degradación de calidad en modelos MoE con capas recurrentes bajo compresión agresiva, útil para investigación sobre cuantización.
+- Generación de código asistida en local: la importance matrix basada en CodeAlpaca_20K está pensada para tareas de programación; puede emplearse en entornos de desarrollo sin conexión, verificando siempre la corrección del código generado.
+- Pruebas de compatibilidad de llama.cpp: sirve como banco de pruebas para validar el soporte de `inkling2_loop`, las cuantizaciones MXFP4_MOE y NVFP4 mixta, y el comportamiento de EOS en el conversor GGUF experimental.
+- Investigación sobre alineación y seguridad: el modelo es un caso de estudio de modificación de comportamiento de rechazo mediante ablación de activaciones, útil para analizar qué se gana y qué se pierde en seguridad al aplicar estas técnicas.
+- Despliegue en CPU o entornos mixtos CPU/GPU: las variantes de menor tamaño permiten inferencia en hardware sin GPU dedicada, aunque el autor advierte que la adaptación mixta CPU/GPU es experimental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta pruebas de humo de generación: la mayoría de variantes cuantizadas generaron dos tokens y Q4_K_M generó ocho, con offload parcial en una NVIDIA RTX 4080 de 16 GB; una ejecución corta adicional de Q2_K usó colocación automática de dispositivos. Estas pruebas no establecen calidad, generación fiable en contexto largo ni comportamiento correcto entre herramientas y hardware.
+No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta comprobaciones anecdóticas: el adaptador candidato resolvió una tarea simple de Python, su versión BF16 fusionada resolvió una tarea similar tras recargarse, y la cuantización Q6_K funcionó en su prueba. Estas comprobaciones no establecen calidad de código, seguridad ni ausencia de rechazos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la variante. BF16 requiere ~48,64 GiB de pesos; Q8_0 ~25,91 GiB; Q6_K ~21,88 GiB; Q5_K_M ~18,54 GiB; Q4_K_M ~16,28 GiB; Q3_K_M ~12,78 GiB; Q2_K ~10,12 GiB; MXFP4 ~13,81 GiB; FP4 mixto ~14,23 GiB; IQ4_XS ~13,39 GiB; IQ3_XXS ~10,94 GiB; IQ2_XXS ~8,94 GiB; IQ1_M ~8,34 GiB; IQ1_S ~7,97 GiB. Hay que sumar el proyector de imagen (~0,60 GiB) si se usa.
-- GPU recomendadas: no disponibles de forma oficial. El autor probó con una RTX 4080 de 16 GB con offload parcial; para BF16 y Q8_0 se necesitan GPUs de 48-80 GB (A100, H100) o configuraciones multi-GPU.
-- ¿Cabe en GPU de consumo? Las variantes de 8-14 GiB (IQ1_S, IQ1_M, IQ2_XXS, Q2_K, IQ3_XXS, IQ4_XS, MXFP4, FP4) pueden caber en GPUs de 12-16 GB con offload parcial; Q3_K_M y superiores requieren 16 GB o más, y Q6_K, Q8_0 y BF16 quedan fuera del rango de consumo.
-- Opciones de despliegue: llama.cpp con una build que soporte la arquitectura Inkling y los tipos de cuantización empleados. No se documenta compatibilidad con vLLM, Ollama o TGI.
-- Latencia y throughput: no disponibles. Las pruebas de humo reportaron generaciones de dos a ocho tokens, insuficientes para estimar rendimiento.
+- VRAM estimada para inferencia: aproximadamente el tamaño del archivo más overhead de contexto. BF16 requiere ~48,6 GiB; Q8_0 ~25,9 GiB; Q6_K ~21,9 GiB; Q5_K_M ~18,5 GiB; Q4_K_M ~16,3 GiB; Q3_K_M ~12,8 GiB; Q2_K ~10,1 GiB; MXFP4 ~13,8 GiB; FP4 mixta ~14,2 GiB; IQ4_XS ~13,4 GiB; IQ3_XXS ~10,9 GiB; IQ2_XXS ~8,9 GiB; IQ1_M ~8,3 GiB; IQ1_S ~8,0 GiB.
+- GPU recomendadas: A100 80 GB o H100 para BF16 y Q8_0; A100 40 GB o RTX 6000 Ada para Q6_K y Q5_K_M; RTX 4090 (24 GB) para Q4_K_M, IQ4_XS, MXFP4 y FP4 mixta con contexto moderado.
+- Cabe en GPU de consumo: sí, las variantes de Q4_K_M hacia abajo caben en RTX 4090, RTX 3090 (24 GB) y, las de Q3_K_M o inferiores, en GPUs de 16 GB como RTX 4080 o 4060 Ti. Las variantes IQ1/IQ2 podrían ejecutarse en GPUs de 12 GB con contexto reducido.
+- Opciones de despliegue: llama.cpp y aplicaciones basadas en él que soporten la arquitectura `inkling2_loop` y las cuantizaciones solicitadas. No se confirma compatibilidad con vLLM, TGI u Ollama en la información proporcionada.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini Heretic GGUF (este) | no disponible (MoE) | no disponible | GGUF (14 variantes) | Apache 2.0 | Adaptación Heretic + conversión comunitaria; calidad no evaluada |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible (MoE) | no disponible | no disponible | Apache 2.0 | Modelo original de Thinking Machines Lab; referencia oficial |
-| Alternativas GGUF de modelos MoE orientados a código | no disponible | no disponible | GGUF | variable | No se dispone de datos concretos en la información proporcionada |
-
-No se dispone de información suficiente para comparar con modelos alternativos concretos de la misma categoría; los datos de parámetros, contexto y rendimiento del modelo base no están publicados en la información disponible.
+| Inkling-2-Mini Heretic GGUF (este) | 26,07 B | no disponible | Apache 2.0 | GGUF | Derivado experimental con adaptación ARA; sin benchmarks publicados |
+| thinkingmachines/Inkling-2-Mini (base) | 26,07 B (según este repo) | no disponible | Apache 2.0 | safetensors (original) | Modelo oficial de Thinking Machines Lab; comportamiento de rechazo sin modificar |
+| Alternativas de ~25-30B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados de modelos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Adaptación experimental y limitada: los ficheros han pasado solo comprobaciones breves de carga y generación; la calidad de respuesta, el rendimiento en código, el comportamiento de seguridad y las capacidades multimodales no se han evaluado sistemáticamente.
-- Carga correcta no implica respuestas correctas: el autor lo advierte de forma explícita.
-- Precisión ya perdida: el checkpoint original contenía pesos cuantizados; la conversión a BF16 no recupera precisión.
-- Imatrix poco fiable: calibración con solo 448 tokens, 2.965 de 3.072 pares observados, expertos no observados con ponderación equitativa y valores no finitos recogidos en GPU (matriz final recogida en CPU).
-- Visión no validada: el proyector de imagen existe pero la entrada de imagen no se ha probado.
-- Comportamiento Heretic no medido: no se afirma que el modelo esté descensurado ni que iguale una ejecución Heretic estándar.
-- Compatibilidad frágil: requiere una build de llama.cpp que soporte la arquitectura Inkling y los tipos de cuantización; no se garantiza en todas las versiones.
-- Advertencia de token EOS especial en la build probada: el comportamiento de fin de generación necesita validación adicional.
-- Idiomas, sesgos y riesgo de alucinación: no documentados en la información disponible.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo en producción.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validación comunitaria.
+- El autor declara explícitamente que esta es una release experimental e independiente, no una publicación oficial de Thinking Machines Lab.
+- El checkpoint original ya estaba cuantizado; la conversión a BF16 no recupera precisión perdida con anterioridad.
+- Las puntuaciones de rechazo se basan en una heurística de palabras clave en inglés y no miden de forma fiable el significado ni la calidad de las respuestas.
+- La importance matrix de las variantes IQ usó solo 448 tokens de calibración y no se recalibró sobre estos pesos; no garantiza buen rendimiento en código.
+- El conversor GGUF y la adaptación mixta CPU/GPU son experimentales; se ha observado una advertencia especial de EOS y el comportamiento de fin de generación requiere más validación.
+- La entrada de visión no está validada.
+- El adaptador y la versión BF16 fusionada difirieron en una prueba corta de generación, lo que indica inconsistencia entre artefactos.
+- No hay benchmarks publicados; no se puede afirmar calidad de código, seguridad ni ausencia de rechazos.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Idiomas soportados: no declarados; la heurística de evaluación de rechazos es solo en inglés.
+- Licencia Apache 2.0 permite uso comercial, pero el estado experimental y la falta de validación desaconsejan su uso en producción sin evaluación propia.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Losew/Inkling-2-Mini-Heretic-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Dataset de calibración: https://huggingface.co/datasets/HuggingFaceH4/CodeAlpaca_20K
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Revisión del modelo base citada: `b85c3cfa615fc413cc9af3379f491b963f3b586a`
+- Revisión del dataset citada: `798c567f69c8f4b12fc191015e59ee34e9afe00d`

@@ -2,82 +2,87 @@
 
 ## Resumen
 
-`mradermacher/kouman-1.0-edge-1B-i1-GGUF` es una publicacion de cuantizaciones GGUF generadas por el usuario mradermacher a partir del modelo base `Tree-AI-lab/kouman-1.0-edge-1B`. No se trata de un modelo original, sino de una distribucion de pesos comprimidos en multiples niveles de cuantizacion (desde IQ1_S hasta Q6_K) orientada a su despliegue con llama.cpp y herramientas compatibles.
+kouman-1.0-edge-1B es un modelo de lenguaje de aproximadamente 1.235 millones de parámetros (1B) desarrollado por Tree AI Lab, un laboratorio vinculado a Costa de Marfil. Está diseñado específicamente para entornos edge y dispositivos móviles, con especial énfasis en el soporte de lenguas minoritarias de África Occidental como el baoulé (bci) y el dioula (dyu), además de francés e inglés. La ficha que nos ocupa corresponde a la cuantización GGUF realizada por mradermacher a partir del modelo base original.
 
-El modelo base se presenta, por su nombre, como un modelo de aproximadamente 1.000 millones de parametros etiquetado como "edge", lo que sugiere un diseno orientado a dispositivos con recursos limitados. Sin embargo, los metadatos de safetensors del repositorio indican 656.816 parametros totales, un dato que no concuerda con la nomenclatura del modelo y que debe tratarse con cautela hasta disponer de la model card del autor original.
+El modelo aborda un problema concreto: la escasez de herramientas de IA generativa para lenguas de bajos recursos y su despliegue en hardware limitado. Con un tamaño de 1B parámetros, es viable ejecutarlo en dispositivos con pocos recursos mediante cuantizaciones de 1 a 5 bits, lo que lo hace adecuado para aplicaciones de conversación local sin conexión.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye model card propia, no declara licencia, idiomas ni pipeline, y no cuenta con descargas ni interacciones en el momento de la consulta. La informacion disponible no permite validar capacidades, entrenamiento ni rendimiento, por lo que las secciones tecnicas se completan con "no disponible" cuando corresponde.
+Esta ficha documenta la variante i1-GGUF (cuantización con imatrix) publicada por mradermacher, que ofrece un amplio abanico de niveles de cuantización desde IQ1_S hasta Q5_K_S. La licencia Kouman 1.0 restringe el uso a fines personales, de investigación o educativos, y exige una licencia comercial separada para cualquier despliegue en producción o servicio a terceros.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: kouman-1.0-edge-1B, sin detalles publicados) |
-| Parametros totales | 656.816 segun metadatos de safetensors; el nombre del modelo sugiere ~1B (dato no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ3_M, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_K_S, Q4_K_M, Q4_0, Q4_1, Q5_K_S, Q5_K_M, Q6_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix/weighted quants); modelo base en formato HF |
+| Arquitectura | Transformer (no se detalla variante específica en la información disponible) |
+| Parámetros totales | 1.235.814.432 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S (i1 con imatrix) |
+| Idiomas soportados | Baoulé (bci), dioula (dyu), francés (fr), inglés (en) |
+| Licencia | Kouman License 1.0 (uso no comercial; requiere licencia comercial para producción) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base `Tree-AI-lab/kouman-1.0-edge-1B`. El repositorio de cuantizaciones no incluye model card descriptiva ni referencias a papers, y los metadatos de Hugging Face no aportan detalles sobre tipo de transformer, atencion, datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion (RLHF, DPO, etc.).
+La información disponible no detalla la arquitectura interna del modelo base más allá de su naturaleza transformer y su tamaño de 1.235 millones de parámetros. No se especifican el número de capas, la dimensionalidad de los embeddings, el mecanismo de atención ni si emplea alguna innovación como atención lineal o decodificación especulativa. Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Lo unico documentado es el proceso de cuantizacion: las etiquetas internas del README indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que corresponde al flujo estandar de conversion de pesos Hugging Face a GGUF mediante llama.cpp. Se han generado cuantizaciones ponderadas (weighted/imatrix), lo que suele mejorar la calidad en niveles de bits bajos (IQ1, IQ2, IQ3) respecto a cuantizaciones uniformes.
+Lo que sí se desprende de la información es el enfoque del proyecto: un modelo compacto orientado a edge computing y móvil, con cobertura de lenguas minoritarias de Costa de Marfil (baoulé y dioula) junto a francés e inglés. La cuantización i1-GGUF utiliza un fichero imatrix (importance matrix) para preservar mejor la calidad en niveles de compresión agresivos, lo que resulta especialmente relevante en un modelo de 1B parámetros donde cada bit cuenta.
 
 ## Capacidades
 
-- No se han publicado capacidades verificadas en la informacion disponible.
-- El nombre "kouman" y la etiqueta "edge" sugieren un modelo pequeno orientado a despliegue local, pero no se confirma generacion de texto, razonamiento, codigo ni matematicas.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generación de texto conversacional en baoulé, dioula, francés e inglés.
+- Conversación multi-turno (etiqueta "conversational" en el modelo).
+- Despliegue en entornos edge y dispositivos móviles gracias a su tamaño reducido.
+- Compatible con llama.cpp y ecosistema GGUF.
+- Soporte de cuantizaciones extremas (hasta IQ1_S, ~0,5 GB) para hardware muy limitado.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en dispositivos de borde (edge computing): si el modelo base confirma el tamano ~1B, las cuantizaciones IQ2/IQ3 permitirian ejecutarlo en Raspberry Pi, moviles o mini-PC sin GPU dedicada mediante llama.cpp.
-- Prototipado offline en portatiles: las variantes Q4_K_M y Q5_K_M permiten pruebas de inferencia local sin conexion ni dependencia de APIs.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece un rango amplio (IQ1_S a Q6_K) util para medir la degradacion de calidad frente al modelo base en tareas concretas.
-- Integracion en pipelines con llama.cpp / Ollama: los ficheros GGUF son compatibles con estos runners, lo que facilita su inclusion en aplicaciones de escritorio o CLI.
-- Experimentacion academica sobre cuantizacion: sirve como caso de estudio de cuantizaciones ponderadas (imatrix) en modelos pequenos.
-- Filtrado previo o tareas auxiliares: si el modelo base resulta funcional, podria emplearse en tareas ligeras de clasificacion o generacion corta en entornos con memoria muy limitada.
-
-Advertencia: todos estos casos son hipoteticos y dependen de validar el modelo base; la informacion disponible no confirma que el modelo funcione correctamente en ninguna de estas tareas.
+- Asistentes conversacionales offline en zonas con conectividad limitada: el modelo puede ejecutarse localmente en un dispositivo móvil o Raspberry Pi mediante llama.cpp con cuantizaciones Q4_K_M (~0,9 GB), ofreciendo respuestas en francés y lenguas locales sin depender de la nube.
+- Preservación y fomento de lenguas minoritarias: generación de texto y respuestas conversacionales en baoulé y dioula, útil para proyectos de documentación lingüística, educación bilingüe y aplicaciones culturales en Costa de Marfil.
+- Educación rural: despliegue en tablets o portátiles de bajo coste para tutoría básica en francés y lenguas locales, con cuantizaciones IQ3 o Q4 que caben en 1 GB de RAM.
+- Prototipado rápido de chatbots locales: al ser compatible con llama.cpp y Ollama, permite iterar sobre experiencias conversacionales sin infraestructura GPU.
+- Investigación en NLP de bajos recursos: base para experimentos de fine-tuning o evaluación en lenguas africanas con una licencia que permite uso académico.
+- Aplicaciones de kiosco o punto de información en entornos con hardware modesto: respuestas conversacionales predefinidas con latencia baja en CPU, usando cuantizaciones Q4_0 o Q4_K_S por su velocidad.
+- Evaluación interna en empresa (máximo 90 días según la licencia): pruebas de concepto controladas antes de solicitar licencia comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. Como referencia orientativa para un modelo de ~1B parametros en GGUF: IQ2/IQ3 en torno a 0,5-1 GB, Q4 en torno a 0,8-1,2 GB, Q6 en torno a 1,2-1,5 GB (estimaciones genericas, no verificadas para este modelo).
-- GPU recomendadas: no disponible. Para un modelo de este tamano, cualquier GPU consumer con 4 GB o mas seria suficiente en teoria, pero no hay datos oficiales.
-- Cabe en GPU consumer: probablemente si (RTX 3060, RTX 4060, GTX 1650, etc.), aunque no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama, y runners compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa sin conversion.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM estimada para inferencia: desde ~0,5 GB (IQ1_S) hasta ~1,0 GB (Q5_K_S); las cuantizaciones recomendadas Q4_K_M ocupan ~0,9 GB.
+- GPU recomendadas: cualquier GPU consumer con al menos 1-2 GB de VRAM libre (GTX 1050, RTX 3050, RTX 4090 sobrada); también funciona en CPU.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU moderna e incluso en iGPU y dispositivos móviles.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base usa transformers.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado modelos comparables en la informacion proporcionada, y el modelo base carece de documentacion publica que permita situarlo frente a alternativas de ~1B parametros (como Qwen2.5-1.5B, Llama-3.2-1B o Gemma-2-2B) con datos verificables.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| kouman-1.0-edge-1B (i1-GGUF) | ~1,24B | No disponible | bci, dyu, fr, en | Kouman 1.0 (no comercial) | GGUF |
+| Modelos comparables de 1B (p. ej. familia Llama 3.2 1B) | ~1,2B | No disponible en esta ficha | Principalmente inglés y multilingüe general | Llama Community License | GGUF, safetensors |
+| Modelos comparables de 1B (p. ej. Qwen2.5 0.5B/1.5B) | 0,5B-1,5B | No disponible en esta ficha | Multilingüe amplio | Apache 2.0 / Qwen License | GGUF, safetensors |
+
+No se dispone de datos de rendimiento comparativo en la información proporcionada. La principal diferencia de kouman-1.0-edge-1B frente a alternativas genéricas de 1B es su cobertura específica de baoulé y dioula, a costa de una licencia restrictiva para uso comercial.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay informacion sobre entrenamiento, datos, sesgos ni evaluaciones.
-- Inconsistencia en el recuento de parametros: los metadatos indican 656.816 parametros mientras el nombre sugiere ~1B; es imprescindible verificar el modelo base antes de cualquier uso.
-- Licencia no declarada: no se puede asumir uso comercial permitido; contactar con el autor del modelo base (`Tree-AI-lab`) antes de desplegar en produccion.
-- Riesgo de alucinacion: desconocido, pero inherente a modelos de lenguaje pequenos y sin evaluacion publicada.
-- Idiomas no declarados: no se garantiza soporte de castellano ni de otros idiomas.
-- Cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de uso comunitario ni validacion externa.
-- Fecha de creacion futura (2026-11-27) en los metadatos: posible error de plataforma, a tener en cuenta para trazabilidad.
+- Licencia Kouman 1.0: solo permite descarga y uso local, personal, de investigación o educativo. Cualquier uso comercial o alojamiento para terceros (API, SaaS, chatbot), incluso gratuito, requiere licencia de Tree AI Lab.
+- El acceso al modelo base está sujeto a gating con aceptación de la licencia Kouman y la licencia comunitaria de Llama de Meta, lo que sugiere herencia de restricciones adicionales.
+- Riesgo de alucinación inherente a modelos de 1B parámetros; no apto para tareas que requieran alta fiabilidad factual sin verificación.
+- Cobertura idiomática limitada a cuatro lenguas; el rendimiento fuera de ellas no está documentado.
+- Las cuantizaciones por debajo de Q3 (IQ2, IQ1) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- No se documentan sesgos específicos, longitud de contexto ni evaluaciones de seguridad en la información disponible.
+- El repositorio ocupa 16 GB por incluir todas las variantes de cuantización; conviene descargar solo el fichero GGUF necesario.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/kouman-1.0-edge-1B-i1-GGUF
+- Repositorio Hugging Face (i1-GGUF): https://huggingface.co/mradermacher/kouman-1.0-edge-1B-i1-GGUF
 - Modelo base: https://huggingface.co/Tree-AI-lab/kouman-1.0-edge-1B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- llama.cpp (runner compatible con GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama (runner compatible con GGUF): https://ollama.com
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/kouman-1.0-edge-1B-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#kouman-1.0-edge-1B-i1-GGUF
+- Fichero imatrix: https://huggingface.co/mradermacher/kouman-1.0-edge-1B-i1-GGUF/resolve/main/kouman-1.0-edge-1B.imatrix.gguf
+- Contacto de licencia comercial: ngangoulajaures@gmail.com, daniel.sossa@epitech.eu

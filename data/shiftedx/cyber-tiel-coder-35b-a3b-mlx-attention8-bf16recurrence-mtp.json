@@ -5,7 +5,7 @@
   "author": "Shiftedx",
   "url": "https://huggingface.co/Shiftedx/Cyber-Tiel-Coder-35B-A3B-MLX-Attention8-BF16Recurrence-MTP",
   "created_at": "2026-09-16T00:14:19.000Z",
-  "updated_at": "2026-09-16T00:18:16.000Z",
+  "updated_at": "2026-12-02T16:31:27.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 93,
+  "downloads_30d": 108,
   "trending_score": 0,
   "parameters": 35107181936,
   "parameters_human": "35.11B",

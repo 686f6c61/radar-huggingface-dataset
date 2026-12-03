@@ -15,6 +15,7 @@
   ],
   "tags": [
     "coreml",
+    "coreai",
     "nemotron_transcribe_lite",
     "core-ai",
     "apple-silicon",
@@ -31,7 +32,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 181,
+  "downloads_30d": 167,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

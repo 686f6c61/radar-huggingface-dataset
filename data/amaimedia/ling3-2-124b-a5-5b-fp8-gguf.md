@@ -2,107 +2,112 @@
 
 ## Resumen
 
-Ling3.2-124B-A5.5B-FP8-GGUF es una cuantización en formato GGUF (y pesos FP8) del modelo Ling-3.2-air, publicado por el usuario AMAImedia a partir del trabajo original de inclusionAI y de la cuantización intermedia de bartowski. Se trata de un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con arquitectura híbrida linear-attention, 124B parámetros totales y solo 5,5B parámetros activos por token, lo que lo sitúa en la liga de modelos grandes con coste de inferencia reducido. El repositorio incluye safetensors en FP8 y ficheros GGUF generados con imatrix para despliegue en CPU/GPU de consumo.
+Ling3.2-124B-A5.5B-FP8-GGUF es una cuantizacion en formato GGUF del modelo Ling-3.2-air, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) hibrido desarrollado por inclusionAI (Alibaba/Ant Group) y distribuido en este repositorio por AMAImedia. El modelo original emplea una arquitectura de atencion hibrida que combina capas KDA (Kimi Delta Attention, atencion lineal) con capas Gated MLA en una proporcion 5:1, sumando 124.000 millones de parametros totales de los cuales solo se activan 5.500 millones por token, lo que permite una inferencia relativamente economica para su escala.
 
-El modelo original Ling-3.2-air está orientado a automatización de flujos de trabajo, razonamiento sobre documentos profesionales, análisis cuantitativo y tareas legales, con soporte nativo multimodal (visión-lenguaje) heredado de Ling-3.0-flash-VL. Su relevancia actual radica en que ofrece un contexto de hasta 256K tokens, capacidades de tool calling y decodificación especulativa MTP, con licencia MIT, lo que facilita su uso comercial sin restricciones.
+La relevancia de esta version radica en que empaqueta el modelo en cuantizacion FP8 dentro de contenedores GGUF, facilitando su despliegue en infraestructuras de inferencia estandar (llama.cpp, SGLang, vLLM) sin necesidad de reconstruir los pesos originales. El modelo base esta orientado a automatizacion de flujos de trabajo, razonamiento sobre documentos profesionales y tareas de analisis cuantitativo y legal, con soporte nativo multimodal segun la model card del autor original.
 
-Esta ficha describe la variante cuantizada publicada por AMAImedia, pero los datos de arquitectura y evaluación provienen del modelo base inclusionAI/Ling-3.2-air, ya que la model card del repositorio cuantizado reproduce esa información.
+Con una ventana de contexto de hasta 262.144 tokens (256K) y soporte para 30 idiomas, incluido el castellano, Ling-3.2-air se posiciona como una alternativa open-weight (licencia MIT) para cargas de trabajo agenticas y de procesamiento documental de gran volumen. Su puntuacion de 23 en el Artificial Analysis Intelligence Index v5.0.1 y su salto en AutomationBench-AA (del 15,7% al 61%) respecto a su predecesor son los indicadores clave de su posicionamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hybrid-linear MoE (35 capas KDA + 7 Gated MLA, ratio 5:1; 2 capas densas) |
-| Parametros totales | 124B (127.920.654.544 según safetensors) |
-| Parametros activos | 5,5B |
-| Longitud de contexto | 256K tokens (262.144) |
-| Tipos de cuantizacion | FP8 y GGUF (generado con imatrix); niveles GGUF concretos no disponibles |
-| Idiomas soportados | zh, en, ru, vi, ja, hi, es, fr, de, pt, it, ar, ko, th, id, ms, bn, tr, pl, uk, nl, cs, sv, ro, el, he, fa, ur, kk, uz |
+| Arquitectura | Hybrid-linear MoE (35 capas KDA + 7 capas Gated MLA, ratio 5:1) |
+| Parametros totales | 127.920.654.544 (~124B nominales) |
+| Parametros activos | 5.5B por token |
+| Longitud de contexto | 262.144 tokens (256K) |
+| Tipos de cuantizacion | FP8 (esta version); GGUF cuantizado (repo base bartowski) |
+| Idiomas soportados | 30 idiomas: zh, en, ru, vi, ja, hi, es, fr, de, pt, it, ar, ko, th, id, ms, bn, tr, pl, uk, nl, cs, sv, ro, el, he, fa, ur, kk, uz |
 | Licencia | MIT |
-| Formato de pesos | safetensors (FP8), GGUF |
-| Expertos enrutados | 512 (8 activados) + 1 compartido |
+| Formato de pesos | GGUF (repo de 263,8 GB); safetensors en el modelo base |
+| Capas transformer | 35 KDA + 7 Gated MLA, 2 capas densas |
+| Expertos enrutados | 512 |
+| Expertos compartidos | 1 |
+| Expertos activados | 8 |
 | Cabezas de atencion | 32 |
 | Hidden size | 2560 |
-| Tamano de vocabulario | 157.184 |
-| Tamano del repo | 263,8 GB |
+| Tamano intermedio de experto | 768 |
+| Tamano intermedio denso | 6144 |
+| Vocabulario | 157.184 tokens |
 
 ## Arquitectura y entrenamiento
 
-Ling-3.2-air emplea una arquitectura MoE híbrida con atención lineal: 35 capas KDA (Kimi-style Delta Attention) combinadas con 7 capas de Gated MLA en proporción 5:1, más 2 capas densas. El modelo tiene 512 expertos enrutados con 8 activos por token y un experto compartido, con tamaño intermedio de experto de 768 y tamaño intermedio denso de 6144. La atención híbrida reduce el coste cuadrático del contexto largo, lo que permite operar con ventanas de 256K tokens de forma eficiente. Incluye decodificación especulativa MTP (NEXTN), soportada de forma nativa en SGLang.
+Ling-3.2-air es un transformer MoE hibrido que intercala capas de atencion lineal KDA (Kimi Delta Attention) con capas de atencion Gated MLA en una proporcion 5:1 (35 capas KDA frente a 7 Gated MLA), mas 2 capas densas. Esta combinacion busca reducir el coste computacional del mecanismo de atencion en contextos largos manteniendo la capacidad expresiva de la atencion completa. El MoE consta de 512 expertos enrutados mas 1 experto compartido, activando 8 expertos por token, lo que da lugar a los 5.5B parametros activos sobre un total de 124B.
 
-No se dispone en la información proporcionada del número exacto de tokens de entrenamiento, la composición del dataset ni los detalles del pipeline de alineación (RLHF/DPO). La model card del repositorio cuantizado no incluye esa información; solo referencia el modelo base inclusionAI/Ling-3.2-air y su predecesor Ling-3.0-flash-VL, del que hereda la arquitectura multimodal nativa.
+El modelo comparte arquitectura multimodal nativa con Ling-3.0-flash-VL, segun la model card del autor original. La informacion proporcionada no detalla el numero exacto de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO; estos datos figuran como no disponibles. La model card menciona soporte de decodificacion especulativa MTP (NEXTN) integrado en la imagen de SGLang, lo que acelera la generacion en despliegues de produccion.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso en contextos largos (hasta 256K tokens).
-- Razonamiento sobre documentos profesionales y flujos de trabajo (workflow automation).
-- Análisis cuantitativo de datos y tareas legales (evaluado en Harvey LAB-AA v1.1).
-- Capacidades multimodales nativas (visión-lenguaje), heredadas de Ling-3.0-flash-VL.
-- Tool calling / function calling, con parser automático (`ling3`) en SGLang.
-- Soporte de agentes y ejecución de tareas en terminal (Terminal-Bench 4.0).
-- Multilingüe: 30 idiomas declarados, incluyendo castellano, inglés, chino, ruso, árabe, hindi, japonés, coreano, entre otros.
-- Modo de razonamiento con parser dedicado (`reasoning-parser auto`).
-- Decodificación especulativa MTP (NEXTN) para acelerar la inferencia.
+- Generacion de texto y razonamiento multi-paso en contextos de hasta 256K tokens.
+- Razonamiento sobre documentos profesionales y flujos de trabajo (AutomationBench-AA: 61%).
+- Analisis de datos cuantitativo y trabajo legal (Harvey LAB-AA v1.1: 87,7% de criterios superados).
+- Automatizacion de tareas en terminal (Terminal-Bench 4.0: 27% de tasa de exito).
+- Soporte de tool calling / function calling (parser `ling3` en SGLang).
+- Soporte de agentes y razonamiento multi-paso con parser de razonamiento automatico.
+- Capacidades multilingues en 30 idiomas, incluidos castellano, frances, aleman, portugues e italiano.
+- Capacidades multimodales nativas segun la arquitectura compartida con Ling-3.0-flash-VL (la model card de esta cuantizacion no detalla el alcance exacto de vision).
 
 ## Casos de uso
 
-- Automatización de flujos de trabajo profesionales: el modelo está optimizado para workflow automation (AutomationBench-AA 61%), por lo que puede orquestar pipelines con tool calling y contexto largo para tareas de back-office.
-- Análisis de documentos legales: su rendimiento en Harvey LAB-AA v1.1 (87,7% de criterios superados) lo hace adecuado para revisión de contratos y extracción de cláusulas, con la advertencia de la tasa de alucinación tras el chequeo material.
-- Análisis cuantitativo de datos: puede procesar tablas y documentos financieros extensos gracias a la ventana de 256K tokens.
-- Agentes autónomos en terminal: con un 27% de pass rate en Terminal-Bench 4.0, es viable para tareas de automatización de shell y CI/CD con supervisión humana.
-- Atención al cliente multilingüe: cubre 30 idiomas con conversaciones multi-turno de contexto largo.
-- Generación de código asistida con tool calling: integrable en pipelines de desarrollo mediante SGLang con parsers automáticos.
-- Doblaje y localización automatizada: el publicador lo enmarca en su plataforma NOESIS de doblaje multilingüe, lo que sugiere uso para traducción y adaptación de guiones.
-- Despliegue en hardware de consumo mediante GGUF: la cuantización permite ejecución local en equipos con VRAM limitada, aunque con degradación de calidad respecto a FP8.
+- Automatizacion de flujos documentales: procesamiento y razonamiento sobre contratos, informes y expedientes de hasta 256K tokens, adecuado por su alto rendimiento en GDP.pdf y Harvey LAB-AA.
+- Analisis legal asistido: revision de clausulas y criterios normativos con una tasa de superacion de criterios del 87,7%, util para equipos juridicos que necesitan pre-filtrado.
+- Analisis cuantitativo de datos: extraccion y sintesis de metricas a partir de documentos financieros, apoyandose en el contexto largo para mantener multiples fuentes simultaneamente.
+- Agentes de automatizacion de terminal: ejecucion de tareas de linea de comandos en pipelines DevOps, con un 27% de exito en Terminal-Bench 4.0 como base para entornos supervisados.
+- Atencion al cliente multilingue: conversaciones multi-turno en castellano y otros 29 idiomas con contexto largo para historiales extensos.
+- Generacion de codigo e integracion en CI/CD: soporte de tool calling y parsers compatibles con SGLang para invocar herramientas externas en pipelines.
+- Plataformas de doblaje y localizacion: el modelo se publica en el marco del framework DHCF-FNO de AMAImedia para automatizacion de doblaje multilingue.
 
 ## Benchmarks y rendimiento
 
-Resultados reportados en la model card del modelo base (Ling-3.2-air), comparados con su predecesor:
+| Benchmark | Ling-3.2-air | Predecesor | Delta |
+|---|---|---|---|
+| AutomationBench-AA | 61% | 15,7% | +45,3 pp |
+| GDP.pdf (all-pass) | 16% | 8,4% | +7,6 pp |
+| AA-Briefcase v1.1 (Elo) | 1340 | 987 | +353 |
+| Terminal-Bench 4.0 | 27% | 0% | +27 pp |
+| Artificial Analysis Intelligence Index v5.0.1 | 23 | no disponible | no disponible |
+| Harvey LAB-AA v1.1 (criterios) | 87,7% | no disponible | no disponible |
+| Harvey LAB-AA v1.1 (all-pass, pre-check) | 8,3% | no disponible | no disponible |
+| Harvey LAB-AA v1.1 (all-pass, post-check) | 0,8% | no disponible | no disponible |
 
-| Benchmark | Ling-3.2-air | Predecesor |
-|---|---|---|
-| AutomationBench-AA | 61% | 15,7% |
-| GDP.pdf (all-pass) | 16% | 8,4% |
-| AA-Briefcase v1.1 (Elo) | 1340 | 987 |
-| Terminal-Bench 4.0 | 27% | 0% |
-| Artificial Analysis Intelligence Index v5.0.1 | 23 | no disponible |
-| Harvey LAB-AA v1.1 (criterios) | 87,7% | no disponible |
-| Harvey LAB-AA v1.1 (all-pass, antes de chequeo) | 8,3% | no disponible |
-| Harvey LAB-AA v1.1 (all-pass, tras chequeo) | 0,8% | no disponible |
-
-No se han publicado resultados de MMLU, HumanEval o GSM8K en la información disponible.
+Los datos corresponden a la model card del modelo base; no se han publicado resultados especificos de la cuantizacion FP8-GGUF en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo en FP8 requiere del orden de 124 GB de pesos, por lo que necesita múltiples GPU. La receta oficial de SGLang recomienda 4 GPU de clase 141 GB (H20-3e, H200) o nodos Blackwell (B300/GB300) para 256K de contexto.
-- En tarjetas de 80 GB (H100/H800) se recomienda escalar a `--tp 8`.
-- Las versiones GGUF con cuantización agresiva pueden caber en configuraciones de consumo, pero el tamaño del repo (263,8 GB) incluye múltiples ficheros; el nivel GGUF concreto no está especificado en la información disponible.
-- Despliegue recomendado: SGLang (imagen `lmsysorg/sglang:dev-Ling-3.0-flash-VL`) con `--tp 4`, `--context-length 262144`, `--speculative-algorithm NEXTN`, `--trust-remote-code`, `--reasoning-parser auto` y `--tool-call-parser auto`.
-- Alternativas de despliegue para GGUF: llama.cpp u Ollama (no confirmadas explícitamente en la información).
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el repositorio GGUF ocupa 263,8 GB; en FP8 se requiere aproximadamente esa cifra de memoria agregada, distribuible entre GPUs.
+- Configuracion recomendada por el autor: 4 GPUs de clase 141 GB (H20-3e / H200) o nodos Blackwell de 4 GPUs (B300 / GB300) para contexto de 256K con tensor parallelism `--tp 4`.
+- En GPUs de 80 GB (H100 / H800) se recomienda escalar a `--tp 8`.
+- No cabe en GPUs de consumo individuales (RTX 4090, 3090) por el tamano total del modelo; seria necesario un cluster multi-GPU o cuantizaciones GGUF de menor precision del repo base de bartowski.
+- Despliegue: SGLang (recomendado, con soporte day-0, MTP NEXTN y optimizaciones Hopper), llama.cpp y vLLM como alternativas compatibles con GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la decodificacion especulativa NEXTN esta soportada para reducir latencia.
 
 ## Comparativa con modelos similares
 
-No se dispone en la información proporcionada de datos comparativos directos con otros modelos de la misma categoría (MoE de ~100B con pocos parámetros activos). Los benchmarks de la model card solo comparan con el predecesor Ling-3.0-flash-VL. Por tanto, la comparativa con alternativas como DeepSeek, Qwen MoE u otros queda como "no disponible" en esta ficha.
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Ling-3.2-air (esta ficha) | 124B | 5.5B | 256K | MIT | GGUF / safetensors |
+| Ling-3.0-flash-VL | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Predecesor de Ling-3.2-air | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La informacion proporcionada no incluye datos suficientes de modelos comparables de terceros (parametros, contexto, benchmarks y licencia) para establecer una comparativa rigurosa. Se recomienda consultar el repositorio original de inclusionAI para obtener referencias adicionales.
 
 ## Limitaciones y advertencias
 
-- Tasa de alucinación relevante en tareas legales: el all-pass de Harvey LAB-AA cae del 8,3% al 0,8% tras el chequeo de alucinación material, lo que indica riesgo de fabricación de contenido en dominios especializados.
-- El rendimiento en Terminal-Bench 4.0 es del 27%, insuficiente para autonomía total en tareas de terminal sin supervisión.
-- La cuantización GGUF y FP8 puede degradar la calidad respecto a los pesos originales en BF16; no se documentan evaluaciones de la variante cuantizada.
-- La model card del repositorio cuantizado no incluye información sobre sesgos, datos de entrenamiento ni limitaciones idiomáticas específicas.
-- Licencia MIT: permite uso comercial sin restricciones, pero conviene verificar las condiciones del modelo base inclusionAI/Ling-3.2-air.
-- El repositorio es una cuantización de terceros (AMAImedia sobre bartowski), no una publicación oficial de inclusionAI; la trazabilidad de la cuantización debe verificarse antes de producción.
-- El contexto de 256K requiere hardware de gama alta; en configuraciones reducidas habrá que truncar contexto.
+- La model card reporta una tasa de "material hallucination check" que reduce el all-pass de Harvey LAB-AA del 8,3% al 0,8%, lo que indica un riesgo de alucinacion material relevante en tareas legales de alta exigencia.
+- El rendimiento en Terminal-Bench 4.0 es del 27%, insuficiente para automatizacion de terminal sin supervision humana.
+- La cuantizacion FP8 puede degradar ligeramente la calidad respecto a los pesos originales en safetensors; no se han publicado evaluaciones especificas de esta version.
+- Aunque la licencia es MIT, conviene verificar las condiciones de los pesos base (inclusionAI/Ling-3.2-air) antes de un uso comercial a gran escala.
+- El modelo requiere infraestructura multi-GPU de gama alta; no es viable en hardware de consumo.
+- La model card de esta cuantizacion no detalla el alcance exacto de las capacidades multimodales, pese a heredar la arquitectura de Ling-3.0-flash-VL.
+- No se dispone de informacion sobre sesgos especificos ni sobre la composicion del dataset de entrenamiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AMAImedia/Ling3.2-124B-A5.5B-FP8-GGUF
 - Modelo base original: https://huggingface.co/inclusionAI/Ling-3.2-air
-- Cuantización GGUF intermedia: https://huggingface.co/bartowski/Ling-3.2-air-GGUF
-- Modelo predecesor multimodal: https://huggingface.co/inclusionAI/Ling-3.0-flash-VL
-- Organización inclusionAI en Hugging Face: https://huggingface.co/inclusionAI
+- GGUF de referencia (bartowski): https://huggingface.co/bartowski/Ling-3.2-air-GGUF
+- Organizacion inclusionAI en Hugging Face: https://huggingface.co/inclusionAI
 - ModelScope: https://www.modelscope.cn/models/inclusionAI/Ling-3.2-air
-- X (Twitter) del publicador: https://x.com/AMAImediacom
-- LinkedIn del publicador: https://www.linkedin.com/in/ilia-bolotnikov
-- Telegram del publicador: https://t.me/djbionicl
+- Perfil del autor en X: https://x.com/AMAImediacom
+- LinkedIn del autor: https://www.linkedin.com/in/ilia-bolotnikov
+- Telegram del autor: https://t.me/djbionicl

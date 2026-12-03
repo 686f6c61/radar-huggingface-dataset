@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Tenet-26B-A4B-Gemma4-Unslop-v2 es un modelo de lenguaje de tipo mezcla de expertos (MoE) con 25.233.142.046 parametros totales y aproximadamente 4.000 millones de parametros activos por token (la designacion "A4B" del nombre lo indica). Deriva de la familia Gemma 4 de Google y ha sido ajustado por mr-andrey-isachenko mediante tecnicas de *unslop* (eliminacion de respuestas genericas y excesivamente cautas) y *abliteration* (eliminacion de los mecanismos de rechazo internos), dando lugar a una variante descensurada orientada a uso agentico, tool-use y generacion de codigo.
+Tenet-26B-A4B-Gemma4-Unslop-v2-GGUF es la distribucion en formato GGUF de los pesos del modelo Tenet-26B-A4B-Gemma4-Unslop-v2, publicado por el cuantizador mradermacher a partir del modelo original de mr-andrey-isachenko. Se trata de un modelo de lenguaje de tipo mezcla de expertos (MoE) con 25.233.142.046 parametros totales y una designacion de 4B de parametros activos, construido sobre una base de la familia Gemma 4 y afinado mediante tecnicas de RL (GRPO), abliteration y "unslop" para uso agentico, tool-use y generacion de codigo. La licencia es Apache 2.0.
 
-Esta ficha corresponde concretamente a la version cuantizada en GGUF publicada por mradermacher, que ofrece los formatos estaticos Q2_K, Q4_K_S, Q8_0, Q6_K, Q5_K_M, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S e IQ4_XS, ademas de los suplementos multimodales mmproj en Q8_0 y f16. El repositorio ocupa 170,8 GB e incluye pesos en safetensors y GGUF.
+El interes practico de esta publicacion es que ofrece los mismos pesos en una bateria de cuantizaciones estaticas K-quant e IQ-quant (desde Q2_K hasta Q8_0), ademas de los ficheros mmproj para componentes multimodales, lo que permite desplegar el modelo en hardware de consumo y en entornos de inferencia local con llama.cpp u Ollama sin necesidad de GPU de datacenter. El repositorio ocupa 184,9 GB y acumula 4553 descargas desde su creacion el 25 de noviembre de 2026.
 
-El modelo es relevante para desarrolladores que necesitan un LLM de ~25B con activacion dispersa (coste de inferencia cercano a un modelo de ~4B), licencia Apache 2.0 permisiva y capacidades multimodales, sin las restricciones de seguridad habituales de los modelos base. La ausencia de datos de benchmarks publicados en la informacion disponible obliga a validar su rendimiento empiricamente antes de llevarlo a produccion.
+La ficha se centra en la version GGUF; los detalles de entrenamiento, dataset y evaluacion corresponden al modelo base original, ya que la model card de esta publicacion es fundamentalmente la plantilla estandar de mradermacher para cuantizaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), derivada de Gemma 4 |
-| Parametros totales | 25.233.142.046 (~25,2B) |
-| Parametros activos | ~4B por token (designacion A4B) |
+| Arquitectura | Mezcla de expertos (MoE) sobre base Gemma 4; designacion A4B (4B activos) |
+| Parametros totales | 25.233.142.046 |
+| Parametros activos | 4B (segun designacion A4B del nombre) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; mmproj Q8_0 y f16 |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en, zh, ru (segun model card del modelo base) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo base) y GGUF (esta version) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos, heredada de la familia Gemma 4, con 25,2B parametros totales y unos 4B activos por token. Esta dispersion reduce el coste computacional de inferencia respecto a un modelo denso del mismo tamano, manteniendo una capacidad de representacion cercana a la de un modelo de 25B. El modelo incluye componentes multimodales, como demuestra la presencia de ficheros mmproj en el repositorio GGUF, lo que indica soporte de entrada de imagenes.
+El modelo sigue una arquitectura de mezcla de expertos con 25,2 mil millones de parametros totales y aproximadamente 4 mil millones activos por token, lo que reduce el coste computacional de inferencia manteniendo la capacidad de un modelo de mayor tamano. La base es de la familia Gemma 4, sobre la que se ha aplicado un proceso de ajuste que, segun las etiquetas del repositorio, incluye GRPO (optimizacion de politica con recompensa grupal), abliteration (eliminacion de direcciones de rechazo) y "unslop" (correccion de estilo/formato). Los datasets declarados en la model card son Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, lo que sugiere un entrenamiento orientado a contraste de respuestas, evaluacion de estilo y generacion SQL sobre escenarios de incidentes.
 
-El ajuste realizado por mr-andrey-isachenko combina tres tecnicas: *unslop*, orientada a eliminar respuestas genericas, evasivas y moralizantes; *abliteration*, que elimina las direcciones de activacion asociadas al rechazo de peticiones; y GRPO (Group Relative Policy Optimization), una variante de RL sin modelo critico separado, segun las etiquetas de la model card. El resultado es un modelo descensurado y orientado a tareas agenticas con tool-use. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni los detalles exactos del pipeline de alineamiento. La cuantizacion GGUF la realiza mradermacher mediante conversion desde safetensors con cuantizacion estatica (quantize_version 2, output_tensor_quantised 1).
+La model card de esta publicacion no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni la configuracion de RLHF/DPO del modelo base. Tampoco se documenta ninguna innovacion de decodificacion especulativa ni atencion lineal. La etiqueta fp8 y la mencion a vLLM y OpenRouter indican que el modelo base esta pensado para despliegue en servidores de inferencia de alto rendimiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con estilo directo y sin filtros de seguridad heredados.
-- Razonamiento de multiples pasos y comportamiento agentico (etiqueta *agentic*).
-- Tool calling y function calling (etiqueta *tool-use*), apto para integracion en frameworks de agentes.
-- Generacion de codigo (etiqueta *coding*).
-- Entrada multimodal: el repositorio incluye ficheros mmproj, lo que habilita el procesamiento de imagenes en llama.cpp.
-- Modo descensurado / abliterated: no aplica rechazos por contenido, lo que permite usos editoriales y creativos sin restricciones del modelo base.
-- Compatibilidad con endpoints (etiqueta *endpoints_compatible*) y despliegue en vLLM segun las etiquetas del autor.
-- Soporte unicamente de ingles; no se declaran capacidades multilingues.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento agentico y multi-step reasoning (etiqueta agentic).
+- Tool calling / function calling (etiqueta tool-use).
+- Generacion de codigo (etiqueta coding).
+- Generacion y razonamiento sobre SQL, segun el dataset Tenet-Incident-SQL-RLVR.
+- Capacidades multimodales: el repositorio incluye ficheros mmproj, lo que indica soporte de entrada de imagenes en el modelo base.
+- Multilinguee en ingles, chino y ruso.
+- Modo sin censura / abliterated: el modelo ha sido modificado para reducir rechazos.
+- Compatible con endpoints (etiqueta endpoints_compatible) y con vLLM.
 
 ## Casos de uso
 
-- Agentes autonomos con tool calling: el modelo puede encadenar llamadas a funciones y APIs en bucles de razonamiento multi-paso, aprovechando su naturaleza agentica y su coste de inferencia reducido por la activacion de solo ~4B parametros.
-- Asistente de programacion en local: con la cuantizacion Q4_K_S (15,6 GB) puede ejecutarse en una GPU de consumo de 24 GB y emplearse en autocompletado, refactorizacion y generacion de tests dentro de un IDE o pipeline de CI/CD.
-- Procesamiento de documentos con imagenes: gracias a los ficheros mmproj, puede extraer informacion de capturas, diagramas y formularios escaneados en flujos de digitalizacion.
-- Generacion de contenido creativo sin restricciones: la variante unslop/abliterated es adecuada para ficcion, guiones y material editorial donde los filtros de seguridad del modelo base resultan limitantes.
-- Investigacion sobre alineamiento y seguridad: sirve como caso de estudio de los efectos de abliteration y unslop sobre el comportamiento del modelo, comparandolo con el Gemma 4 original.
-- Despliegue en entornos con recursos limitados: la cuantizacion Q2_K (10,7 GB) permite ejecucion en GPUs de 12-16 GB o en CPU con llama.cpp, habilitando prototipos y demos de bajo coste.
-- Automatizacion de atencion al cliente en ingles: conversaciones multi-turno con tono directo, aunque la longitud de contexto no esta documentada y debe verificarse antes de usarla con historiales largos.
+- Agentes autonomos con tool calling: el modelo puede encadenar llamadas a funciones y APIs en flujos multi-paso, aprovechando su entrenamiento agentico y su soporte de function calling para orquestar tareas de automatizacion.
+- Asistente de codigo en IDE o CI/CD: con la etiqueta coding y su ventana de contexto (no documentada), puede integrarse en pipelines para revision de parches, generacion de tests y explicacion de errores de compilacion.
+- Generacion y depuracion de SQL: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico en consultas SQL sobre incidentes, util para asistentes de analitica o de operaciones de bases de datos.
+- Atencion al cliente automatizada: modelo conversacional multilinguee (en, zh, ru) apto para gestionar dialogos multi-turno en centros de soporte con moderacion previa, dado su caracter abliterated.
+- Procesamiento de documentos con imagenes: gracias a los ficheros mmproj, puede emplearse en extraccion de informacion de capturas, formularios o diagramas en flujos de digitalizacion.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (16,9 GB) y Q5_K_M (19,2 GB) permiten ejecutar el modelo en una GPU de consumo de 24 GB, util para prototipado sin conexion.
+- Investigacion sobre alineacion y censura: al ser un modelo abliterated, sirve como caso de estudio para medir el efecto de la eliminacion de direcciones de rechazo en la utilidad y la seguridad.
 
 ## Benchmarks y rendimiento
 
@@ -54,40 +55,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q2_K ~10,7 GB; Q4_K_S ~15,6 GB; Q8_0 y Q6_K por encima de 20 GB; f16 ~50 GB (estimacion a partir de los 25,2B parametros). Los ficheros mmproj anaden 0,9-1,3 GB si se usa entrada multimodal.
-- GPU recomendadas: A100 40/80 GB o H100 para f16 y cuantizaciones altas; RTX 4090 (24 GB) para Q4_K_S, Q5_K_M y Q6_K; RTX 3090/4080 (16-24 GB) para Q4_K_S.
-- Cabe en GPU de consumo: si, en RTX 4090 con Q4_K_S o Q5, y en GPUs de 12-16 GB con Q2_K o Q3_K_S.
-- Opciones de despliegue: llama.cpp y Ollama para GGUF; vLLM para el modelo en safetensors/fp8 (segun las etiquetas del autor); TGI no esta confirmado.
-- Latencia y throughput: no disponibles. Por la activacion de ~4B parametros, se espera un throughput notablemente superior al de un modelo denso de 25B, pero no hay cifras publicadas.
+- VRAM estimada para inferencia: entre 10,7 GB (Q2_K) y 27,0 GB (Q8_0) solo para pesos; anadir overhead de contexto KV cache (no documentado).
+- Cuantizaciones recomendadas por el autor: Q4_K_S (15,6 GB) y Q4_K_M (16,9 GB) como "fast, recommended"; Q6_K (22,7 GB) como "very good quality"; Q8_0 (27,0 GB) como "fast, best quality".
+- GPU consumer: Q4_K_M cabe en RTX 4090 (24 GB) y en GPUs de 16 GB con Q3_K_M (13,4 GB) o IQ4_XS (14,2 GB); Q8_0 requiere 32 GB o mas.
+- GPU de datacenter: A100 40/80 GB, H100, L40S para las cuantizaciones mayores y para el modelo base en fp8/safetensors.
+- Opciones de despliegue: llama.cpp, Ollama, y vLLM para el modelo base en safetensors/fp8. El repositorio incluye ficheros mmproj para inferencia multimodal en llama.cpp.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Tenet-26B-A4B-Gemma4-Unslop-v2 (esta ficha) | 25,2B | ~4B | no disponible | Apache 2.0 | safetensors, GGUF | Descensurado, agentico, multimodal |
-| Gemma 4 26B A4B (base) | ~26B | ~4B | no disponible | Gemma license | safetensors | Modelo original con filtros de seguridad |
-| Mixtral 8x7B | 46,7B | ~12,9B | 32K | Apache 2.0 | safetensors, GGUF | MoE mas grande y con mas activos |
-| Qwen2.5-32B | 32,5B | 32,5B (denso) | 128K | Apache 2.0 | safetensors, GGUF | Denso: mayor coste de inferencia |
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Tenet-26B-A4B-Gemma4-Unslop-v2 (esta ficha) | 25,2B | 4B | no disponible | Apache 2.0 | GGUF, safetensors |
+| Modelo base Tenet-26B-A4B-Gemma4-Unslop-v2 | 25,2B | 4B | no disponible | Apache 2.0 | safetensors |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa con Gemma 4 26B A4B es la mas directa, ya que comparten arquitectura y tamano; la diferencia principal es el ajuste unslop/abliterated y la licencia Apache 2.0 declarada en esta version. Frente a Mixtral 8x7B y Qwen2.5-32B, el modelo ofrece menor coste de activacion, aunque se carece de datos de rendimiento para una comparacion cuantitativa.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con modelos alternativos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se declaran capacidades multilingues y el rendimiento en castellano no esta verificado.
-- No hay benchmarks publicados: el rendimiento real en MMLU, HumanEval, GSM8K o tareas agenticas es desconocido y debe medirse antes de adoptarlo.
-- Riesgo de alucinacion inherente a los LLM, potencialmente agravado por el ajuste unslop, que reduce las respuestas de cautela y evasivas.
-- El proceso de abliteration elimina los mecanismos de rechazo: el modelo puede generar contenido danino, ilegal o sesgado sin advertencia; requiere moderacion externa en produccion.
-- La licencia Apache 2.0 declarada en esta version debe contrastarse con la licencia del modelo base Gemma 4, que podria imponer restricciones adicionales de uso comercial.
-- La longitud de contexto no esta documentada; no se debe asumir una ventana grande en flujos con historiales largos.
-- La cuantizacion Q2_K degrada notablemente la calidad; se recomienda Q4_K_S o superior para uso real.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion comunitaria.
-- El modelo se publico en 2026-11-25; su ecosistema y soporte son muy recientes.
+- Modelo abliterated/uncensored: se ha reducido deliberadamente la tendencia a rechazar peticiones, lo que aumenta el riesgo de generar contenido inapropiado o danino; requiere moderacion externa en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de calibracion; el ajuste "unslop" puede alterar el estilo pero no garantiza veracidad.
+- Idiomas: la model card declara en, zh y ru; el castellano no figura como idioma soportado, por lo que el rendimiento en espanol no esta garantizado.
+- Contexto: la longitud de contexto no esta documentada en la informacion disponible; no debe asumirse una ventana larga sin verificacion.
+- Licencia Apache 2.0: permite uso comercial, pero el caracter abliterated puede incumplir politicas de plataformas o requisitos regulatorios en determinados sectores.
+- Origen de los pesos: esta publicacion es una cuantizacion de terceros; la calidad depende del proceso de mradermacher y del modelo base, no del autor original del modelo.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en esta publicacion.
 
 ## Enlaces
 
-- Hugging Face (esta version GGUF): https://huggingface.co/mradermacher/Tenet-26B-A4B-Gemma4-Unslop-v2-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Tenet-26B-A4B-Gemma4-Unslop-v2-GGUF
 - Modelo base: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A4B-Gemma4-Unslop-v2
-- Pagina de descargas del autor: https://hf.tst.eu/model#Tenet-26B-A4B-Gemma4-Unslop-v2-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Tenet-26B-A4B-Gemma4-Unslop-v2-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Tenet-26B-A4B-Gemma4-Unslop-v2-GGUF
+- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
+- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
+- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
+- DOI del modelo: https://doi.org/10.5281/zenodo.24705758
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

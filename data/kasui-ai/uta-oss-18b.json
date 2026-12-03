@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "kasui-ai/uta-oss-18b",
+  "slug": "kasui-ai-uta-oss-18b",
+  "author": "kasui-ai",
+  "url": "https://huggingface.co/kasui-ai/uta-oss-18b",
+  "created_at": "2026-12-01T23:08:59.000Z",
+  "updated_at": "2026-12-02T04:28:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "gpt-oss",
+    "harmony",
+    "vision",
+    "mxfp4",
+    "moe",
+    "reap",
+    "128k",
+    "local-llm",
+    "image-text-to-text",
+    "en",
+    "base_model:openai/gpt-oss-20b",
+    "base_model:finetune:openai/gpt-oss-20b",
+    "license:apache-2.0",
+    "model-index",
+    "eval-results",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 3013,
+  "trending_score": 0,
+  "parameters": 18524863968,
+  "parameters_human": "18.52B",
+  "storage_bytes": 68797356782,
+  "storage_human": "68.8 GB",
+  "context_length": 131072,
+  "base_model": "openai/gpt-oss-20b",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Code Generation",
+      "dataset": "HumanEval+",
+      "metric": "HumanEval+ (pass@1, n=328)",
+      "value": 91.77
+    },
+    {
+      "task": "Instruction Following",
+      "dataset": "IFEval",
+      "metric": "IFEval (prompt-level, n=541)",
+      "value": 80.04
+    },
+    {
+      "task": "General Knowledge",
+      "dataset": "MMLU-Pro (2K paired subset)",
+      "metric": "MMLU-Pro 2K (paired)",
+      "value": 71.2
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "AIME 2025",
+      "metric": "AIME 2025 (2-seed avg, 32K cap)",
+      "value": 45
+    }
+  ],
+  "sources": []
+}

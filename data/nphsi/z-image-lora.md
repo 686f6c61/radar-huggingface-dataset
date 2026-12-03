@@ -2,50 +2,48 @@
 
 ## Resumen
 
-Z-Image-Lora es una coleccion de adaptadores LoRA para el modelo de difusion texto-a-imagen Z-Image, desarrollada por el usuario nphSi. Su funcion principal es inyectar en el modelo base la capacidad de generar representaciones fotorrealistas de personas con identidad concreta (principalmente celebridades y personajes publicos), activadas mediante tokens de disparo con prefijo `vrtl`. Cada LoRA se corresponde con un individuo y se invoca escribiendo el nombre completo junto al trigger en el prompt.
+Z-Image-Lora es un adaptador LoRA de tipo text-to-image publicado por el usuario nphSi en Hugging Face, diseñado para funcionar sobre el modelo base Tongyi-MAI/Z-Image (y su variante Turbo). No se trata de un modelo fundacional, sino de un conjunto de pesos de ajuste fino ligero que modifica el comportamiento del modelo base para generar retratos fotorrealistas de personas concretas (principalmente celebridades y figuras públicas) mediante palabras de activación del tipo "vrtlxxx".
 
-El repositorio se distribuye como un indice de adaptadores (Lora-Index) con descarga directa, previsualizaciones y metadatos, y esta construido sobre Tongyi-MAI/Z-Image y su variante Turbo. No se trata de un modelo base autonomo, sino de un conjunto de pesos auxiliares en formato safetensors que requieren el modelo Z-Image para funcionar. El repositorio completo ocupa 128,2 GB, lo que refleja la acumulacion de cientos de adaptadores individuales.
+El repositorio acumula más de 419.000 descargas y 178 likes, lo que lo sitúa entre los LoRA de retratos de identidad más utilizados del ecosistema Z-Image. El tamaño del repositorio (128,9 GB) indica que contiene múltiples adaptadores individuales empaquetados, cada uno entrenado para una identidad distinta, más las previsualizaciones asociadas.
 
-Su relevancia actual radica en que Z-Image es un modelo de difusion reciente con licencia Apache 2.0, y esta coleccion demuestra un ecosistema activo de personalizacion mediante LoRA. La model card documenta practicas concretas de prompting (uso obligatorio del trigger, gestion de nombres ambiguos, combinacion de triggers multiples) que son utiles para quien integre estos adaptadores en pipelines de generacion.
+Su relevancia actual radica en que demuestra un flujo de trabajo reproducible para generar retratos de identidad consistente sobre un modelo de difusión reciente (Z-Image, de Tongyi-MAI), con licencia Apache 2.0 y compatibilidad con la librería diffusers. La model card documenta explícitamente las convenciones de prompt necesarias para activar correctamente cada LoRA, lo que resulta poco habitual y facilita su uso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusion texto-a-imagen (Z-Image) |
-| Parametros totales | no disponible |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión Tongyi-MAI/Z-Image |
+| Parametros totales | no disponible (depende del rango y del número de adaptadores; no se especifica) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de imagen) |
-| Tipos de cuantizacion | no disponible en el repo; las previsualizaciones usan ZI Turbo Q8 |
+| Longitud de contexto | no disponible (modelo text-to-image; la longitud relevante es la del prompt de texto, no especificada) |
+| Tipos de cuantizacion | no disponible (la model card menciona "ZI Turbo Q8" en los ajustes de previsualización, lo que sugiere cuantización de 8 bits del modelo base) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (via diffusers) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores son LoRA (Low-Rank Adaptation) aplicados sobre el modelo de difusion Z-Image de Tongyi-MAI, en sus variantes base y Turbo. La tecnica LoRA congela los pesos del modelo base e inserta matrices de bajo rango entrenadas para un concepto concreto; en este caso, la identidad facial y corporal de personas especificas. El autor no documenta en la model card el rango de las matrices, el dataset de entrenamiento, el numero de pasos ni la composicion de las imagenes de referencia.
+El artefacto es un LoRA, es decir, un conjunto de matrices de bajo rango inyectadas en las capas del modelo base de difusión Z-Image. No se dispone de información sobre el rango utilizado, las capas objetivo ni la configuración exacta del entrenamiento. La model card indica que el autor emplea un esquema de captioning propio en el que las identidades se activan mediante tokens "vrtlxxxx" (por ejemplo, "vrtlalbabaptista"), y advierte de que términos genéricos como "woman" o "1girl" no funcionan con su método de entrenamiento. Esto sugiere un entrenamiento centrado en la asociación token-identidad más que en la descripción genérica de la escena.
 
-La model card si describe el metodo de captioning empleado: cada adaptador se activa con un token unico con prefijo `vrtl` (por ejemplo `vrtlalbabaptista`), y el autor advierte explicitamente que terminos genericos como "woman" o "1girl" no funcionan con su esquema de entrenamiento. Tambien indica que para nombres ambiguos hay que anadir el genero en el prompt y que, cuando el conocimiento interno del modelo es deficiente o esta censurado, conviene eliminar el nombre real y usar solo el trigger. Los adaptadores con multiples triggers (por ejemplo `vrtlxx`, `vrtlyy`) admiten combinacion, y `vrtlMain` agrupa todos los triggers. Las previsualizaciones se generaron con ZI Turbo Q8, sampler Euler, scheduler beta, 9 pasos, CFG 1 y auraflow 6.
+Los ajustes de inferencia documentados para las previsualizaciones son: modelo ZI Turbo en cuantización Q8, sampler Euler, schedule beta, 9 pasos, CFG 1 y "auraflow 6". No se detalla el número de imágenes de entrenamiento por identidad, la composición del dataset ni si hubo regularización. El repositorio incluye adaptadores para un gran número de identidades (centenares, según la lista de actualizaciones de 2026), lo que implica un proceso de entrenamiento por lotes o semi-automatizado.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas de personas concretas mediante LoRA de identidad, activadas por token `vrtl`.
-- Composicion de escenas controlada por prompt (vestuario, fondo, encuadre, iluminacion) segun el ejemplo de la model card.
-- Retratos de medio cuerpo y primeros planos con control de encuadre (centrado, frontal, contacto visual).
-- Combinacion de multiples triggers para mezclar identidades o conceptos en un mismo adaptador.
-- Compatibilidad con el ecosistema diffusers y con el modelo base y la variante Turbo de Z-Image.
-- Indice navegable con descarga directa, previsualizaciones y metadatos por adaptador.
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un modelo generativo de imagen, no un LLM.
+- Generación de retratos fotorrealistas de identidades concretas mediante tokens de activación dedicados.
+- Composición de retratos de cuerpo medio y superior con control de encuadre, iluminación y vestuario a través del prompt.
+- Combinación de múltiples tokens de activación en un mismo LoRA cuando este soporta varios triggers (con "vrtlMain" como combinador).
+- Integración con el pipeline text-to-image de diffusers sobre el modelo base Z-Image y Z-Image-Turbo.
+- Compatibilidad con el ecosistema de herramientas de difusión que consumen safetensors (ComfyUI, A1111 y similares, según el formato estándar LoRA).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni multimodalidad de entrada; es exclusivamente generación de imagen a partir de texto.
 
 ## Casos de uso
 
-- Generacion de avatares y retratos consistentes: usar un LoRA concreto con su trigger `vrtl` para producir variaciones de una misma identidad en distintos encuadres y estilos, util para prototipado de personajes.
-- Previsualizacion de conceptos de vestuario: el prompt de ejemplo de la model card (camisa anudada, patron de trebol, badge con letras) demuestra el control fino sobre prendas y detalles, aplicable a diseno de moda o storyboarding.
-- Creacion de contenido editorial simulado: generar retratos con iluminacion y fondo controlados para maquetas de revista o pruebas de diseno grafico.
-- Investigacion sobre personalizacion de modelos de difusion: la coleccion sirve como corpus de estudio de tecnicas LoRA de identidad y de esquemas de captioning con triggers.
-- Pruebas de pipelines de inferencia: validar integraciones diffusers, cuantizacion Q8 y samplers (Euler, beta) con adaptadores reales y pesos ligeros respecto al modelo base.
-- Generacion de material para benchmarks de similitud facial: evaluar metodos de medicion de identidad comparando salidas de distintos LoRA sobre el mismo modelo base.
-- Demos interactivas en Spaces: el indice enlazado permite previsualizar y descargar adaptadores, util para construir demos de generacion con seleccion de identidad.
+- Generación de retratos de referencia para previsualización de personajes: el LoRA permite obtener una cara consistente de una identidad concreta en pocos pasos (9 pasos, CFG 1), útil para fichas de personaje o moodboards.
+- Producción de material gráfico para prototipos de ficción: guionistas y diseñadores pueden generar retratos de "casting" de personajes basados en caras conocidas para presentaciones internas.
+- Pruebas de concepto de identidad consistente en pipelines de difusión: desarrolladores que investigan técnicas de personalización pueden usar el repositorio como referencia de convenciones de trigger y captioning.
+- Generación de avatares y retratos de perfil estilizados en entornos controlados, con encuadre frontal y fondo neutro tal como se describe en el prompt de ejemplo.
+- Benchmarking de LoRA sobre Z-Image: comparar calidad y fidelidad de identidad entre distintos adaptadores y configuraciones de sampler/pasos.
+- Experimentación artística y educativa sobre modelos de difusión de código abierto, siempre que se respeten las consideraciones legales sobre imagen de personas reales.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +51,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa 128,2 GB; conviene descargar solo los adaptadores necesarios, ya que cada LoRA individual es mucho menor que el total.
-- Requiere cargar el modelo base Z-Image ademas del adaptador; la VRAM depende del modelo base y de su cuantizacion, no solo del LoRA.
-- Las previsualizaciones oficiales usan ZI Turbo Q8, lo que sugiere que la variante Turbo cuantizada a 8 bits es viable en hardware de gama alta de consumo, aunque no se especifica la GPU empleada.
-- No se dispone de datos de VRAM exacta, GPU recomendadas, latencia ni throughput en la informacion proporcionada.
-- Despliegue mediante diffusers (libreria declarada en el repo); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de imagen.
-- Para produccion se recomienda verificar el consumo de VRAM del modelo base Z-Image en la configuracion elegida antes de dimensionar el hardware.
+- VRAM estimada: no disponible de forma explícita. Al ser un LoRA sobre Z-Image, los requisitos vienen determinados por el modelo base; la model card menciona ejecución en cuantización Q8 del modelo Turbo, lo que sugiere que el autor lo ejecuta en hardware de consumo de gama alta.
+- GPU recomendadas: no disponible. Por el tamaño típico de los modelos de difusión de imagen y la mención a Q8, es razonable esperar GPUs con 16-24 GB de VRAM o más, pero no se confirma en la información proporcionada.
+- ¿Cabe en GPU de consumo? No confirmado; la referencia a "ZI Turbo Q8" apunta a que el autor lo ejecuta en hardware de consumo, pero no se especifica el modelo de GPU.
+- Opciones de despliegue: diffusers (librería declarada), y por extensión las herramientas compatibles con LoRA en safetensors. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplicables a difusión de imagen).
+- Latencia y throughput: no disponibles. Los ajustes de previsualización (9 pasos, CFG 1) indican una inferencia deliberadamente rápida, pero no se aportan tiempos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Modelo base | Licencia | Contexto/uso | Disponibilidad |
 |---|---|---|---|---|---|
-| nphSi/Z-Image-Lora | LoRA de identidad sobre Z-Image | no disponible | no aplica | Apache 2.0 | Hugging Face, diffusers |
-| Tongyi-MAI/Z-Image | Modelo base texto-a-imagen | no disponible | no aplica | no disponible en la informacion | Hugging Face |
-| Tongyi-MAI/Z-Image-Turbo | Variante Turbo del modelo base | no disponible | no aplica | no disponible en la informacion | Hugging Face |
+| nphSi/Z-Image-Lora | LoRA de identidad | Tongyi-MAI/Z-Image, Z-Image-Turbo | apache-2.0 | Text-to-image, retratos de identidad | Hugging Face, diffusers |
+| LoRA de estilo/identidad sobre Flux | LoRA | FLUX.1 | según adaptador | Text-to-image | Hugging Face |
+| LoRA de identidad sobre SDXL | LoRA | Stable Diffusion XL | según adaptador | Text-to-image | Hugging Face |
+| Modelo base Tongyi-MAI/Z-Image | Modelo de difusión completo | — | según model card del base | Text-to-image | Hugging Face |
 
-No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estos adaptadores en la información proporcionada; la comparación se limita a tipo de artefacto, modelo base y licencia.
 
 ## Limitaciones y advertencias
 
-- El autor advierte que terminos genericos como "woman" o "1girl" no funcionan; es obligatorio usar el trigger `vrtl` junto al nombre completo.
-- Para nombres ambiguos hay que anadir el genero en el prompt; para nombres censurados o poco conocidos por el modelo, conviene eliminar el nombre real y usar solo el trigger.
-- La generacion de identidades de personas reales plantea riesgos de suplantacion, deepfakes y uso no consentido de la imagen; la licencia Apache 2.0 no exime de las obligaciones legales sobre derechos de imagen y proteccion de datos.
-- No se documentan sesgos demograficos, de genero ni culturales del modelo base ni de los adaptadores.
-- Riesgo de alucinacion visual: el modelo puede generar rasgos faciales inconsistentes o mezclar identidades al combinar triggers.
-- No se especifican limitaciones de idioma en los prompts; la model card esta en ingles y los ejemplos usan prompts en ingles.
-- El repositorio es muy grande (128,2 GB) y su descarga completa puede ser costosa; conviene seleccionar adaptadores individuales.
-- No hay informacion sobre el dataset de entrenamiento, lo que impide evaluar sesgos o calidad de los adaptadores de forma sistematica.
+- El modelo genera imágenes de personas reales identificables; su uso comercial o público puede vulnerar derechos de imagen y publicity rights en muchas jurisdicciones, independientemente de la licencia Apache 2.0 del artefacto.
+- Riesgo elevado de uso para suplantación, deepfakes o contenido no consentido; la licencia permisiva no exime de responsabilidad legal ni ética.
+- La model card advierte de que los prompts genéricos ("woman", "1girl") no funcionan; es necesario usar el token de activación exacto, lo que limita la usabilidad sin documentación previa.
+- Nombres ambiguos requieren especificar el género en el prompt; nombres con conocimiento interno deficiente o censurado en el modelo base deben eliminarse del prompt.
+- No se documentan sesgos demográficos del conjunto de identidades, pero la lista de la model card está dominada por actrices y figuras del entretenimiento occidentales, lo que sugiere un sesgo de selección.
+- Riesgo de alucinación visual: el modelo puede generar rasgos inconsistentes con la identidad real, especialmente en ángulos no vistos o con iluminación extrema.
+- El tamaño del repositorio (128,9 GB) implica costes de almacenamiento y descarga considerables si se quiere el conjunto completo.
+- No se especifican limitaciones de idioma en los prompts ni garantías de calidad fuera de los ajustes de previsualización documentados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nphSi/Z-Image-Lora
-- Indice de LoRA con descarga, previsualizacion e informacion: https://huggingface.co/spaces/nphSi/Lookalike-LoRA-Index
-- Discusiones y feedback: https://huggingface.co/nphSi/Z-Image-Lora/discussions
+- Discusiones y soporte: https://huggingface.co/nphSi/Z-Image-Lora/discussions
+- Índice de LoRA con descarga directa y previsualizaciones: https://huggingface.co/spaces/nphSi/Lookalike-LoRA-Index
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image
-- Variante Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
+- Modelo base Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo

@@ -2,94 +2,99 @@
 
 ## Resumen
 
-Laplace-1-Atlas es un modelo de lenguaje de 27.356.728.560 parámetros desarrollado por JuneoAI, presentado como el modelo insignia de la familia Laplace-1 de modelos de decisión causal-intervencional. Se trata de un fine-tuning del modelo base Qwen/Qwen3.8-27B, orientado específicamente a la predicción de consecuencias y la toma de decisiones dentro de organizaciones donde conviven personas y agentes. Su propuesta central es aprender la distribución interventional p(s' | do(a), s, C): el estado siguiente de una organización tras una acción candidata, bajo la cadena de autoridad del agente.
+Laplace-1-Atlas es un modelo de decisión causal-intervencional desarrollado por JuneoAI (Juneo Lab), construido como un ajuste fino supervisado del modelo Qwen3.8-27B. Su propósito no es la generación de texto generalista, sino predecir las consecuencias de acciones dentro de contextos organizativos: a quién asignar una tarea, quién debe ver cierta información, si una acción debe ejecutarse de forma autónoma o si un resultado cumple los criterios de aceptación. El modelo se presenta como el buque insignia de la familia Laplace-1, que incluye también una variante de 4,1B de parámetros (Laplace-1-Vector) orientada a despliegue en el borde.
 
-El modelo no se posiciona como un generador de texto generalista, sino como un motor de decisión con dos primitivas de inferencia: puntuación de candidatos (devuelve una distribución sobre un conjunto cerrado de opciones en un único forward pass, sin muestreo ni parseo) y predicción de resultados (genera la próxima observación dadas las reglas del entorno, el contexto y una acción). Según el autor, lidera 7 de 9 benchmarks de decisión frente a modelos de OpenAI, Perplexity, Cloudflare, TypeSafe, ByteDance y Alibaba.
+Con 27.356.728.560 parámetros totales y pesos completos en BF16 (repositorio de 54,7 GB), Laplace-1-Atlas se distribuye bajo licencia Apache-2.0 sin acceso restringido ni adaptadores adicionales. Su innovación central es tratar una decisión como un único paso hacia delante: dado un estado, una pregunta y un conjunto de candidatos, el modelo devuelve una distribución de probabilidad sobre exactamente esos candidatos leyendo los logits del siguiente token, sin muestreo ni parseo posterior.
 
-Es relevante ahora porque aborda un problema que los LLM generalistas no cubren: los datos públicos son observacionales y no registran lo que una acción *causa* dentro de una organización. Laplace se entrena íntegramente con datos de Decision Forge, compilados a partir de políticas organizativas con etiquetas reproducidas desde reglas y trazadas a su fuente. Se publica con pesos abiertos completos en BF16 bajo licencia Apache-2.0, sin adaptadores ni acceso restringido.
+El modelo se entrena exclusivamente con datos sintéticos generados por Decision Forge, un pipeline que compila políticas organizativas y traza cada etiqueta hasta la regla que la origina. Esta aproximación busca cubrir el hueco de los datos observacionales, que nunca registran lo que una acción *causó* dentro de una organización. Es relevante ahora porque aborda el problema de confianza y seguridad en sistemas multiagente (MCP, A2A) donde los agentes actúan sin prever las consecuencias de sus acciones.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tuning de Qwen/Qwen3.8-27B); tag de pipeline `qwen3_5` |
+| Arquitectura | Transformer (derivado de Qwen3.8-27B, tag `qwen3_5`) |
 | Parámetros totales | 27.356.728.560 (27,4B) |
 | Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (se publican pesos completos en BF16) |
+| Tipos de cuantización | no disponible (pesos publicados en BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (repo de 54,7 GB, pesos BF16 completos y tokenizer) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (BF16 completo, tokenizer incluido) |
 
 ## Arquitectura y entrenamiento
 
-Laplace-1-Atlas es un fine-tuning del modelo Qwen/Qwen3.8-27B, por lo que hereda la arquitectura transformer del modelo base. El autor no detalla en la información disponible la composición del dataset de preentrenamiento del modelo base ni innovaciones arquitectónicas propias más allá del ajuste fino. El tag `qwen3_5` en Hugging Face sugiere la familia arquitectónica de Qwen 3.5, pero no se aportan más detalles técnicos sobre capas, atención o mecanismos internos.
+Laplace-1-Atlas parte de la arquitectura transformer de Qwen3.8-27B (etiquetada como `qwen3_5` en los tags del repositorio) y se ajusta mediante fine-tuning supervisado sobre el corpus Decision Forge. No se documentan en la información disponible detalles sobre el número de tokens de entrenamiento, la composición exacta del dataset ni el uso de RLHF o DPO. El modelo base se identifica tanto como `base_model:Qwen/Qwen3.8-27B` como `base_model:finetune:Qwen/Qwen3.8-27B`, lo que confirma la naturaleza de ajuste fino.
 
-El entrenamiento se realizó íntegramente sobre datos de Decision Forge, un conjunto compilado a partir de políticas organizativas en el que cada etiqueta se reproduce desde una regla y se traza hasta su fuente. El objetivo es modelar la distribución interventional p(s' | do(a), s, C), es decir, la consecuencia de una acción candidata dado el estado de la organización y la cadena de autoridad. No se especifica en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación destacada es el uso del modelo como evaluador de candidatos en un solo forward pass, leyendo una distribución sobre las opciones desde los logits del siguiente token, sin muestreo ni parseo.
+La innovación técnica distintiva es el mecanismo de puntuación de candidatos: el modelo recibe un estado organizativo, una pregunta y una lista cerrada de candidatos, y emite una distribución sobre esos candidatos en un solo forward pass leyendo los logits del siguiente token. Esto elimina la necesidad de muestreo estocástico y de parseo de la salida, lo que aporta determinismo y reduce la latencia en la toma de decisiones. El segundo primitivo de inferencia es la predicción de resultados: dados los reglas explícitas del entorno, el contexto y una acción, el modelo genera la siguiente observación, permitiendo ver la consecuencia antes de ejecutar. El entrenamiento se apoya en etiquetas reanudadas desde reglas y trazadas hasta su fuente, lo que busca reducir el sesgo de datos observacionales.
 
 ## Capacidades
 
-- Predicción de consecuencias: dado un estado, reglas del entorno y una acción, genera la próxima observación antes de que la acción se ejecute.
-- Puntuación de candidatos: devuelve una distribución sobre un conjunto cerrado de candidatos en un único forward pass (enrutamiento, decisiones de acceso, escalado y selección de próxima acción).
-- Toma de decisiones organizativas en cuatro ejes: asignación de trabajo, compartición de información, actuación (ejecutar, ajustar o preguntar) y evaluación de resultados.
-- Procesamiento image-text-to-text según los tags del repositorio (entrada de imagen y texto), aunque el pipeline declarado es text-generation.
-- Soporte para agentes y entornos multi-agente, con integración mencionada con A2A y MCP.
-- Razonamiento causal-intervencional orientado a seguridad de agentes (agent-safety).
-- Generación de texto conversacional como capacidad heredada del modelo base.
-- Capacidades multilingües: no disponible.
+- Puntuación de candidatos (candidate scoring): devuelve una distribución de probabilidad sobre un conjunto cerrado de opciones en un único forward pass, útil para enrutamiento, control de acceso, escalado y selección de siguiente acción.
+- Predicción de resultados (outcome prediction): genera la siguiente observación dado un estado, reglas de entorno y una acción, permitiendo evaluar consecuencias antes de actuar.
+- Toma de decisiones organizativas en cuatro ejes: asignación de trabajo, compartición de información, decisión de actuar y evaluación de resultados.
+- Razonamiento causal-intervencional: modela la distribución p(s' | do(a), s, C) bajo una cadena de autoridad C.
+- Soporte multimodal de entrada: el pipeline declarado es `image-text-to-text`, lo que indica capacidad de procesar entradas de imagen y texto.
+- Integración con agentes: tags de `agents`, `agent-safety` y compatibilidad con endpoints (`endpoints_compatible`), orientado a sistemas multiagente con MCP y A2A.
+- Generación de texto conversacional: pipeline `text-generation` y tag `conversational`.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no se documenta explícitamente en la información disponible, aunque el enfoque de agentes lo sugiere.
 
 ## Casos de uso
 
-- Asignación de trabajo: el modelo recibe el estado de la organización, una tarea nueva (por ejemplo, un lead de ventas) y una lista de candidatos, y devuelve una distribución sobre quién debería poseerla, lo que permite enrutar tareas automáticamente entre personas y agentes.
-- Control de acceso a información: dada una petición de acceso y la cadena de autoridad, puntúa qué roles pueden ver qué datos sensibles, útil para aplicar políticas de mínimo privilegio en sistemas internos.
-- Escalado de acciones de agentes: antes de que un agente despache una orden o firme un contrato, el modelo predice la consecuencia y decide si ejecutar, ajustar o escalar al propietario según los límites definidos.
-- Evaluación de entregables: comprobar un resultado contra sus criterios de aceptación antes de la firma, usando la primitiva de puntuación de candidatos sobre estados de aceptación/rechazo.
-- Simulación de consecuencias en pipelines de agentes: integrado vía MCP o A2A, el modelo genera la próxima observación esperada para que el agente planifique con antelación al fallo.
-- Auditoría y trazabilidad de decisiones: al entrenarse con etiquetas trazadas a reglas de política, permite reconstruir por qué se recomendó una decisión concreta en un flujo organizativo.
-- Despliegue en servidores de organización y nube privada: el tamaño de 27,4B y la licencia Apache-2.0 permiten alojarlo en infraestructura propia sin dependencia de terceros.
+- Enrutamiento de tareas y asignación de trabajo: dado un nuevo lead de ventas, el modelo puntúa candidatos y recomienda las tres personas mejor situadas para seguirlo, leyendo la distribución sobre los candidatos en un solo paso.
+- Control de acceso a información: el modelo decide qué roles pueden ver datos sensibles de un cliente, usando la puntuación de candidatos sobre el conjunto de roles y la cadena de autoridad como contexto.
+- Automatización de acciones con escalado: despachar una orden de reparación de forma autónoma o enviar un contrato por encima del límite a su propietario, aplicando el primitivo de decisión actuar/ajustar/preguntar.
+- Evaluación de entregables: comprobar un resultado contra sus criterios de aceptación antes de la firma, usando la predicción de resultados para verificar el cumplimiento.
+- Seguridad de agentes en producción: predecir la consecuencia de una acción de un agente antes de ejecutarla, integrándose en pipelines con MCP o A2A para bloquear acciones de alto riesgo.
+- Simulación de políticas organizativas: usar el primitivo de outcome prediction para simular el efecto de cambios en reglas internas antes de aplicarlos, con etiquetas trazables a la política de origen.
+- Despliegue en servidores de organización y nube privada: el tamaño de 27,4B y los pesos BF16 completos lo sitúan en el rol de modelo insignia para infraestructura propia, según la propia model card.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Laplace-1-Atlas (27B, Juneo) | Referencia |
+| Benchmark | Resultado | Comparación |
 |---|---|---|
-| TrustDecision | 89,4% | +5,4 puntos sobre el siguiente mejor; +10,7 sobre Jev 1.14 |
+| TrustDecision | 89,4% | +5,4 puntos sobre el siguiente mejor modelo; +10,7 sobre Jev 1.14 |
 | AgentDecisionBench L2 *common* | 95,6% | — |
 | AgentDecisionBench L2 *shift* | 95,5% | — |
+| Conjunto de 9 benchmarks de decisión | Primero en 7 de 9 (empates contados) | Frente a modelos de OpenAI, Perplexity, Cloudflare, TypeSafe, ByteDance y Alibaba |
+| Conjunto de 9 benchmarks de decisión | Por delante de Jev 1.14 en 8 de 9 | — |
+| Conjunto de 9 benchmarks de decisión | Por delante de Decider v1.2 (Perplexity) en 7 de 9 | — |
 
-Según el autor, el modelo queda primero en 7 de 9 benchmarks de decisión (contando empates) frente a modelos de OpenAI, Perplexity, Cloudflare, TypeSafe, ByteDance y Alibaba; por delante de Jev 1.14 en 8 de 9 y de Decider v1.2 de Perplexity en 7 de 9. La información disponible no incluye la tabla completa con los nueve benchmarks ni los valores de los modelos comparados, por lo que no se presentan cifras adicionales.
+No se han publicado en la información disponible resultados de benchmarks generalistas como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 55 GB solo para pesos (27,4B × 2 bytes), más overhead de activaciones y KV cache; se recomienda al menos 80 GB para contexto amplio.
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU para BF16; en consumer GPU no cabe en BF16.
-- Cuantización: no se publican versiones cuantizadas oficiales; para caber en GPUs de consumo (RTX 4090 24GB, RTX 3090 24GB) sería necesario cuantizar a 4 bits (aprox. 14-16 GB), lo que requeriría generar los GGUF o AWQ de forma externa.
-- Opciones de despliegue: transformers (librería declarada), endpoints compatibles según el tag `endpoints_compatible`; vLLM, llama.cpp, Ollama o TGI no se mencionan explícitamente en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 54,7 GB solo para pesos, más overhead de activaciones y KV cache; se recomienda un mínimo de 80 GB de VRAM para inferencia cómoda.
+- GPU recomendadas: A100 80GB, H100 80GB, o múltiples GPU de menor capacidad con tensor parallelism (por ejemplo, 2× RTX 4090 de 24 GB no bastan para BF16; requeriría cuantización).
+- Cabe en consumer GPU: no en BF16; con cuantización a 4 bits podría aproximarse a unos 14-16 GB de pesos, lo que permitiría RTX 4090 (24 GB) o RTX 3090 (24 GB), aunque no se documentan cuantizaciones oficiales publicadas.
+- Opciones de despliegue: transformers (librería declarada), endpoints compatibles; vLLM, llama.cpp, Ollama o TGI no se confirman en la información disponible.
+- Latencia y throughput: no disponibles. La model card destaca que una decisión se resuelve en un único forward pass, lo que reduce la latencia frente a esquemas de muestreo y parseo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
 | Laplace-1-Atlas | 27,4B | no disponible | Decisión causal-intervencional | Apache-2.0 | Pesos abiertos en HF |
-| Laplace-1-Vector | 4,1B | no disponible | Decisión en el borde (edge) | no disponible | Pesos abiertos en HF |
-| Decider v1.2 (Perplexity) | 27B | no disponible | Decisión | no disponible | no disponible |
-| Clef-Omni (Cloudflare) | 30B-A3B (MoE) | no disponible | Decisión | no disponible | no disponible |
-| Jev 1.14 | no disponible | no disponible | Decisión | no disponible | no disponible |
+| Laplace-1-Vector | 4,1B | no disponible | Decisión en el borde | no disponible | Pesos abiertos en HF |
+| Jev 1.14 | no disponible | no disponible | Decisión | no disponible | Referenciado en benchmarks |
+| Decider v1.2 (Perplexity) | no disponible | no disponible | Decisión | no disponible | Referenciado en benchmarks |
 
-La información disponible no permite comparar contextos, rendimiento detallado ni condiciones de acceso de los modelos alternativos; solo se confirma que Laplace-1-Atlas supera a Decider v1.2 en 7 de 9 benchmarks y a Jev 1.14 en 8 de 9.
+Los modelos comparables citados en la model card (Jev 1.14, Decider v1.2, y modelos de OpenAI, Cloudflare, TypeSafe, ByteDance y Alibaba) no exponen en la información disponible sus parámetros, contexto ni licencia, por lo que la comparación cuantitativa se limita a los resultados de benchmarks de decisión.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al derivar de Qwen/Qwen3.8-27B, podría heredar sesgos del modelo base, pero no se documenta.
-- Riesgo de alucinación: el modelo está diseñado para predecir consecuencias, pero la model card no detalla mecanismos de calibración ni tasas de error en dominios fuera de los benchmarks publicados.
-- Limitaciones de contexto e idioma: no se especifican la longitud de contexto ni los idiomas soportados, lo que dificulta evaluar su idoneidad para conversaciones largas o entornos multilingües.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen/Qwen3.8-27B, que pueden imponer obligaciones adicionales.
-- Caveat para producción: los benchmarks son internos del autor y no se han publicado de forma independiente; la evaluación se centra en tareas de decisión organizativa y no en capacidades generales de generación.
-- Dependencia del dominio: el entrenamiento con datos de Decision Forge implica que su rendimiento puede degradarse en organizaciones cuyas políticas no se representen bien en ese corpus.
+- Sesgos conocidos: no documentados en la información disponible; el entrenamiento sobre datos sintéticos de Decision Forge podría introducir sesgos derivados de las políticas organizativas de origen.
+- Riesgo de alucinación: el modelo genera la siguiente observación en outcome prediction, por lo que podría producir consecuencias plausibles pero incorrectas si las reglas del entorno son incompletas o ambiguas.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no están disponibles, lo que impide evaluar su idoneidad para conversaciones largas o entornos multilingües.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución; no se documentan restricciones adicionales.
+- Caveat para producción: el modelo está especializado en decisiones organizativas y no es un modelo generalista; su uso fuera de ese dominio (generación abierta, código, matemáticas) no está validado.
+- Dependencia del pipeline Decision Forge: la calidad de las etiquetas depende de la compilación de políticas, y no se documenta el proceso de validación humana de las mismas.
+- Datos de benchmarks limitados a dominios de decisión; no hay evidencia publicada de rendimiento en tareas generalistas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/JuneoAI/Laplace-1-Atlas
+- Hugging Face: https://huggingface.co/JuneoAI/Laplace-1-Atlas
 - Modelo hermano Laplace-1-Vector: https://huggingface.co/JuneoAI/Laplace-1-Vector
 - Repositorio Decision Forge: https://github.com/Juneo-Lab/decision-forge
-- Contacto del autor: business@juneo.ai
+- Licencia: https://huggingface.co/JuneoAI/Laplace-1-Atlas/blob/main/LICENSE
+- Contacto: business@juneo.ai

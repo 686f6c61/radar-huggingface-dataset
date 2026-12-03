@@ -2,109 +2,105 @@
 
 ## Resumen
 
-WeMM-Ecom-9B-GGUF es la edición cuantizada en formato GGUF del modelo multimodal WeMM-Ecom-9B, desarrollado por WeChat Vision (Tencent). Se trata de un modelo denso de aproximadamente 8.950 millones de parámetros (8,95B) orientado a la comprensión de contenido multimodal en el ámbito del comercio electrónico, con capacidad para procesar entradas de imagen y texto y generar respuestas conversacionales. Esta variante GGUF combina pesos del modelo de lenguaje en cuantización Q4_K_M con un proyector multimodal en F16, lo que permite su despliegue con llama.cpp tanto en modo CLI como mediante un servidor local compatible con la API de OpenAI.
+WeMM-Ecom-9B-GGUF es la edición cuantizada en formato GGUF del modelo multimodal WeMM-Ecom-9B, desarrollado por WeChat Vision (Tencent) para la comprensión de contenido multimodal en el contexto del comercio electrónico de WeChat. El modelo parte de una arquitectura densa de aproximadamente 8.953 millones de parámetros y está diseñado para tareas de comprensión imagen-texto orientadas a catálogo de producto, moderación de contenido, OCR, recuperación y razonamiento sobre imágenes comerciales.
 
-El modelo forma parte de una familia que incluye versiones de 0,8B, 2B, 4B, 9B y 35B-A3B, y está diseñado para tareas de comercio electrónico como atributos de producto, moderación de contenido, OCR, recuperación, grounding, razonamiento y conocimiento de producto, además de mantener capacidades generales de visión-lenguaje. Según la model card, supera a Qwen3.5-9B en 5,19 puntos y a Valley3-8B en 10,28 puntos en la media de benchmarks de comercio electrónico, y también mejora a ambos en benchmarks generales.
+Esta edición GGUF combina los pesos del modelo de lenguaje en cuantización Q4_K_M con un proyector multimodal en F16, lo que permite su despliegue con llama.cpp tanto en modo CLI como mediante un servidor local compatible con la API de OpenAI. Mantiene la ventana de contexto de 262.144 tokens del checkpoint original y soporta modo de razonamiento híbrido (thinking e instruct).
 
-La relevancia actual de esta ficha radica en que ofrece un contexto de 262.144 tokens (256K), soporte de "thinking híbrido" (modo instruct y modo thinking) y una licencia Apache 2.0 permisiva, lo que facilita su uso comercial. Su formato GGUF y su integración con llama.cpp lo hacen accesible para despliegues en hardware de consumo y entornos sin infraestructura de GPU de datacenter.
+La relevancia actual del modelo radica en que traslada a un formato ligero y desplegable en hardware modesto un modelo especializado en comercio electrónico que, según la model card, supera a Qwen3.5-9B en 5,19 puntos y a Valley3-8B en 10,28 puntos en la media de sus benchmarks de e-commerce, manteniendo además capacidades generales competitivas. Su licencia Apache 2.0 facilita el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (modelo de lenguaje + proyector multimodal); etiquetado como qwen3_5 en los tags |
-| Parametros totales | 8.953.803.264 (~8,95B) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer denso multimodal (familia Qwen3.5), con proyector multimodal |
+| Parametros totales | 8.953.803.264 (aprox. 9B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q4_K_M para el modelo de lenguaje; proyector multimodal en F16 (GGUF). Existen otras variantes del modelo base en BF16, FP8 y GPTQ |
-| Idiomas soportados | Chino (zh) e inglés (en) |
+| Tipos de cuantizacion | Q4_K_M (modelo de lenguaje) + F16 (proyector multimodal); el modelo base ofrece BF16, FP8 y GPTQ |
+| Idiomas soportados | chino (zh) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base también disponible en safetensors (BF16), FP8 y GPTQ |
+| Formato de pesos | GGUF (llama.cpp); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-WeMM-Ecom-9B es un modelo denso de 9B parámetros con arquitectura transformer multimodal. El pipeline declarado es image-text-to-text, lo que implica un codificador visual y un proyector que alinean representaciones de imagen con el espacio del modelo de lenguaje. En esta edición GGUF, el modelo de lenguaje se cuantiza a Q4_K_M mientras que el proyector multimodal se mantiene en F16, una configuración habitual para preservar la calidad de la alineación visual sin disparar el tamaño del artefacto. Los tags del repositorio indican una base arquitectónica etiquetada como qwen3_5.
+El modelo es un transformer denso de aproximadamente 9B parámetros construido sobre la familia Qwen3.5, adaptado al dominio del comercio electrónico mediante un proyector multimodal que conecta la entrada visual con el modelo de lenguaje. La edición GGUF conserva el proyector en precisión F16 y cuantiza el modelo de lenguaje a Q4_K_M, lo que reduce el espacio en disco y los requisitos de memoria para inferencia local.
 
-La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. Sí se menciona que la familia se evalúa sobre 28 benchmarks de comercio electrónico en ocho escenarios y 64 benchmarks generales en ocho categorías, con puntuaciones en escala 0-100. El modelo soporta "hybrid thinking", es decir, modos de razonamiento instruct y thinking, lo que sugiere un entrenamiento orientado a tareas de razonamiento multi-paso además de respuestas directas. No se dispone de información sobre innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+Según la model card, el entrenamiento del checkpoint BF16 original se evalúa sobre 28 benchmarks de comercio electrónico repartidos en ocho escenarios (atributos de producto, moderación, OCR, recuperación, grounding, razonamiento, benchmarks públicos de e-commerce y conocimiento de producto) y sobre 64 benchmarks generales en ocho categorías. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo soporta razonamiento híbrido, con modos instruct y thinking.
 
 ## Capacidades
 
-- Comprensión multimodal de imagen y texto (image-text-to-text), con soporte para imágenes y, según la guía de inicio rápido, también vídeo.
-- Comprensión de contenido de comercio electrónico: atributos de producto, moderación, OCR, recuperación, grounding, razonamiento y conocimiento de producto.
-- Capacidades generales de visión-lenguaje: VQA general, comprensión de documentos y gráficos, razonamiento STEM, comprensión espacial, grounding y conteo, comprensión multi-imagen e instrucciones.
-- Modo de razonamiento híbrido: modo instruct (respuesta directa) y modo thinking (razonamiento explícito multi-paso).
-- Conversación multi-turno con contexto largo de hasta 262.144 tokens.
-- Soporte multilingüe limitado a chino e inglés.
-- Despliegue con llama.cpp mediante CLI y servidor local compatible con la API de OpenAI.
-
-No se menciona en la información disponible soporte explícito de tool calling o function calling, ni capacidades de audio.
+- Comprensión de imagen y texto (pipeline image-text-to-text) orientada a contenido comercial.
+- Reconocimiento de atributos de producto a partir de imágenes.
+- OCR y extracción de texto presente en imágenes de producto.
+- Moderación de contenido visual y textual en contextos de e-commerce.
+- Recuperación y grounding visual (localización de elementos en la imagen).
+- Razonamiento multimodal multi-paso, con modo thinking híbrido.
+- Comprensión de documentos, gráficos y tareas STEM (según los benchmarks generales reportados).
+- Comprensión multi-imagen y seguimiento de instrucciones.
+- Capacidades multilingües limitadas a chino e inglés.
+- Despliegue con llama.cpp: CLI y servidor local compatible con la API de OpenAI.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Moderación de contenido en marketplaces: el modelo puede analizar imágenes y texto de anuncios para detectar productos prohibidos o contenido inapropiado, aprovechando sus benchmarks específicos de moderación y su contexto de 256K tokens para revisar lotes de publicaciones.
-- Extracción de atributos de producto: a partir de fotos de producto y descripciones, el modelo puede generar fichas estructuradas con atributos (color, material, talla, categoría), útil para catalogación automática a gran escala.
-- OCR y digitalización de etiquetas: permite leer texto en imágenes de envases, etiquetas y documentos comerciales, integrándose en pipelines de digitalización de inventario.
-- Asistencia al cliente en comercio electrónico: con conversación multi-turno y contexto largo, puede gestionar consultas de compradores sobre productos, incluyendo imágenes adjuntas del artículo o del embalaje.
-- Búsqueda y recuperación multimodal: el modelo puede servir como componente de reranking o comprensión en sistemas de búsqueda visual de productos dentro de un catálogo.
-- Generación de descripciones de producto: a partir de imágenes y especificaciones, puede redactar descripciones comerciales en chino o inglés, reduciendo el trabajo manual de los vendedores.
-- Evaluación de calidad de imágenes de listados: detección de imágenes borrosas, recortadas o con texto ilegible en anuncios, mediante grounding y comprensión espacial.
-- Despliegue en entornos con hardware limitado: gracias a la cuantización Q4_K_M y llama.cpp, puede ejecutarse en estaciones de trabajo o servidores sin GPU de datacenter, para prototipos y validación de casos de uso de comercio electrónico.
+- Catalogación automática de producto: el modelo analiza imágenes de artículos y extrae atributos (color, material, categoría) para poblar fichas de catálogo, aprovechando su especialización en benchmarks de atributos de producto.
+- Moderación de listados en marketplaces: clasifica imágenes y texto de anuncios para detectar contenido no permitido, apoyándose en los benchmarks de moderación del dominio e-commerce.
+- Extracción de texto en imágenes (OCR): procesa etiquetas, embalajes y capturas para digitalizar información, con contexto de 262.144 tokens que permite procesar lotes grandes en una sola sesión.
+- Búsqueda visual y recuperación: genera representaciones y descripciones de imágenes para motores de búsqueda de producto, usando las capacidades de grounding y recuperación evaluadas en el modelo.
+- Asistencia conversacional al comprador: gestiona conversaciones multi-turno con contexto largo sobre productos, combinando comprensión de imagen y texto en un servidor local compatible con OpenAI.
+- Respuesta a preguntas sobre documentos comerciales: interpreta facturas, albaranes o gráficos de ventas gracias a sus capacidades de document y chart understanding.
+- Despliegue en entornos con hardware limitado: al estar en GGUF Q4_K_M, permite inferencia local en estaciones de trabajo sin GPU de gran memoria, útil para prototipos y pruebas de concepto.
 
 ## Benchmarks y rendimiento
 
-La model card incluye comparaciones en forma de imágenes (no tablas de texto) para los benchmarks de comercio electrónico y generales del checkpoint BF16 de WeMM-Ecom-9B. Los datos numéricos concretos no están disponibles en formato textual en la información proporcionada. Los únicos datos citados son agregados:
+Según la model card, el checkpoint BF16 de WeMM-Ecom-9B obtiene las siguientes ventajas medias frente a modelos comparables (escala 0-100). No se proporcionan los valores absolutos por benchmark en la información disponible.
 
-| Comparación | Diferencia en media de benchmarks |
-|---|---|
-| WeMM-Ecom-9B vs Qwen3.5-9B (comercio electrónico) | +5,19 puntos |
-| WeMM-Ecom-9B vs Valley3-8B (comercio electrónico) | +10,28 puntos |
-| WeMM-Ecom-9B vs Qwen3.5-9B (general) | +0,83 puntos |
-| WeMM-Ecom-9B vs Valley3-8B (general) | +13,02 puntos |
+| Comparación | Diferencia media en benchmarks de e-commerce | Diferencia media en benchmarks generales |
+|---|---|---|
+| WeMM-Ecom-9B vs Qwen3.5-9B | +5,19 puntos | +0,83 puntos |
+| WeMM-Ecom-9B vs Valley3-8B | +10,28 puntos | +13,02 puntos |
 
-No se han publicado resultados de benchmarks individuales (MMLU, HumanEval, GSM8K, etc.) en formato textual en la información disponible.
+Los resultados detallados por benchmark (28 de e-commerce y 64 generales) se presentan en el informe técnico y en las tablas de la model card, pero sus valores numéricos no están incluidos en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 6,6 GB en total (pesos Q4_K_M + proyector F16), por lo que se puede estimar un consumo de VRAM en torno a 7-10 GB para el modelo y el proyector, dependiendo del backend y del contexto utilizado.
-- GPU recomendadas: no especificadas en la información disponible. Por tamaño, cabría esperar buen funcionamiento en GPUs consumer con 8-12 GB o más (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) y en GPUs de datacenter (A100, H100) para despliegues de mayor concurrencia.
-- Cabe en GPU consumer: sí, previsiblemente en GPUs con al menos 8-12 GB de VRAM; también es posible la inferencia solo en CPU con `-ngl 0` y `--no-mmproj-offload`, según la guía del autor.
-- Opciones de despliegue: llama.cpp (versión concreta indicada en la model card: commit `a8f8294c45076538f4509754e4c79fc51a1a486b`), con `llama-cli` y `llama-server` (servidor compatible con la API de OpenAI). Backends soportados: CUDA, CPU, Metal, Vulkan y otros según la guía oficial de llama.cpp.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el repositorio ocupa 6,6 GB; con Q4_K_M del modelo de lenguaje y proyector F16, la inferencia completa requiere del orden de 6-8 GB de memoria, dependiendo del contexto y del backend.
+- GPU recomendadas: no especificadas en la información disponible; por tamaño, cabría en GPUs consumer con 8 GB o más (por ejemplo, RTX 3060 Ti/4060 en adelante) y en GPUs de datacenter como A100 o H100 para mayor throughput.
+- Cabe en GPU consumer: sí, previsiblemente en modelos con 8 GB o más de VRAM; también permite inferencia solo en CPU con `-ngl 0` y `--no-mmproj-offload`.
+- Opciones de despliegue: llama.cpp (compilación con CUDA, CPU, Metal, Vulkan u otros backends), con `llama-cli` y `llama-server` (API compatible con OpenAI). No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento relativo | Licencia | Formato |
 |---|---|---|---|---|---|
-| WeMM-Ecom-9B-GGUF | ~8,95B (denso) | 262.144 tokens | Apache 2.0 | GGUF (Q4_K_M + F16 proyector) | Especializado en comercio electrónico, multimodal, thinking híbrido |
-| Qwen3.5-9B | ~9B (no confirmado) | no disponible | no disponible | no disponible | Referencia de comparación en la model card; WeMM-Ecom-9B lo supera en media de benchmarks de comercio electrónico y generales |
-| Valley3-8B | ~8B (no confirmado) | no disponible | no disponible | no disponible | Referencia de comparación en la model card; WeMM-Ecom-9B lo supera en media de benchmarks de comercio electrónico y generales |
-| WeMM-Ecom-35B-A3B | 35B totales / 3B activos (MoE, según nombre) | no disponible | Apache 2.0 (según familia) | GGUF disponible | Versión mayor de la misma familia, con mejor rendimiento según la model card |
+| WeMM-Ecom-9B-GGUF | ~9B denso | 262.144 | Referencia (supera a Qwen3.5-9B y Valley3-8B en media) | Apache 2.0 | GGUF (Q4_K_M + proyector F16) |
+| Qwen3.5-9B | ~9B | no disponible | Inferior en 5,19 pts (e-commerce) y 0,83 pts (general) según la model card | no disponible | no disponible |
+| Valley3-8B | ~8B | no disponible | Inferior en 10,28 pts (e-commerce) y 13,02 pts (general) según la model card | no disponible | no disponible |
+
+Los datos de Qwen3.5-9B y Valley3-8B provienen exclusivamente de las comparaciones publicadas en la model card de WeMM-Ecom; no se dispone de sus especificaciones completas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a chino e inglés; no se declara soporte de castellano ni de otros idiomas, lo que puede degradar el rendimiento en aplicaciones en español.
-- Riesgo de alucinación inherente a los modelos generativos, especialmente en tareas de OCR, atributos de producto y conocimiento de producto; se recomienda validación humana en flujos críticos.
-- La model card no detalla sesgos conocidos ni evaluaciones de seguridad; el modelo puede reflejar sesgos presentes en los datos de entrenamiento de comercio electrónico.
-- La cuantización Q4_K_M puede introducir una ligera pérdida de calidad respecto al checkpoint BF16; los benchmarks publicados corresponden al modelo BF16, no a esta edición GGUF.
-- El contexto de 262.144 tokens es amplio, pero el uso de contextos muy largos incrementa el consumo de memoria y reduce el throughput; no se han publicado cifras de rendimiento para esta variante cuantizada.
-- Aunque la licencia es Apache 2.0, se recomienda revisar el archivo LICENSE del repositorio y las condiciones de uso de los datos de entrenamiento para despliegues comerciales.
-- Requiere una revisión concreta de llama.cpp (commit indicado); versiones distintas pueden no cargar correctamente el proyector multimodal.
-- No se declara soporte de tool calling ni de agentes; verificar antes de integrar en pipelines que dependan de function calling.
+- Idiomas: solo se declaran chino e inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Sesgos: no se documentan sesgos específicos en la información disponible; al estar entrenado sobre datos de comercio electrónico de WeChat, puede reflejar sesgos del dominio y de la plataforma.
+- Alucinación: como todo modelo generativo multimodal, puede producir descripciones o atributos incorrectos, especialmente en imágenes ambiguas o de baja calidad.
+- Contexto: aunque la ventana es de 262.144 tokens, el rendimiento real con contextos muy largos no está documentado en la información disponible.
+- Cuantización: la edición GGUF Q4_K_M puede presentar una ligera degradación de calidad frente al checkpoint BF16; los benchmarks reportados corresponden al BF16.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar el archivo LICENSE del repositorio y las condiciones del modelo base.
+- Dependencia de versión: la model card fija una revisión concreta de llama.cpp (commit a8f8294c45076538f4509754e4c79fc51a1a486b); otras versiones pueden no ser compatibles.
+- Tool calling y soporte de agentes: no confirmados en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tencent/WeMM-Ecom-9B-GGUF
 - Modelo base BF16: https://huggingface.co/tencent/WeMM-Ecom-9B
-- Variante FP8: https://huggingface.co/tencent/WeMM-Ecom-9B-FP8
-- Variante GPTQ: https://huggingface.co/tencent/WeMM-Ecom-9B-GPTQ
-- Familia GGUF 0.8B: https://huggingface.co/tencent/WeMM-Ecom-0.8B-GGUF
-- Familia GGUF 2B: https://huggingface.co/tencent/WeMM-Ecom-2B-GGUF
-- Familia GGUF 4B: https://huggingface.co/tencent/WeMM-Ecom-4B-GGUF
-- Familia GGUF 35B-A3B: https://huggingface.co/tencent/WeMM-Ecom-35B-A3B-GGUF
-- Colección en Hugging Face: https://huggingface.co/collections/tencent/wemm-ecom
+- Versión FP8: https://huggingface.co/tencent/WeMM-Ecom-9B-FP8
+- Versión GPTQ: https://huggingface.co/tencent/WeMM-Ecom-9B-GPTQ
+- Colección WeMM-Ecom en Hugging Face: https://huggingface.co/collections/tencent/wemm-ecom
+- Colección en ModelScope: https://modelscope.cn/collections/WeChat-Vision/WeMM-Ecom
 - Informe técnico (arXiv): https://arxiv.org/abs/2611.30662
 - Página del paper en Hugging Face: https://huggingface.co/papers/2611.30662
 - Repositorio GitHub: https://github.com/Tencent/WeMM-Ecom
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Guía de compilación de llama.cpp: https://github.com/ggml-org/llama.cpp/blob/master/docs/build.md
-- Licencia: https://huggingface.co/tencent/WeMM-Ecom-9B-GGUF/blob/main/LICENSE
+- Variantes GGUF de la familia: [0.8B](https://huggingface.co/tencent/WeMM-Ecom-0.8B-GGUF) · [2B](https://huggingface.co/tencent/WeMM-Ecom-2B-GGUF) · [4B](https://huggingface.co/tencent/WeMM-Ecom-4B-GGUF) · [35B-A3B](https://huggingface.co/tencent/WeMM-Ecom-35B-A3B-GGUF)

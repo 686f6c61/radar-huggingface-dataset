@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "km6slf/Inkling-2-Mini-Prime-NVFP4-GGUF",
+  "slug": "km6slf-inkling-2-mini-prime-nvfp4-gguf",
+  "author": "km6slf",
+  "url": "https://huggingface.co/km6slf/Inkling-2-Mini-Prime-NVFP4-GGUF",
+  "created_at": "2026-11-29T13:32:14.000Z",
+  "updated_at": "2026-11-29T21:58:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "inkling2",
+    "nvfp4",
+    "reasoning",
+    "image-text-to-text",
+    "base_model:nokeepai/Inkling-2-Mini-Prime",
+    "base_model:quantized:nokeepai/Inkling-2-Mini-Prime",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 1624,
+  "trending_score": 0,
+  "parameters": 26070390272,
+  "parameters_human": "26.07B",
+  "storage_bytes": 18269108672,
+  "storage_human": "18.3 GB",
+  "context_length": 1048576,
+  "base_model": "nokeepai/Inkling-2-Mini-Prime",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Boîtier IPTV : légal ou pas pour regarder la télé à volonté",
+      "url": "https://www.60millions-mag.com/high-tech-internet/article/l-iptv-un-moyen-illegal-d-acceder-d-innombrables-chaines-20251202/",
+      "snippet": "Dec 2, 2025 · Netflix, Amazon Prime ou Dazn fournissent leurs contenus de cette manière. Des milliers de chaînes disponibles Mais, …Read more"
+    }
+  ]
+}

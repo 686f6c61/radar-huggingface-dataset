@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Hy-MT3-30B-A3B es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por Tencent, con 30.064.725.888 parametros totales y, segun la nomenclatura del nombre, 3.000 millones de parametros activos por token. El repositorio analizado, `mradermacher/Hy-MT3-30B-A3B-i1-GGUF`, es una cuantizacion de terceros publicada por mradermacher en formato GGUF, generada a partir de los pesos originales de Tencent mediante el metodo de cuantizacion con imatrix (importance matrix) y el pipeline de conversion de Hugging Face.
+Hy-MT3-30B-A3B es un modelo de traduccion automatica desarrollado por Tencent, publicado originalmente en el repositorio `tencent/Hy-MT3-30B-A3B`. Se trata de un modelo con arquitectura Mixture-of-Experts (MoE) de 30.064.725.888 parametros totales, disenado especificamente para tareas de traduccion multilingue y etiquetado en Hugging Face con el pipeline `translation`.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de 30.000 millones de parametros en hardware de consumo gracias a la cuantizacion GGUF, manteniendo solo una fraccion de los parametros activos por token. Sin embargo, la informacion publica disponible sobre el modelo base es muy limitada: la model card del repositorio cuantizado no incluye descripcion funcional, idiomas, licencia ni datos de entrenamiento, por lo que buena parte de las especificaciones se marcan como no disponibles.
+La ficha que nos ocupa documenta la version cuantizada en formato GGUF publicada por mradermacher bajo el identificador `mradermacher/Hy-MT3-30B-A3B-i1-GGUF`. Esta variante emplea cuantizaciones de tipo imatrix (i1) generadas con el fichero de importancia incluido en el repositorio, lo que permite ejecutar el modelo en hardware mas modesto que los pesos originales en safetensors. El repositorio ocupa 318,3 GB e incluye un amplio abanico de cuantizaciones desde IQ1_S (6,3 GB) hasta Q6_K (24,8 GB).
 
-El repositorio tiene un tamano de 24,6 GB y, en el momento de la consulta, registra 0 descargas y 0 likes, lo que indica una publicacion muy reciente (creada el 25 de noviembre de 2026) y sin validacion comunitaria todavia.
+El modelo cubre un conjunto muy amplio de idiomas (mas de 90 codigos ISO declarados en la model card, incluyendo espanol, catalan, gallego y euskera) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial. Su relevancia actual radica en la combinacion de un tamano MoE grande con cuantizaciones agresivas que lo hacen viable en GPUs de consumo, algo poco habitual en modelos de traduccion de esta escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), segun la nomenclatura del modelo (no se detalla en la model card) |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, segun nomenclatura A3B del modelo base |
 | Parametros totales | 30.064.725.888 |
-| Parametros activos | 3.000 millones (inferido del sufijo "A3B" del nombre; no confirmado en la model card) |
+| Parametros activos | no disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmacion en la informacion proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, IQ4_NL (small), Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado); pesos originales en safetensors en el repositorio de Tencent |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | mas de 90 idiomas, entre ellos zh, en, es, ca, gl, eu, fr, de, it, pt, ru, ja, ko, ar, hi y muchos otros |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones imatrix i1); el modelo base esta en safetensors |
+| Tamano del repositorio | 318,3 GB |
+| Fichero imatrix | Hy-MT3-30B-A3B.imatrix.gguf (0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. El nombre `Hy-MT3-30B-A3B` sigue la convencion habitual de los modelos MoE, donde "30B" indica los parametros totales y "A3B" los parametros activos por token (3.000 millones). Esto sugiere una arquitectura transformer con capas de mezcla de expertos dispersas, pero no se dispone de confirmacion en la model card del repositorio cuantizado.
+La informacion disponible no detalla la arquitectura interna mas alla de la designacion del modelo base (`Hy-MT3-30B-A3B`), que por convencion de nomenclatura corresponde a un transformer con Mixture-of-Experts de aproximadamente 30.000 millones de parametros totales y del orden de 3.000 millones activos por token. No se especifican en la documentacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO.
 
-Respecto al entrenamiento, no se han publicado en la informacion disponible datos sobre el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion. La model card del repositorio de mradermacher se limita a metadatos tecnicos del proceso de cuantizacion (version de quantize, tipo de conversion `hf`, uso de imatrix y lista de cuantizaciones generadas) y a la referencia al repositorio original `tencent/Hy-MT3-30B-A3B`.
-
-La innovacion tecnica destacable en este repositorio es el uso de cuantizacion con imatrix (importance matrix), que pondera la precision de los pesos en funcion de su importancia para la activacion, mejorando la calidad de las cuantizaciones de baja precision (IQ1, IQ2, IQ3) respecto a la cuantizacion uniforme.
+La innovacion tecnica documentada en esta ficha es la cuantizacion: mradermacher genera cuantizaciones ponderadas por imatrix (i1) a partir del fichero de importancia `Hy-MT3-30B-A3B.imatrix.gguf`, lo que permite obtener variantes de menor tamano con perdida de calidad controlada. El autor distingue entre cuantizaciones estaticas (publicadas en `mradermacher/Hy-MT3-30B-A3B-GGUF`) y estas dinamicas i1, y advierte que las IQ suelen ser preferibles a las no-IQ de tamano similar. Tambien se menciona que el repositorio es compatible con endpoints (`endpoints_compatible`) y con la libreria `transformers`.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` del repositorio indica que el modelo esta orientado a dialogos multi-turno.
-- Razonamiento y generacion de texto general: capacidades propias de un modelo de lenguaje de 30B parametros totales, aunque no se detallan en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; no se especifican idiomas en la model card.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Traduccion automatica multilingue entre mas de 90 idiomas, incluyendo pares con espanol, catalan, gallego y euskera.
+- Generacion de texto conversacional (etiqueta `conversational` en el repositorio).
+- Soporte de traduccion bidireccional con idiomas de bajos recursos (cebuano, waray, hmong, tibetano, yiddish, etc.).
+- Inferencia en formato GGUF mediante llama.cpp y herramientas compatibles.
+- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Despliegue local en hardware de consumo: gracias a las cuantizaciones GGUF de baja precision (Q4_K_M, IQ4_XS, Q3_K_M), el modelo puede ejecutarse en equipos con GPU de 16-24 GB de VRAM o incluso en CPU con llama.cpp, algo inviable con los pesos originales en safetensors de 30B.
-- Experimentacion e investigacion: util para investigadores que quieran evaluar el comportamiento de un MoE de 30B con 3B activos sin disponer de infraestructura de datacenter, usando las cuantizaciones IQ para comparar la degradacion de calidad frente a los pesos originales.
-- Prototipado de asistentes conversacionales: el tag `conversational` sugiere su uso en chatbots y asistentes de dialogo; puede integrarse en aplicaciones locales mediante llama.cpp u Ollama para pruebas de concepto.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece hasta 24 variantes de cuantizacion, lo que permite medir el impacto de la precision en tareas concretas y elegir el punto de equilibrio calidad/VRAM para un caso de uso determinado.
-- Inferencia en entornos con recursos limitados: al activar solo una fraccion de los parametros por token, el coste computacional por token es menor que el de un modelo denso de 30B, lo que mejora el throughput en CPU y GPU modestas.
-- Servicio de inferencia self-hosted: puede desplegarse con llama.cpp o servidores compatibles con GGUF para ofrecer una API local de generacion de texto sin dependencia de servicios en la nube.
+- Traduccion de documentacion tecnica: el modelo cubre decenas de idiomas y puede integrarse en pipelines de localizacion para traducir manuales y guias manteniendo terminologia consistente entre pares de idiomas.
+- Localizacion de productos software: con licencia Apache 2.0 y cuantizaciones desde 6,3 GB, es viable desplegar una instancia dedicada para traducir cadenas de interfaz y textos de ayuda en entornos con recursos limitados.
+- Traduccion de atencion al cliente: puede procesar conversaciones multilingues en un servicio de soporte, aunque la longitud de contexto no esta documentada y debe validarse antes de produccion.
+- Subtitulado y transcripcion: combinado con un modelo de ASR, permite generar subtitulos en multiples idiomas a partir de audio transcrito, aprovechando la cobertura de idiomas de bajos recursos.
+- Traduccion de contenidos editoriales y periodisticos: con la cuantizacion Q6_K (24,8 GB) se obtiene la mayor fidelidad disponible en este repositorio, adecuada para textos donde la calidad prima sobre la latencia.
+- Investigacion en traduccion automatica: el fichero imatrix y las multiples cuantizaciones facilitan experimentos de evaluacion de degradacion por cuantizacion en tareas de traduccion.
+- Procesamiento por lotes en servidores sin GPU de gama alta: las variantes IQ3/IQ4 permiten ejecutar el modelo en CPUs con suficiente RAM o en GPUs de consumo, habilitando traduccion masiva offline.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Las variantes Q2_K e IQ2 rondan los 10-12 GB; Q3_K_M e IQ3 en torno a 13-14 GB; Q4_K_M e IQ4_XS aproximadamente 17-18 GB; Q5_K_M cerca de 21 GB; Q6_K alrededor de 24 GB. Estas cifras son estimaciones a partir del tamano del repo (24,6 GB con todas las variantes) y del numero de parametros, no datos confirmados por el autor.
-- GPU recomendadas: RTX 4090 (24 GB) para cuantizaciones Q4 y Q5; RTX 3090 (24 GB) para Q4; A100 40/80 GB o H100 para los pesos originales en safetensors y cuantizaciones altas con contexto largo.
-- Cabe en GPU de consumo: si, en tarjetas de 16 GB (RTX 4060 Ti, RTX 4070 Ti Super) con cuantizaciones Q3 o IQ3, y en tarjetas de 24 GB (RTX 4090, RTX 3090) con Q4/Q5. Las cuantizaciones IQ2 y Q2 pueden caber en 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF (por ejemplo, llama-cpp-python). El tag `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia tipo OpenAI, aunque no se detalla.
-- Latencia y throughput estimados: no disponibles. Al ser un MoE con 3B activos, se espera un throughput superior al de un modelo denso de 30B, pero no hay mediciones publicadas en la informacion proporcionada.
+- VRAM/RAM estimada segun cuantizacion: desde ~6,3 GB (i1-IQ1_S) hasta ~24,8 GB (i1-Q6_K); las variantes recomendadas por el autor son i1-Q4_K_M (18,3 GB) e i1-Q4_K_S (17,3 GB).
+- La cuantizacion i1-Q4_K_M (18,3 GB) cabe en GPUs de consumo con 24 GB de VRAM (RTX 3090, RTX 4090) dejando margen para el contexto.
+- Las variantes IQ2/IQ3 (8-14 GB) permiten ejecucion en GPUs de 12-16 GB o en modo CPU+GPU offloading.
+- Las variantes IQ1 (6-7 GB) son viables en GPUs de 8 GB, aunque el autor las describe como "for the desperate" o "mostly desperate", indicando calidad muy degradada.
+- Opciones de despliegue: llama.cpp y cualquier frontend compatible con GGUF (Ollama, LM Studio, koboldcpp); el repositorio se marca como `endpoints_compatible`, lo que sugiere compatibilidad con endpoints tipo TGI o similares, aunque no se detalla.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Hy-MT3-30B-A3B (este) | 30,06B | 3B (inferido) | no disponible | no disponible | GGUF, safetensors |
-| Mixtral 8x7B | 46,7B | 12,9B | 32k | Apache 2.0 | safetensors, GGUF |
-| Qwen1.5-MoE-A2.7B | 14,3B | 2,7B | 32k | Apache 2.0 | safetensors, GGUF |
-| DeepSeek-V2-Lite | 15,7B | 2,4B | 32k | MIT (codigo) / licencia propia | safetensors, GGUF |
+| Hy-MT3-30B-A3B (esta ficha, GGUF i1) | 30,06 B (MoE) | no disponible | Apache 2.0 | GGUF | Cuantizaciones imatrix de 6,3 a 24,8 GB; +90 idiomas |
+| Hy-MT3-30B-A3B (original, tencent) | 30,06 B (MoE) | no disponible | Apache 2.0 | safetensors | Pesos completos, requiere hardware de gama alta |
+| Hy-MT3-30B-A3B-GGUF (estatico, mradermacher) | 30,06 B (MoE) | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas sin imatrix |
 
-La comparativa se ofrece como referencia de categoria (MoE de tamano medio con pocos parametros activos), pero no se dispone de datos de rendimiento del modelo Hy-MT3 que permitan una comparacion cuantitativa. No se han publicado benchmarks en la informacion disponible.
+No se dispone de informacion sobre otros modelos de traduccion comparables (por ejemplo, NLLB, M2M-100 o SeamlessM4T) en los datos proporcionados, por lo que no se incluyen en la tabla.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio cuantizado no incluye informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad; se desconoce el comportamiento del modelo en dominios sensibles.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen para este modelo.
-- Limitaciones de contexto e idioma: no disponibles; no se especifica la ventana de contexto ni los idiomas soportados.
-- Restricciones de licencia: la licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar el repositorio original `tencent/Hy-MT3-30B-A3B` antes de cualquier uso en produccion.
-- Las cuantizaciones de muy baja precision (IQ1, IQ2) pueden degradar notablemente la calidad; se recomienda validar la variante elegida con tareas representativas antes de desplegarla.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria de la calidad de las cuantizaciones ni de la fidelidad respecto a los pesos originales.
-- Los parametros activos (3B) se infieren del nombre del modelo y no estan confirmados en la model card; conviene verificar la configuracion del modelo base.
+- Las cuantizaciones IQ1 e IQ2 degradan notablemente la calidad; el propio autor las desaconseja salvo por limitaciones extremas de hardware.
+- No se documentan sesgos conocidos del modelo base en la informacion disponible; al ser un modelo de traduccion multilingue, es probable que herede sesgos de sus datos de entrenamiento, que no se detallan.
+- Riesgo de alucinacion y de traducciones infieles en idiomas de bajos recursos o en pares poco representados en el entrenamiento.
+- La longitud de contexto no esta documentada, lo que impide garantizar el rendimiento en documentos largos sin validacion previa.
+- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base pertenece a Tencent y conviene revisar los terminos del repositorio original antes de un despliegue en produccion.
+- El repositorio ocupa 318,3 GB; descargar todas las cuantizaciones no es necesario, pero conviene planificar el almacenamiento.
+- No se documentan capacidades de tool calling ni de agente, por lo que no debe asumirse su disponibilidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizacion GGUF): https://huggingface.co/mradermacher/Hy-MT3-30B-A3B-i1-GGUF
-- Repositorio original del modelo base: https://huggingface.co/tencent/Hy-MT3-30B-A3B
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/Hy-MT3-30B-A3B-i1-GGUF
+- Repositorio GGUF estatico: https://huggingface.co/mradermacher/Hy-MT3-30B-A3B-GGUF
+- Modelo base: https://huggingface.co/tencent/Hy-MT3-30B-A3B
+- Pagina de descargas del autor: https://hf.tst.eu/model#Hy-MT3-30B-A3B-i1-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

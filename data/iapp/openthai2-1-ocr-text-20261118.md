@@ -2,109 +2,112 @@
 
 ## Resumen
 
-OpenThai2.1-OCR-Text-20261118 es un sistema OCR especializado en texto impreso en tailandés e inglés, desarrollado por iApp Technology dentro del proyecto OpenThai (anteriormente OpenThaiGPT), con el apoyo de AIEAT. No es un modelo generativo de lenguaje, sino un pipeline de dos etapas (detección de líneas y reconocimiento CTC) empaquetado en ONNX y optimizado para ejecución en CPU mediante OpenVINO u ONNX Runtime. Es el motor que impulsa iApp Document OCR v3.0 y se publica con pesos abiertos y runtime incluido.
+OpenThai2.1-OCR-Text-20261118 es un motor de OCR (reconocimiento óptico de caracteres) especializado en texto impreso en tailandés e inglés, desarrollado por iApp Technology dentro de la familia OpenThai (anteriormente OpenThaiGPT). El modelo resuelve la transcripción de documentos escaneados, PDF y fotografías de páginas a texto plano en orden de lectura, devolviendo para cada línea su caja delimitadora y una puntuación de confianza. Su relevancia actual radica en que obtiene precisión competitiva frente a modelos de OCR generativos mucho mayores sin necesidad de GPU: todo el pipeline corre en CPU.
 
-La relevancia del modelo radica en su eficiencia: procesa una página A4 densa en aproximadamente 0,5 segundos de CPU, lo que equivale a unas 950 páginas por minuto en 8 núcleos Xeon. El detector es PP-OCRv6-tiny (1,8 MB) y el reconocedor es una red CTC entrenada por iApp (2,4 MB), lo que da un peso total mínimo y permite despliegue en entornos sin GPU.
+Técnicamente es un conjunto de cuatro redes ONNX de muy pequeño tamaño (2,02 M de parámetros en total, unos 8 MB): un detector PP-OCRv6-tiny, dos reconocedores (uno para fuentes convencionales y otro para fuentes sin bucles) y un pequeño clasificador para desambiguar el dígito tailandés ๙ frente al ๕. No es un modelo de lenguaje ni un transformer generativo: es un sistema OCR clásico de detección + reconocimiento, optimizado para despliegue masivo en servidores sin acelerador.
 
-La versión 2.1.4 (18 de noviembre de 2026) incorpora mejoras específicas para libros tailandeses antiguos de imprenta (conservación de marcas de tono flotantes), lectura por columnas en páginas de dos y tres columnas, reconocimiento de fuentes tailandesas sin bucle (Kanit, Prompt, Sukhumvit Set) mediante un segundo reconocedor, y preservación de celdas de tabla con un solo dígito o letra. El modelo no genera Markdown ni tablas estructuradas; para ello existe una variante separada (OpenThai2.1-OCR-Markdown-20261118).
+El identificador `OpenThai2.1-OCR-Text-20261118` corresponde a una versión anterior que redirige al repositorio actual OpenThai2.2-OCR-Text-20261127 (etiqueta `v2.2.1`). La model card documenta mejoras incrementales sobre esa base: corrección del ๙ en páginas antiguas y enderezado opcional de fotografías de móvil.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline OCR de dos etapas: detector PP-OCRv6-tiny + reconocedor CTC de líneas (red neuronal convolucional/recurrente, detalles no disponibles) |
-| Parametros totales | No disponible (pesos: detector 1,8 MB, reconocedor 2,4 MB, segundo reconocedor rec2.onnx de tamaño no especificado) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (procesa líneas de texto, no secuencias de contexto) |
-| Tipos de cuantizacion | No disponible (modelos ONNX; se desconoce si hay variantes cuantizadas) |
-| Idiomas soportados | Tailandés (th), inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | ONNX (ejecutable con OpenVINO u ONNX Runtime) |
+| Arquitectura | Pipeline OCR de detección + reconocimiento (PP-OCRv6-tiny como base); detector 428K, reconocedor 587K, segundo reconocedor 587K, clasificador ๙ 422K |
+| Parámetros totales | 2,02 M (0,002B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa líneas de texto, no secuencias de contexto) |
+| Tipos de cuantización | Pesos ONNX en bfloat16 sobre CPU con AMX vía OpenVINO; no se documentan otros formatos cuantizados |
+| Idiomas soportados | Tailandés (th) e inglés (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | ONNX (`det.onnx`, `rec.onnx`, `rec2.onnx`, `judge9.onnx`), con runtime Python en `runtime/` |
 
 ## Arquitectura y entrenamiento
 
-El sistema se compone de un detector de líneas de texto PP-OCRv6-tiny y un reconocedor CTC de líneas entrenado por iApp. La inferencia se realiza exclusivamente en CPU, con modelos ONNX ejecutados sobre OpenVINO o ONNX Runtime. La versión 2.1.2 añade un segundo reconocedor (`rec2.onnx`), basado en la misma red pero entrenado también con fuentes tailandesas sin bucle, que se activa condicionalmente cuando la primera lectura contiene letras latinas dentro de una palabra tailandesa.
+El sistema combina un detector de cajas de texto basado en PP-OCRv6-tiny (428K parámetros) con dos reconocedores independientes de 587K parámetros cada uno: uno para tipografías convencionales y otro específico para fuentes sin bucles, habituales en documentos tailandeses antiguos. Un cuarto componente, `judge9.onnx` (422K parámetros), es un clasificador binario que solo puede convertir un ๕ mal leído en ๙, sin alterar ninguna otra salida. El runtime Python añade preprocesado geométrico: rotación de páginas giradas o invertidas, corrección de inclinación (deskew), lectura de páginas a dos y tres columnas columna a columna, manejo de texto claro sobre fondo oscuro y reposicionamiento de marcas tonales flotantes en tipografía antigua.
 
-No se dispone de información sobre el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO (no aplicables a un modelo OCR discriminativo). Las innovaciones técnicas documentadas incluyen: relectura de líneas con marcas de tono flotantes adjuntando cajas de marcas a su línea y ampliando el recorte; lectura por columnas en páginas multicolumna; detección de listas por similitud de inicio de línea para preservar el orden por filas; y relectura condicional con el segundo reconocedor solo ante indicios de letras latinas espurias.
+El entrenamiento se realizó sobre 410.270 líneas de texto reales (escaneos judiciales, PDF de presupuestos parlamentarios y libros antiguos de Wikisource) más líneas sintéticas, usando GPUs NVIDIA H100 proporcionadas por Siam AI. No se documenta el uso de RLHF ni DPO, algo esperable en un modelo OCR. La versión 2.2.0 incorpora un módulo opcional de enderezado de fotografías de móvil (desactivado por defecto, basado en la máscara de página del preprocesador de MonkeyOCRv2 exportada a ONNX) que eleva la precisión de 86,7 a 90,5 sobre 200 fotos simuladas; la 2.2.1 reduce los errores de ๙ leído como ๕ de 19 a 6 sobre 918 páginas antiguas no vistas.
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en tailandés e inglés a partir de imágenes de página.
-- Detección de líneas de texto con caja delimitadora y puntuación de confianza por línea.
-- Devolución del texto en orden de lectura.
-- Lectura por columnas en páginas de dos y tres columnas, incluyendo páginas con título o pie que cruza columnas.
-- Conservación de marcas de tono y vocales superiores flotantes en libros tailandeses antiguos de imprenta.
-- Reconocimiento de fuentes tailandesas sin bucle (Kanit, Prompt, Sukhumvit Set) sin confundirlas con letras latinas similares.
-- Preservación de celdas de tabla con un solo dígito o una sola letra.
-- Escritura correcta de puntos decimales en importes.
-- Estabilidad numérica: la relectura no altera dígitos, preservando números de recibo e identificadores fiscales.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni generación de Markdown o tablas estructuradas.
+- Reconocimiento de texto impreso en tailandés e inglés con devolución de texto, caja delimitadora y confianza por línea.
+- Detección y lectura en orden de lectura, incluyendo páginas a dos y tres columnas, tablas y listas en orden de fila.
+- Rotación automática de páginas laterales o invertidas y corrección de inclinación.
+- Lectura de texto claro sobre fondo oscuro y texto coloreado.
+- Reposicionamiento de marcas tonales flotantes en impresión antigua.
+- Desambiguación del dígito tailandés ๙ frente al ๕ mediante clasificador dedicado.
+- Enderezado opcional de fotografías de móvil (requiere ONNX Runtime y el modelo UVDoc).
+- No soporta tool calling, function calling, agentes ni razonamiento multi-paso; no es un modelo generativo.
+- No soporta escritura manual, texto en escena ni recibos fotografiados en ángulo.
 
 ## Casos de uso
 
-- Digitalización masiva de libros tailandeses antiguos: el modelo conserva las marcas de tono flotantes de la imprenta de los años treinta, con una tasa de error de caracteres del 5,9 % en la página 324 del libro de prueba de 1935 (frente al 21,5 % de la v2.0.0), lo que lo hace adecuado para proyectos de preservación documental.
-- Procesamiento de recibos y documentos fiscales: la relectura no modifica dígitos y mantiene el recall de campos en 600 recibos reales de NECTEC, por lo que es apto para extracción de importes e identificadores fiscales.
-- Digitalización de publicaciones oficiales (Royal Gazette): la lectura por filas de listas preserva el orden de nombres y cargos, con una precisión del 96,3 % en el benchmark correspondiente.
-- Procesamiento de documentos presupuestarios y administrativos: la lectura por columnas y la preservación de celdas de tabla con dígitos únicos facilitan la extracción de datos tabulares simples.
-- OCR de documentos judiciales escaneados: mantiene una precisión del 96,84 % en el conjunto de sentencias judiciales, con corrección de sellos de fecha en el margen.
-- Despliegue en entornos sin GPU: al ejecutarse solo en CPU con OpenVINO u ONNX Runtime, permite procesar aproximadamente 950 páginas por minuto en 8 núcleos Xeon, adecuado para servidores de digitalización de bajo coste.
-- Procesamiento de documentos mixtos tailandés-inglés: con tasas de error del 2,58 % en fuentes no vistas y 2,54 % en fuentes vistas para líneas en inglés y tailandés+inglés.
+- Digitalización masiva de archivos judiciales: el modelo procesa páginas escaneadas de resoluciones administrativas con una precisión del 97,0 % en caracteres y devuelve cajas por línea, lo que permite indexar y buscar sobre corpus históricos sin GPU.
+- Extracción de texto de boletines oficiales (Royal Gazette): con un 97,8 % de precisión y lectura en orden de columnas, es adecuado para pipelines de publicación web de normativa tailandesa.
+- Procesamiento de presupuestos parlamentarios: alcanza un 99,6 % de precisión en documentos administrativos densos, útil para auditoría y extracción de cifras en sistemas de gestión documental.
+- Digitalización de libros antiguos de Wikisource: con un 78,8 % de precisión y el clasificador de ๙, sirve para proyectos de preservación de patrimonio impreso con tipografía de linotipia.
+- OCR incrustado en aplicaciones de escaneo en dispositivo: con unos 8 MB de pesos y 450 MB de RAM por proceso, cabe en entornos de escritorio y servidores modestos, procesando unas 57.000 páginas por hora en 8 núcleos.
+- Backend de API de documentación: es el motor detrás de iApp Document OCR v3.0, por lo que puede usarse como componente interno de servicios de extracción de texto con facturación por página.
+- Preprocesado para pipelines RAG sobre documentos tailandeses: al devolver texto en orden de lectura con confianza por línea, permite filtrar líneas de baja calidad antes de indexarlas en un sistema de recuperación.
 
 ## Benchmarks y rendimiento
 
-| Prueba | v2.0.0 | v2.1.4 |
+Precisión por caracteres (mayor es mejor), según la model card del autor; una página fallida cuenta como vacía.
+
+| Conjunto | OpenThai2.2-OCR-Text 0.002B | Typhoon OCR V2 0.8B |
 |---|---|---|
-| Página 324 (libro de 1935): tasa de error de caracteres | 21,5 % | 5,9 % |
-| Página 324: marcas de tono perdidas (de 159) | 128 | 23 |
-| Página 324, seis versiones (original y cinco tratamientos B/N): error | 20,9–21,5 % | 5,2–6,2 % |
-| Libro completo de 416 páginas: palabras halladas en diccionario tailandés | 86,5 % | 93,2 % |
-| Libros antiguos (Wikisource, 200 páginas): precisión | 77,1 | 78,8 |
-| ThaiOCRBench páginas completas: precisión | 82,0 (v2.1.0) | 84,1 (v2.1.2) |
-| SEA-DocBench tailandés | 54,1 (v2.1.0) | 55,5 (v2.1.0 con orden por columnas) |
-| Letras latinas espurias, 12 páginas en 4 fuentes no entrenadas | 58 (2.1.1) | 11 (2.1.2) |
-| Tasa de error de caracteres en esas páginas | 0,58 % (2.1.1) | 0,33 % (2.1.2) |
-| Letras latinas espurias, Sukhumvit Set a 40/26/32 px | 14/20/5 (2.1.1) | 1/2/0 (2.1.2) |
-| Líneas inglés y tailandés+inglés: error (fuentes no vistas/vistas) | 3,06/3,19 % (2.1.1) | 2,58/2,54 % (2.1.2) |
-| Conjunto impreso de 12 series: precisión media | 88,2 (2.1.1) | 88,3 (2.1.2) |
-| Sentencias judiciales: precisión | 96,88 (2.1.1) | 96,84 (2.1.2) |
-| Royal Gazette: precisión | 96,3 | 96,3 |
+| Media de 12 conjuntos impresos th+en | 88,2 | 85,1 |
+| Resoluciones del Tribunal Administrativo | 97,0 | 95,6 |
+| Royal Gazette | 97,8 | 96,0 |
+| Documentos presupuestarios del Parlamento | 99,6 | 85,9 |
+| Libros antiguos (Wikisource tailandés) | 78,8 | 76,3 |
+| Recortes OCR104 th+en | 87,9 | 82,1 |
+| Páginas completas ThaiOCRBench | 83,8 | 86,1 |
+| Escritura manual | 10,3 | 69,8 |
+| Recibos | 68,3 | 77,8 |
+
+| Métrica operativa | OpenThai2.2-OCR-Text | Typhoon OCR V2 0.8B |
+|---|---|---|
+| Hardware | CPU | GPU NVIDIA |
+| Segundos por página | 0,39 en CPU (Intel Xeon) | 1,71 en H100 (con cabeza EAGLE-3) |
+| Throughput | ~57.000 páginas/hora en 8 núcleos | No disponible |
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU; no requiere GPU.
-- Modelos ONNX de pequeño tamaño (detector 1,8 MB, reconocedor 2,4 MB) que caben en cualquier equipo convencional.
-- Rendimiento aproximado: 0,5 segundos de CPU por página A4 densa, unas 950 páginas por minuto en 8 núcleos Xeon.
-- Las páginas de libros antiguos tardan entre un 15 % y un 30 % más porque sus líneas se leen dos veces.
-- Opciones de despliegue: OpenVINO u ONNX Runtime sobre CPU.
-- No se dispone de datos de latencia o throughput para otras configuraciones de hardware.
+- VRAM: no requiere GPU; consume unos 450 MB de RAM por proceso trabajador.
+- GPU recomendadas: ninguna necesaria. El modelo está diseñado para CPU.
+- Cabe en cualquier CPU de consumo; el rendimiento mejora en procesadores con AMX (bfloat16 vía OpenVINO).
+- Opciones de despliegue: OpenVINO (recomendado) u ONNX Runtime; runtime Python propio en `runtime/line_engine.py` con clase `LineOCR`.
+- Estrategia de escalado: un proceso trabajador por núcleo con `threads=1`, ya que el multihilo dentro de un proceso deja de escalar a partir de unos 2 núcleos.
+- Latencia: 0,39 s por página en CPU Intel Xeon; throughput de ~57.000 páginas/hora en 8 núcleos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Ejecución | Contexto/página |
+| Modelo | Parámetros | Hardware | Precisión media (12 conjuntos) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenThai2.1-OCR-Text-20261118 | OCR (detección + CTC) | th, en | Apache 2.0 | CPU (ONNX/OpenVINO) | No aplica |
-| OpenThai2.1-OCR-Markdown-20261118 | OCR con salida Markdown | th, en | No disponible | No disponible | No disponible |
-| PP-OCRv6-tiny (componente) | Detector de líneas | No disponible | No disponible | CPU | No aplica |
-
-No se dispone de información sobre otros modelos OCR comparables en la documentación proporcionada.
+| OpenThai2.2-OCR-Text | 2,02 M | CPU | 88,2 | Apache-2.0 | Hugging Face (ONNX) |
+| Typhoon OCR V2 0.8B | 0,8 B | GPU NVIDIA | 85,1 | No disponible en la información proporcionada | No disponible |
+| PaddlePaddle PP-OCRv6-tiny | No disponible | CPU/GPU | No disponible | Apache-2.0 | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo reconoce texto impreso; no está diseñado para manuscritos ni texto en imágenes complejas no documentadas.
-- No genera tablas estructuradas ni Markdown; para ello debe usarse la variante OpenThai2.1-OCR-Markdown-20261118.
-- No corrige el sara am (ำ) de la fuente Thonburi a tamaños grandes, limitación reconocida por el autor.
-- La relectura de líneas con marcas flotantes puede alterar únicamente las marcas, pero no los dígitos; aun así, conviene validar en dominios no cubiertos por las pruebas.
-- El reconocimiento de fuentes sin bucle depende de una relectura condicional; líneas sin indicios de letras latinas espurias no se releen y podrían contener errores en fuentes no vistas.
-- Solo soporta tailandés e inglés; otros idiomas no están cubiertos.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones de los componentes de terceros (PP-OCRv6-tiny) si se redistribuyen.
-- No se dispone de información sobre sesgos, alucinación (no aplica a OCR discriminativo) ni robustez fuera de las 22 condiciones documentadas.
-- El repositorio tiene un tamaño de 0,0 GB según Hugging Face, lo que puede indicar que los pesos se alojan externamente o que la métrica no está actualizada; conviene verificar la disponibilidad de los archivos antes de desplegar.
+- Solo texto impreso: la escritura manual (10,3 frente a 69,8 de Typhoon OCR V2) y el texto en escena se leen mal.
+- Recibos fotografiados en ángulo: precisión del 68,3, inferior a la de modelos generativos mayores.
+- No genera tablas ni Markdown; para eso existe OpenThai2.2-OCR-Markdown-20261127.
+- Un ๙ que el detector o el reconocedor pierden no se recupera con el clasificador `judge9.onnx`.
+- Solo cubre tailandés e inglés; otros idiomas no están soportados.
+- Riesgo de alucinación bajo en sentido estricto (no es generativo), pero puede producir errores de sustitución de caracteres en tipografías antiguas o degradadas.
+- Licencia Apache-2.0 permite uso comercial sin restricciones adicionales documentadas.
+- El identificador de este repositorio (`OpenThai2.1-OCR-Text-20261118`) redirige al repositorio actual 2.2; conviene fijar la etiqueta `v2.2.1` en producción.
+- El enderezado de fotos requiere descargar aparte el modelo UVDoc (PaddlePaddle/UVDoc_onnx) y ONNX Runtime.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/iapp/OpenThai2.1-OCR-Text-20261118
-- Variante Markdown: https://huggingface.co/iapp/OpenThai2.1-OCR-Markdown-20261118
+- Repositorio actual (redirección): https://huggingface.co/iapp/OpenThai2.2-OCR-Text-20261127
+- Modelo de tablas y Markdown: https://huggingface.co/iapp/OpenThai2.2-OCR-Markdown-20261127
 - Guía de ejecución (inglés): https://iapp.co.th/en/blog/openthai2p0-ocr-how-to-run
 - Guía de ejecución (tailandés): https://iapp.co.th/blog/openthai2p0-ocr-how-to-run
 - Guía de ejecución (chino): https://iapp.co.th/zh-CN/blog/openthai2p0-ocr-how-to-run
-- Activos de la model card: https://huggingface.co/datasets/iapp/OpenThai2.0-model-card-assets
+- API Document OCR de iApp: https://iapp.co.th/docs/ocr/document
+- Modelo UVDoc (ONNX): https://huggingface.co/PaddlePaddle/UVDoc_onnx
+- MonkeyOCRv2 (preprocesador de máscara de página): https://huggingface.co/zenosai/MonkeyOCRv2-S-Parsing

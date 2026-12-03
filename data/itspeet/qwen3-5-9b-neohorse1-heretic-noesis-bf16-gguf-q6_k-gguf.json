@@ -266,8 +266,6 @@
     "yo",
     "yue",
     "zu",
-    "base_model:AMAImedia/Qwen3.5-9B-NeoHorse1-Heretic-NOESIS-BF16-GGUF",
-    "base_model:quantized:AMAImedia/Qwen3.5-9B-NeoHorse1-Heretic-NOESIS-BF16-GGUF",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

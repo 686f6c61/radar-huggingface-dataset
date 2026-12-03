@@ -1,85 +1,100 @@
 # DeepNarra/Hiraya
 
 ## Resumen
-DeepNarra Hiraya 1.0 es un modelo de generación de texto de escala muy reducida (28,5 millones de parámetros en safetensors) publicado por la organización DeepNarra. Se presenta como la variante "Sovereign Edge" de un checkpoint mayor denominado Hiraya-1-Reasoning (0,91B de parámetros), del cual deriva mediante cuantización. Su diseño apunta a inferencia en dispositivos con recursos muy limitados, con un GGUF ternario de 5,85 MB y una velocidad declarada de 378,5 tokens por segundo en una Tesla T4.
 
-La arquitectura declarada es `DeepNarraHirayaForCausalLM`, una mezcla de expertos jerárquica (H-MoE) de dos niveles con 92 sub-expertos por capa y un experto compartido persistente, combinada con un espacio latente continuo de 768 dimensiones inspirado en Coconut y con dinámicas simplécticas de Störmer-Verlet sobre geometría hiperbólica de Minkowski. El modelo activa aproximadamente 6,2 millones de parámetros por token en esta variante Edge.
+Hiraya es un modelo generativo de imagen desarrollado por DeepNarra, publicado bajo licencia Apache-2.0. Se trata de un Diffusion Transformer (DiT) con formulación de flow matching rectificado, construido sobre la arquitectura `LTXModel` (la misma familia que LTX-2) y orientado a la generación texto-a-imagen en una etapa inicial ("Stage-1") a resolución 256×256 con `T=1` (un único frame). El checkpoint principal contiene 119,17 millones de parámetros en el DiT, pero el repositorio distribuye además un codificador de texto propio (67,62 M) y un VAE causal 3D (11,77 M), sumando 120.327.696 parámetros en `model.safetensors`.
 
-Su relevancia actual reside en la propuesta de razonamiento en latente continuo a un coste computacional mínimo y en el empaquetado BitNet b1.58 (TQ1_0) para despliegue en CPU y Ollama. La información disponible proviene exclusivamente de la model card del autor; no se han localizado evaluaciones independientes ni resultados de benchmarks verificables.
+Su relevancia radica en la propuesta de "soberanía" de pesos: el autor elimina cualquier dependencia de pesos externos en tiempo de inferencia (los profesores temporales `google/flan-t5-base` y el VAE de `Wan-AI/Wan2.1-T2V-1.3B-Diffusers` se destilaron y se borraron antes de guardar), de modo que todo el pipeline —tokenizador, encoder de texto, DiT y VAE— es propio de DeepNarra. Además, mantiene una interfaz de conector de embeddings de 768 dimensiones compatible con el estilo LTX (`Embeddings1DConnector`), lo que permite acoplar módulos externos como `DeepNarra/Paham` sin fusionar checkpoints.
+
+El modelo se presenta como una base de una hoja de ruta progresiva: la etapa 1 cubre imágenes a 256×256, la etapa 1.5 planea refinamiento a 512×512, la etapa 2 expande a vídeo (`T = 5..17` frames) reutilizando los mismos pesos 3D Split-RoPE, y la etapa 3 añade audio sincronizado. Es, por tanto, un modelo pequeño y experimental más que un generador de producción, pero con una arquitectura y trazabilidad de entrenamiento poco habituales en modelos de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DeepNarraHirayaForCausalLM: H-MoE jerárquico de dos niveles (23 macro-motores x 4 micro-expertos = 92 sub-expertos por capa) con experto compartido persistente, espacio latente continuo de 768 dimensiones (Coconut) e integrador simpléctico Störmer-Verlet |
-| Parametros totales | 28.520.370 (28,5M) en safetensors; 1.331 tensores |
-| Parametros activos | ~6,2M por token en esta variante Edge (~100M por token en el checkpoint completo de 0,91B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BitNet b1.58 ternario TQ1_0 (1,58 bits por peso); safetensors en precisión nativa no especificada |
-| Idiomas soportados | inglés y multilingüe (según etiquetas de la model card); lista concreta de idiomas no disponible |
+| Arquitectura | Diffusion Transformer (DiT) con flow matching rectificado; `LTXModel` / `BasicAVTransformerBlock`, Split-RoPE 3D `(T, H, W)`, `TPUSafeRMSNorm`, AdaLN-Zero |
+| Parametros totales | 120.327.696 (DiT: 119.173.168; encoder de texto: 67,62 M; VAE: 11,77 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (pesos en safetensors BF16 según telemetría de entrenamiento) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors, 108,95 MB) y GGUF (model-TQ1_0.gguf, 5,85 MB) |
+| Formato de pesos | safetensors (`model.safetensors`, `sovereign_text_encoder.safetensors`, `sovereign_vae.safetensors`) |
 
 ## Arquitectura y entrenamiento
-El modelo emplea una mezcla de expertos jerárquica en la que cada token activa el experto compartido persistente más los expertos enrutados por Top-K entre 23 macro-motores, cada uno con 4 micro-expertos. Sobre esa base se añade un mecanismo de deliberación en espacio latente continuo de 768 dimensiones (estilo Coconut), con "scratchpads" explícitos `<think>` y `<latent_thought>` que permiten evolucionar vectores de pensamiento antes de emitir tokens discretos. La dinámica latente se modela con un integrador simpléctico de Störmer-Verlet con cota declarada de conservación de energía inferior a 1e-13, y los conceptos jerárquicos se proyectan sobre un hiperboloide de Lorentz para embeddings de árbol sin distorsión, con exploración estocástica de Langevin.
 
-Los datos de entrenamiento citados son HuggingFaceFW/fineweb-edu (ODC-By-1.0), CohereForAI/aya_collection (Apache-2.0) y m-a-p/CodeFeedback-Filtered-Instruction. No se especifican en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. Tampoco se detalla la receta de destilación o cuantización que produce esta variante Edge a partir del checkpoint base Hiraya-1-Reasoning.
+El núcleo es un DiT de 12 capas con 12 cabezas de 64 dimensiones (768 de ancho), configurado como `LTXModelType.VideoOnly` con `T=1`, lo que en la práctica genera un único frame de 256×256. Usa Split-RoPE 3D para codificar posición en los ejes temporal, de altura y de anchura, normalización `TPUSafeRMSNorm` y modulación AdaLN-Zero. Los latentes tienen 16 canales (`latent_channels=16`). El codificador de texto es un módulo propio sobre un tokenizador BPE `deepnarra_tokenizer` de 40.960 entradas que produce 32 slots de 768 dimensiones, destilado del Flan-T5 temporal. El VAE es un modelo causal 3D con `base_channels=64` y `z_dim=16`, con factor de compresión espacial 8× y temporal 4×, destilado del VAE de Wan2.1.
+
+El entrenamiento se documenta en dos fases sobre TPU (Colab `v6e-1` con `torch_tpu` y BF16 AMP). La fase A, de destilación de profesores no vinculantes, se ejecutó durante 800 pasos sobre `jackyhate/text-to-image-2M` (412,4 s), con `skip = (T:0, V:0)`; la pérdida de reconstrucción del VAE bajó de 0,6142 a 0,1131 (mejor 0,0915), la latente de 0,6069 a 0,0577 (mejor 0,0475) y la similitud coseno del encoder de texto subió de 0,001 a 0,420 (mejor 0,481). La fase B, de flow matching imagen-primero totalmente propio, se ejecutó durante 2.000 pasos con `DIT_BATCH=4` (635,8 s) y `skip = 0` en todos los pasos, con `flow_mse` convergiendo a 0,0978 en el paso 2.000. La inferencia verificada usa Euler con 24 pasos y CFG 4,5, sin cargar ningún peso externo.
 
 ## Capacidades
-- Generación de texto autoregresiva con pipeline `text-generation` y compatibilidad con `transformers`.
-- Razonamiento en latente continuo mediante los modos `<think>` y `<latent_thought>`, orientado a tareas de matemáticas y código.
-- Capacidad multilingüe declarada en las etiquetas del modelo, aunque sin listado explícito de idiomas.
-- Despliegue en CPU y entornos de borde gracias al GGUF ternario TQ1_0 y al `Modelfile` incluido para Ollama.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible de forma explícita; la deliberación latente multi-hop es la única indicación relacionada.
-- Capacidades de visión o audio: no disponibles.
+
+- Generación de imagen texto-a-imagen a 256×256 píxeles (etapa 1, `T=1`).
+- Pipeline de inferencia completamente autocontenido: `SovereignTextEncoder -> HirayaDiT -> SovereignVideoVAE`, sin pesos de terceros.
+- Compatibilidad declarada con la etapa 2 `AudioVideo` mediante carga `strict=False` (0 claves inesperadas), como preparación para vídeo y audio sincronizado.
+- Interfaz `Embeddings1DConnector` de 768 dimensiones para acoplar módulos externos como `DeepNarra/Paham`.
+- Codificación de prompts mediante tokenizador BPE propio (40.960 entradas, 32 slots de 768).
+- Compresión causal 3D de imagen y vídeo mediante el VAE propio (8× espacial, 4× temporal).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni matemáticas; el modelo base `DeepNarra/Hiraya-1-Reasoning` no se describe en la información disponible.
 
 ## Casos de uso
-- Clasificación y etiquetado de texto en el borde: con 28,5M de parámetros y un GGUF de 5,85 MB, el modelo puede ejecutarse en dispositivos con RAM mínima para tareas de categorización o extracción de entidades en local.
-- Filtrado y moderación en tiempo real: su velocidad declarada de 378,5 tok/s en una T4 permite procesar flujos de texto continuos en pipelines de bajo coste.
-- Prototipado rápido de asistentes conversacionales: el `Modelfile` incluido permite levantar un endpoint local con Ollama en minutos para validar flujos antes de escalar a modelos mayores.
-- Generación de código asistida en entornos de desarrollo integrados: el entrenamiento incluye CodeFeedback-Filtered-Instruction, lo que lo hace apto para autocompletado ligero o sugerencias de fragmentos cortos en herramientas de escritorio.
-- Investigación en razonamiento latente: sirve como banco de pruebas reproducible para estudiar deliberación continua, dinámicas simplécticas e H-MoE a una escala que cabe en una sola GPU consumer.
-- Despliegue en sistemas embebidos y robótica de bajo consumo: el formato ternario de 1,58 bits por peso reduce el coste de memoria y energía, adecuado para inferencia offline en hardware limitado.
-- Educación y demostraciones: su tamaño permite distribuirlo junto con cuadernos didácticos sobre arquitecturas MoE y cuantización BitNet sin infraestructura dedicada.
+
+- Investigación en flow matching y DiT: el modelo sirve como banco de pruebas reproducible de una arquitectura LTX con telemetría de entrenamiento publicada (pasos, pérdidas, tiempos), útil para estudiar convergencia y estabilidad en TPU.
+- Generación de prototipos visuales de baja resolución: con 256×256 y 24 pasos Euler, es adecuado para iterar ideas de composición o estilo antes de pasar a un modelo mayor.
+- Destilación de codificadores de texto: el `SovereignTextEncoder` puede reutilizarse como encoder ligero de 67,62 M en otros pipelines que necesiten 32 slots de 768 dimensiones sin cargar un T5 completo.
+- Compresión latente de vídeo e imagen: el VAE causal 3D (11,77 M) con 8× espacial y 4× temporal puede emplearse de forma independiente para codificar clips cortos en latentes de 16 canales.
+- Base para investigación de modelos soberanos: útil en entornos donde no se permite cargar pesos de terceros por motivos de licencia o auditoría, ya que el pipeline completo es propio y Apache-2.0.
+- Experimentación con acoplamiento de módulos: la interfaz `Embeddings1DConnector` de 768 dimensiones permite probar conectores externos (por ejemplo `Paham`) sin fusionar checkpoints, útil para estudiar composición modular de modelos generativos.
+- Docencia y divulgación: su tamaño reducido y su arquitectura documentada permiten explicar un DiT completo con flow matching en hardware asequible.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. La model card declara una velocidad medida de 378,5 tokens por segundo y 42,27 ms de latencia por paso en una Tesla T4, pero no incluye puntuaciones en MMLU, HumanEval, GSM8K ni otras evaluaciones estándar.
+
+No se han publicado resultados de benchmarks en la información disponible. La model card solo incluye telemetría de entrenamiento (pérdidas y tiempos), no métricas de calidad como FID, CLIP score, MMLU o HumanEval.
+
+| Métrica de entrenamiento | Valor |
+|---|---|
+| `flow_mse` final (fase B, paso 2.000) | 0,0978 |
+| `V_rec` VAE (fase A) | 0,6142 → 0,1131 (mejor 0,0915) |
+| `V_lat` VAE (fase A) | 0,6069 → 0,0577 (mejor 0,0475) |
+| `T_cos` encoder de texto (fase A) | 0,001 → 0,420 (mejor 0,481) |
+| Pasos con `skip` en fase B | 0 de 2.000 |
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: inferior a 1 GB en safetensors (108,95 MB de pesos más estados de activación); aproximadamente 6 MB para el GGUF TQ1_0.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; la model card verifica funcionamiento en Tesla T4.
-- Cabe en GPU consumer: sí, en cualquier GPU moderna (RTX 3060, RTX 4090, integradas con suficiente memoria compartida) e incluso en CPU.
-- Opciones de despliegue: Ollama mediante el `Modelfile` incluido, `transformers` con carga de safetensors, y presumiblemente llama.cpp por el formato GGUF (no confirmado explícitamente).
-- Latencia y throughput: 42,27 ms por paso y 378,5 tok/s medidos en Tesla T4 según el autor; no hay datos para otras plataformas.
+
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 120,3 M de parámetros totales en BF16, los pesos ocupan aproximadamente 240 MB; sumando activaciones y buffers del VAE y del encoder de texto, la inferencia cabe holgadamente en GPUs de consumo.
+- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM debería ser suficiente; el autor verificó el entrenamiento en TPU v6e-1, no en GPU.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares, aunque no se publican cifras medidas.
+- Opciones de despliegue: la librería declarada es `transformers`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a LLM, no a DiT).
+- Latencia y throughput: no disponibles. Solo se conoce el tiempo de entrenamiento (635,8 s para 2.000 pasos con batch 4 en TPU), no el de inferencia.
 
 ## Comparativa con modelos similares
-No se dispone de datos de benchmarks ni de especificaciones verificables de modelos comparables en la información proporcionada. A continuación se ofrece una comparación estructural con alternativas de escala similar ampliamente conocidas, limitada a parámetros y licencia:
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
+| Modelo | Parámetros | Contexto / resolución | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| DeepNarra Hiraya 1.0 | 28,5M (6,2M activos) | no disponible | Apache-2.0 | safetensors, GGUF TQ1_0 |
-| SmolLM2-135M | 135M | 8.192 tokens (según documentación pública) | Apache-2.0 | safetensors, GGUF |
-| Qwen2.5-0.5B | 494M | 32.768 tokens (según documentación pública) | Apache-2.0 | safetensors, GGUF |
-| TinyLlama-1.1B | 1,1B | 2.048 tokens (según documentación pública) | Apache-2.0 | safetensors, GGUF |
+| DeepNarra/Hiraya | 120,3 M (total) | 256×256, `T=1` | Apache-2.0 | Hugging Face |
+| Wan-AI/Wan2.1-T2V-1.3B | 1,3 B (VAE usado como profesor) | vídeo texto-a-vídeo | no disponible en la información | Hugging Face |
+| google/flan-t5-base | 220 M (encoder usado como profesor) | texto, 512 tokens | Apache-2.0 | Hugging Face |
 
-La comparación de rendimiento no es posible con los datos disponibles; las cifras de contexto de los modelos alternativos provienen de su documentación pública y no de la información proporcionada para Hiraya.
+No se dispone de datos de benchmarks ni de comparativas de calidad con otros DiT de tamaño similar en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
-- Con 28,5M de parámetros totales y ~6,2M activos, la capacidad de conocimiento factual y de razonamiento complejo es estructuralmente muy limitada; no es adecuado para tareas que requieran amplio conocimiento del mundo.
-- No se han publicado evaluaciones independientes ni benchmarks estándar; las afirmaciones de la model card (velocidad, conservación de energía, geometría hiperbólica) no están verificadas externamente.
-- La longitud de contexto no se especifica, lo que impide planificar despliegues con conversaciones largas o documentos extensos.
-- El listado concreto de idiomas soportados no está disponible; la etiqueta "multilingual" no garantiza calidad en castellano ni en otros idiomas distintos del inglés.
-- Riesgo de alucinación elevado por el tamaño reducido del modelo y por la falta de datos sobre fases de alineación (RLHF/DPO).
-- La licencia Apache-2.0 permite uso comercial, pero las atribuciones de los datasets upstream (ODC-By-1.0 para fineweb-edu) deben respetarse según los términos indicados en el repositorio.
-- La terminología de la model card (dinámicas simplécticas, hiperboloide de Lorentz, Coconut) es poco habitual y no viene acompañada de publicaciones técnicas que la respalden; conviene tratarla con cautela hasta disponer de validación independiente.
-- El modelo se publicó en octubre de 2026 con 384 descargas y 0 likes, lo que indica una adopción muy baja y ausencia de comunidad que reporte problemas.
+
+- Resolución limitada: la etapa 1 genera únicamente 256×256 píxeles; el refinamiento a 512×512 (etapa 1.5) está planificado pero no completado.
+- Solo imagen: la generación de vídeo (`T > 1`) y de audio corresponde a etapas futuras de la hoja de ruta, no a este checkpoint.
+- Entrenamiento corto: 2.000 pasos de flow matching y 800 de destilación son un régimen muy reducido; la calidad visual esperable es la de una base experimental, no la de un modelo de producción.
+- Riesgo de alucinación visual y de artefactos: no se documentan evaluaciones de fidelidad al prompt ni de coherencia; con `flow_mse` de 0,0978 no hay garantía de calidad perceptual.
+- Idiomas: no se especifican idiomas soportados por el tokenizador ni por el encoder de texto; el comportamiento multilingüe es desconocido.
+- Sesgos: no se documenta ningún análisis de sesgos del dataset `jackyhate/text-to-image-2M` ni del proceso de destilación.
+- Licencia: Apache-2.0 permite uso comercial, pero el autor no ofrece garantías ni soporte; conviene revisar la procedencia de los datos de entrenamiento antes de un despliegue comercial.
+- Tamaño del repositorio: 749,5 GB, muy superior al de los pesos declarados (unos 794 MB entre los tres safetensors), lo que sugiere artefactos adicionales no descritos; hay que verificar qué se descarga antes de consumir el repo.
+- Sin métricas de producción: no hay datos de latencia, throughput ni calidad comparada, por lo que no es recomendable como componente crítico sin evaluación propia.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/DeepNarra/Hiraya
-- Checkpoint completo de referencia: https://huggingface.co/DeepNarra/Hiraya-1-Reasoning
 - Organización DeepNarra: https://huggingface.co/DeepNarra
-- Licencia Apache-2.0: http://www.apache.org/licenses/LICENSE-2.0
-- Dataset fineweb-edu: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
-- Dataset aya_collection: https://huggingface.co/datasets/CohereForAI/aya_collection
-- Dataset CodeFeedback-Filtered-Instruction: https://huggingface.co/datasets/m-a-p/CodeFeedback-Filtered-Instruction
+- Modelo base declarado: https://huggingface.co/DeepNarra/Hiraya-1-Reasoning
+- Módulo opcional Paham: https://huggingface.co/DeepNarra/Paham
+- Dataset de entrenamiento: https://huggingface.co/datasets/jackyhate/text-to-image-2M
+- Profesor de texto (eliminado del checkpoint): https://huggingface.co/google/flan-t5-base
+- Profesor VAE (eliminado del checkpoint): https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers

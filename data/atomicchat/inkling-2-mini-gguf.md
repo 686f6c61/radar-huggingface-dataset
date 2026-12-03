@@ -2,60 +2,73 @@
 
 ## Resumen
 
-Inkling-2-Mini es un modelo de mezcla de expertos (MoE) de 26.400 millones de parámetros totales con 3.400 millones activos, desarrollado por Thinking Machines, que acepta entrada de texto e imagen. La versión aquí descrita es la cuantización GGUF publicada por AtomicChat, pensada para ejecución local con llama.cpp y compatible con endpoints. Su arquitectura incorpora un núcleo con bucles (looped core): las 12 capas centrales de sus 24 capas se ejecutan tres veces, lo que da 48 pasadas de capa efectivas.
+Inkling-2-Mini es un modelo de lenguaje y vision de tipo mixtura de expertos (MoE) desarrollado por Thinking Machines, distribuido en formato GGUF por AtomicChat para su uso con llama.cpp y aplicaciones de escritorio. Con 26.070.385.152 parametros totales (26,4B) y 3,4B parametros activos, emplea 128 expertos con 8 activos por token y una arquitectura de nucleo en bucle: las 12 capas centrales de sus 24 capas totales se ejecutan tres veces. Acepta entrada de texto e imagen, lo que lo situa en la categoria image-text-to-text.
 
-El modelo resulta relevante porque combina una ventana de contexto eficiente (solo 4 de las 24 capas usan atención completa; el resto emplea una ventana de 1024 tokens, lo que mantiene pequeña la caché KV) con un reparto de expertos que concentra el 94% de los pesos, permitiendo cuantizaciones agresivas sin degradar demasiado la calidad. La licencia Apache-2.0 facilita su uso comercial.
+La relevancia de esta publicacion radica en la disponibilidad de pesos cuantizados de alta calidad con licencia Apache-2.0, lo que permite ejecucion local y offline en hardware de consumo. AtomicChat ha publicado multiples variantes de cuantizacion, incluyendo builds experimentales IQ2 de aproximadamente 10,2 GB con calibracion mediante importance matrix, orientadas a tareas de razonamiento. El repositorio acumula 269.312 descargas y 114 likes, lo que indica una adopcion significativa.
 
-AtomicChat publica 15 archivos GGUF con recetas por tensor (formato AD, Atomic Dynamic), midiendo la fidelidad frente al BF16 original con top-1 y divergencia KL. Los archivos de 4 bits alcanzan un 96-97% de top-1, y el Q8_0 llega al 97,7%, que el autor considera el techo práctico del modelo.
+El modelo base es thinkingmachines/Inkling-2-Mini, y esta ficha describe la distribucion GGUF de AtomicChat, que replica la licencia Apache-2.0 del modelo original. La informacion disponible no detalla la longitud de contexto, los idiomas soportados ni los datos de entrenamiento del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con núcleo con bucles (looped core); 24 capas, las 12 centrales ejecutadas 3 veces (48 pasadas) |
-| Parámetros totales | 26.070.385.152 (26,4B) |
-| Parámetros activos | 3,4B (128 expertos, 8 activos) |
-| Longitud de contexto | No disponible en la información proporcionada (se documenta una ventana de atención de 1024 tokens en 20 de las 24 capas) |
-| Tipos de cuantización | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, AD-Q6_K, AD-Q5_K, AD-Q4_K, AD-IQ4_XS, AD-IQ3_S, AD-IQ3_XXS, AD-IQ2_S, AD-IQ2_XXS, AD-IQ2_M, AD-IQ2_XXS-Q2, AD-IQ1_M, AD-IQ1_S |
-| Idiomas soportados | No disponibles (el corpus de evaluación cubre 30 idiomas) |
+| Arquitectura | Transformer de mixtura de expertos (MoE) con nucleo en bucle (12 de 24 capas ejecutadas 3 veces) |
+| Parametros totales | 26.070.385.152 (26,4B) |
+| Parametros activos | 3,4B (128 expertos, 8 activos) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16, Q8_0, AD-Q6_K, Q6_K, Q5_K_M, AD-Q5_K, Q4_K_M, AD-Q4_K, AD-IQ2_XXS y variantes IQ2 experimentales (reasoning-core, reasoning-outer-rebalance, keep-down-tail, outer-rebalance) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
+| Formato de pesos | GGUF (llama.cpp); BF16 de referencia en 2 partes |
+| Entrada multimodal | Texto e imagen (pipeline image-text-to-text) |
+| Tamano del repo | 613,8 GB |
+| Fecha de creacion | 2026-11-20 |
+| Ultima actualizacion | 2026-12-01 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de mezcla de expertos con 24 capas, 128 expertos y 8 activos por token, sobre el que se aplica un mecanismo de bucle: las 12 capas intermedias se recorren tres veces, de modo que un token atraviesa 48 pasadas de capa. Solo 4 de las 24 capas utilizan atención completa; las demás usan una ventana de 1024 tokens, lo que reduce drásticamente el tamaño de la caché KV en inferencia. El modelo procesa texto e imagen mediante un proyector de visión separado (mmproj).
+Inkling-2-Mini emplea una arquitectura de mixtura de expertos con 128 expertos y 8 activos por token, sobre un total de 26,4B parametros de los que 3,4B se activan en cada paso. La innovacion estructural mas destacable es el nucleo en bucle: de las 24 capas del modelo, las 12 centrales se ejecutan tres veces, lo que incrementa la profundidad efectiva de computo sin aumentar el numero de parametros. El modelo acepta entrada de texto e imagen, lo que requiere un codificador visual integrado, aunque la informacion disponible no detalla su arquitectura ni el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada. La model card de AtomicChat solo documenta el proceso de cuantización: medición de top-1 y divergencia KL frente a los logits BF16 generados en una H100, con 87 fragmentos de 4096 tokens sobre un corpus neutro en 30 idiomas, usando `llama-perplexity --kl-divergence` de llama.cpp (PR #32695). La matriz de importancia y las recetas por tensor están publicadas en el dataset de métricas.
+La distribucion de AtomicChat anade una capa de optimizacion sobre el modelo base. Los archivos AD (Atomic Dynamic) asignan un tipo de cuantizacion distinto a cada tensor: los expertos, que concentran el 94% de los pesos, absorben la mayor compresion, mientras que la atencion y los controladores del bucle se mantienen en Q8_0. La calibracion se realizo con una importance matrix recogida sobre el corpus completo a 4.096 tokens de contexto usando pesos BF16. Las variantes IQ2 experimentales de diciembre de 2026 se calibraron con un enfasis adicional en ejemplos de razonamiento en dos de los builds.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Entrada de imagen (pipeline image-text-to-text) mediante proyector de visión F16, BF16 o Q8_0.
-- Razonamiento y respuesta a instrucciones (etiqueta `conversational`).
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Ejecución local y offline mediante llama.cpp.
-- Capacidades multilingües: el corpus de evaluación cubre 30 idiomas, aunque no se detalla la lista oficial de idiomas soportados.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponibles en la información proporcionada.
+- Generacion de texto conversacional y razonamiento multi-paso, con variantes de cuantizacion optimizadas especificamente para tareas de razonamiento (reasoning-core).
+- Razonamiento matematico y cientifico, validado en los conjuntos GPQA Diamond y AIME 2025.
+- Procesamiento de entrada de imagen junto con texto (image-text-to-text), lo que habilita tareas de comprension visual.
+- Ejecucion local y offline mediante llama.cpp, sin dependencia de servicios en la nube.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su integracion en servicios con API compatible con OpenAI.
+- Modo conversacional (tag conversational) para dialogos multi-turno.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede mantener conversaciones multi-turno en máquinas de consumo gracias a que los archivos de 4 bits ocupan entre 16,5 y 17,4 GB y la caché KV es reducida (solo 4 capas con atención completa).
-- Análisis de documentos con imágenes: al aceptar entrada image-text-to-text, puede describir capturas, diagramas o documentos escaneados junto con texto, usando el proyector de visión Q8_0 (0,35 GB) en equipos con poca memoria.
-- Despliegue en portátiles y estaciones de trabajo sin GPU de datacenter: los archivos AD-IQ3_S (13,34 GB) y AD-IQ4_XS (15 GB) permiten ejecutar el modelo en GPUs de consumo de 16-24 GB con una fidelidad top-1 del 94-96%.
-- Procesamiento por lotes en servidores con A10 o H100: los archivos Q8_0 (27,74 GB) y AD-Q6_K (23,79 GB) ofrecen calidad casi BF16 (97,6-97,7% top-1) para pipelines de generación a gran escala.
-- Experimentación e investigación sobre arquitecturas MoE con bucles: el modelo sirve para estudiar el efecto del bucle de capas en la cuantización, ya que el autor documenta que el redondeo se acumula a lo largo de las 48 pasadas.
-- Evaluación de cuantizaciones en producción: el conjunto de métricas publicado (top-1 y KLD por archivo) permite elegir el compromiso tamaño/calidad con datos medidos, por ejemplo AD-Q4_K con calidad de Q5_K_M y 3,3 GB menos.
-- Integración en aplicaciones de chat de escritorio: la etiqueta `endpoints_compatible` y el soporte de llama.cpp facilitan conectarlo a clientes compatibles con la API de OpenAI.
+- Razonamiento cientifico asistido: el modelo responde preguntas de nivel posgrado en fisica, quimica y biologia (GPQA Diamond), por lo que resulta adecuado para herramientas de estudio y verificacion de hipotesis donde se requiere razonamiento encadenado con presupuesto de tokens controlado.
+- Resolucion de problemas matematicos competitivos: con las variantes IQ2 calibradas para razonamiento, puede abordar problemas de AIME con generacion limitada a 6.144 tokens, util en entornos educativos o de evaluacion automatizada.
+- Analisis de documentos con imagenes: al aceptar entrada image-text-to-text, permite extraer y razonar sobre contenido de capturas, diagramas o figuras en flujos de revision tecnica.
+- Asistente conversacional local: su naturaleza offline y su licencia Apache-2.0 lo hacen apto para despliegues en escritorio mediante Atomic Chat o llama.cpp, sin enviar datos a terceros.
+- Evaluacion comparativa de cuantizaciones: los builds AD con metricas de top-1 y KLD publicadas permiten a investigadores medir el impacto de la compresion en la calidad de la distribucion de siguiente token.
+- Prototipado de pipelines multimodales: la compatibilidad con endpoints permite montar un servicio local con API compatible para pruebas de integracion antes de escalar a infraestructura mayor.
+- Investigacion sobre arquitecturas en bucle: el diseno de capas repetidas tres veces lo convierte en un objeto de estudio para experimentos sobre profundidad efectiva frente a parametros totales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Sí se publican métricas de fidelidad de cuantización frente al BF16:
+Los unicos datos publicados corresponden a la evaluacion interna de los builds IQ2 experimentales de AtomicChat sobre 64 preguntas seleccionadas de GPQA Diamond y los 30 problemas de AIME 2025, con temperatura 0, esfuerzo de razonamiento bajo y limites de generacion de 3.072 y 6.144 tokens respectivamente. La KLD media se midio sobre 32 fragmentos de corpus neutro frente a la referencia BF16.
 
-| Archivo | Tamaño (GB) | Top-1 | KLD media |
+| Build | Tamano | GPQA Diamond | AIME 2025 | Total | KLD media |
+|---|---:|---:|---:|---:|---:|
+| AD-IQ2_XXS anterior | 10,425 GB | 43/64 | 21/30 | 64/94 | 0,08144 |
+| reasoning-core | 10,180 GB | 47/64 | 19/30 | 66/94 | 0,09070 |
+| reasoning-outer-rebalance | 10,197 GB | 47/64 | 18/30 | 65/94 | 0,07715 |
+| keep-down-tail | 10,180 GB | 43/64 | 21/30 | 64/94 | 0,07786 |
+| outer-rebalance | 10,197 GB | 38/64 | 16/30 | 54/94 | 0,07691 |
+
+Calidad de las cuantizaciones frente a BF16 (top-1 y KLD media):
+
+| Archivo | GB en disco | top-1 | KLD media |
 |---|---:|---:|---:|
-| BF16 (referencia) | 52,2 | — | — |
+| BF16 (2 partes) | 52,2 | referencia | referencia |
 | Q8_0 | 27,74 | 97,7% | 0,0033 |
 | AD-Q6_K | 23,79 | 97,6% | 0,0037 |
 | Q6_K | 23,40 | 97,3% | 0,0047 |
@@ -63,54 +76,50 @@ No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, 
 | AD-Q5_K | 19,07 | 97,1% | 0,0052 |
 | Q4_K_M | 17,38 | 94,7% | 0,0165 |
 | AD-Q4_K | 16,53 | 96,3% | 0,0080 |
-| AD-IQ4_XS | 15,00 | 95,8% | 0,0101 |
-| AD-IQ3_S | 13,34 | 94,2% | 0,0205 |
-| AD-IQ3_XXS | 12,58 | 93,3% | 0,0271 |
-| AD-IQ2_S | 11,56 | 91,3% | 0,047 |
-| AD-IQ2_XXS | 10,43 | 88,5% | 0,084 |
-| AD-IQ2_M | 8,67 | 85,7% | 0,130 |
-| AD-IQ2_XXS-Q2 | 7,90 | 84,3% | 0,158 |
-| AD-IQ1_M | 7,26 | 81,1% | 0,236 |
-| AD-IQ1_S | 6,88 | 79,5% | 0,278 |
 
-Medición realizada con `llama-perplexity --kl-divergence` (PR #32695) sobre 87 fragmentos de 4096 tokens en 30 idiomas, con logits BF16 de referencia generados en una H100 y ejecución en H100 y A10.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el tamaño del archivo más la caché KV más aproximadamente 1 GB de buffers. La caché KV es pequeña porque solo 4 de las 24 capas usan atención completa.
-- GPU de consumo: los archivos AD-IQ3_S (13,34 GB) y AD-IQ4_XS (15 GB) caben en GPUs de 16 GB; AD-Q4_K (16,53 GB) y Q4_K_M (17,38 GB) requieren 24 GB (RTX 3090, RTX 4090). Los archivos de 1-2 bits (6,88-11,56 GB) caben en GPUs de 8-12 GB.
-- GPU profesionales: Q8_0 (27,74 GB) y AD-Q6_K (23,79 GB) se ejecutan en A10 (24 GB) y H100; el BF16 (52,2 GB) requiere H100 de 80 GB o varias GPU.
-- Despliegue: llama.cpp (build b12600 o b12603; los presets Q5_K_M y Q4_K_M están en el layout del PR #32695 y no cargan en b12600). Compatible con endpoints.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: aproximadamente 10,2 GB para los builds IQ2, 16,5 GB para AD-Q4_K, 19,1 GB para AD-Q5_K, 23,8 GB para AD-Q6_K y 27,7 GB para Q8_0. La referencia BF16 ocupa 52,2 GB.
+- GPU recomendadas: las cuantizaciones Q4 e IQ2 caben en GPUs de consumo con 16-24 GB de VRAM (por ejemplo, RTX 4080, RTX 4090); Q6_K y Q8_0 requieren 24 GB o mas; BF16 requiere GPUs de datacenter como A100 80 GB o H100.
+- Cabe en GPU de consumo: si, en las cuantizaciones Q4_K, AD-Q4_K, AD-Q5_K y los builds IQ2. Las variantes Q6_K y Q8_0 son viables en tarjetas de 24 GB.
+- Opciones de despliegue: llama.cpp (formato nativo), aplicacion Atomic Chat, y servicios compatibles con endpoints. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Nota de compatibilidad: los archivos Q5_K_M y Q4_K_M preset siguen en el layout del PR #32695 y no cargan en la build b12600 de llama.cpp.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de tareas que permitan una comparación de rendimiento con modelos alternativos. A continuación se comparan solo los datos estructurales conocidos:
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoria en la informacion proporcionada. A continuacion se comparan unicamente las caracteristicas estructurales conocidas frente a alternativas genericas de tamano y arquitectura similares; los valores de rendimiento de los competidores no estan disponibles.
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| Inkling-2-Mini (este) | 26,4B | 3,4B | No disponible | Apache-2.0 | GGUF en HF, base en HF |
-| Alternativas de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Inkling-2-Mini (GGUF AtomicChat) | 26,4B | 3,4B | no disponible | Apache-2.0 | GGUF, BF16 |
+| Alternativa MoE de ~25-30B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Alternativa densa de ~7-8B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La ventaja estructural de Inkling-2-Mini frente a modelos densos de parametros activos comparables es la relacion entre capacidad total (26,4B) y coste de inferencia (3,4B activos), ademas de su entrada multimodal. No se dispone de datos para cuantificar la diferencia de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El techo de fidelidad del modelo es del 97,7% de top-1 incluso en Q8_0; el autor atribuye la pérdida al redondeo acumulado en las 48 pasadas del bucle, aunque no lo ha verificado.
-- Los archivos de 1 y 2 bits degradan notablemente la calidad (top-1 entre 79,5% y 91,3%; KLD de hasta 0,278) y solo deberían usarse cuando no quepa nada mayor.
-- Los presets Q5_K_M y Q4_K_M de llama.cpp están en el layout del PR #32695 y no cargan en la build b12600.
-- Los nombres de los presets no reflejan el tipo real de todos los tensores: llama.cpp sustituye el tipo en la proyección down de los expertos (filas de 1152) por Q8_0/Q5_1 en Q6_K/Q5_K_M y por Q8_0/Q5_0 en Q4_K_M.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Sesgos conocidos: no documentados en la información disponible.
-- Idiomas oficialmente soportados: no disponibles; el corpus de evaluación cubre 30 idiomas, pero no se garantiza cobertura completa.
-- Licencia Apache-2.0: permite uso comercial, pero se recomienda revisar el archivo LICENSE del repositorio y la licencia del modelo base.
-- El repositorio ocupa 573 GB, por lo que conviene descargar solo los archivos necesarios.
+- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo entrenado sobre corpus web, es probable que herede sesgos de esos datos, pero no hay evidencia publicada en la model card.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible. Los benchmarks publicados se limitan a razonamiento cientifico y matematico con verificacion objetiva.
+- Limitaciones de contexto: la longitud de contexto no esta documentada; la calibracion de la importance matrix se realizo a 4.096 tokens, lo que sugiere que ese valor es relevante para el rendimiento de las cuantizaciones, pero no confirma la ventana maxima del modelo.
+- Idiomas: no se especifican los idiomas soportados, por lo que no puede garantizarse un rendimiento adecuado en castellano sin evaluacion previa.
+- Restricciones de licencia: Apache-2.0 permite uso comercial y modificacion con atribucion; no obstante, debe conservarse el aviso de licencia y verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini.
+- Caveat de produccion: los archivos Q5_K_M y Q4_K_M preset no cargan en llama.cpp b12600 por el layout del PR #32695; deben usarse las variantes AD o builds compatibles.
+- Los builds IQ2 son experimentales y su evaluacion se realizo con una sola ejecucion por build sobre un subconjunto de 64 preguntas de GPQA, lo que limita la significancia estadistica de las diferencias observadas.
+- La variante outer-rebalance muestra un KLD bajo pero un rendimiento notablemente inferior en razonamiento (54/94), lo que ilustra que una menor divergencia de distribucion no garantiza mejor calidad en tareas de razonamiento.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/AtomicChat/Inkling-2-Mini-GGUF
+- Repositorio Hugging Face: https://huggingface.co/AtomicChat/Inkling-2-Mini-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Métricas de cuantización: https://huggingface.co/datasets/AtomicChat/Inkling-2-Mini-GGUF-metrics
-- Guía para ejecutar Inkling 2 Mini en local: https://atomic.chat/blog/guides/how-to-run-inkling-2-mini-locally
+- Guia de ejecucion local: https://atomic.chat/blog/guides/how-to-run-inkling-2-mini-locally
 - Atomic Chat: https://atomic.chat/
 - GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
 - Discord: https://discord.gg/8wGSsvmg4V
 - X (Twitter): https://x.com/atomic_chat_hq
+- Ejemplo de ejecucion IQ2: https://huggingface.co/AtomicChat/Inkling-2-Mini-GGUF/blob/main/iq2-20261201/examples.md
+- Datos de evaluacion IQ2: https://huggingface.co/AtomicChat/Inkling-2-Mini-GGUF/blob/main/iq2-20261201/metrics.json
+- Manifiesto SHA-256: https://huggingface.co/AtomicChat/Inkling-2-Mini-GGUF/blob/main/iq2-20261201/manifest.json

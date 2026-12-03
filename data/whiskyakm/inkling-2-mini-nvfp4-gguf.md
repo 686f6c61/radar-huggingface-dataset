@@ -2,89 +2,98 @@
 
 ## Resumen
 
-Inkling-2-Mini-NVFP4-GGUF es una cuantizacion en formato GGUF del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario WhiskyAKM. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 26.070.385.152 parametros totales (aproximadamente 26B) y 3.4B parametros activos por token (5.4B efectivos, ya que 12 capas se ejecutan en bucle). Esta pensado para tareas de image-text-to-text, es decir, procesa imagenes y texto de forma conjunta, y esta orientado a conversacion multilingue.
+Inkling-2-Mini-NVFP4-GGUF es una cuantización en formato GGUF del modelo multimodal Inkling-2-Mini, desarrollado originalmente por Thinking Machines. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 26.070 millones de parámetros totales y aproximadamente 3.400 millones de parámetros activos (5.400 efectivos, ya que 12 capas se ejecutan en bucle). Está diseñado para tareas de imagen-texto-a-texto, con soporte multilingüe y orientación conversacional.
 
-La relevancia de esta publicacion concreta reside en el formato: el checkpoint original almacena las capas `ffn` 0-19 en NVFP4 y las capas 20-23 en MXFP8 (F8_E4M3), y esta version preserva esa mezcla de tipos de cuantizacion para su uso en llama.cpp y otros runtimes compatibles con GGUF. Se ofrecen varias variantes con distintos niveles de compresion y un fichero `mmproj.gguf` separado que aporta la capacidad de vision.
+Esta versión concreta, publicada por WhiskyAKM, resuelve el problema de ejecutar un modelo de 26B parámetros en hardware de consumo mediante cuantización mixta de precisión. El checkpoint original almacena las capas `ffn` 0-19 en NVFP4 y las capas 20-23 en MXFP8 (F8_E4M3); esta cuantización preserva esas capas de baja precisión y cuantiza el resto a Q2_K, Q3_K o Q4_K, logrando ficheros de entre 13,1 GB y 16,1 GB.
 
-El repositorio ocupa 144.8 GB en total, aunque los ficheros individuales van de 13.1 GB a 16.1 GB, lo que permite desplegar el modelo en hardware relativamente modesto segun la variante elegida. La licencia es Apache 2.0 y el modelo esta etiquetado como multilingue.
+La relevancia actual radica en que permite desplegar un modelo multimodal MoE de 26B en GPUs de consumo y en GPUs Blackwell con soporte nativo de NVFP4, manteniendo una divergencia KL (KLD) tan baja como 0,0184 en la variante recomendada. El repositorio acumula más de 20.000 descargas y se actualiza con frecuencia con nuevas matrices de importancia (imatrix) y métodos de cuantización mejorados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), con 12 capas en bucle (looped) |
-| Parametros totales | 26.070.385.152 (~26B) |
-| Parametros activos | 3.4B activos por token (5.4B efectivos) |
-| Longitud de contexto | no disponible (los ejemplos de uso emplean 32768 tokens) |
-| Tipos de cuantizacion | NVFP4, MXFP8 (F8_E4M3), Q4_K, Q3_K, Q2_K, IQ2_XXS, IQ3_XXS, BF16 (vision) |
-| Idiomas soportados | multilingue (sin desglose de idiomas) |
+| Arquitectura | Transformer Mixture of Experts (MoE) con 12 capas en bucle |
+| Parametros totales | 26.070.385.152 (26,07B) |
+| Parametros activos | 3,4B (5,4B efectivos por el bucle de capas) |
+| Longitud de contexto | 32.768 tokens (valor usado en los ejemplos de la model card; no se especifica el máximo oficial) |
+| Tipos de cuantizacion | NVFP4, MXFP8 (F8_E4M3), Q4_K, Q3_K, Q2_K, IQ2_XS, BF16 (vision) |
+| Idiomas soportados | Multilingüe (sin listado específico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama-cpp) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de tipo Mixture of Experts con 26B parametros totales y 3.4B activos por token. Un detalle arquitectonico destacable es que 12 capas se ejecutan en bucle, lo que eleva el computo efectivo a 5.4B parametros. El checkpoint original emplea cuantizacion mixta: las capas `ffn` 0-19 estan almacenadas en NVFP4 y las capas 20-23 en MXFP8 (F8_E4M3). La capacidad multimodal se aporta mediante un proyector de vision independiente (`mmproj.gguf`) en BF16.
+El modelo base es un transformer MoE con 26,07B parámetros totales y 3,4B activos por token, con 5,4B efectivos debido a que 12 capas se ejecutan en bucle (looped layers). El checkpoint original emplea un esquema de precisión mixta poco habitual: las capas `ffn` 0-19 se almacenan en NVFP4 y las capas 20-23 en MXFP8 (F8_E4M3). Esta cuantización de WhiskyAKM respeta esa estructura y solo recomprime las capas restantes.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card del repositorio de cuantizacion no detalla estos aspectos y se limita a describir el proceso de cuantizacion: se preservan las capas NVFP4 y MXFP8 originales y el resto se cuantiza a Q2_K, Q3_K o Q4_K segun la variante. Algunos ficheros fueron recuantizados con una nueva imatrix el 23.11.2026.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card del repositorio cuantizado no los detalla. La innovación técnica destacable de esta ficha es el método de cuantización: la versión v2 de `q4_k-nvfp4` copia directamente las capas NVFP4 originales en lugar de pasar por un intermedio BF16, evitando errores de redondeo y logrando un KLD de 0,0184. Además, las cuantizaciones posteriores al 29.11.2026 usan la imatrix de bartowski, que según el autor ofrece mejores resultados que la original.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno.
-- Procesamiento de imagenes y texto de forma conjunta (image-text-to-text) mediante el proyector `mmproj.gguf`.
-- Capacidades multilingues (etiquetado como multilingue, sin listado de idiomas).
-- Compatibilidad con endpoints OpenAI a traves de `llama-server`.
-- Uso en `llama-cli` para inferencia local por linea de comandos.
-- No se documenta soporte explicito de tool calling, function calling ni modos de razonamiento extendido (thinking mode) en la informacion disponible.
+- Generación de texto conversacional multi-turno.
+- Procesamiento de imagen y texto de entrada (image-text-to-text) mediante el proyector visual `mmproj.gguf` en BF16.
+- Razonamiento y respuesta a instrucciones en formato conversacional.
+- Soporte multilingüe (sin desglose de idiomas en la documentación).
+- Compatibilidad con endpoints OpenAI a través de `llama-server`.
+- Capacidad de ejecución en GPUs Blackwell con aceleración nativa NVFP4.
+- No se documenta soporte explícito de tool calling, function calling ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede mantener dialogos multi-turno en local con llama.cpp, sin dependencia de servicios en la nube, gracias a su naturaleza MoE que activa solo 3.4B parametros por token.
-- Analisis de imagenes con descripcion textual: usando `llama-server` con `--mmproj mmproj.gguf`, se pueden enviar imagenes junto a preguntas para tareas de captioning, respuesta visual a preguntas o extraccion de informacion de documentos escaneados.
-- Despliegue en hardware de consumo: las variantes de 13-16 GB permiten ejecutar un modelo de 26B en GPU consumer con suficiente VRAM, algo inviable con el checkpoint completo en precision alta.
-- Prototipado de aplicaciones multimodal: la API compatible con OpenAI de `llama-server` facilita integrar el modelo en aplicaciones existentes que ya consumen la API de OpenAI, cambiando solo la URL base.
-- Procesamiento de documentos multilingues: la capacidad multilingue y la ventana de contexto de 32768 tokens empleada en los ejemplos permiten resumir o extraer datos de documentos extensos en varios idiomas.
-- Experimentacion e investigacion: al ser una cuantizacion con distintos niveles (Q2_K a Q4_K, NVFP4 puro, IQ2_XXS), permite estudiar el impacto de la cuantizacion en la calidad mediante la metrica KLD reportada por el autor.
+- Asistente conversacional multimodal local: el modelo puede recibir imágenes y texto y mantener diálogos multi-turno con 32.768 tokens de contexto, adecuado para análisis de documentos escaneados o capturas de pantalla en estaciones de trabajo sin conexión.
+- Despliegue en GPU de consumo: con ficheros de 13-16 GB, cabe en GPUs como RTX 4090 (24 GB) o RTX 4080 (16 GB) usando la variante IQ2_XS o Q4_K, permitiendo inferencia local de un MoE de 26B.
+- Servicio de API compatible con OpenAI: mediante `llama-server` con `--mmproj mmproj.gguf`, se puede exponer un endpoint local para integrarse en aplicaciones existentes que ya consumen la API de OpenAI.
+- Procesamiento por lotes de imágenes con descripción textual: el pipeline image-text-to-text permite generar descripciones, resúmenes o extracción de información de imágenes en pipelines automatizados.
+- Evaluación e investigación de cuantización: los distintos ficheros con KLD documentado (0,0184 a 0,110) permiten estudiar el impacto de la precisión mixta NVFP4/MXFP8 en la calidad del modelo.
+- Prototipado de aplicaciones multilingües: el soporte multilingüe declarado permite construir demos de traducción o atención al cliente en varios idiomas, aunque sin garantías específicas por idioma.
+- Inferencia en servidores Blackwell: la variante NVFP4 pura aprovecha la aceleración hardware de las GPUs Blackwell para maximizar throughput.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor unicamente reporta la divergencia KL (KLD) de cada variante de cuantizacion respecto al modelo original:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo proporciona métricas de divergencia KL (KLD) por fichero de cuantización:
 
 | Fichero | Tamano | Tipo | KLD |
 |---|---|---|---|
-| `inkling-2-mini-fp8-nvfp4-q4_k.gguf` | 16.1 GB | MXFP8+NVFP4+Q4_K | 0.020 |
-| `inkling-2-mini-fp8-nvfp4-q3_k.gguf` | 15.8 GB | MXFP8+NVFP4+Q3_K | 0.040 |
-| `inkling-2-mini-fp8-nvfp4-q2_k.gguf` | 15.7 GB | MXFP8+NVFP4+Q2_K | 0.110 |
-| `inkling-2-mini-q4_k-nvfp4.gguf` | 14.4 GB | NVFP4+Q4_K | 0.027 |
-| `inkling-2-mini-i2_xs-nvfp4.gguf` | 13.1 GB | IQ2_XXS+NVFP4+IQ3_XXS | 0.074 |
-| `inkling-2-mini-nvfp4.gguf` | 14.4 GB | NVFP4 | 0.032 |
-
-Segun el autor, `inkling-2-mini-q4_k-nvfp4.gguf` presenta la mejor relacion KLD/GB.
+| `inkling-2-mini-q4_k-nvfp4-v2.gguf` | 14,4G | NVFP4+Q4_K | 0,0184 |
+| `inkling-2-mini-fp8-nvfp4-q4_k.gguf` | 16,1G | MXFP8+NVFP4+Q4_K | 0,020 |
+| `inkling-2-mini-nvfp4.gguf` | 14,4G | NVFP4 | 0,0223 |
+| `inkling-2-mini-q4_k-nvfp4.gguf` | 14,4G | NVFP4+Q4_K | 0,027 |
+| `inkling-2-mini-fp8-nvfp4-q3_k.gguf` | 15,8G | MXFP8+NVFP4+Q3_K | 0,040 |
+| `inkling-2-mini-iq2_xs-nvfp4.gguf` | 13,1G | IQ2_XS+NVFP4+Q3_K | 0,055 |
+| `inkling-2-mini-fp8-nvfp4-q2_k.gguf` | 15,7G | MXFP8+NVFP4+Q2_K | 0,110 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 13.1 GB y 16.1 GB para los pesos del modelo segun la variante, mas aproximadamente 0.6 GB del proyector de vision y el espacio para el contexto KV cache.
-- GPU recomendadas: no especificadas por el autor. Por tamano, las variantes de 13-16 GB encajan en GPUs consumer de gama alta con 16 GB o mas de VRAM (por ejemplo, RTX 4080/4090 o equivalentes); para contextos largos de 32768 tokens habra que sumar la memoria del KV cache.
-- Cabe en GPU consumer: si, en las variantes de menor tamano, siempre que se disponga de al menos 16 GB de VRAM y se ajuste el contexto.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server` con API compatible con OpenAI) y otros runtimes compatibles con GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 13,1 GB (IQ2_XS) y 16,1 GB (MXFP8+NVFP4+Q4_K), más 0,6 GB del proyector visual `mmproj.gguf` si se usa multimodalidad. Para contexto de 32.768 tokens hay que añadir la memoria de la KV cache.
+- GPU recomendadas: NVIDIA Blackwell (por soporte nativo NVFP4) para la variante `inkling-2-mini-nvfp4.gguf`; A100 o H100 para despliegues de mayor throughput; RTX 4090 (24 GB) para la mayoría de variantes con contexto amplio.
+- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) con holgura y en RTX 4080 (16 GB) con las variantes de 13-14,4 GB, siempre que se ajuste el contexto.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), y cualquier runtime compatible con GGUF. La model card no menciona vLLM, TGI ni Ollama explícitamente.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento de modelos comparables de la misma categoria (MoE de ~26B con capacidades multimodales), por lo que no es posible establecer una comparacion rigurosa.
+No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que la comparación se limita a características estructurales:
+
+| Modelo | Parametros totales | Activos | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Inkling-2-Mini (esta ficha) | 26,07B | 3,4B (5,4B efectivos) | 32.768 (usado en ejemplos) | Apache 2.0 | GGUF |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se conocen modelos comparables directos con la información disponible.
 
 ## Limitaciones y advertencias
 
-- Al tratarse de una cuantizacion, existe perdida de calidad respecto al modelo original; la variante Q2_K presenta un KLD de 0.110, notablemente superior al resto.
-- No se han publicado evaluaciones de sesgo, alucinacion ni robustez para este modelo.
-- La informacion sobre idiomas es generica ("multilingue") y no se detalla el nivel de soporte por idioma.
-- La longitud de contexto real no esta documentada; los ejemplos usan 32768 tokens, pero no se confirma como maximo oficial.
-- No se documentan capacidades de tool calling ni de razonamiento multi-paso, por lo que no deben asumirse en produccion sin validacion.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base original en thinkingmachines/Inkling-2-Mini.
-- El repositorio es una cuantizacion de terceros (WhiskyAKM), no una publicacion oficial del desarrollador del modelo base; la trazabilidad y el soporte dependen del autor de la cuantizacion.
-- El autor advierte que se publicaran mas cuantizaciones con capas MXFP8 recuantizadas a NVFP4 en el futuro, lo que implica que el conjunto de ficheros puede cambiar.
+- No se han publicado evaluaciones de sesgo, toxicidad o alucinación para este modelo ni para su base.
+- El riesgo de alucinación es inherente a los modelos generativos; no hay datos específicos de mitigación.
+- La lista de idiomas soportados no está desglosada; el rendimiento por idioma es desconocido.
+- La longitud máxima de contexto no está confirmada oficialmente; los 32.768 tokens son el valor usado en los ejemplos de la model card.
+- Las cuantizaciones de baja precisión (Q2_K, IQ2_XS) presentan KLD elevados (0,110 y 0,055) que pueden degradar la calidad; se recomienda la variante v2 con KLD 0,0184 para producción.
+- El uso de la imatrix de un tercero (bartowski) introduce una dependencia externa en el proceso de cuantización.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base original en `thinkingmachines/Inkling-2-Mini`.
+- El repositorio tiene solo 2 likes frente a más de 20.000 descargas, lo que sugiere adopción sin validación comunitaria extensa.
 
 ## Enlaces
 
-- Repositorio de la cuantizacion: https://huggingface.co/WhiskyAKM/Inkling-2-Mini-NVFP4-GGUF
+- Repositorio Hugging Face: https://huggingface.co/WhiskyAKM/Inkling-2-Mini-NVFP4-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - llama.cpp: https://github.com/ggerganov/llama.cpp
+- Imatrix de bartowski: https://huggingface.co/bartowski

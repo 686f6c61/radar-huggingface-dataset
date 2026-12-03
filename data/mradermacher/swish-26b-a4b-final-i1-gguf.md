@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Swish-26B-A4B-Final es un modelo de lenguaje conversacional orientado a roleplay, ficcion adulta y narrativa explicita, desarrollado originalmente por ReadyArt y distribuido en formato GGUF por mradermacher. El nombre indica una arquitectura de mezcla de expertos (MoE) con aproximadamente 26.000 millones de parametros totales y unos 4.000 millones activos por token, lo que permite un rendimiento de inferencia cercano a un modelo denso de 4B pese a la capacidad representacional de un 26B. Los pesos reales publicados en safetensors suman 25.233.142.046 parametros.
+Swish-26B-A4B-Final-i1-GGUF es una cuantizacion GGUF del modelo ReadyArt/Swish-26B-A4B-Final, publicada por mradermacher. El modelo base es una variante de 25.233.142.046 parametros (aproximadamente 25,2 mil millones) orientada a generacion conversacional e instrucciones, con un enfoque explicito en contenido para adultos (roleplay, ERP, horror y violencia). La cuantizacion i1 emplea ficheros imatrix para preservar la calidad en tasas de bits bajas, lo que permite ejecutar un modelo de este tamano en hardware de consumo.
 
-El modelo se presenta como "unaligned", es decir, sin el alineamiento de seguridad habitual en modelos comerciales, y esta especializado en dialogos multi-turno, escenas eroticas, terror y violencia grafica. Esta etiquetado como `not-for-all-anchors` y `not-for-all-audiences`, y su uso esta restringido a contenido para adultos. La licencia declarada es Apache 2.0, aunque el contenido generado y las responsabilidades legales derivadas recaen sobre el usuario.
+La relevancia de esta ficha radica en que documenta una de las pocas rutas practicas para desplegar un modelo de ~25B en local mediante llama.cpp u Ollama, con un abanico de cuantizaciones que va desde 8,4 GB (IQ1_S) hasta 22,7 GB (Q6_K). El autor del modelo base no publica arquitectura detallada, datos de entrenamiento ni benchmarks en la informacion disponible, por lo que muchos campos tecnicos quedan como "no disponible".
 
-Esta ficha documenta la version cuantizada con imatrix de mradermacher (sufijo `i1`), que ofrece un abanico de cuantizaciones GGUF desde IQ1_S (8,4 GB) hasta Q6_K (22,7 GB), pensadas para ejecucion local en llama.cpp y derivados. La relevancia actual radica en que permite desplegar un MoE de 26B en hardware de consumo con calidad razonable a partir de Q4_K_M (16,9 GB).
+El modelo esta etiquetado como vision (segun la model card del cuantizador, que menciona ficheros mmproj en el repositorio estatico) y declara licencia Apache 2.0, lo que facilita su uso comercial, aunque el contenido que genera esta explicitamente marcado como no apto para todas las audiencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, segun nomenclatura A4B |
-| Parametros totales | 25.233.142.046 (25,2B) |
-| Parametros activos | aproximadamente 4B (inferido del sufijo A4B; no confirmado en la model card) |
+| Arquitectura | no disponible (el nombre "A4B" sugiere Mixture of Experts con ~4B parametros activos, no confirmado en la informacion) |
+| Parametros totales | 25.233.142.046 (~25,2B) |
+| Parametros activos | no disponible (posiblemente ~4B por el sufijo A4B; sin confirmar) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (imatrix i1) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado); safetensors en el modelo base |
+| Tipos de cuantizacion | imatrix, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base ReadyArt/Swish-26B-A4B-Final emplea una arquitectura de mezcla de expertos con 25,2 mil millones de parametros totales y aproximadamente 4 mil millones activos por token, segun la convencion de nomenclatura A4B. Esta configuracion permite que, durante la inferencia, solo se active una fraccion de los expertos, reduciendo el coste computacional por token a niveles comparables a un modelo denso de 4B, manteniendo la capacidad de un modelo mucho mayor. No se dispone de informacion detallada sobre el numero de expertos, la estrategia de enrutamiento ni la composicion exacta de las capas.
+No se dispone de informacion sobre la arquitectura interna del modelo base en la documentacion proporcionada. El identificador "26B-A4B" sugiere un diseno Mixture of Experts con aproximadamente 4 mil millones de parametros activos sobre un total de ~25B, pero este dato no esta confirmado en la informacion disponible. El cuantizador indica que el modelo base se distribuye en formato transformers (safetensors) y que la version GGUF se genera mediante conversion desde ese formato.
 
-No se han publicado en la informacion disponible datos sobre el volumen de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado. La model card del cuantizador no incluye estos detalles, y la del modelo base no se ha proporcionado. Las cuantizaciones i1 de mradermacher emplean ficheros imatrix (importance matrix) para preservar mejor la calidad en tasas de bits bajas, y el autor indica que las variantes IQ suelen superar a las Q de tamano similar. Se ofrece tambien una version con cuantizaciones estaticas en el repositorio paralelo Swish-26B-A4B-Final-GGUF.
+Tampoco se detallan los datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card del cuantizador unicamente documenta el proceso de cuantizacion: uso de ficheros imatrix (version 2, con output_tensor_quantised activado) para generar las variantes i1, y referencia a un repositorio estatico separado con cuantizaciones no ponderadas. La model card menciona que se trata de un modelo de vision y que los ficheros mmproj, si existen, estarian en el repositorio estatico.
 
 ## Capacidades
 
-- Generacion de texto narrativo y conversacional en ingles, con enfasis en dialogos multi-turno coherentes.
-- Roleplay y character roleplay: mantiene personajes y contextos a lo largo de conversaciones extensas.
-- Contenido adulto explicito (ERP), ficcion erotica y escenas romanticas sin restricciones de alineamiento.
-- Narrativa de terror y violencia grafica, con descripciones detalladas.
-- Modo instruct y conversacional: responde a instrucciones y mantiene formato de dialogo.
-- Generacion creativa de ficcion, guiones y descripciones de escenas.
-- Capacidad multilingue limitada al ingles; no se declaran otros idiomas.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito (thinking).
+- Generacion de texto conversacional e instrucciones en ingles.
+- Roleplay y conversacion multi-turno orientada a personajes.
+- Contenido explicito para adultos (ERP, erotico), horror y violencia, segun las etiquetas del autor.
+- Comportamiento "unaligned" (sin alineamiento restrictivo declarado por el autor).
+- Posible soporte de vision (la model card del cuantizador indica que es un modelo de vision y remite a ficheros mmproj), aunque no se detalla en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Roleplay conversacional de larga duracion: el modelo mantiene personajes y contexto en sesiones multi-turno, adecuado para plataformas de entretenimiento para adultos con moderacion y verificacion de edad.
-- Generacion de ficcion erotica y narrativa adulta: util para autores que necesitan borradores rapidos de escenas explicitas sin filtros de contenido, con revision editorial posterior.
-- Escritura de terror y horror: produce descripciones viscerales y atmosfericas para relatos, guiones o videojuegos narrativos con clasificacion por edades.
-- Simulacion de personajes en videojuegos o experiencias interactivas: al ser un MoE de 4B activos, puede ejecutarse en local con latencia baja para respuestas en tiempo real.
-- Prototipado de chatbots sin alineamiento para investigacion sobre seguridad y comportamiento de modelos: permite estudiar respuestas no filtradas en entornos controlados y aislados.
-- Generacion de dialogos para mods o contenido de rol en comunidades: integrable en pipelines locales con llama.cpp para producir variaciones de dialogo sin depender de APIs externas.
-- Despliegue en local para privacidad: al caber en GPUs de consumo en Q4_K_M (16,9 GB), permite generar contenido sensible sin enviar datos a servicios en la nube.
+- Roleplay conversacional en local: el modelo esta disenado para mantener personajes y conversaciones multi-turno; las cuantizaciones Q4_K_M (16,9 GB) o Q5_K_M (19,2 GB) ofrecen un equilibrio razonable entre calidad y requisitos de VRAM para sesiones de chat largas.
+- Narrativa interactiva y ficcion de genero: las etiquetas de horror y violencia indican uso en generacion de relatos y aventuras de texto donde se requiere contenido explicito o atmosferas oscuras, sin filtros de alineamiento.
+- Prototipado de aplicaciones de entretenimiento para adultos: la licencia Apache 2.0 permite integrar el modelo en productos comerciales de ficcion interactiva, siempre que se gestionen las advertencias de contenido.
+- Experimentacion con cuantizaciones imatrix: util para investigadores que quieran comparar la degradacion de calidad entre IQ1_S (8,4 GB) y Q6_K (22,7 GB) en un modelo de ~25B con posible arquitectura MoE.
+- Despliegue en hardware de consumo: las variantes IQ3_S (12,3 GB) e IQ4_XS (14,0 GB) permiten ejecutar el modelo en GPUs con 12-16 GB de VRAM o en configuraciones CPU+GPU con llama.cpp.
+- Evaluacion de modelos "unaligned" en entornos controlados: sirve para estudiar el comportamiento de modelos sin alineamiento restrictivo en tareas de generacion creativa, con las salvaguardas adecuadas.
+- Generacion de dialogos para videojuegos narrativos: la naturaleza conversacional y el soporte de personajes permiten generar arboles de dialogo ramificados en ingles para prototipos de juegos.
 
 ## Benchmarks y rendimiento
 
@@ -54,42 +54,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion GGUF): IQ1_S 8,4 GB; IQ2_M 10,5 GB; IQ3_S 12,3 GB; IQ4_XS 14,0 GB; Q4_K_S 15,6 GB; Q4_K_M 16,9 GB; Q5_K_M 19,2 GB; Q6_K 22,7 GB. Hay que anadir overhead de contexto KV cache.
-- GPU recomendadas: RTX 4090 (24 GB) para Q5_K_M o Q6_K; RTX 4080/4070 Ti Super (16 GB) para Q4_K_S o IQ4_XS; RTX 4060 Ti 16 GB para Q4_K_M; A100 40/80 GB o H100 para cuantizaciones altas con contexto largo y mayor throughput.
-- Cabe en GPU de consumo: si, en modelos con 12-16 GB o mas usando cuantizaciones IQ3/IQ4; en 8 GB solo con IQ1/IQ2 y calidad degradada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp y otros frontends compatibles con GGUF; los tags indican `endpoints_compatible`.
-- Latencia y throughput estimados: no disponibles. Al activar solo unos 4B parametros por token, el throughput deberia ser superior al de un denso de 26B, pero no se aportan cifras medidas.
+- VRAM estimada para inferencia (segun cuantizacion): desde ~8,4 GB (IQ1_S, calidad muy baja) hasta ~22,7 GB (Q6_K). La opcion recomendada por el autor, Q4_K_M, ocupa 16,9 GB; Q4_K_S ocupa 15,6 GB.
+- GPUs recomendadas: para Q6_K o Q5_K_M, una GPU de 24 GB (RTX 3090, RTX 4090, A10G) o superior. Para Q4_K_M, 16-20 GB de VRAM (RTX 4080, RTX 4090 con margen, A100 40GB). Para IQ3_S o IQ4_XS, GPUs de 12-16 GB (RTX 3060 12GB, RTX 4070 Ti, RTX 4080).
+- Cabe en GPU de consumo: si, en RTX 3060 12GB con IQ3_S o IQ4_XS; en RTX 4090 24GB con Q6_K o Q5_K_M.
+- Opciones de despliegue: llama.cpp, Ollama (a partir de GGUF), y servidores compatibles con endpoints GGUF. El autor referencia el ecosistema de TheBloke para el uso de ficheros GGUF multiparte.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Swish-26B-A4B-Final (i1 GGUF) | 25,2B | ~4B | no disponible | Apache 2.0 | GGUF | Roleplay adulto sin alineamiento, solo ingles |
-| Swish-26B-A4B-Final (base) | 25,2B | ~4B | no disponible | Apache 2.0 | safetensors | Version original sin cuantizar |
-| Swish-26B-A4B-Final-GGUF (estatico) | 25,2B | ~4B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estaticas del mismo autor |
-| Alternativas de roleplay sin alineamiento | no disponible | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Swish-26B-A4B-Final-i1-GGUF | ~25,2B | no disponible | Apache 2.0 | GGUF (i1) | Enfoque roleplay/ERP, solo ingles |
+| Swish-26B-A4B-Final-GGUF (estatico) | ~25,2B | no disponible | Apache 2.0 | GGUF (estatico) | Mismo modelo base, cuantizaciones no ponderadas; incluye mmproj de vision |
+| ReadyArt/Swish-26B-A4B-Final (base) | ~25,2B | no disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
 
-No se dispone de informacion suficiente para comparar con modelos alternativos concretos de la misma categoria sin inventar datos.
+No se dispone de datos de rendimiento ni de modelos alternativos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido explicito y no alineado: el modelo genera material adulto, violento y potencialmente perturbador; requiere verificacion de edad y moderacion en cualquier despliegue publico.
-- Riesgo de alucinacion: como todo modelo generativo, puede inventar hechos, nombres y detalles; no es fiable para tareas factuales.
-- Solo ingles: no se declara soporte de castellano ni de otros idiomas; el rendimiento fuera del ingles sera deficiente.
-- Sesgos conocidos: no documentados en la informacion disponible, pero previsiblemente hereda sesgos del corpus de entrenamiento sin mitigacion por alineamiento.
-- Licencia Apache 2.0: permite uso comercial segun los terminos de la licencia, pero el contenido generado y su legalidad (material para adultos, violencia) son responsabilidad del usuario y pueden estar sujetos a normativa local.
-- Contexto no documentado: se desconoce la ventana maxima; conviene validarla empiricamente antes de disenar aplicaciones con contextos largos.
-- Cuantizaciones muy bajas (IQ1, IQ2) degradan notablemente la coherencia; el autor las etiqueta como "for the desperate" o "mostly desperate".
-- No apto para audiencias generales: los tags `not-for-all-audiences` y `nsfw` deben respetarse en cualquier integracion.
+- Contenido para adultos: el modelo esta etiquetado como nsfw, explicit, ERP, horror y violencia, y marcado como "not-for-all-audiences". No es adecuado para aplicaciones dirigidas a menores ni para entornos sin moderacion.
+- Solo ingles: el unico idioma declarado es en; el rendimiento en castellano no esta garantizado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; al ser un modelo "unaligned", puede generar contenido sin las salvaguardas habituales de modelos alineados.
+- Sesgos: no disponibles en la informacion; previsiblemente hereda los sesgos del dataset de entrenamiento del modelo base, no documentado.
+- Licencia Apache 2.0: permite uso comercial, pero el contenido generado (explicito, violento) puede incumplir las politicas de plataformas de distribucion o las normativas locales; el integrador asume la responsabilidad legal.
+- Calidad en cuantizaciones bajas: el propio autor advierte que IQ1_S es "for the desperate" y Q2_K_S es de "very low quality"; para produccion se recomienda Q4_K_M o superior.
+- Arquitectura y contexto sin confirmar: la ausencia de datos sobre contexto maximo y parametros activos impide planificar cargas de trabajo con ventanas largas.
+- Modelo de vision no confirmado en detalle: la mencion a mmproj sugiere capacidades multimodales, pero no se especifica que tareas de vision soporta.
 
 ## Enlaces
 
-- Repositorio Hugging Face (i1 GGUF): https://huggingface.co/mradermacher/Swish-26B-A4B-Final-i1-GGUF
-- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Swish-26B-A4B-Final-GGUF
+- Repositorio Hugging Face (cuantizacion i1): https://huggingface.co/mradermacher/Swish-26B-A4B-Final-i1-GGUF
+- Repositorio estatico de cuantizaciones: https://huggingface.co/mradermacher/Swish-26B-A4B-Final-GGUF
 - Modelo base: https://huggingface.co/ReadyArt/Swish-26B-A4B-Final
 - Pagina de descargas del cuantizador: https://hf.tst.eu/model#Swish-26B-A4B-Final-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de perplejidad por tipo de cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
+- Solicitudes de cuantizacion (mradermacher): https://huggingface.co/mradermacher/model_requests
 - nethype GmbH: https://www.nethype.de/

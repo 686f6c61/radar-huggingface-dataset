@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "brandonmusic/deepseek-v41-flash-exl3-tr3-qec-flare",
+  "slug": "brandonmusic-deepseek-v41-flash-exl3-tr3-qec-flare",
+  "author": "brandonmusic",
+  "url": "https://huggingface.co/brandonmusic/deepseek-v41-flash-exl3-tr3-qec-flare",
+  "created_at": "2026-11-30T06:43:07.000Z",
+  "updated_at": "2026-12-01T16:06:33.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "trellismx",
+    "trellis-quantization",
+    "procedural-npk",
+    "mixed-precision",
+    "e2m1",
+    "mxfp8",
+    "2-bit",
+    "moe",
+    "deepseek",
+    "deepseek-v4.1",
+    "engram",
+    "flare",
+    "hyperflare",
+    "gb202",
+    "tensor-parallel",
+    "vision",
+    "image-text-to-text",
+    "base_model:deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "base_model:finetune:deepseek-ai/DeepSeek-V4.1-Flash-1017",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 5,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 711934896249,
+  "storage_human": "711.9 GB",
+  "context_length": null,
+  "base_model": "deepseek-ai/DeepSeek-V4.1-Flash-1017",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Distribution fidelity (KL divergence vs the official checkpoint)",
+      "dataset": "evaluation set (128 windows x 8,192 tokens, folder windows-8192/; the same tokens as 512 fresh sequences x 2,048 tokens, folder cuts-2048/)",
+      "metric": "Mean tokenwise KLD (reference || candidate), serving formats (procedural NPK E2M1 operands, E4M3 activations, official FP8 Engram tables), 128 windows of 8,192 tokens, nats",
+      "value": 0.12642814533574692
+    },
+    {
+      "task": "Distribution fidelity (KL divergence vs the official checkpoint)",
+      "dataset": "evaluation set (128 windows x 8,192 tokens, folder windows-8192/; the same tokens as 512 fresh sequences x 2,048 tokens, folder cuts-2048/)",
+      "metric": "Top-1 agreement with the reference, same path, 8,192-token windows",
+      "value": 0.8950992323892076
+    },
+    {
+      "task": "Distribution fidelity (KL divergence vs the official checkpoint)",
+      "dataset": "evaluation set (128 windows x 8,192 tokens, folder windows-8192/; the same tokens as 512 fresh sequences x 2,048 tokens, folder cuts-2048/)",
+      "metric": "Mean tokenwise KLD (reference || candidate), same path, 512 fresh 2,048-token sequences, nats",
+      "value": 0.0789905053880885
+    },
+    {
+      "task": "Distribution fidelity (KL divergence vs the official checkpoint)",
+      "dataset": "evaluation set (128 windows x 8,192 tokens, folder windows-8192/; the same tokens as 512 fresh sequences x 2,048 tokens, folder cuts-2048/)",
+      "metric": "Top-1 agreement with the reference, same path, 2,048-token sequences",
+      "value": 0.906763327430386
+    },
+    {
+      "task": "Downstream reasoning, long-context, and tool calling (SM120 TP=2 Hyperflare, temperature=1.0, top_p=1.0)",
+      "dataset": "GSM8K (200q), MMLU-Pro (200q), BFCL v4 Multiple (200q) & Multi-Turn Base (200q), LAVD/Estonia/Hotel (10x each)",
+      "metric": "GSM8K (200 questions, temperature=1.0, top_p=1.0)",
+      "value": 0.965
+    },
+    {
+      "task": "Downstream reasoning, long-context, and tool calling (SM120 TP=2 Hyperflare, temperature=1.0, top_p=1.0)",
+      "dataset": "GSM8K (200q), MMLU-Pro (200q), BFCL v4 Multiple (200q) & Multi-Turn Base (200q), LAVD/Estonia/Hotel (10x each)",
+      "metric": "MMLU-Pro (200 questions, temperature=1.0, top_p=1.0)",
+      "value": 0.91
+    },
+    {
+      "task": "Downstream reasoning, long-context, and tool calling (SM120 TP=2 Hyperflare, temperature=1.0, top_p=1.0)",
+      "dataset": "GSM8K (200q), MMLU-Pro (200q), BFCL v4 Multiple (200q) & Multi-Turn Base (200q), LAVD/Estonia/Hotel (10x each)",
+      "metric": "BFCL v4 Multiple AST (200 questions, temperature=1.0)",
+      "value": 0.92
+    },
+    {
+      "task": "Downstream reasoning, long-context, and tool calling (SM120 TP=2 Hyperflare, temperature=1.0, top_p=1.0)",
+      "dataset": "GSM8K (200q), MMLU-Pro (200q), BFCL v4 Multiple (200q) & Multi-Turn Base (200q), LAVD/Estonia/Hotel (10x each)",
+      "metric": "BFCL v4 Multi-Turn Base (200 questions, temperature=1.0)",
+      "value": 0.63
+    },
+    {
+      "task": "Downstream reasoning, long-context, and tool calling (SM120 TP=2 Hyperflare, temperature=1.0, top_p=1.0)",
+      "dataset": "GSM8K (200q), MMLU-Pro (200q), BFCL v4 Multiple (200q) & Multi-Turn Base (200q), LAVD/Estonia/Hotel (10x each)",
+      "metric": "LAVD / Estonia / Hotel long-context & reasoning (10x each, 30 runs total, temperature=1.0, top_p=1.0)",
+      "value": 1
+    }
+  ],
+  "sources": []
+}

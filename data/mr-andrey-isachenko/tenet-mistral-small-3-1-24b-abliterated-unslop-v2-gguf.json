@@ -63,6 +63,67 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Prompt-level Strict Accuracy",
+      "value": 0.757856
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "Instruction-level Strict Accuracy",
+      "value": 0.827338
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "Accuracy",
+      "value": 0.512
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "Accuracy",
+      "value": 0.512
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Strict Match",
+      "value": 0.851403
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Accuracy",
+      "value": 0.898408
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K",
+      "metric": "Flexible Extract",
+      "value": 0.898408
+    },
+    {
+      "task": null,
+      "dataset": "GPQA Diamond",
+      "metric": "Accuracy",
+      "value": 0.393939
+    },
+    {
+      "task": null,
+      "dataset": "GPQA Diamond",
+      "metric": "Zero-shot Accuracy",
+      "value": 0.393939
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro",
+      "metric": "Accuracy",
+      "value": 0.634921
+    }
+  ],
   "sources": []
 }

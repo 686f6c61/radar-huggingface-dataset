@@ -2,108 +2,99 @@
 
 ## Resumen
 
-vox-mens-qwen3-1.7b es un adaptador QLoRA publicado por el usuario brbrainerd sobre el modelo base Qwen/Qwen3-1.7B (revision 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e). Forma parte de la familia "Vox MENS", un conjunto de adaptadores de distintos tamanos entrenados para generar codigo en Vox, un lenguaje de programacion propio del proyecto vox-lang. El modelo no es un modelo generalista: es un "spoke" especializado del modelo base, entrenado para producir sintaxis Vox valida en tareas de generacion de codigo de un solo archivo y correccion de errores de compilador.
+vox-mens-qwen3-1.7b es un adaptador QLoRA publicado por brbrainerd sobre el modelo base Qwen/Qwen3-1.7B, orientado a la generación de código en Vox, un lenguaje de programación propio del ecosistema Vox Lang. Forma parte de la familia "Vox Mens", una línea de adaptadores de distintos tamaños (de 0,8B a 27B) entrenados para que modelos generalistas produzcan código Vox sintácticamente válido y semánticamente correcto. El adaptador se distribuye como un checkpoint PEFT compatible con la librería `vox`, con pesos en formato de adaptador (no safetensors completos) sobre el pin del modelo base `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`.
 
-El adaptador se distribuye con licencia Apache 2.0, ocupa 0,3 GB en el repositorio y esta etiquetado como "superseded" por el propio autor: la model card indica que ha sido reemplazado por la linea Vox Mens Qwen3.5 / Qwen3.8 (de 0,8B a 27B) y que se conserva unicamente por compatibilidad hacia atras y para descargas de respaldo. La libreria declarada es "vox" y el entrenamiento se realizo con QLoRA, con inferencia prevista sobre el runtime Candle.
+El modelo resuelve un problema muy concreto: los LLM generalistas no conocen Vox y fallan al generar programas que parseen correctamente. Según la model card, el Qwen3-1.7B base no consigue parsear los ejemplos de referencia (`page_index` falla con 2 errores, `humaneval_vox_043_triangle_valid` con 6), mientras que el adaptador los resuelve. Está pensado para equipos que trabajan con el lenguaje Vox y necesitan asistencia de código en local, sobre portátiles y GPUs de consumo con presupuesto de memoria ajustado.
 
-Por su tamano (1,7B parametros) esta pensado para portatiles y GPUs de escritorio con presupuesto de memoria modesto. El pico de entrenamiento medido es de 19968 MiB, aunque el autor no ha publicado una cifra de memoria de servicio. Su relevancia actual es limitada por su condicion de modelo obsoleto dentro de su propia familia, pero sigue siendo un ejemplo util de adaptador de dominio muy estrecho sobre un modelo pequeno.
+La relevancia actual del modelo es limitada: el propio autor lo marca como **superseded** (sustituido) por la línea Vox Mens Qwen3.5 / Qwen3.8, y lo conserva únicamente por compatibilidad hacia atrás y para *fallback pulls*. No obstante, sigue siendo útil como referencia de adaptación de bajo coste y como ejemplo de especialización de un modelo de 1,7B en un lenguaje de dominio específico.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B); adaptador QLoRA sobre el modelo base |
-| Parametros totales | 1,7B (modelo base Qwen3-1.7B); numero de parametros del adaptador no disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Adaptador QLoRA sobre el modelo base; el repositorio ocupa 0,3 GB. El autor menciona checkpoints standalone en Safetensors + PEFT para la linea sucesora, no para este adaptador |
-| Modelo base | Qwen/Qwen3-1.7B (revision 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e) |
-| Libreria | vox |
-| Estado | Superseded (reemplazado por la linea Vox Mens Qwen3.5 / Qwen3.8) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-1.7B) + adaptador QLoRA |
+| Parámetros totales | 1,7B (modelo base); el adaptador añade un número no especificado de parámetros |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (heredada del base Qwen3-1.7B) |
+| Tipos de cuantización | no disponible (el adaptador se distribuye sin cuantizar; la cuantización depende del base) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | adaptador PEFT/QLoRA (librería `vox`); no safetensors completos |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador QLoRA entrenado sobre Qwen3-1.7B, un transformer decoder-only del que no se detallan en la informacion disponible ni la composicion del dataset de preentrenamiento ni el numero de tokens. El adaptador anade capacidad de generacion de codigo Vox sobre el modelo base mediante ajuste fino de bajo rango, de modo que el conocimiento general del modelo base se conserva y se especializa en la sintaxis y semantica de Vox.
+El adaptador se construye sobre Qwen3-1.7B, un transformer decoder-only de la familia Qwen3, mediante QLoRA (cuantización del base + adaptadores de bajo rango). El entrenamiento especializa el modelo en el "spoke" `vox-lang` dentro de la arquitectura hub-and-spoke de Vox Mens: el modelo base actúa como hub generalista y el adaptador como spoke especializado en el lenguaje Vox. La model card indica que el adaptador ha superado el *gate* de calidad (`gate-passed`) y que el pico de memoria medido durante el entrenamiento fue de 19.968 MiB (`peak_source: run_summary`), aunque no se ha medido una cifra de memoria de servicio.
 
-El autor documenta el proceso como un esquema "hub and spoke": el modelo base actua como hub y el adaptador como spoke especializado en vox-lang. El entrenamiento se realizo con QLoRA y el pico de memoria medido durante el entrenamiento fue de 19968 MiB (fuente: run_summary). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. La inferencia esta prevista sobre Candle, el framework de tensores en Rust.
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron fases de RLHF o DPO. El autor referencia un corpus verificado (`vox-foundation/vox-mens-data-vox-lang`) y un conjunto de evaluación (`vox-foundation/vox-mens-eval-vox-lang-bench`) como artefactos públicos del ecosistema. La innovación técnica principal es la especialización de un modelo pequeño en un DSL propietario, con evaluación mediante un banco held-out de 52 ítems y comprobaciones de regresión en modo *thinking*.
 
 ## Capacidades
 
-- Generacion de codigo en Vox: el adaptador produce programas Vox sintacticamente validos para tareas de generacion de un solo archivo.
-- Correccion de errores de compilador en una sola pasada: segun la model card, de 52 items de evaluacion corrige 12 y rompe 1.
-- Generacion de componentes de interfaz en Vox (por ejemplo, componentes con vista, titulo y elementos como headings o botones).
-- Generacion de funciones con tipos explicitos (por ejemplo, funciones que devuelven bool a partir de enteros).
-- Modo thinking del modelo base: las comprobaciones de regresion de razonamiento se ejecutan en modo thinking, por lo que el adaptador conserva esa capacidad del modelo base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales (vision, audio): no disponibles.
+- Generación de código en Vox: componentes, funciones, acciones y estructuras del lenguaje (`component`, `fn`, `view`, `heading`, etc.).
+- Corrección de errores de compilación en una sola pasada (*one-pass fixes* para diagnósticos del compilador).
+- Generación de archivos únicos (*single-file generation*), adecuada para tareas acotadas.
+- Razonamiento en modo *thinking* (heredado de Qwen3), con comprobaciones de regresión en GSM8K, MATH500 y un benchmark propio `vox_think`.
+- Generación de texto general en inglés (pipeline `text-generation`).
+- No se documenta soporte de *tool calling*, *function calling*, agentes multi-paso, visión ni audio en la información disponible.
+- Capacidad multilingüe limitada al inglés (`language: en`).
 
 ## Casos de uso
 
-- Generacion de paginas y componentes Vox: el adaptador convierte una descripcion en lenguaje natural en un componente Vox valido, como demuestra el ejemplo `page_index`, donde el modelo base no parsea y el adaptador genera un componente correcto. Es adecuado para prototipado rapido de interfaces en este lenguaje.
-- Correccion automatica de errores de compilador: dado un diagnostico del compilador Vox, el adaptador puede producir un parche de una sola pasada. El autor lo describe explicitamente como apto para "one-pass fixes for compiler diagnostics", lo que encaja en un bucle de compilacion con reintento automatico.
-- Asistente de codigo en editores para Vox: al ser un adaptador de 1,7B, puede desplegarse en portatiles y usarse para autocompletar o generar funciones completas en un editor, con latencia baja en hardware modesto.
-- Generacion de funciones utilitarias: tareas como validar si tres lados forman un triangulo o invertir una lista, resueltas con funciones tipadas. Util para crear bibliotecas de utilidades en Vox a partir de especificaciones en lenguaje natural.
-- Evaluacion y regresion de modelos de codigo: el modelo incluye un banco de evaluacion propio (Vox held-out bench de 52 items) y slices de regresion de razonamiento, lo que permite usarlo como referencia en pipelines de evaluacion de adaptadores de la familia Vox MENS.
-- Entorno de aprendizaje del lenguaje Vox: al ser un modelo pequeno y especializado, sirve para generar ejemplos de sintaxis Vox en documentacion o tutoriales, siempre con revision humana por su tasa de fallo.
-- Fallback en despliegues existentes: al estar marcado como "superseded", su uso realista es como respaldo en sistemas que ya integraban la version anterior de la familia y necesitan compatibilidad hacia atras.
+- **Asistencia de código Vox en el editor**: el adaptador completa y corrige fragmentos de Vox en tiempo real sobre un portátil, gracias a que el modelo base de 1,7B cabe en GPUs de consumo y el adaptador es ligero (repo de 0,3 GB). Es adecuado para autocompletado de componentes y funciones.
+- **Corrección automática de errores de compilación**: dado un diagnóstico del compilador Vox, el modelo propone un parche en una sola pasada. La model card documenta explícitamente esta capacidad como *one-pass fixes for compiler diagnostics*.
+- **Generación de componentes de interfaz**: a partir de una descripción en lenguaje natural, el modelo produce componentes Vox con `view`, `heading`, `button`, etc. El ejemplo `page_index` de la model card muestra este flujo de extremo a extremo.
+- **Traducción de ejercicios tipo HumanEval a Vox**: el adaptador resuelve problemas algorítmicos (p. ej. validación de triángulos) en sintaxis Vox, útil para generar material docente o tests de regresión del propio lenguaje.
+- **Fallback en pipelines de CI**: al estar marcado como *superseded* pero preservado para *fallback pulls*, puede usarse como respaldo cuando los modelos más recientes de la línea Vox Mens no estén disponibles o fallen en entornos con poca memoria.
+- **Prototipado local sin GPU dedicada**: con 1,7B de parámetros y un adaptador de 0,3 GB, es viable en estaciones de trabajo modestas para experimentar con el lenguaje Vox antes de escalar a modelos mayores de la familia.
+- **Investigación sobre especialización de modelos pequeños**: sirve como caso de estudio reproducible de QLoRA sobre un DSL, con banco de evaluación y corpus publicados por el autor.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados externamente, `verified: false`):
 
-| Tarea | Dataset | Metrica | Valor |
+| Tarea | Dataset | Métrica | Valor |
 |---|---|---|---|
-| Generacion de codigo Vox | Vox held-out bench (52 items) | pass@1 (qwen3_non_thinking_codegen_v1) | 0,2692 |
-| Comprobacion de regresion de razonamiento (thinking) | gsm8k_think (slice de 128 items) | accuracy | 0,7578 |
-| Comprobacion de regresion de razonamiento (thinking) | math500_think (slice de 128 items) | accuracy | 0,4531 |
-| Comprobacion de regresion de razonamiento (thinking) | vox_think (slice de 128 items) | accuracy | 0,6328 |
+| Generación de código Vox | Vox held-out bench (52 ítems) | pass@1 (qwen3_non_thinking_codegen_v1) | 0,2692 |
+| Regresión de razonamiento (thinking) | gsm8k_think (128 ítems) | accuracy | 0,7578 |
+| Regresión de razonamiento (thinking) | math500_think (128 ítems) | accuracy | 0,4531 |
+| Regresión de razonamiento (thinking) | vox_think (128 ítems) | accuracy | 0,6328 |
 
-No se han publicado en la informacion disponible resultados comparativos con modelos similares ni cifras de latencia o throughput.
+La model card añade que, de los 52 ítems del banco held-out, el adaptador arregla 12 y rompe 1 respecto al modelo base. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K completo) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El autor solo publica el pico de entrenamiento, 19968 MiB, y no ha medido memoria de servicio.
-- GPU recomendadas: no disponibles de forma explicita; por el tamano (1,7B) el modelo esta orientado a "portatiles y GPUs de escritorio con presupuesto de memoria modesto", segun la model card.
-- Cabe en GPU de consumo: si, segun la orientacion del autor a portatiles y GPUs de escritorio; no se especifican modelos concretos.
-- Opciones de despliegue: inferencia prevista sobre Candle (libreria "vox"); no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- **VRAM estimada para inferencia**: no disponible de forma medida. El autor indica que el pico de entrenamiento fue de 19.968 MiB y que no se ha medido una cifra de servicio. Como referencia orientativa, un modelo de 1,7B en FP16 requiere aproximadamente 3,4 GB solo para pesos, más overhead de activaciones y KV cache.
+- **GPU recomendadas**: el autor lo describe como "un escalón pequeño para portátiles y GPUs de escritorio con presupuesto de memoria modesto". No se listan modelos concretos.
+- **¿Cabe en GPU de consumo?**: sí, según la propia model card; está diseñado para ese rango. No se especifican modelos exactos (RTX 3060, 4060, 4090, etc.).
+- **Opciones de despliegue**: la librería declarada es `vox`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible. El adaptador requiere cargar el base Qwen3-1.7B en el pin `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`.
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Estado |
 |---|---|---|---|---|---|
-| vox-mens-qwen3-1.7b | 1,7B (adaptador QLoRA) | no disponible | pass@1 0,2692 en Vox held-out bench (52 items) | Apache 2.0 | Hugging Face; marcado como superseded |
-| Qwen/Qwen3-1.7B (modelo base) | 1,7B | no disponible | No supera los ejemplos de Vox de la model card (no parsea `page_index` ni `humaneval_vox_043_triangle_valid`) | Apache 2.0 | Hugging Face |
-| Linea Vox Mens Qwen3.5 / Qwen3.8 (0,8B-27B) | 0,8B a 27B | no disponible | no disponible | no disponible | Hugging Face; sucesora de este adaptador |
+| vox-mens-qwen3-1.7b | 1,7B + adaptador | no disponible | Código Vox | apache-2.0 | Superseded |
+| Qwen/Qwen3-1.7B (base) | 1,7B | no disponible | Generalista | apache-2.0 | Activo |
+| Vox Mens Qwen3.5 / Qwen3.8 (0,8B–27B) | 0,8B–27B | no disponible | Código Vox | no disponible | Activo (sucesor) |
 
-No se dispone de datos de benchmarks comparables de terceros para establecer una comparativa cuantitativa con otros modelos de codigo de tamano similar.
+El modelo base Qwen3-1.7B es la referencia directa: el adaptador mejora la generación de código Vox a costa de un pequeño riesgo de regresión (rompe 1 de 52 ítems). La línea sucesora Vox Mens Qwen3.5 / Qwen3.8 es la alternativa recomendada por el propio autor para nuevos despliegues. No se dispone de datos de benchmarks comparables entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo obsoleto: el propio autor lo marca como "superseded" por la linea Vox Mens Qwen3.5 / Qwen3.8; se conserva solo por compatibilidad hacia atras.
-- Tasa de exito limitada: pass@1 de 0,2692 en el banco de 52 items; corrige 12 items y rompe 1, y falla casos como `humaneval_vox_042_reverse_list` con errores de tipo.
-- Especializacion estrecha: solo genera codigo Vox; no es un modelo generalista y su utilidad fuera de ese lenguaje es dudosa.
-- Idioma: solo ingles declarado; el castellano no esta soportado de forma oficial.
-- Riesgo de alucinacion: como todo modelo generativo de codigo, puede producir APIs o construcciones inexistentes en Vox; requiere validacion con el compilador.
-- Sesgos: no se documentan sesgos conocidos en la informacion disponible.
-- Limitaciones de contexto: la longitud de contexto no esta publicada, lo que impide planificar su uso en tareas de contexto largo.
-- Licencia: Apache 2.0 permite uso comercial, pero al ser un adaptador sobre Qwen3-1.7B conviene verificar las condiciones del modelo base.
-- Caveat de produccion: no hay cifras de memoria de servicio ni de latencia publicadas; el unico dato de hardware es el pico de entrenamiento de 19968 MiB.
+- **Modelo superseded**: el autor lo marca explícitamente como sustituido por la línea Vox Mens Qwen3.5 / Qwen3.8; se conserva solo por compatibilidad y *fallback*.
+- **Idioma**: solo inglés (`language: en`); no se garantiza calidad en castellano ni en otros idiomas.
+- **Especialización estrecha**: entrenado para el lenguaje Vox; su utilidad fuera de ese DSL es limitada y puede degradar el rendimiento generalista respecto al base.
+- **Riesgo de regresión**: el adaptador rompe 1 de los 52 ítems del banco held-out, por lo que no es una mejora estrictamente monótona.
+- **Benchmarks no verificados**: todos los resultados del `model-index` tienen `verified: false`; provienen del propio autor y no de una evaluación independiente.
+- **Formato de pesos**: se distribuye como adaptador, no como safetensors completos; requiere cargar el base Qwen3-1.7B en el pin exacto indicado, lo que añade complejidad operativa.
+- **Licencia**: apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-1.7B, que también es apache-2.0.
+- **Sesgos y alucinación**: no se documentan análisis específicos de sesgo ni tasas de alucinación en la información disponible; al ser un modelo pequeño y especializado, se recomienda validación humana en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/brbrainerd/vox-mens-qwen3-1.7b
+- Hugging Face: https://huggingface.co/brbrainerd/vox-mens-qwen3-1.7b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Indice de la familia Vox Mens: https://huggingface.co/brbrainerd/vox-mens-index
-- Playground: https://huggingface.co/spaces/brbrainerd/vox-mens-playground
-- Suite de evaluacion: https://huggingface.co/datasets/brbrainerd/vox-mens-eval-vox-lang-bench
-- Corpus de entrenamiento verificado: https://huggingface.co/datasets/brbrainerd/vox-mens-data-vox-lang
-- Referencia de modelos MENS: https://voxlang.org/reference/mens-models/
-- Referencia de modelos MENS, seccion de estado: https://voxlang.org/reference/mens-models/#state-legend
-- Referencia de modelos MENS, esquema hub and spoke: https://voxlang.org/reference/mens-models/#hub-and-spoke
-- Referencia de modelos MENS, ejemplos en las tarjetas: https://voxlang.org/reference/mens-models/#examples-on-the-cards
+- Índice Vox Mens: https://huggingface.co/vox-foundation/vox-mens-index
+- Playground: https://huggingface.co/spaces/vox-foundation/vox-mens-playground
+- Suite de evaluación: https://huggingface.co/datasets/vox-foundation/vox-mens-eval-vox-lang-bench
+- Corpus de entrenamiento: https://huggingface.co/datasets/vox-foundation/vox-mens-data-vox-lang
+- Referencia de modelos Mens: https://voxlang.org/reference/mens-models/

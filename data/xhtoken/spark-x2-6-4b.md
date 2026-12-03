@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Spark-X2.6-4B es un modelo de lenguaje de 4.112 millones de parámetros (4,1B) desarrollado por XHToken, pensado específicamente para despliegue en dispositivo (on-device) y tareas agénticas del mundo real. Es la evolución del Spark-X2.5-4B: mantiene exactamente la misma arquitectura y concentra todas sus mejoras en el post-entrenamiento, lo que se traduce en avances en código, uso de herramientas, contexto largo, multilingüismo y razonamiento. Se distribuye bajo licencia Apache 2.0, lo que facilita su adopción comercial.
+Spark-X2.6-4B es un modelo de lenguaje compacto de 4.112.079.360 parámetros desarrollado por XHToken, orientado a despliegue en dispositivo (on-device) y a tareas de agente en el mundo real. Es la evolución del Spark-X2.5-4B y mantiene exactamente la misma arquitectura que su predecesor, de modo que todas las mejoras de capacidad provienen de un post-entrenamiento refinado. Se distribuye bajo licencia Apache 2.0 y soporta inglés y chino.
 
-El modelo está orientado a agentes: soporta flujos con tool calling, planificación multi-paso y razonamiento con presupuesto de pensamiento configurable en tres niveles (none, low, high). Según el autor, iguala o supera a modelos de aproximadamente 9B parámetros en varios benchmarks, y declara una eficiencia de inferencia comparable o mejor que Qwen3.5-4B y Gemma-E4B. Soporta inglés y chino, y se publica en formato safetensors para transformers (con `trust_remote_code`).
+El modelo se presenta como la última generación de la familia Spark para despliegue local, con mejoras sustanciales en código, flujos agénticos, contexto largo, multilingüismo y razonamiento. Según el autor, alcanza rendimiento estado del arte entre modelos open source de tamaño similar y llega a igualar o superar a modelos de aproximadamente 9B parámetros en varios benchmarks.
 
-Su relevancia actual radica en la combinación de tamaño reducido, licencia permisiva y capacidades agénticas, un perfil poco común entre modelos de 4B y muy demandado para asistentes locales, automatización de escritorio y pipelines con requisitos de latencia y privacidad.
+Su rasgo diferencial es el control del presupuesto de razonamiento: tres niveles configurables (none, low, high) que permiten equilibrar calidad de razonamiento, latencia y coste de inferencia. El modelo está pensado para integrarse en runtimes locales como llama.cpp o LM Studio y para tareas de extracción estructurada, automatización de agentes y generación de código en entornos con recursos limitados.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (misma arquitectura que Spark-X2.5-4B; detalles internos no disponibles) |
-| Parametros totales | 4.112.079.360 (4,1B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible de forma explícita; el ejemplo oficial usa `max_new_tokens=131072`, lo que sugiere soporte de generación de hasta 131.072 tokens |
-| Tipos de cuantizacion | No disponible en la información proporcionada (solo se publican pesos safetensors) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers, requiere `trust_remote_code=True`) |
+| Arquitectura | Transformer (hereda la arquitectura de Spark-X2.5-4B; sin más detalle en la información disponible) |
+| Parámetros totales | 4.112.079.360 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible (el autor menciona mejoras en contexto largo, sin cifra concreta) |
+| Tipos de cuantización | no disponible en la model card principal; existe repositorio GGUF (XHToken/Spark-X2.6-4B-GGUF) con ajustes documentados para LM Studio |
+| Idiomas soportados | en, zh |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (transformers); GGUF disponible en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-Spark-X2.6-4B es un transformer denso de 4,1B parámetros que reutiliza íntegramente la arquitectura de Spark-X2.5-4B. El autor indica explícitamente que las ganancias de capacidad provienen del post-entrenamiento y no de cambios estructurales, lo que implica que el modelo base (`XHToken/Spark-X2.6-4B-Base`) comparte el mismo esqueleto y que el trabajo se concentró en la fase de ajuste fino y alineación. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF, DPO u otras técnicas de alineación concretas.
+Spark-X2.6-4B conserva exactamente la misma arquitectura que Spark-X2.5-4B, por lo que las ganancias de capacidad no provienen de cambios estructurales sino de un post-entrenamiento mejorado. El modelo base es XHToken/Spark-X2.6-4B-Base, sobre el que se aplica el post-entrenamiento que da lugar a esta versión conversacional. No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO.
 
-La innovación técnica destacada es el «presupuesto de pensamiento» (thinking budget) configurable en tres niveles (none, low, high), que permite a la aplicación ajustar dinámicamente la calidad del razonamiento frente a la latencia y el coste de inferencia. El autor reporta que, al pasar de high a low, la puntuación media cae 1,7 puntos en el modelo de 4B mientras la longitud media de salida se reduce un 22,0%. El modelo se integra con transformers 4.57.1 y con SGLang (imágenes para GPU NVIDIA y NPU Ascend), y expone una API compatible con OpenAI.
+La innovación técnica destacada es el presupuesto de razonamiento controlable con tres niveles (none, low, high). Los datos del autor muestran el compromiso entre calidad y longitud de salida: al pasar de high a low, el modelo de 4B pierde 1,7 puntos de media mientras reduce la longitud de salida un 22,0 %, frente a los 4,0 puntos y el 37,3 % del Spark-X2.6-1.7B. El modelo requiere código personalizado (`custom_code`) en la librería transformers y usa un chat template con parámetros como `enable_thinking` y `reasoning_effort`.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés y chino.
-- Razonamiento con modo de pensamiento controlable (none, low, high) para equilibrar precisión y coste.
-- Programación y tareas de ingeniería de software, con mejoras sustanciales respecto a Spark-X2.5-4B.
-- Flujos agénticos: uso complejo de herramientas (tool calling), planificación multi-paso y razonamiento encadenado.
-- Contexto largo, con generación de hasta 131.072 tokens en el ejemplo oficial.
-- Capacidades matemáticas y de conocimiento general evaluadas en los benchmarks del autor.
-- Capacidades multilingües limitadas a inglés y chino.
-- No se documentan capacidades de visión ni de audio en la información disponible.
+- Razonamiento con presupuesto controlable: niveles none, low y high mediante `chat_template_kwargs`.
+- Codificación y tareas de ingeniería de software, con mejoras notables respecto a X2.5.
+- Flujos agénticos: uso complejo de herramientas (tool use), planificación multi-paso y razonamiento multi-step.
+- Contexto largo, con mejoras declaradas por el autor (sin cifra de ventana publicada).
+- Capacidades matemáticas y de conocimiento general evaluadas en sus benchmarks.
+- Extracción estructurada de campos cortos (IDs, etiquetas, JSON), con recomendación explícita de desactivar el thinking para estos casos.
+- Integración con runtimes locales vía API compatible con OpenAI (llama.cpp, LM Studio, Cline).
 
 ## Casos de uso
 
-- Asistentes locales en escritorio y móvil: el tamaño de 4,1B y la licencia Apache 2.0 permiten empaquetar el modelo en aplicaciones de usuario final que necesitan privacidad y funcionamiento sin conexión, con razonamiento ajustable según el tipo de consulta.
-- Automatización agéntica con herramientas: gracias al soporte de tool calling y planificación multi-paso, puede orquestar llamadas a APIs, consultas a bases de datos y acciones sobre sistemas operativos en flujos de varios pasos.
-- Copiloto de código en IDE: las mejoras en programación y el modo de pensamiento bajo permiten autocompletado y generación de parches con latencia reducida, reservando el modo alto para refactorizaciones complejas.
-- Atención al cliente automatizada: la ventana de contexto larga (hasta 131.072 tokens de generación) permite gestionar conversaciones multi-turno con historial extenso y documentación de producto adjunta.
-- Procesamiento de documentos extensos en inglés y chino: resumen, extracción de entidades y respuesta a preguntas sobre contratos, informes o expedientes que superan la ventana típica de modelos pequeños.
-- Enrutamiento y clasificación con razonamiento ligero: usando el nivel «none» o «low» se obtiene un clasificador/generador de bajo coste para triaje de tickets, moderación o etiquetado semántico en producción.
-- Despliegue en infraestructura heterogénea: la compatibilidad con SGLang en GPU NVIDIA y NPU Ascend facilita servir el modelo en clústeres mixtos o en hardware de aceleración no NVIDIA.
+- Agentes de código en IDE: integrado en Cline sobre un servidor local de llama.cpp con API compatible OpenAI, el modelo puede leer ficheros, proponer cambios multi-paso y ejecutar tool calls; para acciones simples se recomienda `reasoning_effort: low` y para cambios complejos `high`.
+- Extracción estructurada de datos: con thinking desactivado (`enable_thinking: false`) el modelo extrae IDs, etiquetas y campos JSON cortos sin consumir el presupuesto de salida en razonamiento, lo que lo hace adecuado para pipelines de parsing documental.
+- Asistencia al cliente en dispositivo: al ser un modelo de 4B desplegable localmente, permite gestionar conversaciones multi-turno sin enviar datos a la nube, con contexto suficiente para historiales moderados.
+- Automatización de tareas de software en CI/CD: su soporte de tool calling y planificación multi-paso permite encadenarlo a scripts de build, linters o gestores de incidencias mediante function calling.
+- Razonamiento matemático y resolución de problemas: el nivel `high` está pensado para tareas que requieren cadena de razonamiento, aceptando mayor latencia a cambio de precisión.
+- Despliegue en dispositivos con recursos limitados: su tamaño de 4B y la disponibilidad de GGUF lo hacen viable en portátiles y estaciones de trabajo sin GPU de datacenter, con eficiencia declarada comparable o mejor que Qwen3.5-4B y Gemma-E4B.
+- Procesamiento bilingüe inglés-chino: útil para aplicaciones de soporte o documentación que operen en ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-El autor publica gráficas de benchmarks (agent, code, math, general y knowledge) en las imágenes del repositorio (`images/all_benchmark.svg`, `images/benchmark.svg`), pero los valores numéricos no están incluidos en la información textual proporcionada. Los únicos datos cuantitativos disponibles son los del análisis de esfuerzo de razonamiento:
+El autor publica gráficas de benchmarks (agent, code, math, general y knowledge) comparando con modelos on-device de tamaño similar y con modelos de ~9B, pero los valores numéricos no están incluidos en la información textual disponible. Los únicos datos cuantitativos publicados son los del análisis de esfuerzo de razonamiento:
 
-| Métrica | Spark-X2.6-4B (high → low) |
-|---|---|
-| Variación de puntuación media | -1,7 puntos |
-| Variación de longitud media de salida | -22,0% |
+| Métrica (high → low) | Spark-X2.6-4B | Spark-X2.6-1.7B |
+|---|---|---|
+| Caída de puntuación media | 1,7 puntos | 4,0 puntos |
+| Reducción de longitud de salida | 22,0 % | 37,3 % |
 
-Para Spark-X2.6-1.7B, el mismo análisis reporta -4,0 puntos y -37,3% de longitud. No se han publicado en la información disponible los resultados numéricos de MMLU, HumanEval, GSM8K ni de los benchmarks agénticos; las comparaciones se limitan a afirmaciones cualitativas del autor (rendimiento similar o superior a modelos de ~9B y eficiencia comparable a Qwen3.5-4B y Gemma-E4B).
+No se han publicado resultados numéricos de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para 4,1B parámetros en FP16/BF16 se requieren aproximadamente 8,2 GB solo para pesos, más overhead de KV cache; en cuantización de 8 bits rondaría 4-5 GB y en 4 bits 2,5-3 GB, aunque el autor no publica cifras ni pesos cuantizados.
-- GPU recomendadas: el autor documenta despliegue con SGLang en GPU NVIDIA (imagen `lmsysorg/sglang:nightly-dev-cu13-...`) y en NPU Ascend A2/A3 (CANN 9.0.0). No se especifican modelos concretos de GPU.
-- Compatibilidad con GPU de consumo: no confirmada oficialmente; por tamaño, cabría en GPUs consumer con 8-12 GB de VRAM en precisión reducida, pero no hay validación publicada.
-- Opciones de despliegue: transformers 4.57.1 (con `trust_remote_code=True`) y SGLang con API compatible con OpenAI. No se mencionan llama.cpp, Ollama, vLLM ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. El autor afirma eficiencia «igual o mejor» que Qwen3.5-4B y Gemma-E4B, sin cifras.
+- VRAM estimada: no disponible de forma explícita; con 4.112 millones de parámetros, en FP16 rondaría los 8,2 GB de pesos y en cuantizaciones de 4 bits aproximadamente 2,3 GB, aunque estas cifras son estimaciones a partir del tamaño y no datos publicados.
+- GPU recomendadas: no especificadas por el autor; el modelo está orientado a inferencia en dispositivo y edge.
+- GPU de consumo: viable en GPUs consumer con suficiente memoria para la cuantización elegida; el repositorio GGUF y la guía de LM Studio indican soporte para ejecución local.
+- Opciones de despliegue: transformers (con `custom_code`), llama.cpp (`llama-server` con `--jinja` y `--reasoning-effort`), LM Studio y cualquier runtime compatible con la API OpenAI.
+- Latencia y throughput: no disponibles; el autor afirma eficiencia de inferencia igual o mejor que Qwen3.5-4B y Gemma-E4B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Spark-X2.6-4B | 4,1B | Hasta 131.072 tokens de generación (no confirmado como contexto máximo) | Apache 2.0 | Orientado a agentes on-device; thinking budget configurable |
-| Qwen3.5-4B | ~4B | No disponible | No disponible | Referencia de eficiencia citada por el autor; sin datos numéricos comparativos publicados |
-| Gemma-E4B | ~4B (E4B) | No disponible | No disponible | Referencia de eficiencia citada por el autor; sin datos numéricos comparativos publicados |
-| Spark-X2.5-4B | 4,1B | No disponible | Apache 2.0 (presumible, misma familia) | Generación anterior; misma arquitectura, peor post-entrenamiento |
-
-No se dispone de resultados numéricos de benchmarks para establecer una comparación cuantitativa rigurosa con las alternativas.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Spark-X2.6-4B | 4,11B | no disponible | Apache 2.0 | HF (safetensors y GGUF) | Presupuesto de razonamiento configurable; comparado por el autor con modelos de ~9B |
+| Spark-X2.5-4B | 4B (aprox.) | no disponible | no disponible | HF | Predecesor con la misma arquitectura; X2.6 mejora solo vía post-entrenamiento |
+| Qwen3.5-4B | 4B (aprox.) | no disponible | no disponible | no disponible | Referencia de eficiencia de inferencia citada por el autor |
+| Gemma-E4B | no disponible | no disponible | no disponible | no disponible | Referencia de eficiencia de inferencia citada por el autor |
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está evaluado ni garantizado.
-- Riesgo de alucinación inherente a modelos de 4B: menor fiabilidad factual que modelos de mayor tamaño en conocimiento general.
-- Sesgos: no se documenta ninguna evaluación de sesgos ni de seguridad en la información disponible.
-- Requiere `trust_remote_code=True` y una versión concreta de transformers (4.57.1), lo que añade riesgo de compatibilidad y de ejecución de código del repositorio.
-- No se publican pesos cuantizados (GGUF, AWQ, GPTQ), lo que limita el despliegue en hardware de bajos recursos sin cuantización propia.
-- La longitud de contexto real no está especificada: el valor de 131.072 aparece como `max_new_tokens` en el ejemplo, no como ventana de contexto documentada.
-- Los benchmarks solo están disponibles como imágenes sin valores numéricos en el texto; las afirmaciones de paridad con modelos de 9B no son verificables con los datos proporcionados.
-- Aunque la licencia Apache 2.0 permite uso comercial, conviene revisar los términos del modelo base y las dependencias de código personalizado.
+- El razonamiento y la respuesta final comparten el presupuesto de salida; incluso con `reasoning_effort: low` la generación puede agotarse con contenido final vacío en tareas de extracción. Hay que validar que la respuesta esté presente antes de usar el valor extraído.
+- Solo soporta inglés y chino de forma declarada; el rendimiento en castellano no está garantizado.
+- No se publican cifras de contexto máximo ni detalles del dataset de entrenamiento, lo que dificulta evaluar riesgos de sesgo y alucinación.
+- Riesgo de alucinación inherente a modelos de 4B, especialmente en tareas de conocimiento general y razonamiento complejo con presupuesto bajo.
+- Para acciones de agente se recomienda verificar el nombre de herramienta y los argumentos devueltos; el autor sugiere reintentar con `high` si el resultado es incorrecto o incompleto.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las dependencias de `custom_code` y los términos de los repositorios asociados.
+- El modelo requiere `trust_remote_code` o código personalizado en transformers, lo que añade superficie de riesgo en producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/XHToken/Spark-X2.6-4B
 - Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B-Base
+- Repositorio GGUF: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF
+- FAQ de extracción y ajustes de LM Studio: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF/blob/main/FAQ.md
+- Wiki y FAQ del proyecto: https://github.com/XHToken/Spark-X2.6/wiki/FAQ
+- Runtimes locales: https://github.com/XHToken/Spark-X2.6/wiki/FAQ#local-runtimes
+- Extracción estructurada con Spark-X2.6-4B: https://github.com/XHToken/Spark-X2.6/wiki/FAQ#structured-extraction-with-spark-x26-4b
 - Slack: https://join.slack.com/t/tokenspark/shared_invite/zt-432qf8l2f-5~dLyXv8uETr0P0UuC07nw
 - Discord: https://discord.gg/kTDE2Hg8aw
 - YouTube: https://www.youtube.com/@SparkLLM

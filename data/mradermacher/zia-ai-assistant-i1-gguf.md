@@ -2,49 +2,48 @@
 
 ## Resumen
 
-`mradermacher/zia-ai-assistant-i1-GGUF` es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo base `Ziaullah102/zia-ai-assistant`. No se trata de un modelo original, sino de una redistribucion optimizada para inferencia local mediante llama.cpp y herramientas compatibles, empleando cuantizacion con matriz de importancia (imatrix) para preservar la calidad en tamanos reducidos. El modelo base cuenta con 4.647.450.147 parametros (aproximadamente 4,6 mil millones) segun los tensores en safetensors del repositorio.
+zia-ai-assistant-i1-GGUF es una colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Ziaullah102/zia-ai-assistant, un modelo de lenguaje de aproximadamente 4.650 millones de parámetros (4.647.450.147 según los pesos en safetensors). El autor de las cuantizaciones es un conocido distribuidor de versiones GGUF de la comunidad, que en este caso aplica cuantización con fichero imatrix para preservar la calidad en bits bajos.
 
-La model card del cuantizador indica que el modelo base es un modelo de vision (menciona ficheros mmproj en el repositorio estatico), aunque la informacion disponible no detalla la arquitectura concreta ni el proceso de entrenamiento. El unico idioma declarado es el ingles. La licencia no aparece especificada en la informacion proporcionada, lo que constituye un riesgo relevante para uso comercial.
+El modelo base está etiquetado como conversacional y orientado a inglés, y la model card de la cuantización indica explícitamente que se trata de un modelo de visión, con ficheros mmproj disponibles en el repositorio estático asociado. Sin embargo, no se proporciona información sobre la arquitectura interna del modelo base, el proceso de entrenamiento ni los datos utilizados.
 
-La relevancia de este repositorio es practica: permite ejecutar el modelo base en hardware de consumo mediante distintos niveles de cuantizacion (desde IQ1_S hasta Q6_K), con un repositorio que ocupa 73,6 GB en total por acumulacion de todas las variantes. No obstante, el modelo base no cuenta con traccion en la comunidad (0 descargas, 0 likes en el momento de la consulta) ni con documentacion tecnica publica verificable.
+La relevancia de esta ficha reside en que ofrece versiones ejecutables en hardware de consumo (desde 2,4 GB en IQ1_S hasta 3,9 GB en Q6_K) de un modelo multimodal de ~4,6B parámetros, lo que permite desplegarlo en GPUs consumer y en CPU mediante llama.cpp u Ollama. No obstante, la ausencia de documentación del modelo original y de benchmarks publicados limita seriamente su evaluación rigurosa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de vision segun la model card del cuantizador; arquitectura concreta no especificada) |
-| Parametros totales | 4.647.450.147 (4,6 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base Ziaullah102/zia-ai-assistant; probable transformer, sin confirmar) |
+| Parametros totales | 4.647.450.147 |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ3_M, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_NL (small), IQ4_XS, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M (segun la lista de quants de la model card) |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-IQ3_XXS, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, más fichero imatrix |
+| Idiomas soportados | en (inglés) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (con fichero imatrix incluido; el modelo base esta en safetensors) |
+| Formato de pesos | GGUF (cuantizaciones); modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. La model card del cuantizador unicamente indica que se trata de un modelo de vision (los ficheros mmproj, si existen, se alojan en el repositorio estatico `mradermacher/zia-ai-assistant-GGUF`) y que las cuantizaciones se han generado con matriz de importancia (imatrix) mediante el pipeline habitual de mradermacher (convert_type: hf, output_tensor_quantised: 1, quantize_version: 2).
+No se dispone de información sobre la arquitectura del modelo base Ziaullah102/zia-ai-assistant en la documentación proporcionada. El recuento de parámetros (4.647.450.147) es consistente con un transformer denso de aproximadamente 4,6B parámetros, pero no se confirma la familia arquitectónica, el número de capas, la dimensionalidad ni el mecanismo de atención.
 
-No se especifican datos de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda la informacion tecnica adicional sobre el modelo base (`Ziaullah102/zia-ai-assistant`) no esta disponible en la documentacion consultada.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF, DPO o SFT. La model card del repositorio de cuantización solo indica que se generaron cuantizaciones ponderadas con imatrix (fichero `zia-ai-assistant.imatrix.gguf`) a partir del modelo original, y que el modelo es de visión, con ficheros mmproj alojados en el repositorio estático. Cualquier afirmación adicional sobre el entrenamiento sería especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional: la etiqueta `conversational` en el repositorio sugiere uso orientado a dialogo, aunque no se detalla el formato de prompt recomendado.
-- Capacidades de vision: la model card del cuantizador afirma explicitamente que es un modelo de vision, con ficheros mmproj en el repositorio estatico.
-- Soporte multilingue: limitado a ingles segun el campo `language`.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades especiales (thinking mode, audio, etc.): no disponible en la informacion proporcionada.
-- Compatibilidad de despliegue: etiqueta `endpoints_compatible`, lo que indica compatibilidad con Inference Endpoints de Hugging Face.
+- Generación de texto conversacional: el modelo está etiquetado como `conversational` y orientado a diálogo en inglés.
+- Capacidades de visión: la model card de la cuantización indica explícitamente que es un modelo de visión, con ficheros mmproj (proyector multimodal) en el repositorio estático. La disponibilidad efectiva de entrada de imagen depende de usar dichos ficheros junto con el GGUF.
+- Multilingüismo: limitado a inglés según la etiqueta de idioma del repositorio.
+- Tool calling / function calling: no disponible (no documentado).
+- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
+- Modo thinking, audio u otras capacidades especiales: no disponible (no documentado).
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en local: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de 4,6 B parametros en GPU de consumo, adecuado para experimentar con dialogos multi-turno antes de invertir en infraestructura mayor.
-- Procesamiento de imagenes con descripcion textual en entornos sin conectividad: si los ficheros mmproj estan disponibles, el modelo puede emplearse para tareas de vision-lenguaje en local mediante llama.cpp, util para clasificacion o descripcion de imagenes en entornos aislados.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye hasta 24 variantes de cuantizacion, lo que permite medir el impacto de la compresion (de IQ1_S a Q6_K) en la calidad de salida para un mismo modelo base, util en investigacion sobre cuantizacion.
-- Despliegue en endpoints de Hugging Face: la etiqueta `endpoints_compatible` permite servirlo como endpoint gestionado para pruebas de integracion sin montar infraestructura propia.
-- Generacion de texto en ingles para tareas auxiliares: con 4,6 B parametros y cuantizacion Q4_K_M, puede emplearse para resumen, reescritura o generacion de borradores en ingles en aplicaciones de escritorio con llama.cpp u Ollama.
-- Investigacion sobre modelos de vision de pequeno tamano: al ser un modelo de vision de 4,6 B, sirve como referencia para estudiar el comportamiento de modelos multimodales compactos frente a alternativas mayores, siempre que se valide su calidad de forma independiente.
+- Asistente conversacional local en inglés: el modelo puede desplegarse con llama.cpp u Ollama en un equipo de sobremesa y gestionar conversaciones multi-turno, gracias a sus ~4,6B parámetros y a las cuantizaciones de 3,5 GB (Q4_K_M) que caben en GPUs consumer.
+- Prototipado de aplicaciones de visión-lenguaje: combinando el GGUF con los ficheros mmproj del repositorio estático, se puede experimentar con descripción de imágenes y preguntas sobre contenido visual en entornos sin acceso a APIs en la nube.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 24 variantes de cuantización más el fichero imatrix, lo que permite medir en un mismo modelo el impacto de la cuantización en perplejidad y calidad de respuesta, útil para investigación sobre compresión de modelos.
+- Despliegue en entornos con recursos limitados: las variantes IQ1_S (2,4 GB) e IQ2_M (2,7 GB) permiten ejecutar el modelo en portátiles con poca VRAM o incluso en CPU, a costa de una degradación de calidad que el propio autor advierte.
+- Generación de texto en pipelines offline: al ser un GGUF compatible con llama.cpp, puede integrarse en scripts de procesamiento por lotes (resúmenes, respuestas a preguntas sobre documentos en inglés) sin dependencia de servicios externos.
+- Base para fine-tuning o experimentación académica: el modelo base en safetensors (4,6B parámetros) puede servir como punto de partida para ajuste fino, siempre que se verifique la licencia del modelo original, que no está documentada en esta ficha.
 
 ## Benchmarks y rendimiento
 
@@ -52,42 +51,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3-4 GB en cuantizacion Q4_K_M (4,6 B parametros a ~4,5 bits por peso), 5-6 GB en Q6_K y alrededor de 9 GB en FP16 (no disponible en el repositorio, que solo ofrece GGUF).
-- Cuantizaciones extremas (IQ1_S, IQ1_M, IQ2_XXS): por debajo de 2 GB de VRAM, con degradacion de calidad esperable.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090 para las variantes de mayor calidad; A100/H100 no son necesarias para este tamano, salvo para servir muchas instancias concurrentes.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 6 GB o mas para cuantizaciones de calidad media; las variantes IQ2/IQ1 caben en GPU integradas o con 4 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui; la etiqueta `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que se recomienda verificar compatibilidad.
-- Latencia y throughput: no disponibles. Como referencia general para 4,6 B en Q4_K_M sobre una RTX 4090, cabria esperar decenas de tokens por segundo, pero no hay mediciones publicadas para este modelo concreto.
+- VRAM estimada para inferencia: entre ~2,5 GB (IQ1_S/IQ2_XXS) y ~4 GB (Q6_K) para los pesos, más overhead de contexto KV cache; en la práctica, se recomienda reservar al menos 1-2 GB adicionales según la longitud de contexto.
+- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM puede ejecutar las cuantizaciones Q4_K_M y Q5_K_M con contexto moderado (RTX 3060, RTX 4060, RTX 2070). Para Q6_K con contexto largo, se aconseja 8 GB o más (RTX 3070/4070). En A100/H100 el modelo es sobredimensionado para su tamaño, pero permite alto throughput por lotes.
+- Cabe en GPU consumer: sí, en la mayoría de GPUs con 6 GB o más; las variantes IQ1/IQ2 caben incluso en iGPUs con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, y servidores compatibles con la API de endpoints (el repositorio incluye la etiqueta `endpoints_compatible`). Para visión, es necesario cargar el mmproj correspondiente del repositorio estático.
+- Latencia y throughput estimados: no disponible (no se han publicado mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| zia-ai-assistant (este) | 4,6 B | no disponible | si (segun model card) | no disponible | GGUF en HF |
-| Qwen2.5-VL-3B-Instruct | 3,75 B | 32k (tipico en la familia) | si | Apache 2.0 (familia Qwen2.5) | safetensors y GGUF de terceros |
-| Llama-3.2-3B-Instruct | 3,2 B | 128k | no | Llama 3.2 Community License | safetensors y GGUF oficiales |
-| Phi-3.5-vision-instruct | 4,2 B | 128k | si | MIT | safetensors y GGUF de terceros |
+| zia-ai-assistant-i1-GGUF (este) | ~4,65B | no disponible | no disponible | GGUF (24 cuants) | Modelo de visión según model card; solo inglés |
+| mradermacher/*-GGUF (otras cuantizaciones de la comunidad) | variable | variable | depende del base | GGUF | Mismo pipeline de cuantización imatrix de mradermacher |
+| Modelos densos de ~4B tipo Qwen/Phi/Llama (referencia genérica) | ~3-4B | 8K-128K según familia | variable (a menudo Apache 2.0 o similar) | safetensors, GGUF | Ecosistema documentado con benchmarks públicos |
 
-Nota: los datos de los modelos comparativos corresponden a informacion publica general de esas familias; no se dispone de benchmarks del modelo `zia-ai-assistant` para comparar rendimiento de forma objetiva.
+No se dispone de datos suficientes para una comparación cuantitativa con alternativas concretas; la comparativa anterior es meramente estructural.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial esta permitido. Es imprescindible contactar con el autor del modelo base (`Ziaullah102`) antes de cualquier despliegue en produccion.
-- Modelo sin traccion ni validacion comunitaria: 0 descargas y 0 likes en el momento de la consulta, sin benchmarks publicados ni documentacion tecnica del modelo base.
-- Riesgo de alucinacion: inherente a modelos de este tamano, agravado por la ausencia de datos sobre alineacion (RLHF/DPO) en la informacion disponible.
-- Solo ingles: el campo `language` declara unicamente `en`, por lo que el rendimiento en castellano no esta garantizado.
-- Cuantizaciones agresivas: las variantes IQ1_S, IQ1_M e IQ2_XXS pueden degradar notablemente la coherencia; se recomienda Q4_K_M o superior para uso real.
-- Capacidades de vision condicionadas: los ficheros mmproj residen en el repositorio estatico, no en este; sin ellos, el modelo funcionara solo como texto.
-- Contexto desconocido: al no documentarse la longitud de contexto, no se puede garantizar el comportamiento en conversaciones largas ni en tareas de retrieval.
-- Sesgos: no documentados, pero esperables en modelos entrenados sin informacion publica sobre la composicion del dataset.
+- Ausencia total de documentación del modelo base: no se conocen arquitectura, datos de entrenamiento, contexto máximo ni proceso de alineación, lo que impide evaluar su fiabilidad.
+- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni tareas de visión.
+- Riesgo elevado de alucinación: al no documentarse el entrenamiento ni la alineación, no puede descartarse un comportamiento conversacional inconsistente.
+- Idioma: solo inglés etiquetado; el rendimiento en castellano es desconocido y probablemente deficiente.
+- Licencia no disponible: no se puede confirmar el uso comercial; es imprescindible verificar la licencia del modelo base Ziaullah102/zia-ai-assistant antes de cualquier despliegue en producción.
+- Cuantizaciones de muy baja precisión (IQ1_S, IQ2_XXS): el propio autor las describe como "for the desperate" o "mostly desperate", con degradación de calidad significativa.
+- Visión condicionada: la funcionalidad multimodal requiere los ficheros mmproj del repositorio estático; sin ellos, el GGUF funciona solo como modelo de texto.
+- Sesgos: no documentados, pero al ser un modelo entrenado principalmente en inglés, es probable que herede sesgos culturales y lingüísticos de sus datos de origen.
+- Repositorio con un solo like y sin pipeline declarado: indica escasa validación por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face (este): https://huggingface.co/mradermacher/zia-ai-assistant-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones imatrix): https://huggingface.co/mradermacher/zia-ai-assistant-i1-GGUF
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/zia-ai-assistant-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#zia-ai-assistant-i1-GGUF
 - Modelo base: https://huggingface.co/Ziaullah102/zia-ai-assistant
-- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/zia-ai-assistant-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#zia-ai-assistant-i1-GGUF
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor de las cuantizaciones: https://www.nethype.de/

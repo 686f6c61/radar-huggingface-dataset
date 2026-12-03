@@ -2,97 +2,93 @@
 
 ## Resumen
 
-Qwen3.8-27B-opencode-adapted-GGUF es la version en formato GGUF de un adaptador LoRA entrenado mediante aprendizaje por refuerzo dentro del entorno OpenCode sobre el modelo base Qwen/Qwen3.8-27B. Lo publica el usuario harness-hub y esta pensado para su uso con llama.cpp, lo que permite ejecutar localmente un agente de programacion especializado sin depender de infraestructura en la nube.
+Qwen3.8-27B-opencode-adapted-GGUF es la distribución en formato GGUF del adaptador LoRA `harness-hub/Qwen3.8-27B-opencode-adapted`, entrenado mediante aprendizaje por refuerzo dentro del arnés de evaluación OpenCode sobre el modelo base Qwen/Qwen3.8-27B. El adaptador está pensado para agentes de programación autónomos que operan sobre terminal y repositorios de código, y esta versión concreta lo empaqueta en F16 (unos 319 MB) para poder cargarse sobre los pesos GGUF del modelo base en llama.cpp mediante `--lora`.
 
-El adaptador no modifica la arquitectura del modelo base: se aplica como un delta de pesos de aproximadamente 319 MB en F16 sobre los pesos originales del transformer de Qwen3.8-27B. Su proposito es mejorar el rendimiento en tareas de ingenieria de software agéntica (resolucion de issues, uso de terminal, edicion de codigo multi-paso) reduciendo al mismo tiempo el numero de turnos y de tokens necesarios para completar cada tarea.
+La propuesta de valor es doble: mejora la precisión en tareas de ingeniería de software agéntica y, sobre todo, reduce drásticamente el coste por tarea. Según la model card, en SWE-bench Pro (hard 51) pasa del 35,3 % al 51,0 % (+15,7 puntos) y en Terminal-Bench 2.1 del 46,4 % al 52,4 % (+6,0 puntos), mientras consume aproximadamente una cuarta parte de los turnos del base en SWE-bench Pro y la mitad en Terminal-Bench 2.1. Además, con el modo de razonamiento desactivado iguala la precisión del base con esfuerzo `xhigh` generando entre 6 y 8 veces menos tokens, lo que resulta determinante en inferencia local.
 
-Es relevante ahora porque demuestra que un ajuste fino con RL sobre un modelo abierto de ~27B puede ganar mas de 15 puntos en SWE-bench Pro y 6 puntos en Terminal-Bench 2.1 manteniendo la licencia Apache 2.0, y porque el formato GGUF lo hace desplegable en hardware de consumo. La model card advierte, no obstante, que las cifras publicadas provienen de la evaluacion del adaptador en BF16 servido con vLLM y que esta version GGUF no ha sido reevaluada a traves de llama.cpp.
+Es relevante ahora porque permite desplegar un agente de código competitivo en hardware propio con llama.cpp y conectarlo a OpenCode vía API compatible con OpenAI, sin depender de un proveedor en la nube. Conviene tener en cuenta que el repositorio pesa solo 0,3 GB porque contiene únicamente el adaptador, no los pesos completos del modelo base, y que las métricas publicadas proceden de la evaluación en BF16 con vLLM, no de esta conversión GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | transformer (modelo base Qwen3.8-27B) con adaptador LoRA; pesos en formato GGUF para llama.cpp |
-| Parametros totales | 159.383.552 (dato del repositorio en safetensors, corresponde al adaptador LoRA, no al modelo base) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens en la configuracion de servicio recomendada (`-c 65536`) |
-| Tipos de cuantizacion | adaptador en F16 (unico fichero publicado, ~319 MB); el modelo base se sirve aparte, con Q8_0 recomendado y Q4_K_M como alternativa mas ligera |
-| Idiomas soportados | no disponible (heredados del modelo base Qwen3.8-27B) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre transformer Qwen3.8-27B; el repositorio contiene solo los pesos del adaptador |
+| Parametros totales | 159.383.552 en el artefacto safetensors del repo (adaptador); el modelo base Qwen3.8-27B no se incluye |
+| Parametros activos | no disponible (no es MoE según la información proporcionada) |
+| Longitud de contexto | 65.536 tokens en el ejemplo de despliegue (`-c 65536`); contexto nativo del base no disponible |
+| Tipos de cuantizacion | Adaptador en F16; base recomendado en Q8_0 (por defecto) o Q4_K_M (menor, mayor deriva) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptador LoRA `Qwen3.8-27B-opencode-lora-F16.gguf`) |
+| Formato de pesos | GGUF (adaptador LoRA F16 de ~319 MB); base en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre Qwen/Qwen3.8-27B, un transformer denso de aproximadamente 27.000 millones de parametros. El ajuste es un LoRA (adaptador de bajo rango) entrenado con aprendizaje por refuerzo dentro de OpenCode, el entorno de agente de programacion del que toma nombre. No se especifican en la informacion disponible el rango del LoRA, el numero de tokens de entrenamiento ni la composicion del dataset de RL; la model card remite a la ficha del adaptador original para los detalles de entrenamiento y evaluacion.
+El artefacto es un adaptador LoRA convertido a GGUF con `convert_lora_to_gguf.py` de llama.cpp en precisión F16. Se aplica sobre los pesos del modelo base Qwen3.8-27B, que debe descargarse por separado (por ejemplo, `ggml-org/Qwen3.8-27B-GGUF`). El adaptador se entrenó sobre los pesos BF16 del base, de ahí la recomendación de usar cuantizaciones altas del base (Q8_0 como opción por defecto) para minimizar la deriva respecto a la distribución vista en entrenamiento.
 
-La innovacion principal no esta en la arquitectura sino en el regimen de entrenamiento y uso: el adaptador se entrena sin modo de razonamiento (thinking off) y, segun el autor, con thinking desactivado iguala la precision del modelo base con thinking a maxima intensidad (`xhigh`) generando entre 6 y 8 veces menos tokens por tarea. Esto lo hace especialmente adecuado para inferencia local, donde cada token generado se traduce directamente en tiempo de espera. La conversion a GGUF se realizo con `convert_lora_to_gguf.py` de llama.cpp en F16 a partir del adaptador PEFT.
+El entrenamiento se realizó con aprendizaje por refuerzo dentro del arnés OpenCode, orientado a tareas agénticas de resolución de incidencias y uso de terminal. La evaluación reportada se hizo sirviendo el adaptador en BF16 con vLLM bajo el arnés OpenCode, con un intento por tarea, un presupuesto de 100 pasos, razonamiento desactivado y temperatura 0,8. El adaptador está entrenado sin modo de razonamiento: activarlo no mejora de forma significativa la precisión y multiplica por aproximadamente 6 los tokens generados. No se dispone de detalles sobre volumen de tokens de entrenamiento ni composición del dataset más allá de lo indicado.
 
 ## Capacidades
 
-- Generacion de codigo y edicion de ficheros en tareas de ingenieria de software multi-paso.
-- Ejecucion y depuracion de comandos de terminal dentro de un bucle agéntico (Terminal-Bench 2.1).
-- Resolucion de issues sobre repositorios reales (SWE-bench Pro, subconjunto hard de 51 tareas).
-- Uso de herramientas y function calling a traves del servidor compatible con la API de OpenAI de llama.cpp, integrable con OpenCode.
-- Razonamiento agéntico con presupuesto de pasos limitado (100 pasos en la evaluacion).
-- Modo thinking opcional, aunque el autor recomienda mantenerlo desactivado porque no aporta precision significativa y multiplica por 6 los tokens generados.
-- Capacidades multilingues y de vision: no disponibles en la informacion proporcionada; la evaluacion se realizo solo con texto y sin busqueda web.
+- Resolución autónoma de incidencias de software en repositorios: localización de fallos en tests y aplicación de parches.
+- Operación sobre terminal: ejecución de comandos, lectura de salidas y encadenamiento de pasos dentro de un bucle agéntico.
+- Razonamiento multi-paso con tool calling / function calling, integrable mediante API compatible con OpenAI.
+- Integración nativa con OpenCode como proveedor local (`@ai-sdk/openai-compatible`).
+- Eficiencia en número de turnos: menos interacciones por tarea resuelta que el modelo base.
+- Modo de razonamiento (`enable_thinking`) disponible en el base, aunque desaconsejado para este adaptador por coste en tokens sin ganancia de precisión.
+- Capacidades de visión y búsqueda web: no evaluadas con este adaptador; las sesiones que leían una imagen o pedían búsqueda web terminaban en ese punto durante la evaluación.
 
 ## Casos de uso
 
-- Reparacion automatizada de tests fallidos: el modelo puede recibir el fallo de una suite (por ejemplo, `tests/test_parser.py`), inspeccionar el codigo, localizar la causa y aplicar el parche, tal como se documenta en el ejemplo oficial con `opencode run`.
-- Agente de terminal para tareas de DevOps: gracias a su rendimiento en Terminal-Bench 2.1, es adecuado para ejecutar secuencias de comandos, diagnosticar errores de build y corregir configuraciones en un bucle controlado.
-- Resolucion de issues en repositorios propios: con 65.536 tokens de contexto puede cargar fragmentos amplios del codigo y del historial de la issue, reduciendo los turnos necesarios frente al modelo base.
-- Asistente de programacion local en estaciones de trabajo: al ejecutarse con llama.cpp sobre GGUF cuantizado, permite trabajar sin enviar codigo propietario a servicios externos.
-- Integracion en pipelines de CI/CD como agente de auto-reparacion: ante una rotura de build, el agente puede proponer un parche que se valida con la propia suite de tests antes de abrir una pull request.
-- Prototipado de agentes con OpenCode: sirve como modelo de referencia para medir el impacto de un adaptador RL en el numero de turnos y tokens consumidos por tarea.
-- Despliegue en entornos con presupuesto de tokens ajustado: al igualar la precision del modo thinking a maxima intensidad con 6-8 veces menos tokens, reduce coste y latencia en agentes de larga duracion.
+- Reparación automática de tests fallidos en CI: el adaptador puede recibir el fallo de `pytest`, inspeccionar el código y proponer un parche, reduciendo turnos frente al base y encajando en un pipeline que abra una pull request con la corrección.
+- Agente de terminal para tareas de mantenimiento de repositorios: limpieza de dependencias, actualización de ficheros de configuración o migraciones de API, ejecutando comandos y verificando resultados dentro de un presupuesto de pasos acotado.
+- Asistente de desarrollo en local sin conexión: al ejecutarse con llama.cpp sobre GGUF, permite un agente de código en una estación de trabajo sin enviar código propietario a servicios externos.
+- Triaje de incidencias en un servidor de issues: dado un informe de error y el repositorio, el modelo reproduce el fallo, localiza el fichero afectado y redacta un diagnóstico con el parche propuesto.
+- Automatización de tareas de refactorización acotadas: renombrados, extracción de funciones o sustitución de patrones obsoletos, con verificación mediante la suite de tests del proyecto.
+- Evaluación comparativa de agentes en investigación: servir el adaptador con `llama serve` y medir tasas de resolución y consumo de tokens frente al base en arneses como SWE-bench o Terminal-Bench, con la ventaja de que el coste por intento es bajo en hardware propio.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor para el adaptador en BF16 servido con vLLM bajo el harness OpenCode (un intento por tarea, presupuesto de 100 pasos, thinking off, temperatura 0,8). No proceden de la version GGUF.
+Los datos proceden de la model card y corresponden al adaptador en BF16 servido con vLLM bajo OpenCode (un intento por tarea, 100 pasos, razonamiento desactivado, temperatura 0,8). No se ha reevaluado esta conversión GGUF con llama.cpp.
 
-| Benchmark | Modelo base | Adaptador | Delta |
+| Benchmark | Base Qwen3.8-27B | Con adaptador | Delta |
 |---|---|---|---|
 | SWE-bench Pro (hard 51) | 35,3 % | 51,0 % | +15,7 puntos (11 tareas nuevas resueltas, 3 perdidas) |
-| Terminal-Bench 2.1 | 46,4 % | 52,4 % | +6,0 puntos (+13,6 puntos en las tareas no usadas para seleccionar el checkpoint, p = 0,035) |
+| Terminal-Bench 2.1 | 46,4 % | 52,4 % | +6,0 puntos (+13,6 en tareas no usadas para seleccionar el checkpoint, p = 0,035) |
 
-El autor indica ademas que el adaptador requiere aproximadamente un cuarto de los turnos del modelo base en SWE-bench Pro y la mitad en Terminal-Bench 2.1 sobre las tareas que ambos resuelven. No se han publicado resultados de benchmarks de esta version GGUF en la informacion disponible, y las cifras no son comparables con las de la ficha de Qwen3.8-27B, que emplea otros harness y thinking a maxima intensidad.
+Adicionalmente, con razonamiento desactivado el adaptador iguala la precisión del base con esfuerzo `xhigh` generando entre 6 y 8 veces menos tokens por tarea, y consume aproximadamente un cuarto de los turnos del base en SWE-bench Pro y la mitad en Terminal-Bench 2.1 en las tareas que ambos resuelven.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el modelo base es de ~27B parametros, por lo que en Q8_0 ronda los 27-29 GB y en Q4_K_M aproximadamente 16-17 GB, mas el adaptador LoRA (~319 MB en F16).
-- GPU recomendadas: no especificadas por el autor; por tamano, una A100 40 GB o H100 encajan con comodidad en Q8_0, y una RTX 4090 (24 GB) requiere Q4_K_M o similar.
-- Cabe en GPU de consumo: previsiblemente si con cuantizaciones Q4_K_M o inferiores en tarjetas de 24 GB; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp mediante `llama serve` con `--lora`; el autor no menciona vLLM, TGI ni Ollama para esta version GGUF (vLLM se uso solo para la evaluacion en BF16).
-- Contexto de servicio recomendado: 65.536 tokens (`-c 65536`).
-- Latencia y throughput: no disponibles; el autor solo senala cualitativamente que mantener thinking off reduce 6-8 veces los tokens por tarea.
+- VRAM estimada: no disponible de forma explícita; depende del modelo base Qwen3.8-27B y de su cuantización. El adaptador en sí ocupa unos 319 MB adicionales.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Encaje en GPU de consumo: no confirmado; con base en Q4_K_M podría ser viable en GPUs de consumo de gama alta, pero no hay datos publicados.
+- Despliegue: llama.cpp (`llama serve` con `--lora`), con contexto de 65.536 tokens en el ejemplo; cliente OpenCode mediante API compatible con OpenAI.
+- Latencia y throughput: no disponibles; la model card solo indica la reducción de tokens generados (6-8× menos con razonamiento desactivado) como proxy de mejora en tiempo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | SWE-bench Pro (hard 51) | Terminal-Bench 2.1 | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Qwen3.8-27B-opencode-adapted (GGUF) | ~27B (base) + LoRA | 65.536 en servicio | 51,0 % | 52,4 % | Apache 2.0 | GGUF + LoRA |
-| Qwen3.8-27B (base) | ~27B | no disponible | 35,3 % | 46,4 % | no disponible | BF16 / GGUF |
-| Otros adaptadores agénticos de ~27B | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-La unica comparacion con datos en la informacion proporcionada es contra el modelo base Qwen3.8-27B, que pierde 15,7 puntos en SWE-bench Pro y 6,0 en Terminal-Bench 2.1 frente al adaptador. No se dispone de cifras de alternativas de la misma categoria.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen3.8-27B-opencode-adapted-GGUF (este) | Adaptador sobre base de 27B | 65.536 en ejemplo | Apache 2.0 | GGUF (LoRA) | +15,7 pts en SWE-bench Pro hard 51 y +6,0 en Terminal-Bench 2.1 frente al base |
+| Qwen3.8-27B (base) | 27B | no disponible | no disponible | safetensors, GGUF | 35,3 % en SWE-bench Pro hard 51 y 46,4 % en Terminal-Bench 2.1 bajo el mismo arnés |
+| Otros adaptadores agénticos de código | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- No reevaluado en GGUF: las puntuaciones provienen de vLLM en BF16; una base cuantizada puede alterar los resultados.
-- Pensado para thinking off: con thinking activado no es significativamente mas preciso y genera aproximadamente 6 veces mas tokens.
-- Evaluacion solo de texto y sin busqueda web: las sesiones de OpenCode que leen imagenes o piden busqueda web se interrumpen; con una base GGUF con vision y acceso web funcionarian con normalidad.
-- El recuento de parametros del repositorio (159.383.552) corresponde al adaptador LoRA, no al modelo base; conviene no confundirlo al planificar recursos.
-- Idiomas soportados no documentados: el comportamiento multilingue depende del modelo base y no ha sido verificado por el autor.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible; son los heredados del modelo base Qwen3.8-27B.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento en produccion ni sobre los datos de entrenamiento del modelo base.
-- Repositorio con 0 descargas y 2 likes en el momento de la consulta: proyecto reciente y poco validado por la comunidad.
+- No reevaluado en GGUF: las métricas publicadas provienen de vLLM en BF16; una base cuantizada altera los resultados y esta conversión no se ha validado con llama.cpp.
+- Razonamiento desactivado: el adaptador se entrenó sin thinking; activarlo no mejora de forma significativa la precisión y multiplica por ~6 los tokens.
+- Visión y búsqueda web no evaluadas: las sesiones de OpenCode que leían imágenes o solicitaban búsqueda web terminaban en ese punto durante la evaluación.
+- El repositorio no contiene los pesos completos del modelo base; es imprescindible descargar Qwen3.8-27B en GGUF aparte.
+- Deriva por cuantización: Q4_K_M se aleja más del comportamiento aprendido que Q8_0.
+- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; aplican los del modelo base.
+- Idiomas soportados: no disponibles; la evaluación se realizó solo con texto.
+- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B antes de producción.
 
 ## Enlaces
 
-- Hugging Face (este repositorio): https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted-GGUF
+- Repositorio GGUF: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted-GGUF
 - Adaptador original: https://huggingface.co/harness-hub/Qwen3.8-27B-opencode-adapted
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- GGUF del modelo base: https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF
+- GGUF del base: https://huggingface.co/ggml-org/Qwen3.8-27B-GGUF
 - llama.cpp: https://github.com/ggml-org/llama.cpp
 - OpenCode: https://opencode.ai

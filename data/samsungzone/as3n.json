@@ -47,16 +47,5 @@
   "renamed_to": "samsungzone/AS3",
   "renamed_at": "2026-12-02T13:28:44.009Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "samsungzone (AI) – Models - Hugging Face",
-      "url": "https://huggingface.co/samsungzone/models",
-      "snippet": "User profile of AI on Hugging Face Recent Activity updated a model1 day ago samsungzone/AS3N published a model1 day ago samsungzone/AS3N published a Space2 days ago samsungzone/AS View all activity"
-    },
-    {
-      "title": "samsungzone/AS3N · Hugging Face",
-      "url": "https://huggingface.co/samsungzone/AS3N",
-      "snippet": "samsungzone / AS3N Like 0 deepseek_v3 custom_code fp8 Model card FilesFiles and versions xet Community Copy to bucket No model card Downloads last month - Inference Providers NEW This model isn't deployed by any Inference Provider.🙋Ask for provider support"
-    }
-  ]
+  "sources": []
 }

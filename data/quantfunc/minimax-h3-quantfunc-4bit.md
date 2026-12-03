@@ -2,101 +2,102 @@
 
 ## Resumen
 
-MiniMax-H3-QuantFunc-4bit es una version cuantizada a 4 bits (INT4) del modelo MiniMax-H3 de MiniMaxAI, un modelo generativo multimodal de video y audio. La cuantizacion la desarrolla QuantFunc, un proyecto independiente que aplica la tecnica SVDQuant para reducir la precision de los pesos del transformer principal de 16 bits a 4 bits, logrando una compresion de 4x con una calidad que el autor situa en torno a 23,7 dB de PSNR frente al baseline BF16 en su evaluacion interna FL2VA.
+MiniMax-H3-QuantFunc-4bit es una versión cuantizada a 4 bits (INT4) del modelo de generación de vídeo con audio MiniMax-H3, desarrollado originalmente por MiniMaxAI y cuantizado por QuantFunc. El modelo base es un sistema de difusión capaz de generar vídeo a partir de texto (text-to-video), imagen (image-to-video) y referencias multimodales (Ref2VA), incluyendo audio sincronizado de forma nativa. Esta versión reduce la precisión de los pesos del núcleo de 16 bits a 4 bits mediante la técnica SVDQuant, logrando una compresión de 4x.
 
-El modelo resuelve el problema del coste de inferencia y de memoria de un modelo de generacion de video de gran tamano. Al reducir el peso de los checkpoints a aproximadamente 12 GB, permite ejecutar generacion texto-a-video, imagen-a-video y audio-video en GPUs de consumo de las familias RTX 20, 30, 40 y 50, ademas de GPUs profesionales como T4, A10, A40, L4, L40 y RTX 6000 Ada / PRO 6000 Blackwell. El repositorio ocupa 48,7 GB e incluye varias variantes de pesos (FL2VA y Ref2VA, en versiones destiladas y base).
+La relevancia de esta ficha radica en que permite ejecutar un modelo de generación de vídeo de gran tamaño en GPUs de consumo (RTX 20/30/40/50-series, T4, A10/A40, L4/L40, RTX 6000 Ada/Blackwell) al reducir drásticamente el coste de ancho de banda de pesos. Según la model card, en una RTX 4090 con resolución 768×768, 124 frames y 5 segundos, el modelo alcanza 3,2 s por paso, frente a 8,5 s de INT8 ConvRot (2,66x más rápido) y 10,2 s de FP8 (3,19x más rápido). La calidad se mantiene con un PSNR de ~23,7 dB frente al baseline BF16 en la evaluación interna FL2VA.
 
-Es relevante porque demuestra que la generacion de video con audio nativo puede salir del entorno de datacenter y acercarse a flujos de trabajo locales en ComfyUI. El modelo se distribuye bajo la licencia comunitaria minimax-h3-community-license y se integra mediante la libreria diffusers con la pipeline MiniMaxH3Pipeline, ademas de un loader propio de QuantFunc.
+El repositorio ocupa 52,6 GB e incluye múltiples variantes de pesos (FL2VA y Ref2VA, en versiones destiladas r128 y base r64), con los componentes INT4 Token Refiner, INT4 Refiner e INT8 Conv Sidecar integrados. La licencia es la MiniMax-H3 Community License, lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion para generacion de video y audio (custom_minimax_h3), con modulos Token Refiner y Refiner cuantizados |
+| Arquitectura | Modelo de difusión para generación de vídeo con audio (custom_minimax_h3, pipeline MiniMaxH3Pipeline) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT4 (SVDQuant) en pesos principales, INT8 en el Conv Sidecar |
+| Tipos de cuantizacion | INT4 (SVDQuant, rank r128 y r64), con INT4 Token Refiner, INT4 Refiner e INT8 Conv Sidecar |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community-license |
-| Formato de pesos | safetensors |
+| Licencia | minimax-h3-community-license (license: other) |
+| Formato de pesos | safetensors (archivos .safetensors) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniMax-H3 es un sistema de difusion para generacion conjunta de video y audio. Esta version no reentrena el modelo, sino que aplica cuantizacion post-entrenamiento con SVDQuant: descompone los pesos y los representa en INT4 con un sidecar convolucional en INT8 que corrige el error de cuantizacion. Los checkpoints incluyen de serie el INT4 Token Refiner, el INT4 Refiner y el INT8 Conv Sidecar, de modo que no hay que adjuntar subcomponentes cuantizados adicionales.
+El modelo es una versión cuantizada del MiniMax-H3 original, un sistema de difusión para generación de vídeo con audio nativo. La cuantización se realiza mediante SVDQuant, que reduce la precisión de los pesos del núcleo de 16 bits a 4 bits (INT4) manteniendo componentes auxiliares en INT8 (Conv Sidecar) y refinadores también en INT4. Se ofrecen dos rangos de SVDQuant: r128 (destilado, con LoRA de aceleración integrada) y r64 (base, sin LoRA integrada, para permitir la carga dinámica de LoRAs personalizadas o Flex de 6 pasos sin conflictos de doble LoRA).
 
-Se ofrecen dos familias de pesos. La variante FL2VA (texto-a-video con control de primer y ultimo fotograma) y la variante Ref2VA (referencia multimodal de imagen, video y audio). Cada familia tiene una version destilada con rango SVDQuant r128 y LoRA de aceleracion integrada (4 pasos para FL2VA, 8 pasos para Ref2VA) y una version base con rango r64 y sin LoRA integrada, pensada para sampling multi-paso nativo o para acoplar LoRAs personalizadas sin conflictos de doble LoRA. No se detallan en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset original.
+El modelo base MiniMax-H3 soporta generación de vídeo a partir de texto, imagen y referencias multimodales (imagen, vídeo y audio), con generación de audio sincronizado. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. La innovación técnica destacable es la cuantización INT4 con SVDQuant, que reduce el coste de ancho de banda de pesos y permite la inferencia en GPUs de consumo, junto con las LoRAs de aceleración integradas (4 pasos para FL2VA, 8 pasos para Ref2VA) que reducen el número de pasos de muestreo necesarios.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) con audio nativo sincronizado.
-- Generacion de video a partir de imagen (image-to-video) y control de primer y ultimo fotograma en la variante FL2VA.
-- Generacion con referencias multimodales de imagen, video y audio en la variante Ref2VA.
-- Generacion conjunta de video y audio (audio-video-generation) en una sola pasada.
-- Sampling acelerado: 4 pasos en FL2VA destilado y 8 pasos en Ref2VA destilado.
-- Compatibilidad con LoRAs de aceleracion y personalizadas en las variantes base r64.
-- Integracion con ComfyUI mediante el nodo QuantFunc y con Python mediante el SDK Quantfunc.
-- Ejecucion en GPUs NVIDIA SM75, SM86, SM89 y SM120 (RTX 20/30/40/50, T4, A10, A40, L4, L40, RTX 6000 Ada, PRO 6000 Blackwell).
+- Generación de vídeo a partir de texto (text-to-video).
+- Generación de vídeo a partir de imagen (image-to-video).
+- Generación de vídeo con audio nativo (audio-video-generation).
+- Control de primer y último fotograma (FL2VA, first/last-frame to video+audio).
+- Generación multimodal con referencias de imagen, vídeo y audio (Ref2VA).
+- Muestreo acelerado mediante LoRAs integradas: 4 pasos para FL2VA y 8 pasos para Ref2VA.
+- Soporte de LoRAs personalizadas o Flex de 6 pasos en las variantes base (r64).
+- Integración con ComfyUI mediante el nodo QuantFunc y con Python mediante el SDK Quantfunc.
+- Compatibilidad con GPUs NVIDIA SM75, SM86, SM89 y SM120 (RTX 20/30/40/50-series, T4, A10/A40, L4/L40, RTX 6000 Ada, PRO 6000 Blackwell).
+- No se dispone de información sobre tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multilingües.
 
 ## Casos de uso
 
-- Generacion de clips publicitarios cortos: con 124 fotogramas a 24 FPS y unos 5 segundos por clip, el modelo permite producir piezas de video con audio para redes sociales en una estacion de trabajo con RTX 4090, sin depender de APIs externas.
-- Previsualizacion de storyboards animados: la variante FL2VA con control de primer y ultimo fotograma permite convertir bocetos en secuencias animadas coherentes para validar una idea antes de la produccion final.
-- Prototipado de videojuegos y cinemáticas: la generacion de video con audio integrado acelera la creacion de cinemáticas de prueba o material de referencia para equipos de arte.
-- Postproduccion y edicion asistida: la variante Ref2VA acepta referencias de imagen, video y audio, lo que facilita mantener el estilo visual y la continuidad de personajes entre planos.
-- Investigacion en generacion multimodal: al ser una version cuantizada ejecutable en GPUs de consumo, sirve para experimentar con difusion de video y audio sin acceso a clusters de A100/H100.
-- Flujos de trabajo en ComfyUI: al sustituir solo el loader por el nodo QuantFunc, los estudios pueden integrar el modelo en pipelines existentes de generacion de imagen y video sin rehacer los grafos.
-- Demos y herramientas educativas: la reduccion de VRAM y el aumento de velocidad (hasta 3,19x frente a FP8 por paso) hacen viable ejecutar demostraciones interactivas en hardware asequible.
+- Generación de vídeo publicitario a partir de texto: el modelo puede producir clips de ~5 segundos a 896×1184 y 24 FPS con audio sincronizado, adecuado para prototipado rápido de anuncios y contenido para redes sociales sin necesidad de un pipeline de renderizado tradicional.
+- Control de primer y último fotograma en producción audiovisual: la variante FL2VA permite especificar el fotograma inicial y final, útil para transiciones, animaciones de productos o secuencias con continuidad visual controlada.
+- Creación de vídeo a partir de referencias multimodales: la variante Ref2VA acepta imágenes, vídeos y audio de referencia, lo que facilita la creación de contenido con estilo, personajes o banda sonora consistentes a partir de material existente.
+- Integración en ComfyUI para artistas y estudios: al sustituir únicamente el nodo de carga del modelo por el loader de QuantFunc, se mantiene el resto del flujo de trabajo (prompts, imágenes de referencia, assets de audio), lo que reduce la fricción de adopción en pipelines existentes.
+- Prototipado en GPUs de consumo: gracias a la cuantización INT4 y a la compresión 4x, el modelo puede ejecutarse en RTX 20/30/40/50-series, T4, A10/A40, L4/L40 y RTX 6000 Ada/Blackwell, lo que permite a desarrolladores individuales experimentar con generación de vídeo sin acceso a clústeres de datacenter.
+- Generación de vídeo con audio para doblaje o localización: la capacidad nativa de audio-vídeo permite generar clips con pista de audio integrada, útil para demos, previsualizaciones y contenido multilingüe previo a la postproducción.
+- Automatización de contenido para e-commerce: generación de clips de producto a partir de imágenes de referencia (Ref2VA) con audio, integrable en pipelines de marketing mediante el SDK de Python.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado | Contexto |
-|---|---|---|
-| PSNR frente a BF16 (FL2VA, mismo prompt y semilla) | ~23,7 dB | Evaluacion interna de QuantFunc |
-| Tiempo por paso, RTX 4090, 768x768, 124 fotogramas | 3,2 s | QuantFunc INT4 |
-| Tiempo por paso, mismo setup | 8,5 s | INT8 ConvRot (2,66x mas lento) |
-| Tiempo por paso, mismo setup | 10,2 s | FP8 (3,19x mas lento) |
+La model card proporciona datos de velocidad de inferencia en una RTX 4090 con resolución 768×768, 5 segundos y 124 frames (tiempo por paso del modelo núcleo, excluyendo text encoder, VAE, procesamiento de audio y guardado de vídeo):
 
-Los tiempos por paso se refieren solo a la inferencia del modelo principal y excluyen el codificador de texto, el VAE, el procesamiento de audio y el guardado de video. No se han publicado resultados de benchmarks estandar (FVD, CLIP score, etc.) en la informacion disponible.
+| Backend | Tiempo por paso | Velocidad relativa |
+|---|---:|---:|
+| QuantFunc INT4 | 3,2 s | — |
+| INT8 ConvRot | 8,5 s | 2,66x más rápido |
+| FP8 | 10,2 s | 3,19x más rápido |
+
+En la evaluación interna FL2VA, QuantFunc INT4 frente al baseline BF16 (mismo prompt, misma semilla) mide ~23,7 dB de PSNR. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que el modelo es de generación de vídeo y no de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; el autor indica que depende de la resolucion, el numero de fotogramas, el numero de referencias y el resto del flujo de trabajo. Los pesos de cada checkpoint rondan los 12 GB, lo que reduce sustancialmente el coste de ancho de banda de memoria.
-- GPUs soportadas: NVIDIA SM75 (RTX 20, T4), SM86 (RTX 30, A10, A40), SM89 (RTX 40, L4, L40, RTX 6000 Ada) y SM120 (RTX 50, PRO 6000 Blackwell).
-- Cabe en GPU de consumo: si, segun el autor, en las familias RTX 20/30/40/50; la viabilidad concreta depende de la resolucion y del numero de fotogramas.
-- Opciones de despliegue: ComfyUI con el nodo ComfyUI-QuantFunc, SDK de Python Quantfunc y la pipeline MiniMaxH3Pipeline de diffusers.
-- Latencia y throughput: 3,2 s por paso en RTX 4090 a 768x768 con 124 fotogramas (solo modelo principal). Para un clip completo hay que sumar el codificador de texto, el VAE y el procesamiento de audio.
+- VRAM estimada: no disponible de forma explícita; depende de la resolución, el número de frames, el número de assets de referencia y el resto del flujo de trabajo. Los pesos cuantizados ocupan entre 11,95 GB (r64 base) y 12,37 GB (r128 destilado) por variante.
+- GPUs recomendadas: NVIDIA SM75, SM86, SM89 y SM120, incluyendo RTX 20/30/40/50-series, T4, A10/A40, L4/L40, RTX 6000 Ada y PRO 6000 Blackwell.
+- Cabe en GPU de consumo: sí, en RTX 20/30/40/50-series, según la model card.
+- Opciones de despliegue: ComfyUI mediante ComfyUI-QuantFunc, Python mediante Quantfunc-Python-SDK, y diffusers (pipeline MiniMaxH3Pipeline).
+- Latencia y throughput: en RTX 4090 a 768×768, 5 s y 124 frames, 3,2 s por paso del modelo núcleo. No se dispone de latencia total ni throughput completo (incluyendo text encoder, VAE, audio y guardado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniMax-H3-QuantFunc-4bit | no disponible | no disponible | INT4 SVDQuant + INT8 sidecar | minimax-h3-community-license | Hugging Face, ComfyUI, SDK Python |
-| MiniMax-H3 (BF16 original) | no disponible | no disponible | BF16 | minimax-h3-community-license | Hugging Face |
-| MiniMax-H3 INT8 ConvRot | no disponible | no disponible | INT8 | minimax-h3-community-license | Referenciado por QuantFunc |
-| MiniMax-H3 FP8 | no disponible | no disponible | FP8 | minimax-h3-community-license | Referenciado por QuantFunc |
+| MiniMax-H3-QuantFunc-4bit | no disponible | no disponible | ~23,7 dB PSNR vs BF16; 3,2 s/paso en RTX 4090 | minimax-h3-community-license | Hugging Face, ComfyUI, SDK Python |
+| MiniMax-H3 (BF16 base) | no disponible | no disponible | Baseline de referencia | minimax-h3-community-license | Hugging Face (MiniMaxAI) |
+| INT8 ConvRot (variante) | no disponible | no disponible | 8,5 s/paso en RTX 4090 | no disponible | no disponible |
+| FP8 (variante) | no disponible | no disponible | 10,2 s/paso en RTX 4090 | no disponible | no disponible |
 
-La comparativa se limita a las variantes del mismo modelo base citadas por el autor, ya que no se dispone de datos de otros modelos de generacion de video comparables en la informacion proporcionada.
+No se dispone de información sobre otros modelos de generación de vídeo comparables (parámetros, contexto, rendimiento) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion INT4 introduce perdida de calidad respecto al BF16; el autor la cifra en ~23,7 dB de PSNR en su evaluacion interna, lo que implica diferencias perceptibles en detalle fino.
-- No se han publicado evaluaciones independientes de calidad (FVD, consistencia temporal, sincronizacion audio-video) en la informacion disponible.
-- Los tiempos de inferencia publicados son del modelo principal y no incluyen el codificador de texto, el VAE ni el procesamiento de audio, por lo que la latencia real de un clip completo es mayor.
-- La licencia minimax-h3-community-license es de tipo comunitario y puede imponer restricciones al uso comercial; conviene revisar sus terminos antes de desplegar en produccion.
-- El modelo esta pensado para generacion de video y audio, no para tareas de texto, razonamiento o codigo; no debe evaluarse como un LLM.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion en la generacion de contenido.
-- El rendimiento depende de la version de drivers, del software y del hardware; el autor advierte que la velocidad real varia con la resolucion, el numero de fotogramas y la configuracion.
-- El repositorio ocupa 48,7 GB, por lo que requiere espacio de almacenamiento considerable aunque solo se descargue una variante.
+- La licencia minimax-h3-community-license es de tipo "other" y condiciona el uso comercial; es necesario revisar sus términos antes de desplegar el modelo en producción.
+- La cuantización INT4 introduce una pérdida de calidad medible (~23,7 dB PSNR frente a BF16 en la evaluación interna), que puede ser perceptible en detalles finos, texturas o movimiento rápido.
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación visual o limitaciones idiomáticas.
+- El rendimiento depende de la resolución, el número de frames, el número de assets de referencia, el driver y la versión de software; los tiempos indicados son solo del modelo núcleo y excluyen text encoder, VAE, audio y guardado.
+- Las variantes destiladas (r128) llevan LoRA de aceleración integrada; intentar añadir otra LoRA de aceleración puede provocar conflictos de doble LoRA, por lo que para LoRAs personalizadas se recomienda usar las variantes base (r64).
+- No se dispone de información sobre el número de parámetros totales, la longitud de contexto ni los idiomas soportados, lo que limita la evaluación completa del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/QuantFunc/Minimax-H3-Quantfunc-4bit
+- Hugging Face: https://huggingface.co/QuantFunc/Minimax-H3-Quantfunc-4bit
 - Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Repositorio ComfyUI-QuantFunc: https://github.com/QuantFunc/ComfyUI-QuantFunc
-- SDK de Python Quantfunc: https://github.com/QuantFunc/Quantfunc-Python-SDK
-- Sitio web de QuantFunc: https://www.quantfunc.com/
-- Perfil de QuantFunc en Hugging Face: https://huggingface.co/QuantFunc
-- Perfil de QuantFunc en ModelScope: https://www.modelscope.cn/profile/QuantFunc
-- Perfil de QuantFunc en Civitai: https://civitai.com/user/quantfunc
-- Discord de QuantFunc: https://discord.gg/jCp9TpFWcn
+- Web de QuantFunc: https://www.quantfunc.com/
+- ComfyUI-QuantFunc: https://github.com/QuantFunc/ComfyUI-QuantFunc
+- Quantfunc-Python-SDK: https://github.com/QuantFunc/Quantfunc-Python-SDK
+- Hugging Face QuantFunc: https://huggingface.co/QuantFunc
+- ModelScope: https://www.modelscope.cn/profile/QuantFunc
+- Civitai: https://civitai.com/user/quantfunc
+- Discord: https://discord.gg/jCp9TpFWcn

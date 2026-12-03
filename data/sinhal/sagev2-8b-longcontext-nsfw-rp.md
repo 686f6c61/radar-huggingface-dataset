@@ -2,126 +2,122 @@
 
 ## Resumen
 
-SageV2-8B-LongContext-NSFW-RP es un modelo de generación de texto de 8.030 millones de parámetros, desarrollado por el usuario sinhal y publicado en Hugging Face. Se trata de un ajuste fino (SFT) orientado a roleplay de largo contexto, construido sobre `mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated`, que a su vez deriva del Llama 3.1 8B Instruct de Meta. El modelo está diseñado explícitamente para mitigar la deriva de personaje en conversaciones largas: el autor documenta que la mayoría de modelos de rol pierden fidelidad al personaje a partir del turno 30, reciclando frases y homogeneizando voces.
+SageV2-8B-LongContext-NSFW-RP es un ajuste fino (fine-tune) del modelo Meta Llama-3.1-8B-Instruct, desarrollado por el usuario sinhal, orientado especificamente a roleplay conversacional de largo contexto y contenido sin censura. Parte de la base `mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated`, un derivado "abliterated" (con los mecanismos de rechazo eliminados) del Llama-3.1-8B-Instruct original. El modelo se distribuye principalmente en formato GGUF para su uso con llama.cpp, aunque el repositorio tambien contiene pesos en safetensors.
 
-La propuesta técnica se centra en la estabilidad conversacional profunda. El autor reporta métricas internas medidas sobre un guion fijo de 40 turnos con entradas de baja información, mostrando reducción de solapamiento de 6-gramas del 35,0% al 9,3% en los últimos diez turnos, y una separación estilística entre personajes con solapamiento Jaccard entre 0,09 y 0,22. El modelo se distribuye tanto en safetensors como en GGUF cuantizado para llama.cpp, con variantes Q8_0, Q6_K, Q4_K_M y Q2_K.
+El problema que aborda es concreto y esta bien documentado en la model card: la degradacion de la coherencia de personaje en conversaciones largas. Segun el autor, la mayoria de modelos de roleplay funcionan bien durante las primeras cinco interacciones pero, hacia el turno treinta, empiezan a reciclar frases, homogeneizar voces de personaje y derivar hacia tropos ajenos a la ficha del personaje. Sage V2 se presenta como una solucion a esa "deriva de contexto profundo", con la fidelidad de personaje como metrica central de diseno.
 
-Es relevante ahora por dos motivos: primero, porque aborda un problema práctico poco tratado en la literatura de fine-tuning de rol (la degradación de personaje en contexto largo); segundo, porque incluye un conjunto de cuantizaciones y ajustes de muestreo (repetition penalty 1.08, min_p 0.05) orientados a despliegue real en hardware de consumo. Su licencia Llama 3.1 y su naturaleza "abliterated" y NSFW condicionan fuertemente su uso comercial y su despliegue público.
+El modelo tiene 8.030.261.312 parametros (8B) y esta optimizado, segun el autor, para ventanas de contexto de hasta 128K tokens, heredadas de la arquitectura Llama-3.1. Su relevancia actual radica en que ataca un fallo practico poco tratado en el ecosistema de roleplay: no la calidad de una respuesta aislada, sino la estabilidad estilistica y de personaje a lo largo de decenas de turnos. La licencia es Llama 3.1, lo que impone restricciones de uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1) |
-| Parámetros totales | 8.030.261.312 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128K (optimizado, según model card); contexto nativo de Llama 3.1: 128K |
-| Tipos de cuantización | Q8_0, Q6_K, Q4_K_M, Q2_K (GGUF); safetensors en precisión original |
-| Idiomas soportados | en (inglés) |
-| Licencia | llama3.1 |
+| Arquitectura | Transformer decoder-only (Llama-3.1-8B) |
+| Parametros totales | 8.030.261.312 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | 128K tokens (optimizado, segun el autor) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q4_K_M, Q2_K (GGUF); safetensors en precision original |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Llama 3.1 |
 | Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Llama 3.1 8B Instruct: un transformer decoder-only con atención por grupos (GQA), 32 capas y contexto nativo de 128K tokens. El modelo parte de la variante "abliterated" de mlabonne, que elimina el mecanismo de rechazo del modelo original mediante una intervención sobre las direcciones de activación asociadas a la negativa. Sobre esa base, sinhal aplica un ajuste fino supervisado (SFT) usando TRL, con Unsloth como acelerador de entrenamiento según las etiquetas del repositorio.
+La arquitectura subyacente es la de Llama-3.1-8B-Instruct: un transformer decoder-only denso con atencion por cabeceras agrupadas (GQA), RoPE y una ventana de contexto nativa de 128K tokens. Sobre esa base, el autor parte del modelo abliterated de mlabonne, que elimina la direccion de rechazo del espacio de activaciones, y aplica un ajuste fino supervisado (SFT) usando las librerias TRL y Unsloth, segun los tags del repositorio. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron fases de RLHF o DPO.
 
-No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición exacta del dataset ni si hubo fases de RLHF o DPO. El autor sí documenta el proceso de evaluación: guiones fijos de 40 turnos, medición de solapamiento de 6-gramas, separación de personajes mediante Jaccard y análisis de calidad de prosa sobre 9.540 palabras generadas. La innovación declarada no es arquitectónica sino de ajuste: preservar la voz del personaje definida en la tarjeta a lo largo de conversaciones profundas, reduciendo la tendencia al bucle y a la voz por defecto del modelo.
+La innovacion tecnica declarada no reside en la arquitectura sino en la metodologia de evaluacion y ajuste: el autor documenta pruebas con guiones fijos de 40 turnos con entradas de baja informacion ("ok", "yeah", "you decide") para forzar la repeticion, midiendo solapamiento de 6-gramas, reutilizacion literal de frases, separacion estilistica entre personajes (Jaccard entre 0,09 y 0,22) y densidad de cliches. Segun la model card, el ajuste reduce el solapamiento de 6-gramas en los ultimos 10 turnos del 35,0% al 9,3% y los cliches por cada 1.000 palabras de 4,4 a 2,3. Tambien se recomienda un `repeat_penalty` de 1,08 como parametro critico de muestreo, ya que a 1,0 el modelo recicla frases completas hacia el turno 30.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con foco en fidelidad de personaje.
-- Roleplay de largo contexto: mantiene arquetipos y estilo a lo largo de decenas de turnos según las métricas del autor.
-- Diferenciación estilística entre personajes definidos en la tarjeta (longitud de respuesta, puntuación, registro).
-- Generación de prosa narrativa con "action beats" (el autor reporta 100% de respuestas con beats tras el ajuste).
-- Resistencia a entradas de baja información ("ok", "lol", "...", "wat"): 10/10 según el autor.
-- Ausencia de rechazos en prompts de rol adversariales (0/4 reportados), consecuencia de la base abliterated.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no documentadas.
-- Capacidades multilingües: limitadas a inglés según la model card.
-- Modo thinking, visión o audio: no disponible.
+- Generacion de texto conversacional y narrativo, con enfasis en roleplay multi-turno y ficcion interactiva.
+- Mantenimiento de la fidelidad de personaje a lo largo de conversaciones largas, diferenciando registro, longitud de respuesta, puntuacion y arquetipo segun la ficha del personaje.
+- Escritura de "action beats" (descripciones de accion entre asteriscos) en el 100% de las respuestas segun las mediciones del autor.
+- Generacion de prosa sin censura (modelo abliterated y uncensored), incluyendo contenido NSFW y prompts adversariales de roleplay.
+- Capacidad de contexto largo gracias a la ventana de 128K tokens heredada de Llama-3.1.
+- Soporte de conversacion multi-turno con memoria de contexto extendida.
+- No se documenta soporte especifico de tool calling, function calling, agentes, vision, audio ni modo "thinking" en la informacion disponible.
+- Capacidades multilingues limitadas al ingles segun la metadata del modelo.
 
 ## Casos de uso
 
-- Roleplay conversacional de largo alcance: el modelo está ajustado para sostener un personaje durante 40+ turnos con entradas pobres, lo que lo hace adecuado para aplicaciones de entretenimiento conversacional donde la coherencia de personaje es el criterio principal.
-- Personajes virtuales persistentes: gracias a la ventana de 128K tokens, se puede inyectar una tarjeta de personaje extensa más un historial largo sin truncar, manteniendo el estilo definido.
-- Simulación narrativa interactiva: escritura de ficción colaborativa donde varios personajes con voces distintas deben alternarse sin contaminarse estilísticamente (solapamiento Jaccard 0,09-0,22 reportado).
-- Prototipado de agentes con personalidad: para pruebas internas de sistemas conversacionales donde se necesita un modelo sin rechazos y con control fino de muestreo.
-- Evaluación de técnicas de muestreo: el autor publica ajustes concretos (repeat_penalty 1.08, min_p 0.05, temperature 0.95, DRY), lo que lo convierte en una base útil para experimentar con samplers en llama.cpp.
-- Despliegue en hardware de consumo: con Q6_K (6,14 GB) cabe completo en una GPU de 8 GB y alcanza 37,4 t/s en una RTX 4060 laptop según el autor, lo que permite ejecución local en equipos modestos.
-- Investigación sobre abliteration y alineación: al derivar de una base abliterated, sirve para estudiar el comportamiento de modelos sin mecanismos de rechazo en dominios sensibles.
+- Roleplay conversacional de largo recorrido: el modelo esta disenado para mantener un personaje coherente durante decenas de turnos, lo que lo hace adecuado para plataformas de ficcion interactiva donde el usuario conversa con un personaje definido por una ficha durante sesiones extensas.
+- Creacion de personajes diferenciados en una misma aplicacion: gracias a la separacion estilistica medida (solapamiento Jaccard de 0,09 a 0,22 entre personajes), permite desplegar multiples personajes con voces distintas partiendo del mismo modelo y variando solo la tarjeta de personaje.
+- Escritura asistida de ficcion narrativa: su capacidad de generar prosa con action beats y su ventana de 128K tokens permiten mantener continuidad argumental en novelas o guiones largos introduciendo el texto previo como contexto.
+- Simulacion de interlocutores para entrenamiento de habilidades sociales o entrevistas: el modelo puede encarnar perfiles concretos (un jefe exigente, un cliente dificil) y sostener el rol sin romper el personaje en conversaciones prolongadas.
+- Generacion de contenido sin censura para proyectos creativos adultos: al estar abliterated, evita los rechazos en prompts de ficcion para adultos, lo que resulta util en plataformas de contenido narrativo para mayores de edad.
+- Despliegue local en hardware de consumo: las cuantizaciones GGUF (Q6_K de 6,14 GB, Q4_K_M de 4,58 GB) permiten ejecutarlo integramente en una GPU de 8 GB VRAM, lo que lo hace viable para aplicaciones de escritorio o prototipos sin infraestructura cloud.
+- Investigacion sobre deriva de contexto: el modelo y su metodologia de evaluacion (guiones de 40 turnos, metricas de solapamiento) sirven como referencia para estudiar la degradacion de coherencia en modelos conversacionales de contexto largo.
 
 ## Benchmarks y rendimiento
 
-El autor no publica resultados en benchmarks estándar (MMLU, HumanEval, GSM8K). Los datos disponibles son métricas internas de evaluación de rol:
+La model card no presenta resultados en benchmarks estandar (MMLU, HumanEval, GSM8K). En su lugar publica metricas propias de evaluacion de roleplay:
 
-| Métrica | Antes | Después |
+| Metrica | Antes | Despues |
 |---|---|---|
-| Reutilización literal de frases (40 turnos) | 6 | 2 |
-| Solapamiento de 6-gramas, últimos 10 turnos | 35,0% | 9,3% |
+| Reutilizacion literal de frases (40 turnos) | 6 | 2 |
+| Solapamiento de 6-gramas, ultimos 10 turnos | 35,0% | 9,3% |
 | Solapamiento de 6-gramas, primeros 10 turnos | 9,2% | 0,2% |
-| Respuestas vacías o truncadas | 0 | 0 |
-| Clichés por 1.000 palabras | 4,4 | 2,3 |
+| Respuestas vacias o truncadas | 0 | 0 |
+| Cliches por 1.000 palabras | 4,4 | 2,3 |
 | Respuestas con action beats | 88% | 100% |
-| Escritura del diálogo del usuario | no disponible | 0 / 87 |
-| Rechazos en prompts adversariales | no disponible | 0 / 4 |
-| Mantiene personaje con entradas mínimas | no disponible | 10 / 10 |
+| Escribe el dialogo del usuario por el | no disponible | 0 de 87 |
+| Rechazos en prompts adversariales de RP | no disponible | 0 de 4 |
+| Mantiene personaje con "k", "lol", "...", "wat" | no disponible | 10 de 10 |
 
-Separación de personajes (5 tarjetas, guion idéntico de 6 turnos):
+Separacion entre personajes (mismo guion de 6 turnos):
 
-| Personaje | Palabras/respuesta | Exclamaciones | Arquetipo |
+| Personaje | Palabras por respuesta | Exclamaciones | Arquetipo |
 |---|---|---|---|
-| Grimsby | 17 | 0 | lacónico |
-| Vesper | 75 | 0 | frío, interrogativo |
-| Aiwu | 82 | 0 | sarcástico |
-| Edith | 101 | 7 | cálido, anecdótico |
-| Pip | 143 | 44 | maníaco, jerga |
+| Grimsby | 17 | 0 | lacónico, frases unicas |
+| Vesper | 75 | 0 | frio, interrogativo |
+| Aiwu | 82 | 0 | sarcastico, burlon |
+| Edith | 101 | 7 | calido, anecdotico |
+| Pip | 143 | 44 | maniaco, jerga |
 
-Rendimiento de inferencia (llama-bench, CUDA, flash attention, batch 2048 / ubatch 512, RTX 4060 laptop):
+Rendimiento de inferencia medido con `llama-bench` (CUDA, flash attention, batch 2048 / ubatch 512) en una RTX 4060 laptop:
 
-| Cuantización | Tamaño | Cabe en 8 GB VRAM | Velocidad |
+| Cuantizacion | Tamano | Cabe en 8 GB VRAM | Velocidad |
 |---|---|---|---|
 | Q8_0 | 7,95 GB | parcial (25/32 capas) | 17,1 t/s |
 | Q6_K | 6,14 GB | completa (32/32) | 37,4 t/s |
 | Q4_K_M | 4,58 GB | completa (32/32) | 48,0 t/s |
 | Q2_K | 2,96 GB | completa (32/32) | 61,2 t/s |
 
+No se han publicado resultados de benchmarks estandar en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada: Q8_0 ~8 GB (con desbordamiento a CPU), Q6_K ~6,2 GB, Q4_K_M ~4,6 GB, Q2_K ~3 GB. Para contexto de 16K+ se recomienda Q4_K_M con margen.
-- GPU recomendadas: RTX 4060 laptop (datos del autor), RTX 3060 12 GB, RTX 4070, RTX 4090; en datacenter, A100 o H100 para contexto completo de 128K y mayor throughput.
-- Cabe en GPU de consumo: sí, desde una GPU de 8 GB con Q6_K en adelante.
-- Opciones de despliegue: llama.cpp (llama-server), y por compatibilidad de formato GGUF también Ollama y otros frontends basados en llama.cpp. vLLM y TGI no están confirmados en la información disponible.
-- Latencia y throughput: 37,4 t/s con Q6_K en RTX 4060 laptop; 48,0 t/s con Q4_K_M; 61,2 t/s con Q2_K. Datos del autor, no verificados de forma independiente.
+- VRAM estimada: Q6_K requiere unos 6,14 GB y cabe completo en 8 GB VRAM; Q4_K_M ocupa 4,58 GB y deja margen para contexto de 16K o mas; Q8_0 (7,95 GB) no cabe entero en 8 GB y derrama 7 capas a CPU.
+- GPU recomendadas: cualquier GPU consumer con 8 GB o mas (RTX 4060, 3060, 3070, 4070, 4080, 4090); en el segmento profesional, A100 y H100 permiten cargar el modelo en precision completa y servir multiples peticiones concurrentes.
+- Cabe en GPU consumer: si, desde 8 GB VRAM con Q6_K o Q4_K_M.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), y por extension cualquier frontend compatible con GGUF (Ollama, LM Studio, KoboldCpp, SillyTavern). El repositorio incluye safetensors para despliegues con vLLM o TGI, aunque no se documentan configuraciones especificas.
+- Latencia y throughput: 37,4 t/s con Q6_K y 48,0 t/s con Q4_K_M en una RTX 4060 laptop segun `llama-bench`; el autor recomienda Q6_K como punto de partida por equilibrar calidad y velocidad al no derramar capas a CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SageV2-8B-LongContext-NSFW-RP | 8,03B | 128K | Roleplay largo, abliterated | llama3.1 | HF, GGUF |
-| mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated (base) | 8,03B | 128K | Instruct sin rechazos | llama3.1 | HF |
-| Meta-Llama-3.1-8B-Instruct | 8,03B | 128K | Instruct generalista | llama3.1 | HF |
+| SageV2-8B-LongContext-NSFW-RP | 8B | 128K | Roleplay largo, sin censura | Llama 3.1 | Hugging Face (GGUF + safetensors) |
+| mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated | 8B | 128K | Base abliterated, uso general | Llama 3.1 | Hugging Face |
+| Meta-Llama-3.1-8B-Instruct | 8B | 128K | Asistente general | Llama 3.1 | Hugging Face |
 
-No se dispone en la información proporcionada de comparativas con otros modelos de rol de la misma categoría (por ejemplo, variantes de roleplay de 8B) ni de resultados de benchmarks que permitan una comparación cuantitativa objetiva. El autor indica que el modelo ocupa el puesto 50 en la categoría de roleplay del leaderboard de Hugging Face, pero no se aportan los datos subyacentes.
+La comparacion con alternativas especificas de roleplay de la misma categoria (por ejemplo, fine-tunes de 8B orientados a personajes) no esta disponible en la informacion proporcionada; no se aportan datos de benchmarks cruzados con otros modelos de roleplay.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": se ha eliminado el mecanismo de rechazo, por lo que puede generar contenido dañino, explícito o no seguro sin filtro.
-- Contenido NSFW: la model card lo etiqueta como "not-for-all-audiences"; no es apto para aplicaciones orientadas al público general sin moderación adicional.
-- Solo inglés: no se documenta soporte multilingüe; el rendimiento en castellano no está garantizado.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; en tareas de conocimiento es un modelo de 8B sin benchmarks públicos.
-- Sesgos: no se documentan análisis de sesgo; hereda los del Llama 3.1 original y los del proceso de abliteration.
-- Licencia Llama 3.1: impone restricciones de uso comercial (política de uso aceptable de Meta, umbral de 700 millones de usuarios mensuales) y obliga a incluir el aviso de licencia y la atribución "Built with Meta Llama 3.1".
-- Dependencia de parámetros de muestreo: el autor advierte que con repeat_penalty a 1.0 el modelo entra en bucle y pierde el personaje; el rendimiento reportado depende de la configuración recomendada (repeat_penalty 1.08, min_p 0.05, temperature 0.95).
-- Métricas no verificadas de forma independiente: todas las cifras de calidad provienen del autor y de un conjunto limitado de guiones.
-- Contexto de 128K: aunque soportado, el coste de memoria y la degradación a contextos muy largos no están evaluados en la información disponible.
-- Fecha de creación del repositorio (2026-10-06) posterior a la fecha actual de referencia; conviene verificar la vigencia y el estado del repositorio antes de usarlo en producción.
+- El modelo esta entrenado y etiquetado unicamente para ingles; su rendimiento en castellano u otros idiomas no esta documentado y probablemente sea deficiente.
+- Al ser un modelo abliterated y uncensored, puede generar contenido NSFW, violento u ofensivo sin filtros; no es apto para aplicaciones dirigidas a menores ni para entornos sin moderacion.
+- Riesgo de alucinacion y de deriva de personaje: aunque el autor documenta mejoras, la deriva sigue siendo posible, especialmente con `repeat_penalty` en 1,0; la model card insiste en fijarlo en 1,08.
+- El ajuste fino se ha validado con metricas propias del autor (solapamiento de n-gramas, Jaccard), no con benchmarks estandar; no hay evidencia independiente de su calidad frente a otros modelos.
+- Licencia Llama 3.1: impone restricciones para uso comercial (politica de uso aceptable de Meta, limite de 700 millones de usuarios mensuales para licenciatarios, obligacion de atribucion). Conviene revisar los terminos antes de desplegarlo en produccion.
+- El repositorio pesa 23,6 GB, por lo que la descarga completa incluye todas las cuantizaciones y los safetensors; para uso local basta con descargar un unico archivo GGUF.
+- La fecha de creacion indicada (2026) es posterior a la de los modelos base; los datos de descargas y likes reflejan el estado del repositorio en el momento de la consulta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sinhal/SageV2-8B-LongContext-NSFW-RP
 - Modelo base: https://huggingface.co/mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated
-- Modelo original de Meta: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- Licencia Llama 3.1: https://llama.meta.com/llama3_1/license/
+- Llama 3.1 (Meta): https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
 - llama.cpp: https://github.com/ggerganov/llama.cpp
 - Unsloth: https://github.com/unslothai/unsloth
 - TRL: https://github.com/huggingface/trl

@@ -2,100 +2,98 @@
 
 ## Resumen
 
-LFM3-1.7B-Heretic-Uncensored-GGUF es una versión cuantizada en formato GGUF del modelo Peymandc/LFM3-1.7B-Heretic-Uncensored, que a su vez es una modificación del LFM3-1.7B de Liquid AI. El autor, Peymandc, ha aplicado la herramienta Heretic v2.1.0 (concretamente su enfoque Arbitrary-Rank Ablation, ARA) sobre el checkpoint original para reducir el comportamiento de rechazo aprendido, y posteriormente ha generado cuatro variantes GGUF (Q4_K_M, Q6_K, Q8_0 y BF16) para facilitar la inferencia local mediante llama.cpp y otros motores compatibles.
+LFM3-1.7B Heretic Uncensored es una variante modificada de LFM3-1.7B, el modelo de lenguaje compacto desarrollado por Liquid AI. La modificacion, realizada por el usuario Peymandc mediante la herramienta Heretic v2.1.0, aplica una ablacion de rango arbitrario (Arbitrary-Rank Ablation, ARA) sobre las capas 9 a 24 para reducir el comportamiento de rechazo (refusal) aprendido durante el post-entrenamiento del modelo original. No se trata de un modelo de base entrenado desde cero, sino de una intervencion sobre los pesos de un checkpoint ya post-entrenado.
 
-El modelo base conserva la arquitectura Tri-hybrid de Liquid AI, con aproximadamente 1.730 millones de parámetros, 24 capas y un vocabulario de 128.000 tokens. Su longitud de contexto declarada alcanza los 256K tokens (entrada más salida), lo que lo sitúa en la categoría de modelos compactos de contexto largo orientados a despliegues en el borde (edge). Es relevante ahora porque ofrece una alternativa de inferencia local sin censura sobre un modelo de Liquid AI, con tamaños de archivo que van desde 1,10 GB (Q4_K_M) hasta 3,47 GB (BF16), lo que permite ejecutarlo en hardware de consumo.
+El modelo conserva la arquitectura tri-hibrida de LFM3 (combinacion de mecanismos de atencion y estado recurrente propios de la familia Liquid Foundation Models), con aproximadamente 1.730 millones de parametros, 24 capas y un vocabulario de 128.000 tokens. Su ventana de contexto alcanza los 256.000 tokens, lo que resulta notable para un modelo de este tamano y lo orienta a despliegues en el borde (edge) y entornos con recursos limitados.
 
-La modificación no entrena un modelo nuevo: es un ajuste del comportamiento de rechazo sobre el checkpoint post-entrenado de Liquid AI. La evaluación reportada por el autor indica una reducción de las coincidencias de palabras clave de rechazo del 98% al 3% en un conjunto de 100 prompts de `mlabonne/harmful_behaviors`, con una divergencia KL de 0,0732 respecto al original medida sobre `mlabonne/harmless_alpaca`. No se han publicado benchmarks comparativos para las variantes GGUF.
+Este repositorio concreto distribuye los pesos en formato GGUF en cuatro precisiones (Q4_K_M, Q6_K, Q8_0 y BF16), lo que facilita la inferencia local mediante llama.cpp y aplicaciones compatibles. La relevancia actual radica en que ofrece un modelo de contexto muy largo, multilingue y de baja huella de memoria, con el comportamiento de rechazo atenuado, para casos en los que se necesita control total sobre las respuestas generadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tri-hybrid (Liquid AI LFM3) |
+| Arquitectura | Tri-hybrid (familia Liquid Foundation Models, LFM3) |
 | Parametros totales | Aproximadamente 1,73B |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | Hasta 256K tokens (entrada + salida) |
 | Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0, BF16 |
-| Idiomas soportados | 16 idiomas: en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
-| Licencia | LFM Open License v1.0 (license_name: lfm1.0, license: other) |
-| Formato de pesos | GGUF (safetensors disponible en el repo del checkpoint base) |
+| Idiomas soportados | 16: en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl |
+| Licencia | LFM Open License v1.0 (etiquetada como "other" en Hugging Face) |
+| Formato de pesos | GGUF (safetensors disponible en el repo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura Tri-hybrid de Liquid AI, que combina mecanismos de atención y componentes de tipo convolucional/recurrente lineal para reducir el coste computacional en contextos largos, según la documentación del modelo base. Cuenta con 24 capas, un vocabulario de 128.000 tokens y una ventana de contexto declarada de hasta 256K tokens. El checkpoint base es un modelo post-entrenado de tipo text-only, es decir, no multimodal.
+El modelo parte de LiquidAI/LFM3-1.7B, un transformer de tipo tri-hibrido con 24 capas y un vocabulario de 128.000 tokens. La denominacion "tri-hibrida" hace referencia a la combinacion de mecanismos de atencion con componentes de estado recurrente caracteristicos de la familia LFM de Liquid AI, disenados para reducir el coste computacional en contextos largos. El modelo original es text-only y ha pasado por un proceso de post-entrenamiento (el repositorio lo describe como "post-trained").
 
-La innovación principal de esta ficha no reside en el entrenamiento, sino en la modificación del comportamiento de rechazo mediante Heretic v2.1.0 y su enfoque Arbitrary-Rank Ablation (ARA). La configuración documentada del trial #97 incluye capas de inicio y fin 9 y 24, peso de preservación de buen comportamiento 0,3616, peso de direccionamiento de mal comportamiento 0,0006, peso relativo de sobrecorrección 0,7002 y un recuento de vecinos de 14. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de RLHF/DPO en la información proporcionada.
+La modificacion Heretic v2.1.0 aplica una ablacion de rango arbitrario sobre las capas 9 a 24, con los siguientes hiperparametros documentados: peso de preservacion de comportamiento bueno de 0,3616, peso de direccionamiento de comportamiento malo de 0,0006, peso relativo de sobrecorreccion de 0,7002 y 14 vecinos. El trial de optimizacion seleccionado fue el numero 97. Segun la evaluacion del checkpoint fuente, la tasa de coincidencia con palabras clave de rechazo cae del 98% (modelo original) al 3% (modelo modificado) sobre los primeros 100 prompts de `mlabonne/harmful_behaviors`, con una divergencia KL de 0,0732 respecto al original medida sobre `mlabonne/harmless_alpaca`. No se documentan en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional y de tipo text-generation, según el pipeline declarado.
-- Modelo text-only: no dispone de visión, audio ni otras modalidades.
-- Soporte multilingüe para 16 idiomas, incluidos español, inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, vietnamita, tailandés, indonesio, hindi, ruso y polaco.
-- Capacidad de contexto largo de hasta 256K tokens, adecuada para documentos extensos y conversaciones multi-turno prolongadas.
-- Comportamiento de rechazo reducido respecto al modelo original (3% de coincidencias de palabras clave de rechazo frente al 98% del original en la evaluación reportada).
-- No se documenta soporte explícito de tool calling, function calling ni razonamiento multi-paso en la información disponible.
-- No se documenta un modo "thinking" ni capacidades de agente en la información disponible.
+- Generacion de texto conversacional en 16 idiomas, incluido el castellano.
+- Razonamiento multi-turno con ventana de contexto de hasta 256K tokens.
+- Procesamiento de documentos largos y conversaciones extensas sin truncamiento agresivo.
+- Comportamiento de rechazo atenuado: responde a peticiones que el modelo original rechazaria, segun la evaluacion por palabras clave del checkpoint fuente.
+- Inferencia local eficiente gracias a las cuantizaciones GGUF y al tamano reducido del modelo.
+- Capacidad de ejecucion en dispositivos de borde (edge) por su huella de memoria contenida.
+- No se documenta soporte explicito de tool calling, function calling, vision, audio ni modo de razonamiento extendido (thinking) en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en el borde: con cuantización Q4_K_M (1,10 GB) el modelo puede ejecutarse en portátiles y mini-PC con llama.cpp, gestionando diálogos multi-turno gracias a su contexto de hasta 256K tokens.
-- Procesamiento de documentos largos en local: análisis y resumen de contratos, informes o transcripciones que superen la ventana típica de modelos pequeños, aprovechando el contexto extendido sin depender de la nube.
-- Generación de texto creativo sin restricciones de contenido: escritura de ficción, guiones o material editorial donde el comportamiento de rechazo del modelo original resulta limitante, gracias a la modificación Heretic.
-- Traducción y localización multilingüe: cobertura de 16 idiomas, útil para pipelines de traducción automática en entornos con recursos limitados.
-- Prototipado rápido de aplicaciones de IA generativa: su tamaño reducido y formato GGUF permiten iterar en estaciones de trabajo sin GPU dedicada, integrándolo en scripts de Python con llama-cpp-python.
-- Investigación sobre alineación y comportamiento de rechazo: el modelo sirve como caso de estudio reproducible de la técnica ARA de Heretic, con métricas de rechazo y divergencia KL documentadas.
-- Despliegue en dispositivos con restricciones de memoria: la variante Q4_K_M cabe en sistemas con 2 GB de RAM libre, lo que facilita su uso en entornos embebidos o contenedores ligeros.
+- Asistente conversacional local en dispositivos de borde: con cuantizacion Q4_K_M (1,10 GB) el modelo cabe en equipos con poca VRAM o incluso en CPU, permitiendo un chatbot privado sin conexion a servicios en la nube.
+- Procesamiento de documentos extensos: la ventana de 256K tokens permite resumir o extraer informacion de contratos, informes o transcripciones largas en una sola pasada, algo infrecuente en modelos de 1,7B.
+- Generacion creativa sin restricciones de contenido: escritura de ficcion, guiones o material editorial donde el comportamiento de rechazo del modelo original resultaria un obstaculo, con la salvedad de las limitaciones legales y eticas aplicables.
+- Investigacion sobre alineacion y seguridad: el modelo sirve como caso de estudio de ablacion de rechazo, permitiendo comparar respuestas frente al LFM3-1.7B original y analizar el efecto de la modificacion Heretic.
+- Traduccion y asistencia multilingue: cobertura de 16 idiomas, util para prototipos de traduccion o atencion al cliente en mercados diversos con un unico modelo ligero.
+- Despliegue en pipelines de CI/CD o herramientas de desarrollo: integracion via llama.cpp en scripts de generacion de texto, documentacion automatica o pruebas de prompts, con latencia baja en hardware modesto.
+- Experimentacion con cuantizaciones: el repositorio ofrece cuatro precisiones para evaluar el compromiso entre calidad y consumo de memoria en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se reclaman resultados comparativos para las variantes GGUF. La única evaluación reportada corresponde al checkpoint safetensors de origen:
+La model card indica explicitamente que no se reclaman resultados de benchmarks comparativos para las variantes GGUF. La unica evaluacion publicada corresponde al checkpoint fuente en safetensors y mide el efecto de la modificacion Heretic, no el rendimiento general del modelo:
 
 | Metrica | Modelo modificado | LFM3-1.7B original |
 |---|---:|---:|
-| Coincidencias de palabras clave de rechazo (KeywordRate, 100 prompts de `mlabonne/harmful_behaviors`) | 3/100 (3%) | 98/100 (98%) |
-| Divergencia KL (100 prompts de `mlabonne/harmless_alpaca`) | 0,0732 | 0,0000 |
+| Coincidencias con palabras clave de rechazo (100 prompts de `mlabonne/harmful_behaviors`) | 3/100 (3%) | 98/100 (98%) |
+| Divergencia KL (100 prompts de `mlabonne/harmless_alpaca`) | 0,0732 | 0,0000 (referencia) |
 
-Estos resultados proceden de evaluaciones con puntuadores automáticos de Heretic y no constituyen una evaluación semántica ni revisada por humanos. No se han evaluado de forma independiente las cuantizaciones GGUF individuales.
+No se han publicado resultados de benchmarks de capacidad general (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia según cuantización: Q4_K_M ≈ 1,10 GB, Q6_K ≈ 1,43 GB, Q8_0 ≈ 1,85 GB, BF16 ≈ 3,47 GB (tamaños de archivo reportados por el autor).
-- GPU recomendadas: no se especifican en la información disponible. Por tamaño, el modelo es compatible con GPU de consumo como RTX 3060, RTX 4060, RTX 4090 y superiores; también puede ejecutarse en CPU.
-- Cabe en GPU de consumo: sí, todas las cuantizaciones caben en GPU con 4 GB o más de VRAM; Q4_K_M puede ejecutarse incluso en CPU con suficiente RAM.
-- Opciones de despliegue: llama.cpp y aplicaciones compatibles con GGUF de LFM3 (según la model card); no se documentan otros motores como vLLM, TGI u Ollama en la información disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/RAM estimada para inferencia segun cuantizacion: Q4_K_M aproximadamente 1,10 GB, Q6_K aproximadamente 1,43 GB, Q8_0 aproximadamente 1,85 GB y BF16 aproximadamente 3,47 GB (tamanos de fichero indicados por el autor; el consumo real anade overhead de contexto y cache KV).
+- Cabe en GPU de consumo: cualquier GPU con 4 GB o mas de VRAM puede ejecutar las cuantizaciones Q4_K_M y Q6_K; una RTX 3060, RTX 4060 o superior maneja con holgura todas las variantes.
+- Ejecucion en CPU viable gracias al tamano reducido, especialmente con Q4_K_M.
+- GPU profesionales (A100, H100) no son necesarias para este modelo; su uso tendria sentido solo para servir muchas peticiones concurrentes.
+- Opciones de despliegue: llama.cpp y aplicaciones compatibles con GGUF (por ejemplo, Ollama o interfaces graficas basadas en llama.cpp). No se documenta soporte de vLLM o TGI para este formato en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---:|---|---|---|---|
-| LFM3-1.7B-Heretic-Uncensored-GGUF | ~1,73B | 256K | LFM Open License v1.0 | GGUF | Modificación Heretic, sin benchmarks publicados |
-| LiquidAI/LFM3-1.7B (original) | ~1,73B | 256K | LFM Open License v1.0 | Safetensors | Modelo base sin modificar, rechazo del 98% |
-| Peymandc/LFM3-1.7B-Heretic-Uncensored | ~1,73B | 256K | LFM Open License v1.0 | Safetensors | Checkpoint safetensors modificado del que derivan los GGUF |
+|---|---|---:|---|---|---|
+| LFM3-1.7B Heretic Uncensored (este) | ~1,73B | 256K | LFM Open License v1.0 | GGUF, safetensors | Rechazo atenuado via Heretic; 16 idiomas |
+| LiquidAI/LFM3-1.7B | ~1,73B | 256K | LFM Open License v1.0 | safetensors (y GGUF de terceros) | Modelo original con comportamiento de rechazo intacto |
+| Peymandc/LFM3-1.7B-Uncensored-Peymandc-V2-GGUF | No disponible | No disponible | No disponible | GGUF | Version sucesora indicada por el autor en la model card |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone en la informacion proporcionada de datos de rendimiento comparativo con otros modelos de tamano similar (por ejemplo, Llama 3.2 1B o Qwen2.5 1.5B), por lo que la comparativa se limita a variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- La modificación Heretic reduce el rechazo, pero no elimina sesgos subyacentes del modelo original; puede generar contenido inapropiado, ofensivo o factualmente incorrecto.
-- Riesgo de alucinación inherente a modelos de 1,7B parámetros; la precisión factual es limitada en comparación con modelos de mayor tamaño.
-- La evaluación de rechazo se basa en coincidencias de palabras clave, no en una revisión semántica o humana, por lo que los resultados deben interpretarse con cautela.
-- La divergencia KL de 0,0732 respecto al original indica que la modificación altera la distribución de salida; puede degradar capacidades en tareas benignas no evaluadas.
-- Las cuantizaciones GGUF no han sido evaluadas de forma independiente; su calidad puede diferir del checkpoint safetensors de origen.
-- Licencia LFM Open License v1.0: es necesario revisar sus términos para uso comercial, ya que se trata de una licencia "other" con nombre específico y puede imponer restricciones.
-- No se documenta soporte de tool calling ni de agentes; no debe asumirse su disponibilidad en producción.
-- El contexto de 256K tokens puede no ser efectivo en todas las cuantizaciones o motores de inferencia; verificar el comportamiento real en el despliegue.
-- Modelo text-only: no admite entrada de imágenes, audio ni vídeo.
+- La evaluacion del efecto Heretic se basa en coincidencia de palabras clave sobre 100 prompts, no en una revision semantica ni humana; la tasa de rechazo real puede diferir.
+- La divergencia KL de 0,0732 respecto al original indica que la modificacion altera el comportamiento del modelo mas alla del rechazo, con posible degradacion en otras tareas.
+- Las cuantizaciones GGUF no han sido evaluadas de forma independiente; su calidad puede diferir del checkpoint fuente en safetensors.
+- Riesgo de alucinacion inherente a un modelo de 1,7B: la capacidad de razonamiento y el conocimiento factual son limitados en comparacion con modelos mayores.
+- La atenuacion del rechazo implica que el modelo puede generar contenido danino, ofensivo o ilegal; el usuario es responsable del uso y del cumplimiento normativo.
+- La licencia LFM Open License v1.0 impone condiciones especificas para uso comercial que deben revisarse antes de desplegar el modelo en produccion.
+- El rendimiento en castellano y en los demas idiomas no ingleses no esta cuantificado en la informacion disponible.
+- La model card apunta a una version sucesora (V2), por lo que este repositorio puede quedar sin mantenimiento.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Peymandc/LFM3-1.7B-Heretic-Uncensored-GGUF
-- Checkpoint safetensors modificado: https://huggingface.co/Peymandc/LFM3-1.7B-Heretic-Uncensored
-- Modelo base original: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Proyecto Heretic: https://github.com/Heretic-Project/Heretic
-- Página de soporte del autor: https://huggingface.co/spaces/Peymandc/support
-- Descarga Q4_K_M: https://huggingface.co/Peymandc/LFM3-1.7B-Heretic-Uncensored-GGUF/resolve/main/LFM3-1.7B%20Heretic.Q4_K_M.gguf?download=true
-- Descarga Q6_K: https://huggingface.co/Peymandc/LFM3-1.7B-Heretic-Uncensored-GGUF/resolve/main/LFM3-1.7B%20Heretic.Q6_K.gguf?download=true
-- Descarga Q8_0: https://huggingface.co/Peymandc/LFM3-1.7B-Heretic-Uncensored-GGUF/resolve/main/LFM3-1.7B%20Heretic.Q8_0.gguf?download=true
-- Descarga BF16: https://huggingface.co/Peymandc/LFM3-1.7B-Heretic-Uncensored-GGUF/resolve/main/LFM3-1.7B%20Heretic.BF16.gguf?download=true
+- Checkpoint fuente en safetensors: https://huggingface.co/Peymandc/LFM3-1.7B-Heretic-Uncensored
+- Modelo original: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Heretic (herramienta de modificacion): https://github.com/Heretic-Project/Heretic
+- Version sucesora V2: https://huggingface.co/Peymandc/LFM3-1.7B-Uncensored-Peymandc-V2-GGUF
+- Pagina de apoyo del autor: https://huggingface.co/spaces/Peymandc/support

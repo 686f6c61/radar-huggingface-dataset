@@ -2,81 +2,109 @@
 
 ## Resumen
 
-Dark-Scarlett-v1.0-26B-A4B-Uncensored-GGUF es una publicacion de pesos en formato GGUF alojada en Hugging Face por el usuario rakshazi. Por el propio nombre del repositorio se deduce que se trata de una variante "uncensored" (sin filtros de moderacion) de un modelo de aproximadamente 26 mil millones de parametros con arquitectura de mezcla de expertos (MoE), dado el sufijo "A4B", que habitualmente indica unos 4 mil millones de parametros activos por token. La distribucion se hace en cuantizaciones GGUF, pensadas para inferencia local con llama.cpp y derivados.
+Dark-Scarlett-v1.0-26B-A4B-Uncensored-GGUF es la distribucion en formato GGUF del modelo Dark-Scarlett-v1.0-26B-A4B-Uncensored, una version "abliterated" (sin rechazos) del Gemma 4 26B-A4B de Google. Lo desarrolla rakshazi como experimento personal y lo publica bajo licencia Apache 2.0. El objetivo declarado es eliminar el comportamiento de rechazo del modelo original: segun el autor, pasa de 606/686 rechazos en el modelo base a 0/686 en esta version.
 
-La model card publicada es practicamente vacia: unicamente declara la licencia apache-2.0 y no aporta informacion sobre arquitectura, contexto, datos de entrenamiento, idiomas ni resultados de evaluacion. El repositorio registra cero descargas y cero "likes" en el momento de la consulta, y fue creado el 25 de noviembre de 2026, sin actualizaciones posteriores. Se trata, por tanto, de una publicacion muy reciente y sin traccion comunitaria verificable.
+Tecnicamente es un transformer con arquitectura Mixture-of-Experts (`gemma4`), con 30 capas, 128 expertos y 8 activos por token. Tiene 25.233.142.046 parametros totales (unos 25,2 mil millones) y aproximadamente 4 mil millones activos por token, lo que lo situa en la categoria A4B (active 4B). El contexto entrenado es de 262.144 tokens, con una ventana deslizante de 1.024 tokens en 5 de cada 6 capas.
 
-La relevancia de esta ficha es limitada y debe leerse con cautela: al no existir model card sustantiva ni benchmarks publicados, la mayor parte de las especificaciones tecnicas solo puede inferirse del nombre del repositorio o queda marcada como "no disponible". Cualquier uso en produccion exige validacion empirica propia antes de adoptar el modelo.
+El repositorio incluye seis cuantizaciones K-quant (de Q2_K a Q8_0), una torre de vision en BF16 (mmproj) que habilita entrada image-text-to-text, y una cabeza de prediccion multi-token (MTP) para decodificacion especulativa. Esta pensado para ejecutarse en llama.cpp, Ollama y LM Studio, y su interes practico radica en ofrecer un modelo de 26B con solo 4B activos que cabe en GPUs de consumo de 16-24 GB con contexto razonable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el sufijo "A4B" sugiere mezcla de expertos con ~4B parametros activos, sin confirmacion documental) |
-| Parametros totales | ~26B (inferido del nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | ~4B (inferido del sufijo "A4B"; no confirmado) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no especificados en la model card) |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer MoE (`gemma4`): 30 capas, 128 expertos, 8 activos por token |
+| Parametros totales | 25.233.142.046 (25,2 B) |
+| Parametros activos | ~4 B por token |
+| Longitud de contexto | 262.144 tokens entrenados; ventana deslizante de 1.024 tokens en 5 de cada 6 capas |
+| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (sin tipos IQ, no se genero imatrix) |
+| Idiomas soportados | Ingles (segun metadatos de la model card); resto no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); safetensors del modelo base en 11 shards |
+| Vocabulario | 262.144 tokens, tokenizer gemma4 con plantilla de chat embebida |
+| Modalidades | Texto y vision (mediante `mmproj` BF16 de 1,19 GB) |
+| Tamano del repo | 110,7 GB |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens utilizados, la composicion del dataset ni la existencia de etapas de RLHF, DPO o ajuste fino supervisado. La model card no documenta ninguna innovacion tecnica (atencion lineal, decodificacion especulativa, enrutado de expertos, etc.).
+La arquitectura es un transformer con mezcla de expertos de tipo `gemma4`: 30 capas, 128 expertos y 8 expertos activos por token, con unos 4 B de parametros activos sobre 25,2 B totales. Emplea una ventana de atencion deslizante de 1.024 tokens en cinco de cada seis capas, mientras que la sexta mantiene atencion completa, lo que permite un contexto entrenado de 262.144 tokens con un coste de atencion contenido. El vocabulario es de 262.144 tokens y la plantilla de chat va embebida en el archivo GGUF.
 
-Lo unico deducible del nombre es la probable condicion de modelo MoE de ~26B parametros totales con ~4B activos, y la etiqueta "Uncensored", que en la practica comunitaria indica un ajuste fino orientado a eliminar o reducir rechazos y filtros de seguridad respecto al modelo base. El modelo base original del que deriva esta variante no se identifica en la informacion proporcionada.
+Sobre el entrenamiento original de Gemma 4 no se aporta informacion en la documentacion disponible (numero de tokens, composicion del dataset, uso de RLHF/DPO: no disponible). Lo que si se documenta es el proceso de "abliteration": el autor publica un blog y un repositorio de scripts (`gemma-4-abliteration`) que describen la modificacion de pesos para eliminar el comportamiento de rechazo. Las cuantizaciones se generaron con `llama.cpp` build b12723: conversion de los safetensors a BF16 GGUF y cuantizacion directa desde ese BF16 con `llama-quantize`, un paso con perdida por tensor y nunca desde otra cuantizacion. 60 de 658 tensores requirieron cuantizacion de respaldo (Q5_0/Q8_0) por el tamano de fila de 704 elementos, incompatible con el super-bloque de 256 elementos de los K-quants.
+
+Como innovaciones tecnicas destacables: se incluye una cabeza de prediccion multi-token (`mtp-gemma-4-26B-A4B-it-Q4_0.gguf`, 0,25 GB) que habilita decodificacion especulativa con `--spec-type draft-mtp` y `--spec-draft-n-max 3`, y una torre de vision BF16 sin cuantizar para entrada multimodal.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en formato GGUF, ejecutable con llama.cpp y compatible con interfaces derivadas (Ollama, LM Studio, entre otras).
-- Comportamiento "uncensored": cabe esperar menor tasa de rechazos ante peticiones que un modelo alineado rechazaria, si bien no hay documentacion que lo cuantifique.
-- Capacidades de razonamiento, codigo, matematicas, vision, audio, tool calling, function calling, agentes y modo "thinking": no disponibles o no documentadas.
-- Capacidades multilingues: no disponibles; no se declara ninguna lista de idiomas.
+- Generacion de texto conversacional y creativo, con enfasis en narrativa y roleplay segun los tags del autor.
+- Razonamiento: el autor verifica que las cuantizaciones de Q8_0 a Q3_K_M responden correctamente a preguntas aritmeticas simples dentro de los primeros 96 tokens; Q2_K falla y entra en bucles de digitos.
+- Vision: entrada image-text-to-text mediante el `mmproj` BF16, ejecutable con `llama-mtmd-cli`.
+- Contexto largo: hasta 262.144 tokens entrenados, util para documentos extensos y conversaciones multi-turno.
+- Decodificacion especulativa con cabeza MTP para acelerar la generacion.
+- Sin comportamiento de rechazo: 0/686 rechazos medidos por el autor frente a 606/686 del modelo original.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado; el autor solo menciona razonamiento basico verificado en el smoke test.
+- Capacidades multilingues: solo se declara ingles; no disponible para otros idiomas.
+- Modo "thinking": no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Experimentacion e investigacion sobre alineacion y seguridad: el modelo permite estudiar empiricamente como varia la tasa de rechazo y la calidad de respuesta tras un ajuste "uncensored", comparandolo con el modelo base original (que no se identifica en la informacion disponible).
-- Inferencia local en hardware de consumo: al distribuirse en GGUF, puede cargarse con llama.cpp en equipos con GPU consumer, siempre que la cuantizacion elegida quepa en VRAM; requiere validacion previa del tamano real de los ficheros.
-- Generacion creativa de texto sin restricciones de estilo: util para ficcion, guiones o narrativa donde el autor busca menor auto-censura, aceptando el riesgo de contenido inapropiado.
-- Evaluacion comparativa de cuantizaciones GGUF: permite medir degradacion de calidad y throughput entre niveles de cuantizacion sobre una arquitectura MoE de ~26B, si bien los niveles concretos publicados no estan documentados.
-- Prototipado de pipelines de inferencia: sirve como banco de pruebas para integrar modelos GGUF en servidores locales o entornos de desarrollo, dado el formato estandarizado.
-- Analisis de robustez y red teaming: al carecer de filtros, resulta adecuado como sujeto de pruebas controladas para sistemas de moderacion externos, en entornos aislados y con supervision.
+- Escritura creativa y narrativa larga: el modelo puede generar escenas y dialogos extensos con contexto de hasta 262.144 tokens, adecuado para novelas por capitulos o continuaciones coherentes con material previo.
+- Roleplay y experiencias conversacionales sin filtros: el entrenamiento abliterated elimina los rechazos, lo que lo hace util para personajes y narrativas donde el modelo base se negaria a continuar.
+- Analisis de imagenes con descripcion textual: usando `llama-mtmd-cli` con el `mmproj` BF16 se pueden describir fotografias, capturas o diagramas y encadenar la respuesta con texto generado.
+- Asistente local en GPU de consumo: la cuantizacion Q4_K_M (16,80 GB) cabe en una GPU de 24 GB con contexto o en un Mac de 16 GB, lo que permite desplegar un modelo de 26B en hardware de escritorio.
+- Procesamiento de documentos largos: la ventana de 262.144 tokens permite resumir, extraer y reescribir contratos, informes o transcripciones sin trocear el texto.
+- Servidor de inferencia local con API compatible: `llama-server` con `--jinja` expone una API HTTP que se puede integrar en herramientas propias o en clientes compatibles con endpoints.
+- Aceleracion de generacion en produccion local: con la cabeza MTP y decodificacion especulativa se reduce la latencia en flujos interactivos donde el tiempo de respuesta importa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica mediciones de `llama-bench -p 512 -n 128`, una repeticion, build CPU-only sobre Ryzen AI MAX+ 395 con 32 hilos. No hay benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
+| Cuantizacion | Prefill (tok/s) | Generacion (tok/s) | Tamano |
+|---|---|---|---|
+| Q8_0 | 1496 | 44 | 26,86 GB |
+| Q6_K | 1270 | 52 | 22,64 GB |
+| Q5_K_M | 1368 | 58 | 19,13 GB |
+| Q4_K_M | 1474 | 62 | 16,80 GB |
+| Q3_K_M | 1405 | 64 | 13,29 GB |
+| Q2_K | 1364 | 76 | 10,58 GB |
+
+La generacion aumenta al reducir el tamano porque el equipo de prueba esta limitado por memoria, no por computo. El autor advierte que Q2_K ya produce "word salad" y bucles de digitos, por lo que su mayor velocidad no indica mejor calidad. El smoke test de chat de 96 tokens pasa en todas las cuantizaciones, pero solo de Q8_0 a Q3_K_M mantienen coherencia aritmetica.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision; para ~26B parametros totales, las cuantizaciones GGUF tipicas de 4 bits rondarian aproximadamente 14-16 GB, y las de 8 bits en torno a 26-28 GB, calculado a partir del tamano nominal de parametros y no de datos publicados por el autor.
-- GPU recomendadas: no disponibles; por tamano, una RTX 4090 (24 GB) podria alojar cuantizaciones de 4 bits si el modelo efectivamente ronda los 26B, mientras que cuantizaciones mayores requeririan A100 40/80 GB, H100 o configuraciones multi-GPU.
-- GPU consumer: probablemente viable en RTX 4090 o RTX 3090 con cuantizaciones bajas; no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; vLLM y TGI no estan confirmados para este repositorio.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: Q4_K_M requiere unos 16,80 GB de pesos mas contexto; Q5_K_M unos 19,13 GB; Q8_0 unos 26,86 GB.
+- GPU recomendadas: Q4_K_M y Q5_K_M encajan en GPUs de 24 GB (RTX 3090, RTX 4090, A10G); Q8_0 requiere 32 GB o mas (A100 40 GB, H100).
+- Consumer GPU: si. Q4_K_M cabe en una RTX 4090 de 24 GB con contexto, y en un Mac de 16 GB. Q3_K_M (13,29 GB) esta pensado para maquinas de 16 GB. Q2_K (10,58 GB) para tarjetas de 12 GB con contexto pequeno, aunque con calidad degradada.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`, `llama-mtmd-cli`), Ollama (via Modelfile) y LM Studio. La flag `--jinja` es obligatoria porque la plantilla de chat gemma4 rompe el motor legacy.
+- Offload parcial: `NGL=99 NCMOE=8` permite descargar parte de los expertos a CPU en GPUs con poca VRAM.
+- Latencia y throughput: en CPU (Ryzen AI MAX+ 395, 32 hilos) se miden entre 44 y 76 tok/s de generacion segun cuantizacion y entre 1270 y 1496 tok/s de prefill. No hay datos de throughput en GPU en la informacion disponible.
+- Muestreo recomendado por el autor: temperatura 1.0, top_p 0.95, top_k 64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento publicado |
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Dark-Scarlett-v1.0-26B-A4B-Uncensored-GGUF | ~26B (~4B activos, inferido) | no disponible | apache-2.0 | GGUF | no disponible |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Dark-Scarlett-v1.0-26B-A4B-Uncensored | 25,2 B | ~4 B | 262.144 | Apache 2.0 | Abliterated, GGUF, vision via mmproj |
+| Gemma 4 26B-A4B (modelo base) | 25,2 B | ~4 B | 262.144 | Gemma license (no disponible el detalle) | Modelo original con rechazos (606/686) |
+| Alternativas de 26B-A4B abliterated | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de otros modelos comparables en la informacion proporcionada |
 
-No se dispone de informacion suficiente para identificar alternativas comparables con datos verificables (parametros, contexto, benchmarks) dentro de la informacion proporcionada.
+La unica comparacion directa documentada es contra el modelo base Gemma 4 26B-A4B, del que este es una version modificada y cuantizada: misma arquitectura, mismo contexto y mismos parametros, con la diferencia del comportamiento sin rechazos (0/686 frente a 606/686). Para alternativas de otros autores no hay datos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card sustantiva: no se documentan arquitectura, datos de entrenamiento, contexto, idiomas ni evaluaciones; cualquier adopcion exige validacion empirica propia.
-- El sufijo "A4B" y el tamano "26B" son inferencias del nombre del repositorio, no datos confirmados por el autor.
-- La etiqueta "Uncensored" implica mayor probabilidad de generar contenido ofensivo, ilegal o danino; requiere moderacion externa obligatoria en cualquier despliegue expuesto a usuarios.
-- Riesgo elevado de alucinacion no cuantificado, al no existir evaluaciones publicadas.
-- Cero descargas y cero "likes": no hay evidencia de uso comunitario ni de validacion por terceros.
-- Licencia apache-2.0 declarada, lo que en principio permite uso comercial, pero el autor no aclara la procedencia del modelo base ni posibles restricciones heredadas de este; conviene verificar antes de uso comercial.
-- Idiomas y cobertura multilingue desconocidos; no asumir buen rendimiento en castellano sin pruebas.
-- Fecha de creacion futura (25 de noviembre de 2026) y ausencia de actualizaciones: metadatos atipicos que desaconsejan tratarlo como referencia estable.
+- La abliteration elimina los rechazos de forma deliberada: el modelo puede generar contenido que el modelo base bloquearia. No hay filtros de seguridad incorporados, lo que exige moderacion externa en cualquier despliegue publico.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; el autor solo verifica respuestas aritmeticas simples en el smoke test.
+- Q2_K degrada gravemente la calidad: el propio autor documenta bucles de digitos y "word salad" a 3,36 bpw. No se recomienda para produccion.
+- Idiomas: solo se declara ingles; el rendimiento en castellano no esta documentado y no deberia asumirse.
+- Contexto: aunque el entrenamiento cubre 262.144 tokens, la ventana deslizante de 1.024 tokens en 5 de cada 6 capas limita la atencion efectiva a largo plazo; el contexto util real puede ser menor.
+- Licencia Apache 2.0 declarada por el autor, pero el modelo deriva de Gemma 4, cuyos terminos de uso originales pueden imponer restricciones adicionales. Conviene verificar la compatibilidad antes de un uso comercial.
+- Es un experimento personal compartido "as-is", sin garantias ni soporte.
+- Requiere `--jinja` en llama.cpp; sin esa flag la plantilla de chat falla.
+- No se genero imatrix, por lo que no hay cuantizaciones IQ disponibles; quien las quiera debe ejecutar `llama-imatrix` por su cuenta.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/rakshazi/Dark-Scarlett-v1.0-26B-A4B-Uncensored-GGUF
-- Model card del autor: no disponible (la pagina del repositorio contiene unicamente la licencia apache-2.0)
-- Paper, blog, repositorio de codigo o demo: no disponibles en la informacion proporcionada.
+- Repositorio GGUF: https://huggingface.co/rakshazi/Dark-Scarlett-v1.0-26B-A4B-Uncensored-GGUF
+- Modelo base (safetensors): https://huggingface.co/rakshazi/Dark-Scarlett-v1.0-26B-A4B-Uncensored
+- Blog del autor sobre la abliteration de Gemma 4: https://rakshazi.me/blog/gemma-4-abliteration/
+- Scripts de abliteration: https://github.com/rakshazi/gemma-4-abliteration

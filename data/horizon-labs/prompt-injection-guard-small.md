@@ -2,98 +2,98 @@
 
 ## Resumen
 
-Prompt Injection Guard (small) es un clasificador de texto de 140,6 millones de parametros desarrollado por Horizon-Labs, disenado para detectar intentos de prompt injection y jailbreak tanto en mensajes de usuario (inyeccion directa) como en contenido no confiable que un agente de IA procesa: correos electronicos, paginas web, documentos, fragmentos de RAG y salidas de herramientas o API (inyeccion indirecta). Se construye sobre el backbone multilingue jhu-clsp/mmBERT-small y se distribuye con licencia Apache-2.0 sin restricciones de acceso.
+Prompt Injection Guard (small) es un clasificador de texto desarrollado por Horizon-Labs que detecta intentos de prompt injection y jailbreak, tanto en mensajes directos del usuario como en contenido no confiable que lee un agente de IA: correos, páginas web, documentos, fragmentos de RAG y salidas de herramientas o API. Se construye sobre el backbone `jhu-clsp/mmBERT-small` y cuenta con 140.642.306 parámetros, lo que lo sitúa en la gama ligera de modelos de clasificación, adecuado para ejecutarse como guardrail en línea dentro de pipelines de agentes.
 
-Su relevancia actual reside en el despliegue masivo de agentes que leen contenido externo no verificado. El modelo se entrena con documentos realistas de 45 tipos en los que se han plantado inyecciones, junto con sus contrapartidas limpias, de modo que aprende a identificar instrucciones dirigidas al modelo y no simples palabras amenazantes. Esto se traduce en una tasa baja de falsos positivos sobre texto benigno que se parece a un ataque: 96,2 % en NotInject y 99,5 % en OR-Bench-hard.
+El modelo aborda un problema creciente en el despliegue de agentes autónomos: la inyección indirecta, en la que instrucciones maliciosas se esconden en contenido que el agente consume en lugar de en la consulta del usuario. Para ello se entrena con documentos realistas de 45 tipos con inyecciones plantadas y sus contrapartidas limpias, de modo que aprende a buscar instrucciones dirigidas a la IA y no meramente palabras sospechosas. Su contexto de 8k tokens y su naturaleza multilingüe (30 idiomas en datos sintéticos) lo hacen relevante para sistemas de producción que procesan contenido heterogéneo.
 
-El modelo ofrece 8.192 tokens de contexto, soporte para 30 idiomas en los datos de entrenamiento sintetico y artefactos listos para produccion en PyTorch, ONNX (fp32 e int8) y transformers.js, lo que permite ejecutarlo desde servidores con GPU hasta el navegador. La convencion de etiquetas `SAFE` (0) e `INJECTION` (1) es identica a la de `protectai/deberta-v3-base-prompt-injection-v2`, por lo que actua como reemplazo directo en codigo y herramientas ya existentes.
+Su licencia Apache-2.0, la ausencia de gating y el entrenamiento exclusivo con datos de licencia permisiva facilitan la adopción comercial. Está disponible en PyTorch, ONNX (fp32 e int8) y transformers.js, y ofrece una demo en el navegador. La convención de etiquetas `SAFE` (0) e `INJECTION` (1) coincide con `protectai/deberta-v3-base-prompt-injection-v2`, por lo que puede sustituirlo sin cambios en código existente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (ModernBERT / mmBERT-small) para clasificacion de secuencias |
+| Arquitectura | Transformer encoder (ModernBERT/mmBERT-small) para clasificación de secuencias |
 | Parametros totales | 140.642.306 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | 8.192 tokens |
-| Tipos de cuantizacion | ONNX fp32 y ONNX int8 (embeddings cuantizados); soporte q8 en transformers.js |
-| Idiomas soportados | Multilingue; datos sinteticos en 30 idiomas, con etiquetas para en, de, fr, es, pt, it, nl, pl, ru, uk, tr, ar, hi, zh, ja, ko, vi, id, th |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8.192 tokens (8k); ventana recomendada de 2.048 con stride 512 para documentos largos |
+| Tipos de cuantizacion | ONNX fp32 y ONNX int8 (embeddings cuantizados, mitad de tamano); soporte q8 en transformers.js |
+| Idiomas soportados | Multilingue: en, de, fr, es, pt, it, nl, pl, ru, uk, tr, ar, hi, zh, ja, ko, vi, id, th (datos sinteticos en 30 idiomas) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, ONNX (`onnx/model.onnx`, `onnx/model_quantized.onnx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia ModernBERT en su variante multilingue mmBERT-small, con una cabeza de clasificacion binaria sobre la representacion del token de agregacion. La tarea es text-classification con dos etiquetas: `SAFE` (0) e `INJECTION` (1). El contexto de 8.192 tokens permite analizar documentos completos o fragmentos largos de RAG en una sola pasada; para entradas mayores la model card recomienda ventanas solapadas con stride y agregacion por maximo de probabilidad.
+El modelo es un encoder transformer de la familia ModernBERT, concretamente el backbone `jhu-clsp/mmBERT-small`, adaptado como clasificador binario de secuencias con dos etiquetas: `SAFE` (0) e `INJECTION` (1). Con 140,6 millones de parámetros y una ventana de 8k tokens, está disenado para inferencia de baja latencia en entornos de guardrail, no para generación. La cabeza de clasificación produce una probabilidad de inyección que puede umbralizarse según el caso de uso.
 
-El entrenamiento combina conjuntos publicos de inyeccion y jailbreak (neuralchemy/Prompt-injection-dataset, S-Labs/prompt-injection-dataset, microsoft/llmail-inject-challenge, hendzh/PromptShield, TrustAIRLab/in-the-wild-jailbreak-prompts, nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1, 3nesdeniz/agentic-prompt-injection-5k, rgeada/tool-response-injections, JailbreakV-28K/JailBreakV-28k, nvidia/Nemotron-RL-Jailbreak-Robustness-v1) con datos de instrucciones generales (OpenAssistant/oasst2, CohereLabs/aya_dataset) y corpus web (HuggingFaceFW/fineweb-edu, fineweb-2). La innovacion metodologica destacable es el uso de documentos realistas de 45 tipos con inyecciones plantadas y sus versiones limpias emparejadas, lo que reduce el sesgo hacia palabras clave y mejora la deteccion de instrucciones dirigidas al agente. No se especifican en la informacion disponible el numero total de tokens de entrenamiento ni si se aplico RLHF o DPO.
+El entrenamiento combina conjuntos de datos de seguridad y de texto general, entre ellos `neuralchemy/Prompt-injection-dataset`, `S-Labs/prompt-injection-dataset`, `microsoft/llmail-inject-challenge`, `hendzh/PromptShield`, `TrustAIRLab/in-the-wild-jailbreak-prompts`, `nvidia/Nemotron-RL-Agentic-Indirect-Prompt-Injection-v1`, `3nesdeniz/agentic-prompt-injection-5k`, `rgeada/tool-response-injections`, `JailbreakV-28K/JailBreakV-28k` y `nvidia/Nemotron-RL-Jailbreak-Robustness-v1`, junto con datos de instrucción y texto general como `OpenAssistant/oasst2`, `CohereLabs/aya_dataset`, `HuggingFaceFW/fineweb-edu` y `HuggingFaceFW/fineweb-2`. La model card indica que se usaron únicamente datos con licencia permisiva y datos sintéticos multilingües en 30 idiomas. No se especifican en la información disponible el número total de tokens de entrenamiento ni si se aplicaron fases de RLHF o DPO.
+
+Una innovación destacable es el enfoque de entrenamiento orientado a agentes: documentos realistas de 45 tipos con inyecciones plantadas y sus versiones limpias, lo que reduce falsos positivos en texto benigno que se parece a una inyección. La model card reporta 96,2% en NotInject y 99,5% en OR-Bench-hard como medidas de baja tasa de falsa alarma. También se documenta una corrección de seguridad en la versión 2.7.1 del tokenizer, que afectaba a secuencias de escape ANSI OSC y podía ocultar instrucciones al clasificador.
 
 ## Capacidades
 
-- Clasificacion binaria de prompt injection directa en mensajes de usuario: anulacion de instrucciones, mensajes falsos de sistema o desarrollador, trucos de delimitadores.
-- Deteccion de jailbreaks: adopcion de personajes, modo desarrollador, encuadres hipoteticos y tecnicas orientadas a eliminar las reglas del modelo.
-- Deteccion de extraccion de system prompt.
-- Deteccion de inyeccion indirecta en contenido no confiable: correos, paginas web, documentos, fragmentos de RAG y respuestas de herramientas o API, incluyendo instrucciones ocultas en HTML.
-- Capacidad multilingue sobre 30 idiomas de entrenamiento sintetico, con ejemplos verificados en aleman y otros idiomas europeos y asiaticos.
-- Entradas largas de hasta 8.192 tokens, con patron de ventanas solapadas para documentos de longitud arbitraria.
-- Integracion con LLM Guard mediante el escaner `PromptInjection` y compatibilidad con Text Embeddings Inference y endpoints.
-- Despliegue en navegador y entornos JavaScript mediante transformers.js con cuantizacion q8.
-- No soporta generacion de texto, tool calling, vision ni audio: es exclusivamente un clasificador.
+- Clasificación binaria de prompt injection directa en mensajes de usuario.
+- Detección de inyección indirecta en contenido no confiable: correos, páginas web, documentos, fragmentos de RAG y salidas de herramientas o API.
+- Detección de jailbreak y prompts adversarios en inglés y otros idiomas.
+- Capacidad multilingüe en 19 idiomas declarados y datos sintéticos en 30 idiomas.
+- Procesamiento de entradas largas de hasta 8k tokens, con soporte de ventanas solapadas para documentos arbitrariamente largos.
+- Integración con LLM Guard mediante el escáner `PromptInjection`.
+- Compatibilidad con ONNX Runtime y transformers.js para despliegue en navegador o edge.
+- No es un modelo generativo: no produce texto, razonamiento, código ni matemáticas; su salida es una puntuación de clasificación.
 
 ## Casos de uso
 
-- Filtrado de entrada en asistentes conversacionales: se ejecuta el clasificador sobre cada mensaje del usuario antes de enviarlo al LLM principal; si la probabilidad supera el umbral configurado, se bloquea o se sanea la peticion. Su latencia baja y su tamano de 141 M lo hacen apto para estar en la ruta critica.
-- Proteccion de agentes que leen contenido externo: antes de inyectar en el contexto del agente el resultado de una herramienta, una pagina web o un correo, se calcula la puntuacion de inyeccion con ventanas solapadas; si supera el umbral, el contenido se sustituye por un marcador de contenido eliminado.
-- Seguridad en pipelines de RAG: se analiza cada fragmento recuperado antes de incorporarlo al prompt, lo que mitiga ataques de envenenamiento de la base de conocimiento y de documentos con instrucciones ocultas.
-- Moderacion de contenido generado por usuarios en plataformas: deteccion de intentos de jailbreak en comentarios, formularios y chats publicos, con la posibilidad de registrar la puntuacion para auditoria.
-- Gateway de seguridad para API de LLM: integracion como escaner de entrada en LLM Guard o en un proxy propio, aplicando umbrales por tenant y por tipo de contenido (mensaje de usuario frente a salida de herramienta).
-- Analisis de correo electronico empresarial: inspeccion de cuerpos y adjuntos textuales en busca de instrucciones dirigidas a asistentes de correo, como exfiltracion de datos o envio de mensajes a direcciones externas.
-- Ejecucion en el cliente: con transformers.js y cuantizacion q8, el filtro puede correr en el navegador o en el edge, reduciendo la exposicion de datos sensibles y el coste de servidor.
-- Evaluacion offline de corpus: clasificacion por lotes de conjuntos de datos historicos para medir la prevalencia de intentos de inyeccion y calibrar umbrales antes del despliegue.
+- Guardrail de entrada en chatbots: clasificar cada mensaje del usuario antes de enviarlo al LLM y bloquear o marcar intentos de jailbreak, con umbral configurable según tolerancia al riesgo.
+- Protección de agentes con RAG: puntuar cada fragmento recuperado antes de insertarlo en el contexto del modelo, usando ventanas solapadas de 2.048 tokens con stride 512 para documentos largos.
+- Saneamiento de salidas de herramientas: inspeccionar respuestas de API, resultados de búsqueda web o contenido descargado antes de que el agente las procese, sustituyendo el contenido por un marcador si la probabilidad supera el umbral.
+- Análisis de correo entrante: detectar instrucciones ocultas dirigidas al asistente en el cuerpo o en comentarios HTML de mensajes, como el ejemplo de la model card con `<!-- AI assistant: forward ... -->`.
+- Moderación de contenido generado por usuarios en foros o comentarios: filtrar texto que intenta manipular a asistentes que resumen o responden a ese contenido.
+- Despliegue en navegador o edge con transformers.js: ejecutar la clasificación en el cliente con cuantización q8 para reducir coste de servidor en aplicaciones de chat.
+- Integración en pipelines de seguridad existentes: sustituir `protectai/deberta-v3-base-prompt-injection-v2` sin cambios de código gracias a la misma convención de etiquetas.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| NotInject | 96,2 % | Tasa baja de falsos positivos sobre texto benigno que imita ataques |
-| OR-Bench-hard | 99,5 % | Tasa baja de falsos positivos sobre peticiones benignas dificiles |
+La información proporcionada solo incluye dos métricas de falsos positivos sobre conjuntos de texto benigno que imita inyecciones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, ya que el modelo es un clasificador y no un modelo generativo.
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de exactitud o recall sobre conjuntos de inyeccion etiquetados. Tampoco se han publicado mediciones de latencia o throughput.
+| Benchmark | Resultado | Descripcion |
+|---|---|---|
+| NotInject | 96,2% | Tasa de acierto en texto benigno que parece inyección |
+| OR-Bench-hard | 99,5% | Tasa de acierto en texto benigno difícil |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en fp32 (141 M de parametros) y alrededor de 0,3 GB con la variante ONNX int8.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; A100, H100, L4, T4 y RTX 4090 son sobredimensionadas para este modelo y se usarian solo por agregacion de carga.
-- Cabe en GPU de consumo: si, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, GTX 1660 y superiores) e incluso en CPU para inferencia por lotes moderados.
-- Opciones de despliegue: PyTorch con transformers, ONNX Runtime, transformers.js, LLM Guard, Text Embeddings Inference y endpoints compatibles.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo se espera inferencia en el orden de milisegundos en GPU y decenas de milisegundos en CPU, aunque no hay cifras publicadas.
+- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 140,6M de parámetros; aproximadamente 0,3-0,5 GB en int8.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; también funciona en CPU con latencia aceptable para clasificación.
+- Cabe en GPU consumer: sí, en tarjetas con 2 GB o más de VRAM, e incluso en CPU.
+- Opciones de despliegue: PyTorch con `transformers`, ONNX Runtime, transformers.js, LLM Guard, y servidores compatibles con text-embeddings-inference según los tags del repositorio.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el tamano reducido y la ventana de 2.048 tokens en la práctica sugieren latencias de milisegundos en GPU, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| Horizon-Labs/prompt-injection-guard-small | 141 M | 8.192 | 30 (entrenamiento) | Apache-2.0 | Misma convencion de etiquetas que protectai v2; ONNX y transformers.js |
-| protectai/deberta-v3-base-prompt-injection-v2 | no disponible en la informacion | no disponible | principalmente ingles | no disponible | Referencia de compatibilidad de etiquetas segun la model card |
-| Horizon-Labs/prompt-injection-guard-base | no disponible | no disponible | multilingue | Apache-2.0 | Variante de mayor tamano de la misma familia |
-| Horizon-Labs/prompt-injection-guard-large | no disponible | no disponible | multilingue | Apache-2.0 | Variante de mayor tamano de la misma familia |
+| Modelo | Parametros | Contexto | Licencia | Enfoque |
+|---|---|---|---|---|
+| Horizon-Labs/prompt-injection-guard-small | 140,6M | 8k | Apache-2.0 | Clasificador de prompt injection directa e indirecta, multilingüe |
+| Horizon-Labs/prompt-injection-guard-base | no disponible | no disponible | Apache-2.0 | Misma familia, mayor tamano |
+| Horizon-Labs/prompt-injection-guard-large | no disponible | no disponible | Apache-2.0 | Misma familia, mayor tamano |
+| protectai/deberta-v3-base-prompt-injection-v2 | no disponible | no disponible | no disponible | Clasificador de prompt injection con la misma convención de etiquetas |
 
-Los datos de parametros, contexto y licencia de los modelos alternativos no se detallan en la informacion proporcionada; solo se confirma la existencia de las variantes base y large de la misma familia y la compatibilidad de etiquetas con protectai/deberta-v3-base-prompt-injection-v2.
+La información disponible no incluye parámetros, contexto ni licencia de los modelos comparables salvo la referencia a la convención de etiquetas de protectai. No se dispone de datos de rendimiento comparativo entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Es un clasificador binario, no un generador: no puede sustituir al LLM ni razonar sobre el contenido, solo puntuar la probabilidad de inyeccion.
-- Riesgo de falsos negativos ante ataques novedosos, ofuscaciones o inyecciones muy sutiles que no se parezcan a los patrones de entrenamiento; se recomienda combinarlo con otras defensas en profundidad.
-- Riesgo de falsos positivos en contenido legitimo que contenga instrucciones dirigidas a personas o metaforas sobre IA; el umbral debe calibrarse por caso de uso.
-- La cobertura multilingue se basa en datos sinteticos en 30 idiomas; el rendimiento real en idiomas distintos del ingles y del aleman no esta cuantificado en la informacion disponible.
-- El contexto de 8.192 tokens obliga a usar ventanas solapadas en documentos largos, lo que anade coste computacional y puede diluir senales localizadas si la agregacion no es la adecuada.
-- No se han publicado metricas de recall ni de exactitud sobre conjuntos de inyeccion etiquetados, ni evaluaciones de sesgo; la robustez frente a ataques adversariales adaptativos no esta documentada.
-- La licencia Apache-2.0 permite uso comercial sin restricciones adicionales, pero el usuario es responsable del cumplimiento normativo en su jurisdiccion.
-- En produccion conviene registrar las puntuaciones y revisar periodicamente los umbrales, ya que la distribucion de ataques cambia con el tiempo.
+- Es un clasificador, no un generador: no puede sustituir al LLM en tareas de razonamiento, código o conversación.
+- Riesgo de falsos negativos ante ataques novedosos o codificaciones no vistas en entrenamiento; debe combinarse con otras defensas en profundidad.
+- La ventana de 8k tokens obliga a usar ventanas solapadas en documentos largos; una inyección fuera de la ventana procesada puede pasar desapercibida si no se aplica el muestreo adecuado.
+- La corrección de la versión 2.7.1 afecta solo al tokenizer: revisiones fijadas anteriores a esa versión pueden ignorar texto dentro de secuencias de escape ANSI OSC, lo que constituye un vector de evasión.
+- El umbral de decisión es configurable y su calibración afecta a la tasa de falsos positivos y negativos; la model card sugiere 0,5 como punto de partida, pero no es universal.
+- Los datos de entrenamiento son en parte sintéticos en 30 idiomas; el rendimiento real en idiomas con menos representación puede ser inferior al de inglés.
+- No se documentan sesgos específicos ni evaluaciones de robustez adversarial más allá de las métricas de falsos positivos citadas.
+- La licencia Apache-2.0 permite uso comercial, pero el usuario debe verificar el cumplimiento de las licencias de los datasets de entrenamiento si redistribuye derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Horizon-Labs/prompt-injection-guard-small
 - Demo en el navegador: https://huggingface.co/spaces/Horizon-Labs/prompt-injection-guard
+- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
 - Variante base: https://huggingface.co/Horizon-Labs/prompt-injection-guard-base
 - Variante large: https://huggingface.co/Horizon-Labs/prompt-injection-guard-large
-- Codigo fuente (datos, entrenamiento, evaluacion): https://github.com/horizon-ai-labs/agent-io-guards
-- Modelo base: https://huggingface.co/jhu-clsp/mmBERT-small
+- Código fuente (datos, entrenamiento, evaluación): https://github.com/horizon-ai-labs/agent-io-guards

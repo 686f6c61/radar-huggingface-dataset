@@ -5,7 +5,7 @@
   "author": "LoNebula",
   "url": "https://huggingface.co/LoNebula/Nebula-1.5-preview",
   "created_at": "2026-11-21T07:30:41.000Z",
-  "updated_at": "2026-11-21T07:30:59.000Z",
+  "updated_at": "2026-12-02T09:12:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 50,
+  "downloads_30d": 52,
   "trending_score": 0,
   "parameters": 121826880,
   "parameters_human": "121.8M",

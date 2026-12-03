@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Omega-Arsenal-12B-heretic-i1-GGUF es una coleccion de cuantizaciones en formato GGUF generada por mradermacher a partir del modelo base Omega-Arsenal-12B-heretic, publicado por el usuario sh0ck0r en Hugging Face. Se trata, por tanto, de un artefacto de distribucion derivado y no de un modelo entrenado desde cero: el autor de la ficha (mradermacher) se limita a aplicar cuantizacion de tipo imatrix/weighted sobre los pesos originales para facilitar su ejecucion en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
+Omega-Arsenal-12B-heretic-i1-GGUF es la versión cuantizada en formato GGUF del modelo sh0ck0r/Omega-Arsenal-12B-heretic, un modelo de lenguaje de aproximadamente 11.900 millones de parámetros (11,907.350.576 según los pesos en safetensors) afinado para conversación de rol sin restricciones de contenido. La cuantización la firma mradermacher, un publicador habitual de versiones GGUF de modelos de la comunidad, y emplea el método i1 (imatrix) para generar variantes de 1 a 6 bits orientadas a ejecución local con llama.cpp.
 
-El nombre sugiere un modelo de aproximadamente 12.000 millones de parametros y la etiqueta "heretic" apunta a un ajuste orientado a reducir el rechazo (abliteracion o fine-tuning de desbloqueo de contenido), aunque no se dispone de documentacion tecnica oficial que lo confirme. La model card disponible es minima: solo contiene metadatos internos del pipeline de cuantizacion y un enlace al modelo original, sin especificaciones de arquitectura, licencia, idiomas ni datos de entrenamiento.
+El modelo base pertenece a la familia de los denominados "heretic" o "abliterated": ajustes que eliminan o atenúan los mecanismos de rechazo del modelo original para permitir contenido explícito, erótico, de terror o violento, además de roleplay (ERP). Por ello la model card lo etiqueta explícitamente como `not-for-all-audiences`, `nsfw`, `explicit` y `uncensored`. Su licencia declarada es Apache 2.0 y el idioma principal es el inglés.
 
-La relevancia de esta ficha es limitada pero practica: permite localizar rapidamente las variantes GGUF disponibles (desde IQ1_S hasta Q6_K) para desplegar el modelo en hardware de consumo. No obstante, la ausencia de licencia declarada y de benchmarks publicados obliga a tratar el modelo con cautela en entornos de produccion o comerciales.
+La relevancia de esta ficha es doble: por un lado, documenta una de las cuantizaciones más descargadas (más de 15.600 descargas) de un modelo de rol sin censura; por otro, advierte de que la ausencia de alineamiento de seguridad implica riesgos considerables en producción, por lo que su uso debe limitarse a entornos controlados y con salvaguardas externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, segun el tamano y el formato GGUF) |
-| Parametros totales | 3.719.336 (dato reportado en safetensors, incoherente con el nombre "12B"; no disponible el dato fiable) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, IQ4_XS, small-IQ4_NL, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas); el modelo base presumiblemente en safetensors |
+| Arquitectura | Transformer (detalle exacto no disponible; el modelo base no publica configuración en la información proporcionada) |
+| Parametros totales | 11.907.350.576 (≈11,9 B) |
+| Parametros activos | No aplica (no es MoE según los datos disponibles) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (rango 3,1 GB a 9,9 GB) |
+| Idiomas soportados | Inglés (`en` en la model card); otros no disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Omega-Arsenal-12B-heretic. Por el nombre y el tamano declarado (12B) cabe esperar un transformer decoder-only con atencion causal, pero no hay confirmacion en la informacion proporcionada. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado.
+No se dispone de información detallada sobre la arquitectura interna del modelo base (número de capas, dimensión oculta, tipo de atención, tokenizador) en la información proporcionada. Por el tamaño (≈11,9 B de parámetros) y la nomenclatura del repositorio, se trata de un transformer decoder-only típico de la familia de modelos de 12 B, pero no se confirma el linaje exacto ni si incorpora innovaciones como atención lineal o decodificación especulativa.
 
-El unico dato tecnico cierto es el proceso de cuantizacion aplicado por mradermacher: cuantizaciones ponderadas con matriz de importancia (imatrix), que asignan distinto numero de bits a cada tensor segun su relevancia para reducir la perdida de calidad respecto a la cuantizacion uniforme. La etiqueta "heretic" en el nombre sugiere un ajuste de tipo abliteracion o fine-tuning para reducir rechazos, pero se trata de una inferencia a partir del nombre y no de un dato documentado.
+En cuanto al entrenamiento, la model card solo indica que es un modelo "heretic" y "abliterated", lo que implica un proceso de modificación de pesos orientado a eliminar las direcciones de rechazo aprendidas durante el alineamiento (habitualmente mediante técnicas de abliteration sobre las capas de atención/MLP). No se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo RLHF, DPO o fine-tuning supervisado adicional. La cuantización i1 de mradermacher utiliza un fichero imatrix (0,1 GB) generado a partir del modelo base para ponderar la importancia de cada tensor durante la cuantización, lo que mejora la calidad respecto a cuantizaciones estáticas del mismo tamaño.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad basica esperada en cualquier modelo de la familia, aunque no verificada en la informacion disponible.
-- Razonamiento y conversacion multi-turno: no confirmado por falta de model card del modelo base.
-- Generacion de codigo: no confirmado.
-- Tool calling / function calling: no disponible.
+- Generación de texto conversacional multi-turno en inglés, orientada a roleplay y narrativa interactiva.
+- Contenido explícito, erótico (ERP), de terror y violencia, sin los rechazos habituales de los modelos alineados.
+- Modo instructivo y conversacional (`conversational`, `instruct` en las etiquetas).
+- Capacidad de visión: la model card de mradermacher indica que es un "vision model" y que los ficheros mmproj, si existen, están en el repositorio estático; no se confirma que la cuantización i1 incluya proyector multimodal.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; no se declara lista de idiomas.
-- Modo "thinking" o razonamiento extendido: no disponible.
-- Vision o audio: no disponible; no hay indicios de modalidades adicionales.
-- Comportamiento "heretic": posible reduccion de rechazos ante peticiones sensibles, segun la etiqueta del nombre, sin documentacion que lo respalde.
+- Capacidades multilingües: limitadas al inglés según la model card; otros idiomas no disponibles.
+- Reproducibilidad declarada (`reproducible` en las etiquetas), lo que sugiere que el autor documenta el proceso de cuantización.
 
 ## Casos de uso
 
-- Evaluacion local de modelos derivados: desplegar las variantes IQ2/IQ3 en llama.cpp para comparar la degradacion de calidad frente a Q5_K_M o Q6_K en tareas de generacion libre, aprovechando la disponibilidad de casi todas las cuantizaciones del pipeline de mradermacher.
-- Experimentacion en hardware de consumo: usar las variantes Q4_K_M o IQ4_XS en GPUs con 8-12 GB de VRAM para prototipos de chat o generacion de texto sin infraestructura dedicada.
-- Pruebas de robustez y seguridad: analizar el efecto del ajuste "heretic" sobre las tasas de rechazo en un entorno controlado, comparando respuestas con el modelo base original.
-- Investigacion sobre cuantizacion: medir la perplejidad y la coherencia de las variantes IQ1/IQ2 frente a las Q5/Q6 para estudiar el impacto de la cuantizacion extrema en modelos de ~12B.
-- Despliegue en CPU: las variantes Q2_K y Q3_K permiten ejecutar el modelo en servidores sin GPU mediante llama.cpp u Ollama, util para tareas de generacion por lotes de baja prioridad.
-- Fine-tuning ligero o destilacion: usar el modelo como generador de datos sinteticos en pipelines experimentales, siempre que la licencia del modelo base lo permita (no verificada).
+- Roleplay conversacional sin restricciones: el modelo está afinado específicamente para mantener personajes y tramas multi-turno con contenido adulto, por lo que encaja en aplicaciones de ficción interactiva para adultos con moderación externa.
+- Narrativa erótica y de terror generativa: útil para autores que necesitan generar borradores de escenas explícitas o de horror sin que el modelo se niegue a continuar la historia.
+- Simulación de personajes en videojuegos para adultos: puede integrarse en motores de diálogo de videojuegos indie con clasificación por edades, gestionando respuestas coherentes con la personalidad del personaje.
+- Investigación sobre alineamiento y seguridad: sirve como caso de estudio de modelos abliterated para analizar qué capacidades de rechazo se pierden y cómo afecta a la generación.
+- Generación de guiones para cómics o novelas gráficas adultas: el modelo puede producir diálogos y descripciones de escenas violentas o explícitas que los modelos alineados rechazarían.
+- Despliegue local en estaciones de trabajo: gracias a las cuantizaciones i1 de 4-6 bits (7,1-9,9 GB), puede ejecutarse en GPUs de consumo para prototipos privados sin enviar datos a la nube.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 24 variantes de cuantización, lo que permite estudiar la degradación de calidad entre IQ1_S y Q6_K en tareas de rol.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni evaluaciones de calidad de rol, y el autor del modelo base no las referencia en los datos proporcionados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable, ya que el dato de parametros totales (3.719.336) es incoherente con el nombre "12B". Si se asume un modelo de ~12B, las estimaciones orientativas serian: Q2_K ~4-5 GB, Q4_K_M ~7-8 GB, Q6_K ~10-11 GB, IQ1_S ~2,5-3 GB.
-- GPU recomendadas: para un modelo de ~12B en Q4_K_M, una RTX 3060 de 12 GB o RTX 4070 de 12 GB serian suficientes; para Q6_K, se recomendaria RTX 4080/4090 (16-24 GB) o A100/H100 en entornos de servidor.
-- Compatibilidad con GPU de consumo: probable en la mayoria de variantes Q4 e inferiores si el modelo es realmente de 12B; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este tipo de artefactos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 3,1 GB (IQ1_S) y 9,9 GB (Q6_K) solo para los pesos; añadir overhead de contexto KV (no cuantificado en la información disponible).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080/4090 para cuantizaciones Q4-Q6; A100/H100 solo si se necesita servir muchas peticiones concurrentes.
+- Cabe en GPU de consumo: sí, desde una GTX 1060 6 GB con IQ2/IQ3 hasta una RTX 4090 con Q6_K.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; vLLM y TGI no soportan GGUF de forma nativa en la información disponible.
+- Latencia y throughput estimados: no disponibles; dependen del hardware y de la cuantización elegida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Omega-Arsenal-12B-heretic-i1-GGUF | ~12B (segun nombre; dato safetensors incoherente) | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Omega-Arsenal-12B-heretic (base) | ~12B (segun nombre) | no disponible | no disponible | safetensors (presumible) | Hugging Face (sh0ck0r) |
-| Modelos GGUF de ~12B de la comunidad (p. ej. Mistral-Nemo-12B, Gemma-2-9B) | 9-12B | 8K-128K | Apache 2.0 / Gemma | GGUF | Hugging Face |
-
-La comparativa con alternativas consolidadas no es posible en terminos de rendimiento porque no hay benchmarks publicados para este modelo. La principal diferencia frente a modelos como Mistral-Nemo-12B o Gemma-2-9B es la ausencia de licencia declarada y de documentacion tecnica, lo que complica su adopcion en produccion.
+| Omega-Arsenal-12B-heretic-i1-GGUF | ≈11,9 B | No disponible | Apache 2.0 | GGUF i1 | Rol sin censura, inglés, cuantizaciones 1-6 bits |
+| Modelo base sh0ck0r/Omega-Arsenal-12B-heretic | ≈11,9 B | No disponible | Apache 2.0 | Safetensors | Mismo comportamiento, sin cuantizar |
+| Versión estática mradermacher/Omega-Arsenal-12B-heretic-GGUF | ≈11,9 B | No disponible | Apache 2.0 | GGUF estático | Misma base, cuantización sin imatrix |
+| Alternativas de rol sin censura de 12 B | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede confirmar si el uso comercial esta permitido; tratar como no apto para produccion hasta verificar la licencia del modelo base.
-- Model card inexistente o minima: no hay informacion sobre arquitectura, datos de entrenamiento, idiomas ni sesgos conocidos.
-- Incoherencia en el dato de parametros: el campo de safetensors reporta 3.719.336 parametros, incompatible con el nombre "12B"; puede tratarse de un error de metadatos o de un modelo mucho mas pequeno de lo que sugiere el nombre.
-- Riesgo de alucinacion: no evaluado; sin benchmarks ni evaluaciones de calidad publicadas.
-- Etiqueta "heretic": sugiere un ajuste para reducir rechazos, lo que puede implicar menor alineacion de seguridad y mayor probabilidad de generar contenido sensible; no recomendado en aplicaciones orientadas al publico sin filtros adicionales.
-- Cuantizaciones extremas (IQ1_S, IQ2_XXS): perdida de calidad esperable; no usar en tareas que requieran precision (codigo, matematicas, extraccion de datos).
-- Idiomas: no se declara soporte multilingue; asumir un rendimiento incierto fuera del ingles.
-- Repo de 0.0 GB y 0 descargas: posible artefacto recien subido o incompleto; verificar la integridad de los ficheros antes de descargar.
+- Modelo explícitamente sin alineamiento de seguridad: puede generar contenido sexual explícito, violento o de terror sin filtros, lo que lo hace inadecuado para aplicaciones dirigidas al público general.
+- Riesgo elevado de alucinación y de deriva narrativa en conversaciones largas, especialmente en cuantizaciones de 1-2 bits (IQ1_S, IQ1_M, IQ2_XXS).
+- Idiomas: solo inglés declarado; el rendimiento en castellano no está evaluado y probablemente sea deficiente.
+- Longitud de contexto no documentada: no se puede garantizar el manejo de conversaciones muy largas sin pruebas.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas de protección de menores, difamación o propiedad intelectual; el despliegue requiere moderación externa y verificación de edad.
+- Las cuantizaciones IQ1/IQ2 degradan notablemente la coherencia; para producción se recomienda Q4_K_M o superior.
+- La etiqueta `not-for-all-audiences` y la ausencia de likes (0) sugieren una adopción limitada y poca validación comunitaria de la calidad.
+- No se confirma que la cuantización i1 incluya el proyector multimodal (mmproj); la visión podría requerir el repositorio estático.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Omega-Arsenal-12B-heretic-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Omega-Arsenal-12B-heretic-i1-GGUF
 - Modelo base: https://huggingface.co/sh0ck0r/Omega-Arsenal-12B-heretic
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
-- Herramienta de cuantizacion (llama.cpp): https://github.com/ggerganov/llama.cpp
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Omega-Arsenal-12B-heretic-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Omega-Arsenal-12B-heretic-i1-GGUF
+- README de referencia para GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

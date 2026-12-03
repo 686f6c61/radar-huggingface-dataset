@@ -45,5 +45,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Ornith AI",
+      "url": "https://ornith.ai/",
+      "snippet": "Ornith-1.0 is a self-improving family of open-source models specially for agentic coding tasks. Ornith-1.0 spans the full spectrum, …"
+    },
+    {
+      "title": "Ornith AI - Open-Source Agentic Coding Models",
+      "url": "https://ornith.online/",
+      "snippet": "Ornith AI guide for self-scaffolding open-source coding models: model sizes, VRAM, benchmarks, local setup, use cases, and …"
+    },
+    {
+      "title": "Ornith-1.5 - a ornith-ai Collection - Hugging Face",
+      "url": "https://huggingface.co/collections/ornith-ai/ornith-15",
+      "snippet": "Aug 19, 2026 · ornith-ai/Ornith-1.5-35B-A3B-FP8 ... ornith-ai/Ornith-1.5-397B-FP8 ... ornith-ai/Ornith-1.5-9B-NVFP4 ... ornith-ai/Ornith …"
+    },
+    {
+      "title": "Ornith 1.0, l'IA open source qui dépasse Claude Opus 4.7",
+      "url": "https://www.it-connect.fr/ornith-1-0-ia-open-source-qui-depasse-claude-opus-4-7/",
+      "snippet": "Jul 3, 2026 · Le 25 juin 2026, la société DeepReinforce a mis en ligne Ornith-1.0, une famille de modèles d'IA open source pensée …"
+    },
+    {
+      "title": "Ornith-1.0: Self-Scaffolding LLMs for Agentic Coding",
+      "url": "https://ornith.ai/ornith_1_0.html",
+      "snippet": "Introducing Ornith-1.0, a self-improving family of open-source models specially for agentic coding tasks."
+    }
+  ]
 }

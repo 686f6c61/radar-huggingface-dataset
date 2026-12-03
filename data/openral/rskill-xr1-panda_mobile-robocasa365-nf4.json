@@ -39,7 +39,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 61,
+  "downloads_30d": 62,
   "trending_score": 0,
   "parameters": 5053149696,
   "parameters_human": "5.05B",
@@ -56,8 +56,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenRAL/rskill-xr1-panda_mobile-robocasa365",
+  "renamed_at": "2026-12-03T10:24:26.486Z",
   "benchmarks": [],
   "sources": [
     {

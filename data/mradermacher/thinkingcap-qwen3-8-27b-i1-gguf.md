@@ -2,102 +2,94 @@
 
 ## Resumen
 
-ThinkingCap-Qwen3.8-27B es un modelo de lenguaje de 27.320.697.856 parámetros (aproximadamente 27,3 mil millones) desarrollado por BottleCap AI, construido sobre la arquitectura Qwen3.8 y orientado a un razonamiento eficiente en tokens ("token-efficient", "efficient-thinking"). La versión aquí descrita es una cuantización GGUF realizada por mradermacher, que pone el modelo al alcance de entornos con recursos limitados mediante formatos i1 (imatrix) de 2 a 6 bits.
+ThinkingCap-Qwen3.8-27B-i1-GGUF es la distribucion en formato GGUF, con cuantizacion de tipo imatrix, del modelo bottlecapai/ThinkingCap-Qwen3.8-27B. Lo publica mradermacher, un cuantizador independiente conocido por generar versiones GGUF de modelos abiertos para su uso con llama.cpp y herramientas derivadas. El modelo base es un ajuste de Qwen3.8 de 27.320.697.856 parametros (aproximadamente 27,3 mil millones), orientado a un modo de razonamiento eficiente en tokens y etiquetado como modelo de vision.
 
-El modelo resuelve el problema del coste computacional del razonamiento extendido: en lugar de generar cadenas de pensamiento largas e indiscriminadas, está entrenado para producir trazas de razonamiento más compactas sin sacrificar calidad en tareas conversacionales y de razonamiento. Está pensado para despliegue local y en servidores modestos, con un rango de cuantizaciones que va desde los 11 GB (i1-Q2_K) hasta los 22,5 GB (i1-Q6_K).
+La relevancia de esta ficha radica en que ofrece el modelo base en un rango amplio de cuantizaciones (desde i1-Q2_K de 11,0 GB hasta i1-Q6_K de 22,5 GB), lo que permite desplegarlo en hardware muy distinto, desde GPUs de consumo con 12-16 GB de VRAM hasta estaciones de trabajo con 24 GB o mas. El repositorio incluye tambien el fichero imatrix empleado para generar las cuantizaciones, lo que facilita producir variantes propias.
 
-La relevancia actual reside en la combinación de tres factores: un tamaño de 27B que encaja en GPUs de consumo de gama alta con cuantización Q4, una licencia Polyform Small Business 1.0.0 que permite uso gratuito para pequeñas empresas, y un conjunto de cuantizaciones imatrix que preservan la calidad con pérdidas reducidas. El modelo está limitado al idioma inglés según la model card.
+La licencia es Polyform Small Business 1.0.0, con acceso restringido mediante solicitud (gated) en el modelo base. El autor declara unicamente el idioma ingles y la libreria transformers, con compatibilidad con endpoints. El pipeline no esta especificado en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso basado en Qwen3.8 (no se especifica si es MoE; el recuento de parámetros indica modelo denso) |
-| Parametros totales | 27.320.697.856 (27,3B) |
-| Parametros activos | no disponible (no es MoE según los datos disponibles) |
+| Arquitectura | Transformer (derivada de Qwen3.8; detalles no disponibles) |
+| Parametros totales | 27.320.697.856 (27,3 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (además de quants estáticos en el repo -GGUF) |
-| Idiomas soportados | en (inglés) |
-| Licencia | Polyform Small Business 1.0.0 |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base en safetensors |
+| Tipos de cuantizacion | i1-Q2_K, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; ademas imatrix y cuantizaciones estaticas en el repositorio hermano |
+| Idiomas soportados | en (ingles) |
+| Licencia | Polyform Small Business 1.0.0 (etiquetada como "other", con acceso gated en el modelo base) |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es bottlecapai/ThinkingCap-Qwen3.8-27B, un transformer denso de 27,3B parámetros derivado de la familia Qwen3.8. La model card no detalla la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron fases de RLHF o DPO. Los tags "token-efficient" y "efficient-thinking" indican que el entrenamiento está orientado a reducir la longitud de las cadenas de razonamiento generadas, aunque no se especifica la metodología concreta (destilación de trazas cortas, penalización de longitud, ajuste supervisado selectivo, etc.).
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de su vinculacion con la familia Qwen3.8 y su naturaleza de transformer. El identificador de parametros (27,3 B) corresponde a un modelo denso, ya que no se declaran parametros activos ni estructura MoE. La model card del cuantizador no aporta datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron fases de RLHF o DPO.
 
-La innovación técnica destacable en esta ficha es la cuantización: mradermacher ha generado cuantizaciones i1 (imatrix) utilizando un fichero imatrix específico del modelo (ThinkingCap-Qwen3.8-27B.imatrix.gguf, 0,1 GB). Las cuantizaciones imatrix emplean una matriz de importancia calculada sobre datos de calibración para asignar más bits a los pesos más sensibles, lo que mejora la perplejidad frente a cuantizaciones estáticas del mismo tamaño. El autor indica que IQ3_S "beats Q3_K*" y que IQ3_M es preferible a Q3_K_L en la misma franja de tamaño.
+Las etiquetas del repositorio (`token-efficient`, `efficient-thinking`) sugieren que el ajuste del modelo base esta orientado a reducir el coste en tokens del razonamiento, presumiblemente mediante modos de pensamiento mas compactos que los de modelos de razonamiento convencionales. El cuantizador indica que se trata de un modelo de vision, y que los ficheros mmproj, si existen, se encuentran en el repositorio de cuantizaciones estaticas. No se dispone de informacion sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con soporte de plantillas de chat (tag "conversational").
-- Razonamiento eficiente en tokens: el modelo está diseñado para producir trazas de pensamiento más cortas que modelos de razonamiento convencionales de tamaño similar.
-- Razonamiento multi-paso y resolución de problemas, según el tag "efficient-thinking".
-- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que sugiere integración con infraestructuras de inferencia tipo API.
-- Capacidad multilingüe limitada: la model card declara únicamente inglés ("en").
-- No se documentan capacidades de tool calling, function calling, visión, audio ni modo thinking explícito en la información disponible.
+- Generacion de texto conversacional en ingles, con soporte declarado para uso conversacional.
+- Razonamiento con modo de pensamiento eficiente en tokens, segun las etiquetas `token-efficient` y `efficient-thinking`.
+- Capacidades de vision, ya que la model card del cuantizador califica el modelo como "vision model" y remite a los ficheros mmproj del repositorio estatico.
+- Compatibilidad con endpoints, segun la etiqueta `endpoints_compatible`.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en inglés: el modelo puede gestionar diálogos multi-turno en una estación de trabajo con una GPU de 24 GB usando la cuantización i1-Q4_K_M (16,9 GB), lo que deja margen para el contexto y el runtime.
-- Razonamiento con coste controlado: en pipelines donde el coste por token de salida es crítico (por ejemplo, clasificación con justificación o extracción estructurada), el entrenamiento "token-efficient" reduce la longitud de las trazas frente a modelos de razonamiento estándar.
-- Despliegue en servidores sin GPU dedicada de gama alta: la cuantización i1-IQ3_S (12,7 GB) permite ejecutar el modelo en GPUs de 16 GB o en configuraciones CPU+GPU con llama.cpp.
-- Prototipado e investigación: el fichero imatrix publicado permite a otros equipos generar sus propias cuantizaciones con calibración específica de dominio, útil para estudiar el impacto de la cuantización en tareas concretas.
-- Evaluación comparativa de técnicas de razonamiento eficiente: al ser un modelo derivado de Qwen3.8 con ajuste específico, sirve como punto de comparación frente al modelo base en experimentos de eficiencia de tokens.
-- Uso comercial en pequeñas empresas: la licencia Polyform Small Business 1.0.0 permite su uso gratuito por parte de organizaciones que cumplan los umbrales de la licencia, lo que lo hace apto para productos internos o servicios de nicho.
-- Integración en herramientas de escritorio con Ollama o llama.cpp: el formato GGUF y el rango de cuantizaciones desde 11 GB facilitan su empaquetado en aplicaciones de escritorio con requisitos moderados.
+- Despliegue local de un asistente conversacional en ingles: con la cuantizacion i1-Q4_K_M (16,9 GB) el modelo cabe en una GPU de 24 GB y permite mantener conversaciones multi-turno sin depender de APIs externas.
+- Prototipado en estaciones de trabajo con una sola GPU: la variante i1-Q3_K_M (13,6 GB) o i1-IQ3_M (12,9 GB) permite ejecutar el modelo en tarjetas de 16 GB, util para evaluar su calidad antes de invertir en hardware mayor.
+- Procesamiento de documentos con componente visual: al ser un modelo de vision, puede emplearse para tareas de comprension de imagenes y texto combinados, siempre que se descarguen los ficheros mmproj del repositorio estatico y se use un runtime compatible.
+- Generacion de razonamiento con coste controlado: el enfoque de pensamiento eficiente en tokens resulta adecuado para pipelines donde el coste por token de salida es un factor critico, como clasificacion con justificacion o extraccion estructurada.
+- Investigacion sobre cuantizacion: la disponibilidad del fichero imatrix y de 20 variantes de cuantizacion permite estudiar el impacto de la cuantizacion en la calidad del modelo sin necesidad de generarlas desde cero.
+- Creacion de cuantizaciones propias: el imatrix incluido (0,1 GB) sirve como base para generar variantes adaptadas a requisitos especificos de tamano o velocidad.
+- Evaluacion comparativa de modelos de 27 B: las distintas variantes permiten medir el equilibrio entre calidad, velocidad y consumo de memoria en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio de cuantización no incluye tablas de MMLU, HumanEval, GSM8K ni métricas de perplejidad comparativas; únicamente se referencia un gráfico externo de ikawrakow sobre perplejidad relativa entre tipos de cuantización, sin cifras del modelo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin KV cache):
-  - i1-Q2_K: ~11,0 GB
-  - i1-IQ3_S: ~12,7 GB
-  - i1-Q3_K_M: ~13,6 GB
-  - i1-IQ4_XS: ~15,4 GB
-  - i1-Q4_K_S: ~15,9 GB
-  - i1-Q4_K_M: ~16,9 GB
-  - i1-Q5_K_M: ~19,6 GB
-  - i1-Q6_K: ~22,5 GB
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M con contexto moderado; RTX 4080 / 4070 Ti Super (16 GB) para IQ3_S o Q4_K_S con contexto reducido; A100 40/80 GB o H100 para Q6_K con contexto largo y mayor throughput.
-- Cabe en GPU de consumo: sí, en RTX 4090 con Q4_K_M o Q5_K_M; en GPUs de 16 GB con IQ3_S o Q4_K_S; en GPUs de 12 GB solo con Q2_K y contexto muy limitado.
-- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, koboldcpp) para GGUF; vLLM y TGI no soportan GGUF de forma nativa, por lo que para estos motores habría que usar el modelo base en safetensors.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas el contexto y los buffers del runtime. La variante i1-Q2_K ocupa 11,0 GB; i1-Q4_K_M, 16,9 GB; i1-Q6_K, 22,5 GB.
+- GPU recomendadas: para i1-Q4_K_M o superiores, una RTX 4090 (24 GB) o una A100/H100 con 40-80 GB para contextos largos y mayor throughput. Para variantes Q3, una RTX 4080 (16 GB) o similar.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB con cuantizaciones Q3 (12,4-13,6 GB) y en tarjetas de 24 GB con Q4_K_M o Q5 (16,9-19,6 GB). Las variantes Q2 (11,0 GB) caben en GPUs de 12 GB, con perdida de calidad esperada.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, KoboldCpp) son los entornos naturales para GGUF. Para el modelo base en safetensors, vLLM o TGI, aunque no se confirma compatibilidad en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. Dependen del hardware, la cuantizacion y el runtime; las variantes Q4_0 y Q4_K_M se describen como "fast" en la model card, sin cifras concretas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| ThinkingCap-Qwen3.8-27B (i1-GGUF) | 27,3B | no disponible | Polyform Small Business 1.0.0 | GGUF (i1, Q2–Q6) | Razonamiento eficiente en tokens, solo inglés |
-| Modelo base bottlecapai/ThinkingCap-Qwen3.8-27B | 27,3B | no disponible | Polyform Small Business 1.0.0 | safetensors | Mismo modelo sin cuantizar; requiere acceso con gating |
-| Qwen3.8-27B (modelo de referencia de la familia) | ~27B | no disponible | según familia Qwen | safetensors / GGUF | Punto de comparación arquitectónico; sin ajuste de eficiencia de tokens documentado |
-| Gemma 2 27B | 27B | 8K | Gemma Terms | safetensors / GGUF | Alternativa de tamaño similar con licencia permisiva pero contexto corto |
+| ThinkingCap-Qwen3.8-27B-i1-GGUF | 27,3 B | no disponible | Polyform Small Business 1.0.0 | GGUF (20 variantes) | Vision, razonamiento eficiente en tokens, solo ingles |
+| ThinkingCap-Qwen3.8-27B (base) | 27,3 B | no disponible | Polyform Small Business 1.0.0 (gated) | safetensors | Modelo original sin cuantizar |
+| ThinkingCap-Qwen3.8-27B-GGUF (estatico) | 27,3 B | no disponible | Polyform Small Business 1.0.0 | GGUF estatico | Incluye ficheros mmproj para vision |
 
-La comparativa se limita a datos públicos de tamaño y licencia; no hay métricas de rendimiento disponibles para establecer diferencias cuantitativas con las alternativas.
+No se dispone de datos de benchmarks ni de especificaciones de contexto que permitan una comparacion cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Idioma: la model card declara únicamente inglés; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Licencia: Polyform Small Business 1.0.0 no es una licencia de código abierto OSI; impone restricciones al uso comercial por encima de ciertos umbrales de facturación o tamaño de empresa. Es necesario revisar el texto de la licencia antes de un despliegue comercial.
-- Acceso con gating: el modelo base requiere solicitud de acceso y datos personales (empresa, nombre, correo), lo que puede condicionar la reproducibilidad y la auditoría.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación; como todo LLM de 27B, es susceptible de generar contenido incorrecto con apariencia plausible.
-- Sesgos: no se documenta ningún análisis de sesgos ni de composición del dataset de entrenamiento, por lo que se desconoce su comportamiento en dominios sensibles.
-- Contexto: la longitud de contexto no está especificada; no se puede garantizar el rendimiento en tareas de contexto largo.
-- Cuantización: las versiones de 2 y 3 bits (Q2_K, Q3_K_S) degradan la calidad de forma notable; el autor recomienda IQ3_XXS o IQ3_S frente a Q3_K* en la misma franja de tamaño.
-- Tool calling y agentes: no se documenta soporte de function calling ni de uso agéntico; no debe asumirse su disponibilidad en producción.
-- Fecha de creación del repositorio: 2026-09-26, según los metadatos; verificar la vigencia del modelo base y de sus dependencias antes de adoptarlo.
+- El modelo declara unicamente ingles como idioma soportado; no se garantiza un rendimiento adecuado en castellano ni en otros idiomas.
+- La licencia Polyform Small Business 1.0.0 no es una licencia de codigo abierto al uso: restringe el uso comercial a empresas por encima de cierto umbral de facturacion. Es imprescindible revisar el fichero LICENSE antes de un despliegue en produccion.
+- El modelo base esta sujeto a acceso mediante solicitud (gated), con formulario de empresa, nombre y correo corporativo; esto puede condicionar la redistribucion y el uso en entornos corporativos.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base.
+- La longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar casos de uso con ventanas largas.
+- Las cuantizaciones de baja precision (Q2, Q3) degradan la calidad; la propia model card advierte de que i1-Q4_0 es de "low quality" y recomienda IQ-quants sobre cuantizaciones no IQ de tamano similar.
+- El soporte de vision requiere descargar ficheros mmproj adicionales del repositorio estatico y un runtime con soporte multimodal; no esta incluido en este repositorio.
+- No se confirma el soporte de tool calling ni de flujos de agentes, lo que limita su uso en pipelines automatizados complejos sin validacion previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantización: https://huggingface.co/mradermacher/ThinkingCap-Qwen3.8-27B-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/ThinkingCap-Qwen3.8-27B-i1-GGUF
 - Modelo base: https://huggingface.co/bottlecapai/ThinkingCap-Qwen3.8-27B
-- Cuantizaciones estáticas del mismo autor: https://huggingface.co/mradermacher/ThinkingCap-Qwen3.8-27B-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#ThinkingCap-Qwen3.8-27B-i1-GGUF
-- Fichero imatrix: https://huggingface.co/mradermacher/ThinkingCap-Qwen3.8-27B-i1-GGUF/resolve/main/ThinkingCap-Qwen3.8-27B.imatrix.gguf
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfico de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantización: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- Formulario de evaluación del modelo base: https://docs.google.com/forms/d/e/1FAIpQLSdU8MyVP_mVx0_y55d6QCMXVyCKsQ6yg68KEqWm_EIptKB0Nw/viewform
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/ThinkingCap-Qwen3.8-27B-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#ThinkingCap-Qwen3.8-27B-i1-GGUF
+- Formulario de acceso al modelo base: https://docs.google.com/forms/d/e/1FAIpQLSdU8MyVP_mVx0_y55d6QCMXVyCKsQ6yg68KEqWm_EIptKB0Nw/viewform
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- nethype GmbH: https://www.nethype.de/

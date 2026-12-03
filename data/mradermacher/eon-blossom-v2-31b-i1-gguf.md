@@ -2,98 +2,95 @@
 
 ## Resumen
 
-Eon-Blossom-V2-31B-i1-GGUF es una distribucion de cuantizaciones GGUF del modelo Eon-Blossom-V2-31B, publicado originalmente por Cyclone-Labs. El modelo base es un merge de modelos creado con mergekit, orientado especificamente a roleplay y storytelling en ingles. Esta version la produce mradermacher, un conocido cuantizador de la comunidad que genera variantes GGUF con tecnicas de imatrix para mejorar la calidad por bit.
+Eon-Blossom-V2-31B-i1-GGUF es una colección de cuantizaciones GGUF del modelo Eon-Blossom-V2-31B, publicada por el usuario mradermacher. El modelo original lo desarrolla Cyclone-Labs y está orientado a roleplay y narración de historias (storytelling), según las etiquetas de la model card. Se trata de un merge generado con mergekit, no de un modelo entrenado desde cero, y cuenta con 30.697.345.596 parámetros totales (aproximadamente 30,7 mil millones).
 
-El modelo cuenta con 30.697.345.596 parametros (aproximadamente 30,7 mil millones), lo que lo situa en la categoria de modelos de 31B. Esta pensado para ejecutarse en local mediante llama.cpp y sus derivados, y se distribuye con un amplio abanico de cuantizaciones que van desde IQ1_S (7,3 GB) hasta Q6_K (25,3 GB), cubriendo desde configuraciones muy limitadas de memoria hasta despliegues de alta fidelidad.
+El repositorio que nos ocupa no contiene los pesos originales en precisión completa, sino un conjunto de 24 cuantizaciones GGUF (tanto estáticas como "i1" con imatrix) que abarcan desde 7,3 GB en IQ1_S hasta 25,3 GB en Q6_K. Esto lo convierte en una opción práctica para desplegar el modelo en hardware de consumo mediante llama.cpp u Ollama, algo imposible con los pesos en fp16.
 
-La relevancia de esta ficha radica en que el modelo base no ofrece informacion publica sobre arquitectura, contexto o datos de entrenamiento, por lo que la version cuantizada es, en la practica, el principal punto de acceso para desarrolladores que quieran evaluarlo. Su licencia Apache 2.0 facilita el uso comercial, aunque las capacidades reales del modelo estan acotadas a generacion conversacional creativa en ingles.
+La relevancia de esta ficha radica en que permite evaluar rápidamente si el modelo encaja en un caso de uso de generación creativa conversacional en inglés, con licencia Apache 2.0 y compatibilidad con endpoints. No obstante, la información pública disponible sobre el modelo base es muy limitada: no se detallan la arquitectura interna, los datos de entrenamiento ni los benchmarks.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base creado con mergekit; arquitectura subyacente no documentada) |
-| Parametros totales | 30.697.345.596 (aprox. 30,7B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base descrito como merge con mergekit; sin detalle de arquitectura interna) |
+| Parámetros totales | 30.697.345.596 (~30,7 mil millones) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (además de fichero imatrix) |
+| Idiomas soportados | inglés (según la model card: `language: en`) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix; también existe repositorio de cuantizaciones estáticas) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base. La model card solo indica que Cyclone-Labs/Eon-Blossom-V2-31B es un merge creado con mergekit, lo que implica que se ha generado combinando los pesos de dos o mas modelos mediante alguna tecnica de fusion (probablemente SLERP, TIES o DARE, aunque no se especifica). El resultado es un modelo denso de aproximadamente 30,7 mil millones de parametros.
+El modelo base Cyclone-Labs/Eon-Blossom-V2-31B se describe en las etiquetas como un merge realizado con mergekit, lo que implica que se construyó combinando los pesos de otros modelos mediante alguna técnica de fusión (no especificada). No se dispone de información sobre la arquitectura subyacente (transformer denso, MoE, híbrido, etc.), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Las etiquetas del repositorio (roleplay, storytelling) y la categoria conversational sugieren un ajuste orientado a dialogos creativos y narrativa, pero no hay informacion verificable sobre el proceso. La innovacion tecnica de esta publicacion concreta es la cuantizacion con imatrix (i1) realizada por mradermacher, que emplea una matriz de importancia para asignar mas bits a los tensores mas sensibles y mejorar la relacion calidad/tamano frente a las cuantizaciones estaticas.
+La model card del repositorio de cuantizaciones no aporta detalles técnicos adicionales sobre el entrenamiento. El proceso de cuantización sí está documentado: se generaron cuantizaciones "i1" con un fichero imatrix (importance matrix) de 0,1 GB, lo que típicamente mejora la calidad de las cuantizaciones de baja precisión respecto a las estáticas equivalentes. La model card menciona además que se trata de un modelo de visión, con ficheros mmproj (si existen) alojados en el repositorio estático, aunque no se confirma que este repositorio i1 incluya proyección multimodal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con enfasis en roleplay y narrativa.
-- Storytelling: continuacion de relatos, construccion de personajes y escenas.
-- Dialogo multi-turno orientado a mantener la coherencia de personaje.
-- No hay evidencia documentada de soporte de tool calling o function calling.
-- No hay evidencia documentada de modo de razonamiento explicito (thinking mode).
-- No hay evidencia documentada de capacidades de vision, audio o multimodalidad.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documentan capacidades de generacion de codigo ni matematicas como objetivo del modelo.
+- Generación de texto conversacional orientada a roleplay y storytelling, según las etiquetas del modelo.
+- Conversación multi-turno (etiqueta `conversational`).
+- Compatibilidad con endpoints (`endpoints_compatible`), lo que facilita su despliegue en plataformas de inferencia.
+- Idiomas: inglés (único idioma declarado).
+- Visión: la model card indica que es un modelo de visión y remite a los ficheros mmproj del repositorio estático; no se confirma la disponibilidad de mmproj en este repositorio i1.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo "thinking", audio u otras capacidades especiales: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Roleplay conversacional en local: el modelo esta etiquetado explicitamente para roleplay, por lo que puede emplearse en interfaces tipo chat para mantener conversaciones con personajes consistentes, ejecutandose con llama.cpp u Ollama en hardware de consumo.
-- Escritura creativa asistida: generacion y continuacion de ficcion, con cuantizaciones Q5_K_M o Q6_K para preservar matices estilisticos en textos largos.
-- Prototipado de narrativa interactiva: integracion en motores de aventuras conversacionales o videojuegos de texto, usando la variante Q4_K_M como equilibrio entre calidad y velocidad.
-- Experimentacion con merges: al ser un modelo fusionado, sirve como caso de estudio para investigadores que comparan el comportamiento de merges frente a modelos entrenados de forma nativa.
-- Despliegue en entornos con VRAM limitada: las variantes IQ2 e IQ3 permiten ejecutar un modelo de 31B en GPUs de 12-16 GB, algo imposible con los pesos originales en FP16.
-- Evaluacion comparativa de tecnicas de cuantizacion: la disponibilidad de 23 variantes i1 permite medir el impacto de cada nivel de cuantizacion en la calidad de la prosa generada.
-- Generacion de dialogos para pruebas de UX: util para crear corpus sinteticos de conversaciones en ingles para validar interfaces de chat.
+- Roleplay conversacional: el modelo está etiquetado explícitamente para roleplay, por lo que puede emplearse en aplicaciones de personajes virtuales o chatbots de entretenimiento con personalidad consistente a lo largo de conversaciones multi-turno.
+- Narración interactiva de historias: gracias a su orientación a storytelling, encaja en herramientas de escritura asistida o ficción interactiva donde el usuario dirige la trama y el modelo continúa el relato.
+- Prototipado local en hardware de consumo: las cuantizaciones de 7-12 GB (IQ1-IQ2) permiten ejecutar el modelo en GPU con 8-12 GB de VRAM mediante llama.cpp, útil para pruebas de concepto sin infraestructura dedicada.
+- Despliegue en servidores con una sola GPU: las cuantizaciones Q4_K_M (18,8 GB) o Q5_K_M (21,9 GB) caben en GPUs de 24 GB como la RTX 4090, lo que permite servir el modelo en producción con una latencia razonable.
+- Generación creativa en pipelines de contenido: para equipos que produzcan ficción, guiones o contenido narrativo en inglés, el modelo puede integrarse en flujos de generación por lotes mediante la API compatible con OpenAI que ofrecen servidores como llama.cpp o vLLM.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 24 variantes de cuantización, lo que lo hace útil para experimentar con el compromiso calidad/tamaño en tareas creativas y determinar la cuantización mínima aceptable para un caso concreto.
+- Experimentación con modelos merge: investigadores interesados en el efecto de las fusiones de modelos pueden usar este modelo como caso de estudio, comparando su comportamiento con los modelos de origen (no identificados en la información disponible).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (incluye pesos y overhead de contexto, aproximada):
-  - i1-IQ1_S (7,3 GB): unos 8-9 GB.
-  - i1-IQ2_M (11,0 GB): unos 12-13 GB.
-  - i1-IQ3_S (13,9 GB): unos 15-16 GB.
-  - i1-Q4_K_M (18,8 GB): unos 20-21 GB.
-  - i1-Q5_K_M (21,9 GB): unos 23-24 GB.
-  - i1-Q6_K (25,3 GB): unos 27-28 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M; RTX 3090 (24 GB) para las mismas; A100 40 GB o H100 para Q6_K y contextos largos; GPUs de 12-16 GB (RTX 4070 Ti, RTX 4080) para IQ2 e IQ3.
-- Cabe en GPU de consumo: si, desde IQ1_S en GPUs de 8-10 GB hasta Q6_K en GPUs de 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp. No se recomienda vLLM ni TGI con estos pesos GGUF (requieren safetensors).
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (según tamaño de cuantización, más overhead de contexto y KV cache):
+  - IQ1_S: ~7,3 GB; IQ1_M: ~7,8 GB; IQ2_XXS: ~8,8 GB; IQ2_XS: ~9,6 GB; IQ2_S: ~10,3 GB; IQ2_M: ~11,0 GB.
+  - Q2_K: ~12,0 GB; IQ3_XXS: ~12,2 GB; IQ3_XS: ~13,2 GB; IQ3_S: ~13,9 GB; IQ3_M: ~14,5 GB.
+  - Q3_K_M: ~15,4 GB; Q3_K_L: ~16,7 GB; IQ4_XS: ~16,8 GB; Q4_K_S: ~17,9 GB; Q4_K_M: ~18,8 GB; Q4_1: ~19,6 GB.
+  - Q5_K_S: ~21,4 GB; Q5_K_M: ~21,9 GB; Q6_K: ~25,3 GB.
+- GPU recomendadas: para cuantizaciones Q4-Q5, una RTX 4090 (24 GB) o A100/H100; para cuantizaciones IQ1-IQ2, GPUs de 8-12 GB como RTX 3060/4060 Ti (12 GB) o RTX 3080 (10 GB).
+- ¿Cabe en GPU de consumo? Sí: las cuantizaciones IQ1-IQ3 caben en GPUs de 8-16 GB; Q4_K_M y Q5_K_M caben en una RTX 4090 de 24 GB; Q6_K requiere 24 GB o más y deja poco margen para contexto.
+- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui. vLLM y TGI no soportan GGUF de forma nativa en el momento de redactar esta ficha.
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Eon-Blossom-V2-31B-i1-GGUF | 30,7B | no disponible | GGUF | Apache 2.0 | Merge orientado a roleplay, cuantizado con imatrix |
-| Eon-Blossom-V2-31B (base) | 30,7B | no disponible | safetensors | Apache 2.0 | Pesos originales, requiere FP16/BF16 |
-| Eon-Blossom-V2-31B-GGUF (estatico) | 30,7B | no disponible | GGUF | Apache 2.0 | Cuantizaciones estaticas del mismo autor |
+No se dispone de información sobre los modelos de origen del merge ni de benchmarks que permitan una comparación cuantitativa fiable. Se indica "no disponible" para los campos de rendimiento.
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Eon-Blossom-V2-31B (i1-GGUF) | ~30,7 B | no disponible | Apache 2.0 | GGUF | Roleplay/storytelling, merge con mergekit |
+| Modelos comparables | no disponible | no disponible | no disponible | no disponible | No se identifican alternativas concretas en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- No hay informacion publica sobre sesgos del modelo base; al estar entrenado principalmente en ingles, es probable que presente sesgos culturales anglosajones.
-- Riesgo de alucinacion inherente a los modelos generativos; no se documentan mitigaciones.
-- El modelo esta limitado al ingles segun la model card; el rendimiento en castellano no esta garantizado.
-- La longitud de contexto no esta documentada, lo que impide planificar despliegues con ventanas largas.
-- Las cuantizaciones por debajo de Q3 (IQ1, IQ2, Q2_K_S) degradan notablemente la calidad segun las propias notas del autor ("for the desperate", "very low quality").
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base es un merge cuyos componentes originales no se detallan; conviene verificar las licencias de los modelos fusionados antes de un uso comercial.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para pipelines automatizados que requieran function calling.
-- El repositorio tiene 0 likes y no hay pipeline declarado, lo que sugiere una validacion comunitaria escasa.
+- La información pública sobre el modelo base es muy escasa: no se conocen arquitectura, datos de entrenamiento, contexto máximo ni benchmarks, lo que dificulta una evaluación rigurosa antes de usarlo en producción.
+- El modelo está declarado únicamente para inglés; su rendimiento en castellano u otros idiomas no está garantizado.
+- Al ser un merge orientado a roleplay, puede presentar sesgos de estilo narrativo y una tendencia a la fabulación coherente con ese propósito; el riesgo de alucinación en tareas factuales es elevado y no está medido.
+- Las cuantizaciones de baja precisión (IQ1, IQ2, Q2_K) degradan la calidad de forma notable; la propia model card advierte de que IQ1_S es "para los desesperados" y Q2_K_S es de "muy baja calidad".
+- La licencia Apache 2.0 permite uso comercial, pero al ser un merge cuyas fuentes no se detallan, conviene verificar las licencias de los modelos de origen antes de un despliegue comercial.
+- La model card indica que es un modelo de visión, pero los ficheros mmproj no están en este repositorio; quien necesite multimodalidad debe acudir al repositorio estático.
+- No hay garantías de soporte ni mantenimiento por parte del autor de las cuantizaciones ni del autor del modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Eon-Blossom-V2-31B-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones i1): https://huggingface.co/mradermacher/Eon-Blossom-V2-31B-i1-GGUF
+- Repositorio de cuantizaciones estáticas: https://huggingface.co/mradermacher/Eon-Blossom-V2-31B-GGUF
 - Modelo base: https://huggingface.co/Cyclone-Labs/Eon-Blossom-V2-31B
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Eon-Blossom-V2-31B-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Eon-Blossom-V2-31B-i1-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- Página de descargas del autor: https://hf.tst.eu/model#Eon-Blossom-V2-31B-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor: https://www.nethype.de/

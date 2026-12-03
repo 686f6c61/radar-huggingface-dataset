@@ -2,89 +2,96 @@
 
 ## Resumen
 
-Ripple-65B-abliterated-GGUF es una cuantización en formato GGUF del modelo Ripple-65B-Preview, desarrollada por el usuario orcarouter y publicada en Hugging Face. Se trata de una variante "abliterated", es decir, una versión en la que se ha aplicado una técnica de ablación de direcciones de rechazo en el espacio de activaciones para eliminar los mecanismos de negativa aprendidos durante el alineamiento, lo que produce un modelo "uncensored" que responde a prácticamente cualquier prompt sin filtros de seguridad integrados. El modelo base, Ripple-65B-Preview, procede de ricursiveAI y está orientado a razonamiento, uso agéntico y generación de código.
+Ripple-65B-abliterated-GGUF es una versión cuantizada en formato GGUF del modelo denso Ripple-65B-Preview, desarrollado por ricursiveAI y redistribuido por el usuario orcarouter. Se trata de una variante "abliterated", es decir, con las direcciones de rechazo eliminadas del espacio de activaciones, lo que produce un modelo sin los mecanismos habituales de negativa ante peticiones sensibles. El modelo original está orientado a razonamiento, uso agéntico y generación de código, según indican sus etiquetas.
 
-Con 64.782.689.360 parámetros totales (aproximadamente 64,8 mil millones) y una arquitectura densa tipo transformer, el modelo se distribuye en formato GGUF para su ejecución con llama.cpp y herramientas compatibles, con un tamaño de repositorio de 269,4 GB que refleja la presencia de múltiples niveles de cuantización de precisión mixta. La licencia declarada es Apache 2.0, aunque el acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+Con 64.782.689.360 parámetros totales (aproximadamente 65B) y una arquitectura densa (no MoE), el modelo se distribuye exclusivamente en formato GGUF para su uso con llama.cpp y entornos locales compatibles. El repositorio ocupa 269,4 GB y emplea cuantizaciones de precisión mixta, lo que permite elegir entre distintos niveles de compresión según la VRAM disponible.
 
-La relevancia de esta ficha radica en que combina tres factores poco habituales: un tamaño de 65B en formato denso (no MoE), una orientación explícita a tareas de razonamiento y agentes, y una modificación abliterated que lo hace inadecuado para despliegues con requisitos de moderación. Es un modelo pensado para investigación, experimentación local y entornos controlados, no para producción orientada al usuario final sin capas adicionales de seguridad.
+La relevancia de esta ficha radica en que combina tres características poco habituales: un tamaño de 65B, una ventana de contexto que no está documentada públicamente en la información disponible, y una licencia Apache 2.0 que facilita el uso comercial. No obstante, el acceso está restringido (gated) en Hugging Face y el modelo solo declara soporte para inglés. La información técnica publicada por el autor es muy limitada, por lo que numerosos parámetros se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (según tags del repo: dense) |
-| Parametros totales | 64.782.689.360 (~64,8B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con precisión mixta (mixed-precision); niveles concretos no disponibles |
+| Arquitectura | Transformer denso (no MoE), según etiqueta "dense" |
+| Parametros totales | 64.782.689.360 (≈65B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Precisión mixta en GGUF (niveles concretos no disponibles) |
 | Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp) |
+| Modelo base | ricursiveAI/Ripple-65B-Preview |
+| Acceso | Restringido (gated) en Hugging Face |
+| Tamaño del repositorio | 269,4 GB |
+| Pipeline | text-generation |
+| Descargas | 29.138 |
+| Likes | 21 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Ripple-65B-Preview es un transformer denso de aproximadamente 64,8 mil millones de parámetros, según los tags del repositorio que lo etiquetan como "dense". La información disponible no detalla la composición del dataset de entrenamiento, el número de tokens procesados ni si se aplicaron fases de RLHF, DPO u otras técnicas de alineamiento posteriores al preentrenamiento. Los tags apuntan a un enfoque en razonamiento ("reasoning"), uso agéntico ("agentic") y código ("coding"), lo que sugiere un entrenamiento orientado a tareas de resolución de problemas multi-paso y generación de software, pero no se dispone de cifras concretas sobre la mezcla de datos.
+La información disponible confirma que se trata de un transformer denso de aproximadamente 65B parámetros, tal como indican las etiquetas del repositorio ("dense") y el recuento de parámetros en safetensors del modelo base. No se especifica el número de capas, dimensiones ocultas, número de cabezas de atención ni la longitud de contexto nativa. Tampoco se documentan los datos de entrenamiento: no hay información sobre el número de tokens, la composición del dataset, ni si se aplicaron técnicas de RLHF, DPO o instrucción supervisada.
 
-La innovación principal de esta variante concreta es el proceso de abliteration: se identifican las direcciones de activación asociadas al comportamiento de rechazo y se eliminan o proyectan fuera del espacio de representaciones, de modo que el modelo deja de activar respuestas de negativa ante prompts que el modelo original rechazaría. Esta técnica no reentrena el modelo, sino que modifica quirúrgicamente los pesos o las activaciones. El resultado es un modelo "uncensored" que conserva en gran medida las capacidades del original pero pierde los mecanismos de seguridad aprendidos. La cuantización se ha realizado en precisión mixta, lo que implica que distintas capas o tensores usan distintos niveles de bits para equilibrar tamaño y fidelidad, aunque no se especifican los esquemas exactos empleados.
+La innovación principal de esta variante es el proceso de "abliteration", una técnica de modificación de pesos que elimina la dirección de rechazo en el espacio de activaciones del modelo, reduciendo su tendencia a negarse a responder peticiones. El resultado es un modelo "uncensored" que mantiene las capacidades del original pero sin los filtros de seguridad aprendidos. La cuantización se realiza en precisión mixta, una estrategia que asigna distintos niveles de bits a distintas capas para preservar la calidad en las partes más sensibles del modelo. No se dispone de información sobre decodificación especulativa, atención lineal u otras optimizaciones de inferencia.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Razonamiento multi-paso, orientado a tareas de tipo "reasoning" según los tags del modelo base.
-- Generación y asistencia en código ("coding").
-- Capacidades agénticas: el modelo está etiquetado como "agentic", lo que indica soporte previsto para flujos de trabajo con herramientas y pasos encadenados.
-- Ejecución local mediante llama.cpp y ecosistema GGUF (Ollama, LM Studio, etc.).
-- Comportamiento "uncensored": responde sin las negativas típicas del alineamiento original.
-- Soporte de conversación (tag "conversational").
-- No se documentan capacidades de visión, audio ni tool calling formal en la información disponible.
+- Generación de texto conversacional multi-turno, según la etiqueta "conversational".
+- Razonamiento (etiqueta "reasoning"), incluyendo presumiblemente cadenas de pensamiento, aunque no se detalla el formato.
+- Capacidades agénticas (etiqueta "agentic"), orientadas a flujos de trabajo multi-paso.
+- Generación de código (etiqueta "coding").
+- Comportamiento "uncensored" gracias al proceso de abliteration: menor probabilidad de rechazar peticiones.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere integración con servidores de inferencia tipo llama.cpp server.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multimodales (visión, audio): no disponibles; el pipeline es text-generation.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar cómo la abliteration afecta al comportamiento de rechazo y a la fidelidad de las respuestas, comparándolo con el modelo base sin modificar en entornos de laboratorio controlados.
-- Generación de código en local: con 64,8B parámetros y orientación a "coding", puede emplearse en estaciones de trabajo con GPU de gran memoria para autocompletar, refactorizar o explicar código sin depender de APIs externas.
-- Experimentación con agentes autónomos: su etiqueta "agentic" y su naturaleza uncensored lo hacen útil para prototipar pipelines de agentes donde se quiere evitar que el modelo rechace instrucciones por motivos de política, siempre en sandbox.
-- Red teaming y evaluación de robustez: sirve como modelo "sin filtros" de referencia para probar la eficacia de las capas de moderación externas que se desplieguen por delante.
-- Procesamiento de texto sensible en investigación: análisis de contenido que los modelos alineados rechazarían (por ejemplo, corpus de discurso de odio para estudios académicos), con las salvaguardas organizativas correspondientes.
-- Despliegue local air-gapped: al distribuirse en GGUF y ejecutarse con llama.cpp, puede correr en infraestructura sin conexión, útil para entornos con requisitos de confidencialidad.
-- Fine-tuning posterior: al estar en Apache 2.0 y disponible en GGUF (aunque para fine-tuning se necesitarían los pesos originales), puede servir de base para adaptaciones específicas de dominio en investigación.
+- Asistencia en programación local: el modelo puede generar y revisar código en inglés dentro de entornos de desarrollo con llama.cpp, sin depender de servicios en la nube, gracias a su formato GGUF y a la licencia Apache 2.0.
+- Razonamiento agéntico en pipelines internos: su etiqueta "agentic" sugiere uso en flujos de múltiples pasos donde el modelo planifica y ejecuta subtareas, aunque la ausencia de documentación sobre tool calling obliga a validar esta capacidad empíricamente.
+- Investigación sobre alineación y seguridad: la variante abliterated es útil para estudiar cómo la eliminación de la dirección de rechazo afecta al comportamiento del modelo en dominios sensibles, comparándola con el modelo base.
+- Generación de contenido sin restricciones de filtrado: para casos donde el modelo base rechazaría peticiones legítimas (ficción, guiones, contenido para adultos consentido), la variante abliterated reduce las negativas automáticas.
+- Despliegue en infraestructura propia con requisitos de soberanía de datos: al ser GGUF y Apache 2.0, puede ejecutarse en servidores privados sin enviar datos a terceros.
+- Experimentación con cuantizaciones de precisión mixta: el repositorio permite evaluar el impacto de distintas cuantizaciones GGUF en la calidad de un modelo de 65B, útil para investigadores que calibran trade-offs de memoria y fidelidad.
+- Fine-tuning posterior sobre base abliterated: la licencia permisiva permite adaptar el modelo a dominios concretos sin las restricciones de licencias no comerciales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo denso de ~64,8B, en cuantización de 4 bits se requieren aproximadamente 35-40 GB de VRAM; en 8 bits, en torno a 65-70 GB; en FP16, unos 130 GB. Estas cifras son estimaciones por tamaño de parámetros, no datos publicados para este modelo concreto.
-- GPU recomendadas: A100 80GB, H100 80GB o configuraciones multi-GPU (por ejemplo, 2×RTX 4090 de 24 GB o 2×A6000 de 48 GB) para cuantizaciones bajas.
-- GPU de consumo: no cabe en una única RTX 4090 (24 GB) salvo en cuantizaciones muy agresivas (2-3 bits) con pérdida notable de calidad; es viable en configuraciones multi-GPU de consumo.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama y LM Studio (compatibles con GGUF), y servidores compatibles con endpoints según el tag "endpoints_compatible".
-- Latencia y throughput: no disponibles; dependerán del hardware, la cuantización y el backend.
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo denso de 65B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 35-40 GB, las de 5 bits en torno a 45 GB y las de 8 bits alrededor de 65-70 GB; estas cifras son estimaciones generales, no datos publicados por el autor.
+- GPU recomendadas: no especificadas. Para cuantizaciones de 4-5 bits, una única A100 de 80 GB o H100 de 80 GB resulta adecuada; para configuraciones de mayor precisión puede requerirse multi-GPU.
+- Cabe en GPU de consumo: no de forma completa en tarjetas de 24 GB (RTX 4090, 3090). Sería necesario offloading a RAM del sistema o el uso de cuantizaciones extremas no documentadas.
+- Opciones de despliegue: llama.cpp (formato nativo), servidores compatibles con GGUF, y presumiblemente Ollama y otros frontends que acepten GGUF; vLLM y TGI no soportan GGUF de forma nativa sin conversión.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Ripple-65B-abliterated-GGUF | ~64,8B denso | no disponible | Apache 2.0 | GGUF | Variante uncensored, acceso gated |
-| Ripple-65B-Preview (base) | ~64,8B denso | no disponible | no disponible | safetensors (presumible) | Modelo original alineado de ricursiveAI |
-| Llama 3.1 70B | 70B denso | 128K | Llama 3.1 Community | safetensors, GGUF | Referencia de la categoría, alineado |
-| Qwen2.5 72B | 72B denso | 128K | Apache 2.0 (mayoría de variantes) | safetensors, GGUF | Alternativa open con buen rendimiento en código |
+| Ripple-65B-abliterated-GGUF | ≈65B denso | No disponible | Apache 2.0 | GGUF | Variante abliterated, solo inglés, acceso gated |
+| Llama 3.1 70B | 70B denso | 128K | Llama 3.1 Community | Safetensors, GGUF | Multilingüe, amplia documentación y benchmarks públicos |
+| Qwen 2.5 72B | 72B denso | 128K | Apache 2.0 (mayoría de variantes) | Safetensors, GGUF | Multilingüe, benchmarks publicados, tool calling documentado |
+| Mistral Large 2 | 123B denso | 128K | Mistral Research/Commercial | Safetensors | Mayor tamaño, licencia con condiciones |
 
-La comparación con Llama 3.1 70B y Qwen2.5 72B se ofrece como referencia de categoría (modelos densos de ~70B); no se dispone de datos de benchmarks de Ripple-65B que permitan una comparación cuantitativa directa.
+La comparativa se ofrece como referencia de categoría; no se dispone de datos de rendimiento del modelo Ripple que permitan una comparación cuantitativa con estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: se han eliminado los mecanismos de rechazo, por lo que puede generar contenido dañino, ilegal o sesgado sin filtro. No es apto para aplicaciones orientadas al usuario final sin moderación externa.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face; el uso comercial está sujeto a esas condiciones además de la licencia Apache 2.0.
-- Solo inglés: no se documenta soporte multilingüe; el rendimiento en castellano u otros idiomas no está garantizado.
-- Longitud de contexto no documentada: no se puede planificar su uso en tareas de contexto largo sin verificación empírica.
-- Riesgo de alucinación: inherente a los modelos de esta escala; la abliteration puede aumentar la propensión a afirmar con confianza contenido incorrecto al eliminar ciertas cautelas.
-- Sesgos: al no documentarse la composición del dataset de entrenamiento ni los procesos de alineamiento, no es posible evaluar los sesgos de forma sistemática.
-- La abliteration puede degradar ligeramente capacidades de razonamiento o coherencia respecto al modelo base; conviene validar en la tarea concreta.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento frente a alternativas.
-- Tamaño de 269,4 GB en el repositorio: requiere almacenamiento considerable y descarga larga; la ejecución en local exige hardware de gama alta.
+- La información técnica publicada es muy escasa: no hay contexto documentado, ni benchmarks, ni detalles de entrenamiento, lo que dificulta evaluar su calidad frente a alternativas consolidadas.
+- El proceso de abliteration elimina los mecanismos de rechazo, lo que aumenta el riesgo de generar contenido dañino, sesgado o ilegal sin filtros; no es recomendable su despliegue en aplicaciones de cara al público sin moderación adicional.
+- Riesgo de alucinación no cuantificado: al no haber benchmarks publicados, no puede estimarse su fiabilidad en tareas factuales.
+- Soporte únicamente en inglés según la etiqueta del repositorio; el rendimiento en castellano u otros idiomas no está garantizado.
+- El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Aunque la licencia es Apache 2.0, el uso comercial de una variante abliterated puede conllevar riesgos legales y reputacionales según la jurisdicción y el contexto de aplicación.
+- El tamaño del repositorio (269,4 GB) implica requisitos de almacenamiento y ancho de banda considerables para su descarga y despliegue.
+- No se documenta soporte de tool calling ni de agentes multi-paso más allá de la etiqueta "agentic"; conviene validar estas capacidades antes de integrarlas en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/orcarouter/Ripple-65B-abliterated-GGUF
 - Modelo base: https://huggingface.co/ricursiveAI/Ripple-65B-Preview
-- llama.cpp (backend de ejecución): https://github.com/ggerganov/llama.cpp
+- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
+- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.

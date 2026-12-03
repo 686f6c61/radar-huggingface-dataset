@@ -2,87 +2,100 @@
 
 ## Resumen
 
-Hy-MT2-30B-A3B es el modelo de traducción automática neuronal de mayor tamaño de la familia Hy-MT2, desarrollado por Tencent. Se trata de un modelo MoE (Mixture of Experts) con 30 064 millones de parámetros totales y 3 000 millones de parámetros activos, diseñado específicamente para tareas de traducción multilingüe complejas en entornos reales. La familia Hy-MT2 incluye además los modelos Hy-MT2-1.8B y Hy-MT2-7B, todos ellos publicados bajo licencia Apache-2.0 y disponibles en Hugging Face y ModelScope.
+Hy-MT2-30B-A3B es un modelo de traducción automática multilingüe desarrollado por Tencent dentro de la familia Hy-MT2, que también incluye variantes de 1.8B y 7B. El modelo emplea una arquitectura Mixture of Experts (MoE) con 30.064 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (de ahí la denominación A3B), lo que le permite ofrecer una capacidad de cómputo próxima a un modelo denso de gran tamaño con un coste de inferencia mucho menor. Está diseñado para escenarios de traducción del mundo real: dominios especializados, terminología controlada, subtitulado y seguimiento de instrucciones de traducción.
 
-El modelo soporta traducción entre 33 idiomas y es capaz de seguir instrucciones de traducción en múltiples lenguas, incluyendo especificaciones de terminología, glosarios, formato de salida y contexto. Su arquitectura MoE permite un rendimiento de inferencia eficiente: aunque el modelo tiene 30B parámetros, solo se activan 3B por token, lo que reduce significativamente la latencia y el coste computacional en comparación con un modelo denso del mismo tamaño. Tencent lo describe como un modelo de «pensamiento rápido» (fast-thinking), orientado a producir traducciones de alta calidad sin necesidad de cadenas de razonamiento extensas.
+La familia Hy-MT2 se presenta como modelos de "pensamiento rápido" (fast-thinking), orientados a latencia baja y a una ejecución directa de la tarea de traducción sin cadenas de razonamiento largas. El modelo cubre 33 idiomas, incluidos pares poco habituales como tibetano, mongol, uigur, jemer o birmano, y sigue instrucciones de traducción formuladas en varios idiomas. Según la model card, las variantes de 7B y 30B-A3B superan a modelos abiertos como DeepSeek-V4-Pro y Kimi K2.6 en modo fast-thinking en tareas de traducción, y el modelo ligero de 1.8B supera globalmente a APIs comerciales como las de Microsoft y Doubao.
 
-La relevancia de Hy-MT2-30B-A3B radica en que cubre un espacio poco atendido por los modelos de propósito general: la traducción profesional con control fino de terminología, estilo y formato. Según la model card, supera a modelos abiertos como DeepSeek-V4-Pro y Kimi K2.6 en modo fast-thinking, aunque no se publican cifras concretas. Además, Tencent ha abierto el benchmark IFMTBench para evaluar el seguimiento de instrucciones de traducción, lo que facilita la comparación objetiva.
+La relevancia actual del modelo reside en dos factores: por un lado, la licencia Apache 2.0 permite uso comercial sin restricciones adicionales; por otro, Tencent ha publicado junto al modelo el benchmark IFMTBench para evaluar el seguimiento de instrucciones de traducción, además de una skill de integración (Hy-MT2-Translator Skill) y una colaboración oficial con la tarea de traducción de subtítulos de vídeo de WMT26. Existe una generación posterior, Hy-MT3, que amplía la cobertura a 102 idiomas y que el propio autor recomienda para nuevas integraciones.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) con activación por token; arquitectura interna no especificada (tag `hy_v3`) |
-| Parámetros totales | 30 064 725 888 |
-| Parámetros activos | 3 000 000 000 (según denominación A3B) |
-| Longitud de contexto | 8 192 tokens (según OpenRouter) |
-| Tipos de cuantización | FP8 (variante Hy-MT2-30B-A3B-FP8); GGUF no disponible para este tamaño |
-| Idiomas soportados | 36: zh, en, fr, pt, es, ja, tr, ru, ar, ko, th, it, de, vi, ms, id, tl, hi, pl, cs, nl, km, my, fa, gu, ur, te, mr, he, bn, ta, uk, bo, kk, mn, ug |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (repo de 61.1 GB) |
+| Arquitectura | Transformer Mixture of Experts (MoE), tag `hy_v3` |
+| Parámetros totales | 30.064.725.888 (≈30B) |
+| Parámetros activos | ≈3B (denominación A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | FP8 (variante oficial Hy-MT2-30B-A3B-FP8); el resto de cuantizaciones no disponibles para esta variante |
+| Idiomas soportados | 33: zh, en, fr, pt, es, ja, tr, ru, ar, ko, th, it, de, vi, ms, id, tl, hi, pl, cs, nl, km, my, fa, gu, ur, te, mr, he, bn, ta, uk, bo, kk, mn, ug |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (transformers); FP8 en repositorio separado |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura exacta de Hy-MT2-30B-A3B no está documentada en la model card. Se sabe que es un modelo MoE con 3 000 millones de parámetros activos por token, pero no se especifica el tipo de atención (lineal, full, etc.) ni la estructura interna de los expertos. El tag `hy_v3` sugiere que utiliza una versión de la arquitectura híbrida de Tencent, pero no hay más detalles técnicos disponibles.
+Hy-MT2-30B-A3B es un transformer con capas de mezcla de expertos (MoE), identificado en Hugging Face con la arquitectura `hy_v3`. Con 30.064 millones de parámetros totales y aproximadamente 3.000 millones activos por token, el modelo activa solo una fracción de sus expertos en cada paso de decodificación, lo que reduce el coste computacional y la VRAM efectiva respecto a un modelo denso del mismo tamaño. La model card no detalla el número de expertos, la estrategia de enrutamiento ni la proporción de expertos compartidos.
 
-En cuanto al entrenamiento, no se han publicado datos sobre el número de tokens, la composición del dataset o el uso de técnicas de RLHF/DPO. La model card menciona que el modelo es capaz de seguir instrucciones complejas de traducción, lo que sugiere un entrenamiento supervisado con datos anotados con instrucciones, pero no se ofrecen cifras ni metodología. Tampoco se detalla si se utilizó entrenamiento multilingüe con pares de idiomas o datos sintéticos. Por tanto, la información de arquitectura y entrenamiento es limitada en la documentación pública actual.
+En cuanto a los datos de entrenamiento, la información disponible no especifica el volumen de tokens, la composición del corpus ni si se aplicaron fases de RLHF o DPO. La model card sí describe el modelo como de "pensamiento rápido", pensado para producir la traducción directamente sin cadenas de razonamiento extensas, y menciona que el modelo sigue instrucciones de traducción con prompts en varios idiomas, incluyendo plantillas para traducción por defecto y para glosarios o terminología controlada. Tencent publica además el informe técnico en arXiv (2605.22064) y el benchmark IFMTBench para evaluar el seguimiento de instrucciones de traducción.
 
 ## Capacidades
 
-- Traducción multilingüe entre 36 idiomas, incluyendo idiomas mayoritarios (zh, en, fr, de, es, ja, ru, ar, etc.) y minoritarios (bo, kk, mn, ug, km, my, fa, etc.).
-- Seguimiento de instrucciones de traducción en varios idiomas: el modelo puede recibir instrucciones de formato, estilo, registro y contexto.
-- Soporte de glosarios y terminología: el prompt puede incluir pares de términos (fuente → destino) que el modelo debe respetar en la traducción.
-- Traducción con formato estructurado: el modelo puede producir salidas delimitadas o en formato específico según se indique.
-- Traducción contextual: admite la inclusión de contexto previo para desambiguar términos o mantener coherencia.
-- Modo de traducción por defecto: genera solo la traducción sin explicaciones adicionales, tal como se especifica en las plantillas de prompt.
-- No se mencionan capacidades de tool calling, agentes, razonamiento multi-paso ni visión; es un modelo de traducción puro.
+- Traducción automática entre 33 idiomas, incluidos pares de bajos recursos como tibetano (bo), mongol (mn), uigur (ug), jemer (km), birmano (my), guyaratí (gu), urdu (ur), telugu (te), maratí (mr), cingalés y otros.
+- Seguimiento de instrucciones de traducción en varios idiomas, con plantillas específicas para prompts en chino e inglés.
+- Traducción con terminología controlada: admite prompts que incluyen glosarios o traducciones de referencia para forzar terminología concreta.
+- Modo de "pensamiento rápido" orientado a latencia baja, sin cadenas de razonamiento largas.
+- Traducción de subtítulos de vídeo, área en la que Tencent colabora oficialmente con la tarea de WMT26.
+- Generación de texto en sentido general (pipeline `text-generation`), aunque el modelo está especializado en traducción.
+- Integración mediante la skill Hy-MT2-Translator publicada en ClawHub y SkillHub.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión, audio ni matemáticas avanzadas.
 
 ## Casos de uso
 
-- Localización de software y sitios web: el modelo puede traducir cadenas de interfaz de usuario manteniendo la coherencia terminológica mediante glosarios. Su capacidad de seguir instrucciones de formato permite generar cadenas que respeten variables, placeholders y restricciones de longitud, algo crítico en entornos de desarrollo.
-- Traducción de subtítulos para vídeo: dado que Tencent colabora con WMT26 para la tarea de subtítulos, el modelo está preparado para traducir diálogos con contexto temporal y estilo, lo que lo hace adecuado para plataformas de streaming o generación de subtítulos automáticos.
-- Traducción de documentación técnica y científica: el control de terminología vía glosarios permite que el modelo respete términos específicos de dominios como medicina, ingeniería o informática, reduciendo la necesidad de post-edición.
-- Traducción de atención al cliente multilingüe: con su capacidad de instrucciones en múltiples idiomas, puede integrarse en chatbots o sistemas de soporte para traducir mensajes de clientes y respuestas manteniendo el tono y el contexto.
-- Traducción de contenido legal y contractual: los glosarios y el contexto permiten mantener coherencia en cláusulas y terminología jurídica, aunque se requiere verificación humana por la criticidad del dominio.
-- Traducción de contenido de redes sociales y marketing: el modelo puede adaptar el registro y el tono según instrucciones, produciendo traducciones naturales para campañas publicitarias o publicaciones.
-- Integración en pipelines de traducción automática: al ser un modelo MoE eficiente, puede desplegarse en servicios de traducción con bajo coste de inferencia, sustituyendo a APIs comerciales en escenarios de alto volumen.
+- Traducción de documentación técnica y productos: el modelo puede procesar documentación multiidioma con prompts que fijen terminología mediante glosarios, lo que resulta adecuado para mantener consistencia de términos entre versiones y equipos.
+- Localización de software y webs: con 33 idiomas cubiertos, incluidos mercados poco atendidos (tailandés, vietnamita, malayo, indonesio, filipino), permite localizar interfaces y contenidos con un único modelo en lugar de encadenar servicios por idioma.
+- Subtitulado y traducción de vídeo: la colaboración con WMT26 en la tarea de subtítulos y la orientación a latencia baja hacen del modelo un candidato para pipelines de subtitulado automático, donde el coste por token y el tiempo de respuesta son críticos.
+- Atención al cliente multilingüe: el modelo puede traducir conversaciones de soporte en tiempo real entre el idioma del cliente y el del agente; el tamaño MoE con ~3B activos reduce el coste de servir muchas conversaciones concurrentes frente a un modelo denso de 30B.
+- Traducción jurídica o administrativa con terminología fija: el soporte de glosarios y traducciones de referencia en el prompt permite forzar terminología legal o institucional, útil en despachos y administraciones que exigen consistencia terminológica.
+- Investigación en traducción automática: la publicación de IFMTBench y del informe técnico permite usar el modelo como baseline en experimentos de seguimiento de instrucciones de traducción y en evaluaciones multilingües de bajos recursos.
+- Procesamiento de contenido generado por usuarios: moderación y traducción de comentarios, reseñas o mensajes en plataformas con audiencias en múltiples países, aprovechando la licencia Apache 2.0 para uso comercial.
 
 ## Benchmarks y rendimiento
 
-La model card no proporciona resultados numéricos de benchmarks. Solo se menciona que Hy-MT2-7B y Hy-MT2-30B-A3B superan a modelos abiertos como DeepSeek-V4-Pro y Kimi K2.6 en modo fast-thinking, y que el 1.8B supera a APIs comerciales como Microsoft y Doubao, pero no se incluyen tablas ni métricas concretas. Tampoco se han encontrado resultados publicados en otras fuentes.
-
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados numéricos de benchmarks en la información disponible. La model card indica de forma cualitativa que los modelos de 7B y 30B-A3B superan a DeepSeek-V4-Pro y Kimi K2.6 en modo fast-thinking en tareas de traducción, y que el modelo de 1.8B supera globalmente a APIs comerciales como Microsoft y Doubao, pero no se incluyen cifras concretas (BLEU, COMET, MMLU, etc.) en el material proporcionado. Los resultados completos se remiten al informe técnico en arXiv (2605.22064).
 
 ## Requisitos de hardware
 
-- El modelo tiene 30 064 millones de parámetros, por lo que en precisión FP16/BF16 ocupa aproximadamente 60 GB de VRAM (los safetensors pesan 61.1 GB). En FP8 se reduce a unos 30 GB.
-- Para inferencia en FP16 se recomienda al menos una GPU con 64 GB de VRAM (por ejemplo, NVIDIA A100 de 80 GB o H100 de 80 GB). En FP8, una GPU de 40 GB (como A100 de 40 GB) puede ser suficiente, aunque la memoria de activación y los buffers requieren algo más.
-- No es un modelo apto para GPUs de consumo como RTX 4090 (24 GB) en FP16, pero sí podría ejecutarse en FP8 con técnicas de offloading a CPU (aunque la latencia sería alta). No se ha publicado soporte para cuantización GGUF en este tamaño.
-- Para despliegue en producción, se recomienda usar vLLM o TGI, que soportan MoE y FP8. No hay datos oficiales de latencia o throughput; se puede estimar que la velocidad de generación será mayor que un modelo denso de 30B gracias a la activación de solo 3B parámetros por token.
-- Alternativa: usar la versión FP8 disponible en Hugging Face, que reduce el footprint de memoria y mejora la velocidad de inferencia.
+- VRAM estimada para inferencia en BF16: el repositorio ocupa 61,1 GB, por lo que se necesitan aproximadamente 60-64 GB de VRAM para cargar los pesos completos, más memoria para el KV cache.
+- VRAM estimada en FP8: la variante oficial Hy-MT2-30B-A3B-FP8 reduce el peso a unos 30-32 GB, asequible en una GPU de 40 GB o 48 GB.
+- GPU recomendadas: A100 80 GB o H100 para BF16; A100 40 GB, L40S 48 GB o A6000 48 GB para FP8. En GPUs de consumo (RTX 4090 24 GB) no cabe en BF16 ni FP8 sin cuantización adicional.
+- Despliegue: transformers (librería declarada), con soporte de endpoints compatible; para producción se recomienda vLLM o TGI por el soporte de MoE y FP8. No se publica variante GGUF para esta talla en la información disponible (solo para 1.8B y 7B), por lo que llama.cpp u Ollama no están confirmados para el 30B-A3B.
+- Latencia y throughput: no disponibles en la información proporcionada. Al activar ~3B parámetros por token, el coste por token debería aproximarse al de un modelo denso de 3B, aunque no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos de traducción del mismo tamaño. La model card menciona que Hy-MT2-30B-A3B supera a DeepSeek-V4-Pro y Kimi K2.6 en modo fast-thinking, pero no se dan especificaciones de esos modelos (parámetros, contexto, licencia) ni cifras numéricas. Tampoco se han encontrado comparativas con modelos de traducción dedicados como NLLB-200, M2M-100 o MADLAD. Por tanto, la comparativa no está disponible en las fuentes consultadas.
+| Modelo | Parámetros | Activos | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Hy-MT2-30B-A3B | 30B (MoE) | ≈3B | no disponible | 33 | Apache 2.0 | Hugging Face, ModelScope, FP8 |
+| Hy-MT2-7B | 7B (denso) | 7B | no disponible | 33 | Apache 2.0 | Hugging Face, ModelScope, FP8, GGUF |
+| Hy-MT2-1.8B | 1.8B (denso) | 1.8B | no disponible | 33 | Apache 2.0 | Hugging Face, ModelScope, FP8, GGUF, 2-bit y 1.25-bit |
+| DeepSeek-V4-Pro | no disponible | no disponible | no disponible | no disponible | no disponible | mencionado como comparación en la model card |
+| Kimi K2.6 | no disponible | no disponible | no disponible | no disponible | no disponible | mencionado como comparación en la model card |
+
+La model card sitúa a Hy-MT2-30B-A3B por encima de DeepSeek-V4-Pro y Kimi K2.6 en modo fast-thinking para traducción, pero no se aportan cifras que permitan verificar la comparación. Frente a las otras tallas de la propia familia, el 30B-A3B ofrece mayor capacidad a cambio de más VRAM y de no disponer (según la información disponible) de variantes GGUF de baja cuantización.
 
 ## Limitaciones y advertencias
 
-- No se han publicado datos sobre sesgos del modelo, pero al ser un modelo de traducción entrenado con datos multilingües, es probable que presente sesgos culturales o de género en los datos de entrenamiento.
-- Riesgo de alucinación: al tratarse de un modelo generativo, puede inventar contenido cuando el contexto es ambiguo o el prompt no es suficientemente claro, especialmente en pares de idiomas con menos recursos.
-- Limitación de contexto: la ventana de 8 192 tokens (según OpenRouter) puede ser insuficiente para documentos largos, y la salida máxima de 4 096 tokens limita la traducción de textos muy extensos en una sola pasada.
-- No soporta idiomas fuera de la lista de 36; los idiomas minoritarios (bo, km, my, ug, etc.) pueden tener menor calidad por menor cantidad de datos de entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero no se especifican restricciones sobre el uso de los pesos en aplicaciones con datos sensibles; el usuario debe verificar el cumplimiento de normativas de privacidad.
-- No hay información sobre el proceso de entrenamiento (datos, técnicas de alineación), por lo que no se puede evaluar la robustez ante prompts adversarios o la fiabilidad en dominios críticos.
-- Para producción, se recomienda validar la calidad en pares de idiomas concretos y con dominios específicos, ya que el rendimiento puede variar considerablemente según la combinación.
+- Es un modelo especializado en traducción; su uso como modelo generalista de razonamiento o código no está documentado y probablemente sea inferior a modelos generales del mismo tamaño.
+- Riesgo de alucinación y de deriva terminológica en textos largos o dominios muy técnicos; el uso de glosarios en el prompt mitiga pero no elimina este riesgo.
+- No se detalla la longitud de contexto soportada, lo que impide garantizar el rendimiento en documentos muy largos.
+- La cobertura de 33 idiomas es amplia, pero la calidad por par de idiomas no se cuantifica en la información disponible; los pares de bajos recursos (bo, ug, mn, km, my) requieren validación propia antes de producción.
+- Sesgos conocidos: no documentados en la información disponible; al ser un modelo entrenado por un autor chino, conviene evaluar sesgos culturales y políticos en contenidos sensibles.
+- Licencia Apache 2.0: permite uso comercial y modificación sin restricciones adicionales, pero se recomienda revisar las condiciones de los datasets de entrenamiento, no detalladas.
+- Existe una generación posterior (Hy-MT3, 102 idiomas) que el propio autor recomienda para nuevas integraciones; Hy-MT2 puede quedar en mantenimiento.
+- No hay variante GGUF publicada para el 30B-A3B en la información disponible, lo que limita el despliegue en hardware de consumo.
 
 ## Enlaces
 
-- [Hugging Face - Hy-MT2-30B-A3B](https://huggingface.co/tencent/Hy-MT2-30B-A3B)
-- [ModelScope - Hy-MT2-30B-A3B](https://www.modelscope.cn/models/Tencent-Hunyuan/Hy-MT2-30B-A3B)
-- [GitHub del proyecto Hy-MT2](https://github.com/Tencent-Hunyuan/Hy-MT2)
-- [Repositorio AngelSlim (cuantización)](https://github.com/Tencent/AngelSlim/tree/main)
-- [Paper - Hy-MT2 Report (arXiv)](https://arxiv.org/pdf/2605.22064)
-- [Benchmark IFMTBench (incluido en el repo)](https://huggingface.co/tencent/Hy-MT2-30B-A3B/tree/main/IFMTBench)
-- [Skill de integración Hy-MT2-Translator en ClawHub](https://clawhub.ai/tencent-adm/hy-mt2-translator-skill)
-- [Skill de integración Hy-MT2-Translator en SkillHub](https://skillhub.cn/skills/hy-mt2-translator)
-- [Página oficial de Tencent Hy](https://aistudio.tencent.com/modelSquare/home/list)
+- Modelo en Hugging Face: https://huggingface.co/tencent/Hy-MT2-30B-A3B
+- Variante FP8: https://huggingface.co/tencent/Hy-MT2-30B-A3B-FP8
+- Colección Hy-MT2: https://huggingface.co/collections/tencent/hy-mt2
+- Colección Hy-MT3: https://huggingface.co/collections/tencent/hy-mt3
+- ModelScope: https://modelscope.cn/collections/Tencent-Hunyuan/Hy-MT2
+- GitHub: https://github.com/Tencent-Hunyuan/Hy-MT2
+- Informe técnico (arXiv): https://arxiv.org/pdf/2605.22064
+- Benchmark IFMTBench: https://huggingface.co/tencent/Hy-MT2-30B-A3B/blob/main/IFMTBench/README.md
+- AngelSlim (cuantización): https://github.com/Tencent/AngelSlim/tree/main
+- Skill Hy-MT2-Translator en ClawHub: https://clawhub.ai/tencent-adm/hy-mt2-translator-skill
+- Skill Hy-MT2-Translator en SkillHub: https://skillhub.cn/skills/hy-mt2-translator
+- WMT26 tarea de traducción general: https://www2.statmt.org/wmt26/translation-task.html
+- WMT26 tarea de subtítulos de vídeo: https://www2.statmt.org/wmt26/video-subtitle-translation.html
+- Plataforma oficial: https://aistudio.tencent.com/modelSquare/home/list

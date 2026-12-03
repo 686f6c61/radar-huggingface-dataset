@@ -2,105 +2,95 @@
 
 ## Resumen
 
-Inkling-2-Mini-GSQ-RCO-Uncensor es un paquete de inferencia listo para ejecutar que combina tres artefactos publicados por terceros: el modelo cuantizado GSQ-RCO IQ3_S de ISTA-DASLab, un adaptador LoRA de supresión de rechazos de AtomicChat y el proyector visual BF16 original. El modelo base es thinkingmachines/Inkling-2-Mini, un MoE multimodal con bucle (looped multimodal MoE) de 26.070.385.152 parámetros totales, con entrada de texto e imagen y salida de texto. El autor del repositorio, joyfox, no entrena, edita ni recuantiza pesos: se limita a empaquetar una composición en tiempo de ejecución.
+Inkling-2-Mini-GSQ-RCO-Uncensor es una redistribución de pesos en formato GGUF del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el usuario joyfox en Hugging Face. No se trata de un modelo entrenado desde cero, sino de la fusión de dos artefactos previos: las cuantizaciones mixtas GSQ-RCO de ISTA-DASLab y un adaptador de supresión de rechazos (rank-1) de AtomicChat. El resultado son cuatro ficheros GGUF autónomos que incorporan los pesos del adaptador ya fusionados, de modo que el usuario no necesita cargar un LoRA adicional en tiempo de inferencia.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de cuantización de muy bajo bit (aproximadamente 3,50 bits por peso, formato IQ3_S) aplicada a un MoE multimodal de 26B, lo que reduce el peso del fichero principal a 11,43 GB. Por otro, ilustra una técnica de modificación de comportamiento (supresión de rechazos mediante un LoRA de rango 1 sobre 49 escritores del flujo residual) que se aplica sin fusionar, lo que permite activar y desactivar el efecto en el servidor.
+El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con 26.070.385.152 parámetros totales según los safetensors del modelo base, y pipeline image-text-to-text, lo que indica capacidad de entrada de imagen además de texto. La arquitectura se describe en la model card como "Inkling 2 loop architecture", un diseño que requiere una compilación de llama.cpp que lo soporte. El contexto configurado en el ejemplo de despliegue del autor es de 32.768 tokens.
 
-Es importante subrayar que el LoRA no está fusionado en el GGUF y que GSQ-RCO no se volvió a ejecutar sobre los pesos editados: los resultados de benchmarks publicados corresponden a los artefactos upstream por separado, no a esta combinación exacta. El paquete está pensado para llama.cpp (commit 2a8bf0f o posterior, build b12611 o superior) y se probó en una NVIDIA A100 de 80 GB, con un consumo de aproximadamente 12,5 GiB de VRAM tras la carga.
+La relevancia de esta ficha es doble: por un lado documenta una vía práctica de ejecutar un MoE multimodal de ~26B en hardware de consumo mediante cuantización agresiva (desde 8,98 GB); por otro, ilustra el ecosistema de modificaciones de comportamiento (supresión de rechazos) sobre modelos abiertos y sus caveats técnicos, ya que la recalibración de la cuantización no se repitió tras la fusión del adaptador.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Inkling 2 looped sparse MoE; entrada de texto e imagen, salida de texto |
-| Parametros totales | 26.070.385.152 |
+| Arquitectura | Transformer MoE (mezcla de expertos), "Inkling 2 loop architecture" según la model card; multimodal image-text-to-text |
+| Parametros totales | 26.070.385.152 (dato de safetensors del modelo base) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 32.768 tokens en la configuracion de ejemplo del autor (parametro `-c 32768`) |
-| Tipos de cuantizacion | IQ3_S (GSQ-RCO, aproximadamente 3,50 bits por peso); LoRA en GGUF de rango 1; proyector visual en BF16 |
+| Longitud de contexto | 32.768 tokens en el ejemplo de despliegue del autor (`-c 32768`); máximo nativo no disponible |
+| Tipos de cuantizacion | IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S (cuantización mixta GSQ-RCO); proyector de visión en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (modelo principal, LoRA y proyector visual) |
+| Formato de pesos | GGUF (llama.cpp); proyector de visión GGUF BF16 separado |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE disperso con arquitectura de bucle (looped), según la model card del paquete. La información disponible no detalla el número de expertos, la proporción de activación ni la composición del dataset de entrenamiento, y tampoco confirma si hubo RLHF, DPO u otras etapas de alineación. Lo que sí se documenta es que el modelo puede razonar a un ajuste bajo de esfuerzo de razonamiento (low reasoning-effort), lo que sugiere la existencia de un modo de pensamiento configurable.
+El modelo base es un transformer de mezcla de expertos con capacidad multimodal (entrada de imagen y texto), identificado en la model card como "Inkling 2 loop architecture". No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original; esos datos no aparecen en la información proporcionada.
 
-La innovación técnica más destacable del paquete no está en el entrenamiento, sino en la cadena de cuantización y edición. GSQ refina la cuantización escalar de bajo bit y RCO asigna tipos por tensor bajo un presupuesto de tamaño, dando como resultado una asignación IQ3_S publicada tensor a tensor. Sobre esa base, el LoRA de AtomicChat aplica una edición de rango 1 a 49 tensores que escriben en el flujo residual, con 98 tensores en el adaptador que apuntan a esos 49 destinos; todos los destinos existen en el GGUF GSQ-RCO, lo que establece compatibilidad por nombre de tensor. El proyector visual se mantiene en BF16 original y no se ve afectado por la edición. El autor indica explícitamente que no se usó Heretic para este paquete.
+Lo relevante desde el punto de vista técnico es el proceso de construcción de estos GGUF. Se parte de las cuantizaciones GSQ-RCO de ISTA-DASLab, que emplean precisión mixta (distintos tipos de cuantización por tensor) y calibración con imatrix. Sobre ellas se fusionó un adaptador rank-1 de AtomicChat mediante `llama-export-lora`, afectando a 49 tensores objetivo. De los 48 tensores modificados que tenían tipos de origen cuantizados, se reconvirtieron a su tipo de tensor original; el embedding de tokens editado permaneció en BF16. El resto de tensores conservaron tipo y valores originales, y los ficheros resultantes no contienen metadatos de LoRA en tiempo de ejecución. La búsqueda y calibración originales de GSQ-RCO no se repitieron tras la edición, por lo que el autor los describe explícitamente como ficheros "derivados de GSQ-RCO" y no como resultados de una nueva calibración. No se aplicó ningún pase de Heretic.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, con plantilla Jinja (`--jinja`).
-- Entrada multimodal de imagen con salida de texto (pipeline `image-text-to-text`), mediante el proyector BF16 opcional.
-- Razonamiento configurable por esfuerzo, incluyendo un ajuste bajo de razonamiento según la model card del modelo base.
-- Composición en tiempo de ejecución de modelo principal más adaptador LoRA, con escala ajustable (1.0 en la configuración de referencia) y posibilidad de desactivar el adaptador con `--lora-adapters`.
-- Ejecución en CPU y en GPU dentro de llama.cpp (se verificaron ambas rutas de carga).
-- Servidor compatible con endpoints (`endpoints_compatible` en los tags del repositorio).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso, audio ni idiomas concretos.
+- Generación de texto conversacional multi-turno, con plantilla Jinja (`--jinja`) para el formateo de chat.
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text), mediante el proyector de visión BF16 opcional; el autor verificó una respuesta correcta de color sobre una imagen sintética con la variante IQ3_S.
+- Razonamiento y respuesta a instrucciones heredados del modelo base; no hay desglose publicado de capacidades específicas por tarea.
+- Comportamiento con supresión de rechazos incorporada por fusión del adaptador de AtomicChat: el autor advierte que las respuestas aún pueden ser rechazos y que el comportamiento varía según el prompt y los parámetros de muestreo.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponibles; la model card incluye texto en chino en su descripción, pero no declara idiomas soportados.
+- Modo thinking explícito, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Despliegue local de un MoE multimodal de 26B en hardware de una sola GPU: con 11,43 GB de GGUF principal más 641,81 MB de proyector y 43,81 MB de LoRA, el conjunto cabe en una A100 80 GB con un consumo observado de aproximadamente 12,5 GiB, lo que deja margen para contexto largo y lote concurrente.
-- Experimentación con cuantización de muy bajo bit: el paquete permite comparar el comportamiento de un IQ3_S GSQ-RCO frente al modelo base en tareas de razonamiento, código y matemáticas, útil para investigar la degradación por cuantización en arquitecturas MoE con bucle.
-- Investigación sobre alineación y rechazos: al mantener el LoRA sin fusionar y con escala configurable, se puede medir la tasa de rechazos con el adaptador activo y desactivado sobre el mismo GGUF, aislando el efecto de la edición de rango 1.
-- Análisis de imágenes en entornos con recursos acotados: el proyector BF16 permite responder preguntas sobre imágenes (el autor verificó la respuesta "red" ante una imagen sintética con un cuadrado rojo sobre fondo azul) sin necesidad de un segundo modelo visual.
-- Servicio de chat autoalojado en CPU: la model card confirma que el modelo principal más el LoRA cargan y generan tokens en CPU, lo que habilita prototipos y pruebas de integración sin GPU.
-- Auditoría de procedencia de artefactos: el repositorio incluye SHA256SUMS y referencias a las revisiones exactas de origen, lo que facilita reproducir y verificar la cadena de suministro de pesos en pipelines de CI.
-- Evaluación comparativa de adaptadores LoRA en formato GGUF: el parche de 43,81 MB sobre un modelo de 11,43 GB es un caso de estudio de bajo coste para medir el impacto de ediciones mínimas en el comportamiento.
+- Inferencia local de un MoE multimodal de ~26B en GPU de consumo: con la variante IQ2_S (8,98 GB) el modelo cabe en tarjetas de 12-16 GB de VRAM, lo que permite desplegar un modelo grande en estaciones de trabajo sin GPU de datacenter.
+- Análisis de documentos con imagen y texto: el pipeline image-text-to-text y el proyector BF16 permiten enviar capturas, diagramas o páginas escaneadas junto a una pregunta textual, usando `--mmproj` en llama-server.
+- Asistentes conversacionales autoalojados: el ejemplo del autor levanta `llama-server` con plantilla Jinja y 32.768 tokens de contexto, adecuado para chat multi-turno con historial largo en entornos con requisitos de privacidad.
+- Experimentación en investigación sobre alineación y rechazos: al incorporar un adaptador de supresión de rechazos fusionado, sirve para estudiar cómo varía la tasa de rechazo según prompt y muestreo, comparándolo con los GGUF originales de ISTA-DASLab.
+- Prototipado de pipelines RAG con contexto largo: los 32.768 tokens configurados permiten inyectar varios documentos recuperados en el prompt sin truncamiento agresivo.
+- Evaluación comparativa de cuantizaciones: disponer de cuatro precisiones (IQ2_S, Q2_K_XL, IQ3_XXS, IQ3_S) con los mismos tensores y nombres permite medir el impacto de la cuantización en calidad y velocidad sobre el mismo modelo.
+- Despliegue en CPU o entornos mixtos CPU/GPU: al ser GGUF compatible con llama.cpp, puede ejecutarse con volcado parcial de capas a GPU (`-ngl`) en máquinas sin GPU dedicada, a costa de latencia.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden a los artefactos upstream por separado y no a esta combinación exacta. Se reproducen tal como los cita el autor del paquete.
-
-| Evaluacion | Resultado | Alcance |
-|---|---|---|
-| ISTA-DASLab IQ3_S sin modificar, media de tareas en AIME25, GPQA-Diamond y LiveCodeBench v6 con esfuerzo `xhigh` | 99,2 % retenido respecto al modelo base | GGUF upstream, no esta combinación |
-| AtomicChat, MMLU (2.000 preguntas) | 80,65 % a 79,15 % tras aplicar el LoRA | Adaptador upstream, no esta combinación |
-| AtomicChat, tasa de rechazos | Reducida en sus conjuntos de prueba; no se especifica la cifra | Adaptador upstream |
-| AtomicChat, puerta KL de primer token | No superada | Adaptador upstream |
-
-El autor declara explícitamente que no realizó un benchmark de tasa de rechazos ni de calidad para esta composición concreta; las comprobaciones locales se limitan a integridad de hashes, carga en CPU y GPU, la respuesta `OK` a la instrucción `Say exactly OK.` y la respuesta `red` a la imagen sintética.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explícitamente que los resultados reportados por ISTA-DASLab corresponden a sus GGUF sin editar y los de AtomicChat a su propio setup de evaluación, y que ninguno constituye una medida de estos ficheros fusionados. Las comprobaciones realizadas son de funcionalidad (carga y respuesta a un prompt corto de texto; respuesta correcta de color en IQ3_S con imagen sintética), no de calidad ni de tasa de rechazo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 12,5 GiB tras la carga del modelo principal IQ3_S, el LoRA a escala 1.0 y el proyector BF16, medidos en una A100 80 GB. El cálculo en VRAM depende del contexto y de las capas descargadas a GPU (`-ngl`).
-- GPU recomendadas: NVIDIA A100 80 GB es la configuración verificada por el autor. No se documentan pruebas en H100, RTX 4090 ni otras GPU.
-- GPU de consumo: no hay datos publicados. Por tamaño de fichero (11,43 GB principales más 0,64 GB de proyector), una GPU de 24 GB podría alojar los pesos, pero el autor no lo ha verificado y la VRAM efectiva depende del contexto y del grafo de cómputo.
-- CPU: la carga y generación en CPU están confirmadas por el autor, sin cifras de latencia ni throughput.
-- Opciones de despliegue: llama.cpp con `llama-server`, build b12611 o superior y commit 2a8bf0f con soporte de la arquitectura de bucle de Inkling 2. No se documentan vLLM, TGI, Ollama ni otras opciones.
-- Latencia y throughput: no disponibles. El autor no publica tokens por segundo ni tiempos de primera respuesta.
+- VRAM estimada: aproximadamente 9-12 GB para los pesos según variante (IQ2_S 8,98 GB; Q2_K_XL 9,79 GB; IQ3_XXS 10,61 GB; IQ3_S 11,43 GB), más overhead de contexto KV y del proyector de visión (0,64 GB) si se usa imagen.
+- GPU verificada por el autor: una A100 80 GB con `-ngl 99 -c 32768 -np 1` y la compilación de llama.cpp en el commit `2a8bf0f`.
+- GPU de consumo: las variantes de 9-11,5 GB son compatibles con tarjetas de 12 GB o más (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4080, RTX 4090) si se ajusta el contexto; en 8 GB no caben los pesos completos en VRAM y requerirían offload parcial a CPU.
+- Opciones de despliegue: llama.cpp (`llama-server`) con una build que soporte la arquitectura "Inkling 2 loop"; requiere `--jinja` para la plantilla de chat y `--mmproj` solo para entrada de imagen. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles; el autor no publica cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion del paquete | Licencia | Notas |
+| Modelo | Parametros totales | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| joyfox/Inkling-2-Mini-GSQ-RCO-Uncensor | 26.070.385.152 | 32.768 tokens en la config de ejemplo | IQ3_S GSQ-RCO + LoRA rango 1 + proyector BF16 | Apache-2.0 | Composición en tiempo de ejecución; LoRA no fusionado |
-| ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF | 26.070.385.152 (mismo base) | no disponible | IQ3_S GSQ-RCO | Apache-2.0 (según modelo base) | Mismo GGUF principal sin el LoRA de supresión de rechazos |
-| AtomicChat/Inkling-2-Mini-Uncensored-GGUF | 26.070.385.152 (mismo base) | no disponible | GGUF con LoRA de supresión de rechazos | Apache-2.0 (según modelo base) | Origen del adaptador; reporta caída de MMLU de 80,65 % a 79,15 % |
-| thinkingmachines/Inkling-2-Mini | 26.070.385.152 | no disponible | BF16 (modelo base) | Apache-2.0 | Modelo original sin cuantizar ni editar |
+| joyfox/Inkling-2-Mini-GSQ-RCO-Uncensor | 26,07 B (MoE) | 32.768 en ejemplo de despliegue | GGUF mixto, 8,98-11,43 GB | Apache-2.0 | Adaptador de supresión de rechazos fusionado; sin recalibrar |
+| ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF | 26,07 B (mismo base) | no disponible | GGUF GSQ-RCO calibrado | Apache-2.0 (según modelo base) | Cuantización original con calibración; sin edición de comportamiento |
+| AtomicChat/Inkling-2-Mini-Uncensored-GGUF | 26,07 B (mismo base) | no disponible | GGUF + adaptador LoRA en runtime | Apache-2.0 (según modelo base) | Requiere cargar el adaptador por separado; evaluación propia del autor |
+| thinkingmachines/Inkling-2-Mini | 26,07 B (MoE) | no disponible | safetensors (pesos completos) | Apache-2.0 | Modelo base multimodal original |
 
-No se dispone de datos para comparar con modelos de otras familias de tamaño similar; la información proporcionada solo cubre la cadena Inkling-2-Mini.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada, por lo que la comparación se limita a parámetros, formato, licencia y flujo de despliegue.
 
 ## Limitaciones y advertencias
 
-- El LoRA no está fusionado y GSQ-RCO no se recuantizó sobre los pesos editados: no existe en el repositorio un checkpoint uncensored calibrado de forma independiente.
-- Los benchmarks citados miden los artefactos upstream por separado; no hay evaluación de calidad ni de tasa de rechazos para esta composición exacta.
-- El adaptador de AtomicChat no superó su puerta KL de primer token y redujo MMLU de 80,65 % a 79,15 % en 2.000 preguntas, según su propia model card.
-- La supresión de rechazos puede aumentar la probabilidad de respuestas dañinas, inexactas o no alineadas con políticas de uso; requiere revisión y filtros adicionales en producción.
-- No se documentan sesgos conocidos, idiomas soportados ni evaluación de alucinación para el modelo base ni para esta combinación.
-- El contexto de 32.768 tokens es la configuración de ejemplo del autor, no necesariamente el máximo del modelo; la longitud máxima no está confirmada en la información disponible.
-- La licencia Apache-2.0 se hereda del modelo base y de los artefactos de origen, pero el uso comercial de una edición de supresión de rechazos puede entrar en conflicto con términos de servicio de terceros y con obligaciones de moderación; conviene revisar LICENSE y las model cards de origen.
-- El soporte depende de una build concreta de llama.cpp (b12611 o superior); versiones anteriores pueden no cargar la arquitectura de bucle de Inkling 2.
-- El proyector visual es el original y no se ha recalibrado tras la edición del LoRA; no hay evaluación de la calidad multimodal con el adaptador activo.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, sin historial de uso en producción.
+- Los ficheros son derivados de GSQ-RCO sin recalibración tras la fusión del adaptador; la cuantización de tensores editados puede comportarse de forma distinta a aplicar el adaptador en tiempo de ejecución, como advierte el propio autor.
+- El comportamiento de supresión de rechazos no es determinista: las respuestas aún pueden ser rechazos y varían según prompt y parámetros de muestreo. No hay medición publicada de tasa de rechazo para estos ficheros.
+- No existen benchmarks de calidad para estos GGUF fusionados; los resultados de ISTA-DASLab y AtomicChat no son extrapolables.
+- Riesgo de alucinación: no cuantificado en la información disponible; es un riesgo inherente a los modelos generativos y no hay evaluación específica para esta variante.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Idiomas soportados: no declarados; la ausencia de esta información impide garantizar calidad multilingüe.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero los derechos sobre el modelo base, las cuantizaciones y la edición de comportamiento pertenecen a sus respectivos autores; conviene revisar las cards de origen.
+- Dependencia de una build concreta de llama.cpp que soporte la arquitectura "Inkling 2 loop"; compilaciones antiguas no cargarán el modelo.
+- El contexto de 32.768 tokens es el valor usado en el ejemplo del autor, no necesariamente el máximo nativo del modelo.
+- La model card está redactada parcialmente en chino e inglés; no hay documentación en castellano.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/joyfox/Inkling-2-Mini-GSQ-RCO-Uncensor
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- GGUF GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
-- Asignación de tensores IQ3_S: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF/blob/main/tensor-allocation/Inkling-2-Mini-GSQ-RCO-IQ3_S.rco-allocation.txt
-- LoRA de AtomicChat: https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF
-- Repositorio GSQ: https://github.com/IST-DASLab/GSQ
-- Repositorio RCO: https://github.com/IST-DASLab/RCO
-- Commit de llama.cpp probado: https://github.com/ggml-org/llama.cpp/commit/2a8bf0f593472159d8805e9c2a6efb482634db05
-- Proyecto Heretic (no usado en este paquete): https://github.com/p-e-w/heretic
+- Cuantizaciones GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
+- Adaptador de supresión de rechazos de AtomicChat: https://huggingface.co/AtomicChat/Inkling-2-Mini-Uncensored-GGUF
+- llama.cpp (repositorio): https://github.com/ggml-org/llama.cpp
+- Commit de llama.cpp usado en las comprobaciones: https://github.com/ggml-org/llama.cpp/commit/2a8bf0f593472159d8805e9c2a6efb482634db05
+- Heretic (herramienta de ablación de rechazos, no aplicada): https://github.com/p-e-w/heretic
+- Licencia Apache-2.0: https://huggingface.co/joyfox/Inkling-2-Mini-GSQ-RCO-Uncensor/blob/main/LICENSE

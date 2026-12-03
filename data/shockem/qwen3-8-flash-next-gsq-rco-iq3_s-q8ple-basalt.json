@@ -24,7 +24,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 4007,
+  "downloads_30d": 4003,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -42,5 +42,16 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Find Cheap Flights Worldwide & Book Your Ticket - Google",
+      "url": "https://www.google.com/travel/flights",
+      "snippet": "Explore and compare cheap flights to anywhere with Google Flights. Find your next flight, track price changes to get the best deals, …"
+    },
+    {
+      "title": "Find Cheap Flights Worldwide and Book your Ticket - Google",
+      "url": "https://www.google.gg/travel/flights",
+      "snippet": "Explore and compare cheap flights to anywhere with Google Flights. Find your next flight, track price changes to get the best deals …"
+    }
+  ]
 }

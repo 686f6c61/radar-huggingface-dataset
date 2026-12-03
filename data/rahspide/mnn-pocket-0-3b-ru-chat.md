@@ -2,100 +2,103 @@
 
 ## Resumen
 
-MNN-Pocket-0.3B-RU-Chat es un modelo de lenguaje de 302,8 millones de parámetros (303M) especializado en instrucciones y conversación en ruso, desarrollado por el usuario Rahspide. Se construye mediante fine-tuning supervisado (SFT) sobre el modelo de continuación de texto Rahspide/MNN-Pocket-0.3B-RU, que a su vez deriva del modelo bilingüe chino/inglés MNN-Pocket-0.3B. La versión actual (v2.0, publicada el 25 de noviembre de 2026) reconstruye por completo la receta de datos respecto a la v1, reduciendo el presupuesto de entrenamiento de 50M a 12,2M de tokens pero mejorando sustancialmente la adherencia a formatos.
+MNN-Pocket-0.3B-RU-Chat es un modelo de lenguaje de tipo asistente conversacional en ruso, desarrollado por el usuario Rahspide, que parte del modelo base de continuacion de texto `Rahspide/MNN-Pocket-0.3B-RU`. Con 302.830.976 parametros reales (303 M), emplea la arquitectura Qwen3 y una ventana de contexto de 40 960 posiciones. Su proposito es pasar de un modelo que "continua" texto a uno que "responde": un asistente de instrucciones en ruso y, de forma secundaria, en ingles.
 
-El modelo resuelve un problema muy concreto: disponer de un asistente conversacional en ruso que quepa en dispositivos de recursos limitados (on-device), con licencia Apache 2.0 y pesos disponibles en safetensors y GGUF. Su tamaño de 0,3B parámetros permite inferencia en CPU y GPUs de gama baja, lo que lo hace relevante para aplicaciones móviles, teclados predictivos o asistentes embebidos donde no es viable desplegar modelos de miles de millones de parámetros.
+La version v2.0, publicada el 25 de noviembre de 2026, reconstruye por completo la receta de ajuste supervisado (SFT) sobre el mismo modelo base. Frente a los 50 M tokens de la v1, la v2 usa 12,2 M tokens de SFT sobre un corpus filtrado de 8,5 M tokens unicos, con una capa sintetica de 1 014 ejemplos que respetan un formato explicito. El resultado declarado es una mejora de cumplimiento de requisitos de 2,52 a 3,81 sobre 5 en 90 prompts evaluados.
 
-La arquitectura es de tipo transformer denso (sin mezcla de expertos), con una ventana de contexto que no se especifica en la información disponible. El modelo está entrenado para responder en lugar de continuar texto, una distinción deliberada frente a su modelo hermano de continuación. Su relevancia actual radica en la combinación de tamaño reducido, licencia permisiva y soporte nativo de ruso, un nicho poco cubierto por los modelos pequeños de código abierto.
+El modelo es relevante por su enfoque en despliegue on-device: su tamano de 303 M parametros, la disponibilidad de pesos GGUF (Q8_0, Q4_K_M y Q4_1) y su integracion con MNN lo situan como candidato para asistentes locales en dispositivos con recursos limitados, especialmente en el dominio del ruso, donde los modelos pequenos de calidad son escasos. La licencia Apache 2.0 facilita su uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (basado en Qwen3, según tags) |
-| Parámetros totales | 302.830.976 (303M) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | GGUF Q8_0, Q4_K_M, Q4_1; safetensors en bf16/fp32 |
-| Idiomas soportados | Ruso (ru), inglés (en) |
+| Arquitectura | Transformer Qwen3 |
+| Parametros totales | 302.830.976 (303 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 40 960 posiciones |
+| Tipos de cuantizacion | GGUF Q8_0, Q4_K_M, Q4_1; safetensors en precision original |
+| Idiomas soportados | Ruso (principal), ingles (replay) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF |
+| Tamano del repositorio | 2,9 GB |
+| Plantilla de chat | ChatML (`<|im_start|>` / `<|im_end|>`) |
+| Libreria | transformers |
+| Modelo base | Rahspide/MNN-Pocket-0.3B-RU |
+| Fecha de creacion | 2026-11-09 (v2.0 desde 2026-11-25) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 303M parámetros derivado de la familia Qwen3, según los tags del repositorio. Se entrena mediante SFT sobre el modelo de continuación Rahspide/MNN-Pocket-0.3B-RU, que previamente recibió preentrenamiento continuado con 1,2B tokens de texto en ruso. La plantilla de chat es ChatML nativa (`<|im_start|>` / `<|im_end|>`), sin modificaciones, y la pérdida se calcula únicamente sobre los tokens del asistente, enmascarando los turnos de sistema y usuario como contexto.
+El modelo es un transformer denso de la familia Qwen3 con 303 M parametros y 40 960 posiciones de contexto. Parte del checkpoint de continuacion de texto `MNN-Pocket-0.3B-RU`, entrenado previamente con preentrenamiento continuado sobre 1.200 M tokens de texto en crudo en ruso, lo que permite que el SFT se centre unicamente en ensenar la forma conversacional sin tener que aprender el idioma desde cero. La plantilla ChatML se hereda del modelo base.
 
-El entrenamiento v2 utilizó 12,2M tokens de SFT en 610 pasos de optimizador, con batches construidos a partir de ejemplos completos (sin ventanas aleatorias de 1.024 tokens como en v1), padding hasta el ejemplo más largo del batch y truncado de respuestas largas en límites de frase. Se usó una proporción 85/15 ruso-inglés por slot, con un 35% de los slots rusos provenientes de una capa de formato sobremuestreada (1.014 ejemplos con requisito explícito de formato). Hiperparámetros: learning rate 1e-4, scheduler coseno, 5% warmup, fine-tuning completo, bf16 con pesos maestros en fp32 sobre una Kaggle T4, aproximadamente 1,1 horas a unos 3.100 tokens/s.
-
-Los datos provienen de dos fuentes: IlyaGusev/saiga_scored (9.723 diálogos filtrados en ruso más 1.014 ejemplos de capa de formato, 4,85M tokens) y HuggingFaceH4/ultrachat_200k (6.000 diálogos en inglés, 3,67M tokens). Los filtros sobre saiga_scored incluyen: solo ruso, descarte de filas marcadas `is_bad_by_regex`, descarte de puntuación del dataset inferior a 6, diálogos de 80–6.000 caracteres y 2–8 turnos, y descarte de filas donde la respuesta del asistente no comparte ninguna palabra de contenido con la pregunta.
+El ajuste supervisado de la v2.0 emplea 12,2 M tokens sobre un corpus de 8,5 M tokens unicos. La mezcla combina `IlyaGusev/saiga_scored` (9 723 dialogos filtrados mas 1 014 ejemplos de capa de formato, 4,85 M tokens) y `HuggingFaceH4/ultrachat_200k` como replay en ingles (6 000 dialogos, 3,67 M tokens). El muestreo es 85/15 ruso/ingles y el 35 % de las ranuras rusas proviene de la capa de formato. La perdida se calcula solo sobre tokens del asistente, enmascarando turnos de sistema y usuario. Los filtros aplicados a `saiga_scored` incluyen: solo ruso, descarte de filas marcadas `is_bad_by_regex`, descarte de puntuacion del dataset inferior a 6, dialogos de 80-6 000 caracteres y 2-8 turnos, descarte de respuestas sin palabra de contenido compartida con la pregunta, y eliminacion de personas de role-play. Las respuestas de mas de 600 tokens se truncan en frontera de frase. La capa de formato es sintetica: un modelo profesor respondio 1 014 preguntas rusas reservadas bajo una instruccion de formato explicita.
 
 ## Capacidades
 
-- Generación de texto conversacional en ruso e inglés, con formato de diálogo multi-turno (system + user + assistant).
-- Seguimiento de instrucciones con requisitos de formato explícitos (la capa de formato se sobremuestreó al 35% de los slots rusos).
-- Respuesta a preguntas (Q&A) y reescrituras cortas.
-- Capacidad bilingüe ruso-inglés, mantenida mediante replay de datos en inglés.
-- No dispone de tool calling ni function calling documentado.
-- No dispone de modo de razonamiento (thinking mode) documentado.
-- No dispone de capacidades de visión ni audio.
-- No está diseñado para continuación de texto ni autocompletado (para eso existe el modelo hermano MNN-Pocket-0.3B-RU).
+- Generacion de texto conversacional en ruso con formato de asistente (respuesta a instrucciones, no continuacion).
+- Seguimiento de instrucciones con requisitos de formato explicito (capa entrenada especificamente para ello).
+- Conversacion multi-turno con contexto de hasta 40 960 tokens.
+- Capacidad bilingue ruso-ingles, con el ruso como idioma principal y el ingles como idioma de replay.
+- Respuestas de tipo Q&A y reescrituras cortas.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- No se documenta modo thinking, vision ni audio.
+- No se documenta capacidad de generacion de codigo o matematicas como objetivo de entrenamiento.
 
 ## Casos de uso
 
-- Asistentes conversacionales embebidos en aplicaciones móviles: el modelo cabe en dispositivos de gama baja gracias a sus 303M parámetros y a las cuantizaciones GGUF Q4, permitiendo chat en ruso sin conexión a servidores externos.
-- Teclados predictivos y sugerencias de texto en ruso: aunque el modelo está orientado a instrucciones, su base de continuación permite integraciones ligeras donde se necesite generar respuestas cortas contextuales.
-- Atención al cliente automatizada de bajo coste: para flujos con preguntas frecuentes y respuestas acotadas en ruso, donde el coste por inferencia es crítico y no se requiere razonamiento complejo.
-- Prototipado rápido de aplicaciones de chat en ruso: con licencia Apache 2.0 y pesos en safetensors, se puede integrar en pipelines de Hugging Face Transformers o TGI sin restricciones comerciales.
-- Educación y práctica de idiomas: generación de respuestas en ruso para ejercicios de conversación, con la ventaja de que el modelo responde en lugar de continuar el texto del usuario.
-- Despliegue en entornos con GPUs de gama baja o CPU: al ser un modelo de 0,3B, puede ejecutarse en una RTX 3060 o incluso en CPU con llama.cpp u Ollama usando GGUF Q4_K_M.
-- Filtrado y reescritura de textos cortos en ruso: tareas de normalización o reformulación de frases donde no se necesita un modelo grande.
+- Asistentes conversacionales locales en ruso: el modelo responde a mensajes de sistema y usuario en formato ChatML, adecuado para integrarse en aplicaciones de escritorio o moviles que requieran inferencia on-device sin conexion.
+- Autocompletado y sugerencias de teclado en ruso: aunque el modelo esta orientado a responder, su base de continuacion permite usarlo en tareas de completado de prefijo si se emplea el checkpoint base `MNN-Pocket-0.3B-RU` en su lugar; para el chat se usaria este checkpoint.
+- Q&A de dominio general en ruso: con 40 960 posiciones de contexto puede manejar documentos largos y conversaciones extensas en un solo prompt.
+- Reescritura y resumen de textos cortos en ruso: el entrenamiento con respuestas truncadas en frontera de frase y la capa de formato lo hacen adecuado para tareas de transformacion de texto con requisitos de estructura.
+- Prototipado rapido de asistentes bilingues ruso-ingles: el 15 % de replay en ingles permite mantener competencia basica en ingles sin sacrificar el rendimiento en ruso.
+- Despliegue en entornos con CPU: los pesos GGUF Q4_K_M y Q4_1 alcanzan 84-85 tok/s en una CPU x86 de 16 hilos, lo que permite servir el modelo sin GPU en aplicaciones de baja concurrencia.
+- Evaluacion e investigacion de SFT de bajo presupuesto: la documentacion detallada de la receta v1 frente a v2 sirve como referencia para estudiar el impacto de la calidad del corpus frente al volumen de tokens.
 
 ## Benchmarks y rendimiento
 
-La model card reporta una evaluación propia sobre 90 prompts con requisito explícito de formato, comparando v1 y v2:
-
-| Métrica | v1 | v2 |
+| Benchmark | Resultado | Contexto |
 |---|---|---|
-| Cumplimiento de requisito (escala 1–5), media | 2,52 | 3,81 |
-| Diferencia pareada frente a v1 | — | +1,29 (t = 6,9, n = 90) |
+| ARC-Challenge | 26,2 % | Pesos publicos, medido por True Performance Network Workbench |
+| Cumplimiento de requisitos (escala 1-5) | 3,81 (v2) frente a 2,52 (v1) | 90 prompts con requisito explicito, diferencia pareada +1,29 (t = 6,9, n = 90) |
+| Velocidad de generacion | 84-85 tok/s | Builds Q4_K_M y Q4_1, CPU x86 de 16 hilos |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en bf16/fp16 (303M × 2 bytes), alrededor de 0,3 GB en GGUF Q4_K_M y 0,15 GB en Q4_1 (estimación teórica de pesos; el runtime añade overhead).
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; una RTX 3060, RTX 4060 o T4 son suficientes. Para entrenamiento, una Kaggle T4 fue suficiente (1,1 horas).
-- Cabe en GPUs de consumo: sí, en cualquier GPU consumer moderna (GTX 1650, RTX 3050, RTX 4090) e incluso en CPU.
-- Opciones de despliegue: transformers (safetensors), llama.cpp, Ollama y TGI (el repo incluye tag `text-generation-inference` y `endpoints_compatible`); también hay build MNN para despliegue on-device.
-- Latencia y throughput estimados: el entrenamiento reporta ~3.100 tokens/s en una T4; no se proporcionan cifras de inferencia. Para un modelo de 0,3B, se espera throughput alto en GPU y decenas de tokens por segundo en CPU con cuantización Q4.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 303 M parametros, en FP16 el peso ronda los 0,6 GB y en Q4_K_M aproximadamente 0,2 GB, mas el coste de KV cache para 40 960 posiciones.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer con al menos 2-4 GB de VRAM puede alojar el modelo en cuantizacion.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (RTX 3060, RTX 4090, etc.) en cuantizacion GGUF.
+- Opciones de despliegue: llama.cpp y Ollama mediante los pesos GGUF; transformers para safetensors; MNN para despliegue on-device (build MNN disponible en el repositorio); text-generation-inference segun los tags del repositorio.
+- Latencia y throughput: 84-85 tok/s en CPU x86 de 16 hilos con Q4_K_M y Q4_1. No se documenta throughput en GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| MNN-Pocket-0.3B-RU-Chat | 303M | No disponible | ru, en | Apache 2.0 | safetensors, GGUF |
-| Qwen2.5-0.5B-Instruct | 494M | 32.768 tokens | multilingüe (incl. ru) | Apache 2.0 | safetensors, GGUF |
-| SmolLM2-360M-Instruct | 362M | 8.192 tokens | principalmente en | Apache 2.0 | safetensors, GGUF |
-| TinyLlama-1.1B-Chat | 1,1B | 2.048 tokens | en (limitado ru) | Apache 2.0 | safetensors, GGUF |
+| MNN-Pocket-0.3B-RU-Chat (este) | 303 M | 40 960 | ru, en | Apache 2.0 | Asistente ruso on-device, ARC-Challenge 26,2 % |
+| Rahspide/MNN-Pocket-0.3B-RU | 303 M | 40 960 | ru, en | Apache 2.0 | Modelo base de continuacion de texto, no asistente |
+| Qwen3 (familia base) | no disponible | no disponible | zh, en | no disponible | Arquitectura de referencia; el base MNN-Pocket es bilingue zh/en sin ruso |
+| Modelos pequenos de chat en ruso | no disponible | no disponible | ru | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparativa es orientativa: Qwen2.5-0.5B-Instruct y SmolLM2-360M-Instruct son alternativas de tamaño similar con licencia Apache 2.0, pero ninguno está específicamente optimizado para ruso. TinyLlama-1.1B-Chat es mayor y con contexto más corto. No se dispone de datos de benchmarks comparativos en la información proporcionada para establecer una comparación cuantitativa de rendimiento.
+No se dispone de datos de benchmarks comparativos con alternativas de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Tamaño muy reducido (303M parámetros): capacidad de razonamiento y conocimiento factual limitados en comparación con modelos de miles de millones de parámetros; riesgo elevado de alucinación en preguntas factuales.
-- Entrenado principalmente en ruso e inglés; el rendimiento en otros idiomas no está garantizado.
-- La longitud de contexto no está documentada, lo que dificulta planificar despliegues con conversaciones largas.
-- No soporta tool calling ni function calling, lo que limita su uso en pipelines de agentes.
-- Los datos de entrenamiento provienen de saiga_scored y ultrachat_200k, con posibles sesgos heredados de esas fuentes (estilo, temáticas y sesgos de los datasets originales).
-- La evaluación reportada es interna (90 prompts) y no incluye benchmarks estándar; la comparación con otros modelos es limitada.
-- Licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las licencias de los datasets de entrenamiento (saiga_scored: ver su model card; ultrachat_200k: MIT).
-- El modelo está diseñado para responder, no para continuar texto; usarlo para autocompletado producirá resultados deficientes.
-- No se documentan medidas de seguridad, filtrado de contenido dañino ni alineación más allá del SFT.
+- El modelo esta entrenado principalmente en ruso; su competencia en ingles es limitada (solo 15 % de replay) y no se documenta soporte de otros idiomas.
+- Riesgo de alucinacion inherente a un modelo de 303 M parametros; la model card no reporta tasas de factualidad.
+- El benchmark ARC-Challenge de 26,2 % indica un rendimiento bajo en razonamiento, coherente con el tamano del modelo.
+- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso, por lo que no es adecuado para pipelines agenticos.
+- El modelo base es de continuacion de texto; si se usa para autocompletado en lugar de chat, respondera en lugar de continuar, segun advierte el autor.
+- La capa de formato se entreno con un modelo profesor sintetico; puede heredar sesgos o errores de ese profesor.
+- Los datos de entrenamiento provienen de `saiga_scored` (licencia segun su propia model card) y `ultrachat_200k` (MIT); la licencia Apache 2.0 del modelo no exime de verificar las licencias de los datasets aguas arriba para uso comercial.
+- El repositorio conserva los pesos v1 en la rama `v1`; verificar la version al descargar para reproducir resultados.
+- No se documentan evaluaciones de sesgo, toxicidad ni seguridad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Rahspide/MNN-Pocket-0.3B-RU-Chat
+- Modelo base: https://huggingface.co/Rahspide/MNN-Pocket-0.3B-RU
 - Rama v1: https://huggingface.co/Rahspide/MNN-Pocket-0.3B-RU-Chat/tree/v1
-- Modelo base (continuación): https://huggingface.co/Rahspide/MNN-Pocket-0.3B-RU
-- Dataset saiga_scored: https://huggingface.co/datasets/IlyaGusev/saiga_scored
-- Dataset ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset Saiga: https://huggingface.co/datasets/IlyaGusev/saiga_scored
+- Dataset UltraChat 200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k

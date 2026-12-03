@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "Omni-Reason/Omni-Reason-1",
+  "slug": "omni-reason-omni-reason-1",
+  "author": "Omni-Reason",
+  "url": "https://huggingface.co/Omni-Reason/Omni-Reason-1",
+  "created_at": "2026-11-25T15:44:42.000Z",
+  "updated_at": "2026-11-27T11:40:29.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "video-to-video",
+  "library": "diffusers",
+  "languages": [],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "video-to-video",
+    "license:other",
+    "diffusers:OmniReasonPipeline",
+    "region:us"
+  ],
+  "likes": 13,
+  "downloads_30d": 66,
+  "trending_score": 13,
+  "parameters": 13124889728,
+  "parameters_human": "13.12B",
+  "storage_bytes": 56078454035,
+  "storage_human": "56.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Omni | Faites de la trottinette électrique en fauteuil roulant !",
+      "url": "https://www.omni.community/",
+      "snippet": "Chez Omni nous vous proposons d'utiliser les trottinettes électriques pour motoriser votre fauteuil roulant de manière efficace, pas …"
+    },
+    {
+      "title": "Analytique et IA dans une plateforme rapide et évolutive - Omni Analytics",
+      "url": "https://omni.co/fr",
+      "snippet": "Taha Le Bras a mis en place Omni chez Brevo pour remplacer Metabase, Tableau, Qlik et Looker afin de créer une véritable culture …"
+    },
+    {
+      "title": "Gemini Omni – Create & edit videos as easy as having a conversation",
+      "url": "https://gemini.google/overview/video-generation/",
+      "snippet": "Gemini Omni will replace Veo in the Gemini app. Omni combines Gemini's core intelligence with advanced generative media …"
+    },
+    {
+      "title": "OMNI - Les experts pour votre stratégie fiscale",
+      "url": "https://www.omni-a.fr/",
+      "snippet": "Omni est un cabinet d'avocats dédié à la stratégie fiscale et à la fiscalité transactionnelle, au service des entreprises, investisseurs et …"
+    }
+  ]
+}

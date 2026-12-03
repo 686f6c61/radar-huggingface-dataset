@@ -2,88 +2,88 @@
 
 ## Resumen
 
-Flint-abliterated-GGUF es una versión cuantizada en formato GGUF del modelo Flint, desarrollado originalmente por RecursiveSI y redistribuido por el usuario orcarouter. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) con aproximadamente 39.800 millones de parámetros totales, orientado a generación de texto, razonamiento, programación y flujos agénticos. La variante "abliterated" indica que se ha aplicado una técnica de eliminación de direcciones de rechazo en el espacio de activaciones, con el objetivo de reducir las negativas del modelo ante peticiones que el modelo base rechazaría.
+Flint-abliterated-GGUF es una versión cuantizada en formato GGUF del modelo base RecursiveSI/flint, publicada por el usuario orcarouter en Hugging Face. Se trata de un modelo de arquitectura Mixture of Experts (MoE) de aproximadamente 39.800 millones de parámetros totales, con pesos en precisión mixta y cuantización generada mediante imatrix, pensado para su ejecución local a través de llama.cpp. La variante "abliterated" indica que se ha aplicado una técnica de ablación de direcciones de rechazo en el espacio de activaciones, orientada a reducir las negativas del modelo a responder determinados prompts.
 
-El modelo se distribuye exclusivamente en formato GGUF, lo que lo hace compatible con llama.cpp y con los entornos de inferencia local que lo consumen (Ollama, LM Studio, entre otros). La presencia de las etiquetas "mixed-precision", "imatrix" y "gptq" sugiere que las cuantizaciones se han generado con matrices de importancia y precisión mixta para preservar la calidad en los niveles bajos de bits. El repositorio ocupa 36,4 GB y acumula cerca de 7.500 descargas y 73 "likes" en el momento de la consulta.
+El modelo está etiquetado para generación de texto, razonamiento, programación y flujos agénticos, con soporte declarado de inglés y chino. Su relevancia actual radica en que ofrece un MoE de casi 40.000 millones de parámetros en un formato que puede desplegarse en infraestructura local sin depender de APIs propietarias, aunque el repositorio está restringido (gated) y requiere aceptar condiciones de acceso en Hugging Face.
 
-Es relevante ahora porque cubre un nicho concreto: usuarios que quieren ejecutar localmente un MoE de casi 40.000 millones de parámetros con capacidades de razonamiento y código, sin restricciones de alineación estrictas, y con licencia Apache 2.0. No obstante, el acceso está restringido (gated) y los idiomas declarados son únicamente inglés y chino.
+La ficha se basa exclusivamente en los metadatos públicos del repositorio. No se dispone de información sobre la composición del dataset de entrenamiento, el número de tokens procesados ni resultados de benchmarks, por lo que esos apartados se marcan como no disponibles.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) |
-| Parametros totales | 39.785.287.456 (~39,8 B) |
-| Parametros activos | no disponible |
+| Arquitectura | Mixture of Experts (MoE), según etiquetas del repositorio; detalles de capas no disponibles |
+| Parámetros totales | 39.785.287.456 (~39,8 mil millones) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con variantes de precisión mixta e imatrix (niveles concretos no disponibles) |
-| Idiomas soportados | en, zh |
+| Tipos de cuantización | GGUF con precisión mixta e imatrix; niveles concretos (Q4_K_M, Q5_K_M, etc.) no disponibles |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (librería gguf, compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible confirma que el modelo emplea una arquitectura Mixture of Experts, heredada del modelo base RecursiveSI/flint. Las etiquetas del repositorio mencionan "moe", "mixed-precision" e "imatrix", lo que indica que las cuantizaciones GGUF se han construido con matrices de importancia para minimizar la pérdida de calidad, y que algunas capas pueden mantener mayor precisión que otras dentro del mismo archivo. También aparece la etiqueta "gptq", aunque no se detalla si se refiere a un paso intermedio del pipeline de cuantización o a una variante adicional.
+El repositorio identifica el modelo como MoE y lo deriva del checkpoint RecursiveSI/flint mediante cuantización GGUF con precisión mixta e imatrix. La etiqueta "abliterated" señala que se ha practicado una ablación de la dirección de rechazo sobre el modelo base, una técnica que modifica las activaciones internas para eliminar el comportamiento de negativa ante ciertas categorías de prompts. No se especifican en la información disponible el número de expertos, el enrutador, la dimensión oculta, el número de capas ni la ventana de contexto nativa.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alineación. La modificación "abliterated" consiste, en la práctica habitual, en la sustracción de la dirección de rechazo del espacio de activaciones, pero no se documentan en la información proporcionada los detalles concretos del procedimiento aplicado ni las capas afectadas. Tampoco se especifican innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+Tampoco hay datos públicos en el repositorio sobre el volumen de tokens de entrenamiento, la composición del corpus, el uso de RLHF o DPO, ni innovaciones técnicas del modelo base más allá de las etiquetas que mencionan razonamiento, programación y capacidades agénticas. Cualquier afirmación adicional sobre el proceso de entrenamiento sería especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento y resolución de problemas, según las etiquetas "reasoning" del repositorio.
+- Generación de texto conversacional multi-turno, según la etiqueta "conversational" del repositorio.
+- Razonamiento y resolución de problemas, indicado por la etiqueta "reasoning".
 - Generación y asistencia en programación ("coding").
 - Flujos agénticos y razonamiento multi-paso ("agentic").
-- Comportamiento "uncensored": la variante abliterated reduce los rechazos ante peticiones que el modelo base declinaría.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible") y uso conversacional.
-- No se documenta soporte de tool calling, visión, audio ni modo "thinking" explícito en la información disponible.
+- Soporte declarado de inglés y chino.
+- Comportamiento "uncensored" derivado de la ablación, orientado a reducir rechazos en prompts sensibles.
+- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere despliegue mediante servidores compatibles con la API de OpenAI a través de llama.cpp.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Asistencia de programación en local: el modelo puede integrarse en editores o pipelines de CI/CD para generar y revisar código, aprovechando su orientación a "coding" y su formato GGUF para ejecución sin dependencia de la nube.
-- Razonamiento multi-paso sobre documentos: útil para tareas de análisis encadenado donde se requiere descomponer un problema en pasos, gracias a la etiqueta "agentic" y a la arquitectura MoE que reduce el coste computacional por token activo.
-- Despliegue de agentes locales: al ser compatible con llama.cpp y distribuirse en GGUF, puede servir como motor de agentes en entornos aislados o con requisitos de privacidad, siempre que se trabaje en inglés o chino.
-- Experimentación en investigación sobre alineación: la variante abliterated permite estudiar el comportamiento del modelo sin las direcciones de rechazo, comparándolo con el modelo base para analizar sesgos y mecanismos de negativa.
-- Generación de contenido en inglés y chino: redacción, resumen y reescritura en ambos idiomas, con la ventaja de ejecución local y licencia Apache 2.0 para uso comercial.
-- Prototipado rápido con Ollama o LM Studio: al estar en GGUF, se puede cargar en herramientas de escritorio para pruebas de concepto sin infraestructura dedicada.
-- Fine-tuning posterior sobre la base cuantizada: aunque el GGUF no es el formato ideal para reentrenar, sirve para evaluar el comportamiento antes de invertir en la versión completa en safetensors.
+- Despliegue local de un asistente conversacional: al estar en formato GGUF y ser compatible con llama.cpp, puede ejecutarse en estaciones de trabajo con GPU de consumo o en servidores propios, manteniendo las conversaciones fuera de APIs de terceros.
+- Generación de código en entornos con requisitos de privacidad: el modelo puede integrarse en editores o pipelines internos donde el código no debe salir de la infraestructura de la organización, aprovechando su orientación a programación.
+- Prototipado de agentes autónomos: la etiqueta "agentic" y el formato GGUF permiten montar bucles de razonamiento multi-paso con llama.cpp como backend en entornos de investigación.
+- Investigación sobre alineación y filtros de seguridad: la variante abliterated es útil para estudiar cómo la ablación de direcciones de rechazo afecta al comportamiento del modelo en comparación con el base.
+- Procesamiento bilingüe inglés-chino: tareas de traducción, resumen o atención al cliente en mercados que requieran ambos idiomas, dentro de las capacidades declaradas.
+- Experimentación con arquitecturas MoE en hardware limitado: al ser un MoE cuantizado, permite estudiar el comportamiento de modelos de este tipo sin disponer de clústeres de GPU de gran escala, aunque el rendimiento real dependerá de los parámetros activos, que no se han publicado.
+- Entornos de evaluación con restricciones de contenido: para equipos que necesitan medir la robustez de sus propios filtros externos sin que el modelo añada rechazos propios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con ~39,8 B de parámetros, una cuantización de 4 bits ronda los 20-24 GB de pesos; una de 5-6 bits se sitúa en torno a 28-32 GB; una de 8 bits supera los 40 GB. Estas cifras son estimaciones por tamaño y no proceden de la información proporcionada.
-- GPU recomendadas: para cuantizaciones altas, A100 80 GB, H100 o dos GPU de 24 GB en paralelo; para 4 bits, una RTX 4090 (24 GB) o RTX 3090 (24 GB) puede ser suficiente si el contexto es moderado.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones de 4 bits y contexto limitado; en tarjetas de 16 GB probablemente no sin offloading a CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; vLLM y TGI no consumen GGUF de forma nativa.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: con ~39,8 mil millones de parámetros totales, una cuantización de 4 bits requeriría del orden de 20-24 GB solo para los pesos, más overhead de contexto y caché KV; una cuantización de 8 bits superaría los 40 GB. Los niveles exactos publicados no están disponibles.
+- GPU recomendadas: no disponibles de forma oficial. Por tamaño, un despliegue completo encajaría en A100 40/80 GB, H100 o configuraciones multi-GPU. En GPU de consumo, una RTX 4090 (24 GB) podría alojar cuantizaciones de 4 bits ajustadas, con posible offload a RAM.
+- GPU de consumo: viable en el límite con cuantizaciones bajas y contexto reducido; en tarjetas de 16 GB o menos probablemente requerirá offload parcial a CPU.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, servidores compatibles con la API de OpenAI); la etiqueta "endpoints_compatible" apunta a este tipo de servidores. vLLM y TGI no están confirmados para este repositorio GGUF.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Flint-abliterated-GGUF | ~39,8 B (MoE) | no disponible | Apache 2.0 | GGUF | Variante sin censura, acceso restringido |
-| Modelo base RecursiveSI/flint | no disponible | no disponible | no disponible | safetensors (presumible) | Referencia original sin abliteration |
-| Alternativas MoE de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la información proporcionada |
+No se dispone de datos de benchmarks ni de parámetros activos que permitan una comparación rigurosa con alternativas. La siguiente tabla recoge únicamente lo verificable a partir de los metadatos.
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con modelos alternativos de la misma categoría.
+| Modelo | Parámetros totales | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Flint-abliterated-GGUF (este) | ~39,8 B (MoE) | no disponible | Apache 2.0 | GGUF | Variante abliterated, acceso restringido |
+| RecursiveSI/flint (base) | no disponible | no disponible | no disponible | safetensors (presumible) | Modelo original sin ablación |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | Sin datos para comparar |
 
 ## Limitaciones y advertencias
 
-- Solo se declaran los idiomas inglés y chino; el rendimiento en castellano no está garantizado y probablemente sea deficiente.
-- La modificación "abliterated" elimina las direcciones de rechazo, lo que incrementa el riesgo de generar contenido dañino, sesgado o inexacto sin filtros; no es apta para despliegues públicos sin moderación adicional.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se han publicado evaluaciones de fidelidad para esta variante.
-- El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
-- No se documentan la longitud de contexto ni los parámetros activos, lo que dificulta planificar despliegues y estimar costes.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar que la cadena de modelos base (RecursiveSI/flint) no imponga restricciones adicionales.
-- El formato GGUF limita el fine-tuning directo; para reentrenar conviene partir del modelo base en safetensors.
-- No hay información sobre sesgos específicos medidos, pero la eliminación de rechazos puede amplificar sesgos presentes en los datos de entrenamiento originales.
+- La ablación de rechazo puede aumentar la probabilidad de respuestas dañinas, inexactas o inapropiadas; no debe desplegarse en producción orientada a usuarios finales sin filtros externos robustos.
+- Riesgo de alucinación inherente a los modelos generativos; no hay datos de evaluación que permitan cuantificarlo.
+- Idiomas limitados a inglés y chino según el repositorio; el rendimiento en castellano no está garantizado.
+- Longitud de contexto desconocida, lo que impide planificar aplicaciones con documentos largos.
+- El repositorio es de acceso restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos.
+- Aunque la licencia declarada es Apache 2.0, conviene verificar las condiciones del modelo base RecursiveSI/flint, ya que la licencia del derivado puede estar condicionada por la del original.
+- No se especifican parámetros activos del MoE, por lo que las estimaciones de rendimiento y latencia son inciertas.
+- Ausencia de benchmarks publicados: no hay evidencia verificable de su calidad frente a alternativas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/orcarouter/Flint-abliterated-GGUF
 - Modelo base: https://huggingface.co/RecursiveSI/flint
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
-- LM Studio: https://lmstudio.ai
+- llama.cpp (runtime compatible): https://github.com/ggerganov/llama.cpp

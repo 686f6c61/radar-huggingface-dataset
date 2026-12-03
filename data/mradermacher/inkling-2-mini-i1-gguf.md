@@ -1,84 +1,107 @@
 # mradermacher/Inkling-2-Mini-i1-GGUF
 
 ## Resumen
-Inkling-2-Mini es un modelo multimodal de tipo image-text-to-text desarrollado por Thinking Machines, distribuido bajo licencia Apache 2.0. Se trata de un modelo con arquitectura MoE (mixture of experts) de aproximadamente 26.070 millones de parametros totales, disenado para tareas conversacionales que combinan entrada de imagen y texto. La ficha que nos ocupa corresponde a la cuantizacion GGUF realizada por mradermacher, que permite ejecutar el modelo en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
 
-Esta version concreta, Inkling-2-Mini-i1-GGUF, emplea cuantizaciones ponderadas con imatrix (importancia matrix) para preservar la calidad del modelo original durante la compresion. El repositorio incluye un unico quant publicado, i1-Q2_K, de aproximadamente 11 GB, ademas del fichero imatrix necesario para generar cuantizaciones propias. La relevancia de esta publicacion radica en que facilita el despliegue local de un modelo MoE multimodal de 26B en hardware de consumo, algo impensable con los pesos originales en precision completa.
+Inkling-2-Mini-i1-GGUF es la distribucion en formato GGUF del modelo Inkling-2-Mini desarrollado por Thinking Machines, publicada por el usuario mradermacher. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura de mezcla de expertos (MoE) y 26.070.385.152 parametros totales, orientado a tareas conversacionales y de comprension de imagenes combinadas con texto. Esta version concreta no es un modelo nuevo, sino una recuantizacion optimizada del modelo base original, pensada para su ejecucion en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-El modelo base esta orientado a conversacion multimodal en ingles y su licencia permisiva (Apache 2.0) lo hace atractivo para integracion en productos comerciales. No obstante, la informacion publicada sobre el modelo original es muy limitada: no se detallan la longitud de contexto, la composicion del dataset de entrenamiento ni resultados de benchmarks.
+La relevancia de esta publicacion radica en que pone al alcance de equipos con GPUs de gama alta consumer un modelo multimodal de 26 mil millones de parametros en cuantizaciones que van desde los 8,7 GB (IQ1_S) hasta los 23,6 GB (Q6_K). El uso de cuantizaciones con imatrix (marcadas con el prefijo i1) permite conservar mas calidad que las cuantizaciones estaticas equivalentes, lo que resulta especialmente util en los rangos bajos de bits por peso.
+
+El modelo esta publicado bajo licencia Apache 2.0, lo que facilita su uso comercial sin restricciones adicionales, y declara soporte unicamente para el idioma ingles. La ficha se centra en la version GGUF; los datos de arquitectura interna, contexto y entrenamiento del modelo base no estan detallados en la informacion disponible y se indican como tales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer multimodal image-text-to-text |
-| Parametros totales | 26.070.385.152 (~26,07 mil millones) |
+| Arquitectura | MoE (mezcla de expertos) multimodal, image-text-to-text |
+| Parametros totales | 26.070.385.152 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K (publicado); imatrix disponible para generar quants propios (Q2_K, IQ3_XXS, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, IQ4_XS, entre otros segun la model card) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (con imatrix) |
+| Idiomas soportados | en (ingles) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizacion); modelo base en safetensors via transformers |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tamano del repositorio | 311,6 GB |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Cuantizador | mradermacher |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
-El modelo base, thinkingmachines/Inkling-2-Mini, emplea una arquitectura MoE (mixture of experts) con capacidades multimodales de tipo image-text-to-text. La etiqueta "moe" en los tags de Hugging Face confirma el uso de mezcla de expertos, aunque no se especifica el numero de expertos, el numero de expertos activos por token ni el tamano de cada experto. Tampoco se detalla la longitud de contexto soportada ni si incorpora innovaciones como atencion lineal, decodificacion especulativa o modos de razonamiento extendido.
 
-En cuanto al entrenamiento, la informacion disponible no incluye el numero de tokens procesados, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. La model card del repositorio GGUF se limita a indicar que se trata de cuantizaciones ponderadas con imatrix del modelo original, sin aportar detalles sobre el proceso de entrenamiento del modelo base. Esta ausencia de informacion tecnica es una limitacion importante a la hora de evaluar el modelo.
+El modelo base Inkling-2-Mini emplea una arquitectura de mezcla de expertos (MoE) con capacidades multimodales de tipo image-text-to-text, segun las etiquetas declaradas en la model card. Esto implica que el modelo procesa simultaneamente entradas de imagen y texto y genera respuestas textuales. El numero total de parametros asciende a 26.070.385.152, aunque no se especifica cuantos de ellos estan activos por token, dato habitual en modelos MoE pero ausente en la informacion disponible.
 
-La cuantizacion i1-Q2_K publicada utiliza una matriz de importancia (imatrix) generada a partir de datos de calibracion, lo que segun la propia model card mejora la calidad frente a cuantizaciones estaticas equivalentes. El autor recomienda IQ3_XXS como alternativa de mejor calidad que Q2_K para tamanos similares.
+La version aqui descrita es una recuantizacion con imatrix generada por mradermacher a partir del modelo original de Thinking Machines. El proceso de cuantizacion con imatrix utiliza una matriz de importancia calculada sobre un corpus de calibracion para asignar mas bits a los pesos mas relevantes, lo que mejora la calidad respecto a las cuantizaciones estaticas del mismo tamano. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles, orientada a dialogos multi-turno.
-- Comprension de imagenes combinadas con texto (image-text-to-text), lo que permite responder preguntas sobre contenido visual.
-- Arquitectura MoE que, en teoria, ofrece mayor eficiencia computacional por token al activar solo un subconjunto de expertos (aunque no se especifica cuantos).
-- Capacidad de ejecucion local mediante llama.cpp y herramientas compatibles con GGUF.
-- Soporte de cuantizacion agresiva (Q2_K) que reduce el modelo a unos 11 GB.
-- No se documenta soporte explicito de tool calling, function calling, capacidades de agente, modo thinking ni procesamiento de audio.
+
+- Generacion de texto conversacional multi-turno.
+- Comprension de imagenes combinadas con texto (image-text-to-text): descripcion de imagenes, respuesta a preguntas visuales y razonamiento sobre contenido grafico.
+- Razonamiento multimodal: integracion de informacion visual y textual en una misma respuesta.
+- Soporte de cuantizaciones de muy bajo bit (IQ1, IQ2) para entornos con recursos limitados.
+- Compatibilidad con el ecosistema llama.cpp y herramientas derivadas (Ollama, LM Studio, etc.).
+- Capacidades de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Modo thinking, vision avanzada o audio: solo vision confirmada; el resto no disponible.
 
 ## Casos de uso
-- Asistencia conversacional multimodal en local: el modelo puede gestionar dialogos que incluyan imagenes, adecuado para prototipos de asistentes personales que necesiten privacidad y no dependan de la nube, gracias a su formato GGUF ejecutable en hardware de consumo.
-- Analisis de capturas de pantalla y documentos escaneados: un desarrollador puede integrar el modelo en una herramienta de escritorio que describa o responda preguntas sobre imagenes, aprovechando la capacidad image-text-to-text y la licencia Apache 2.0 para uso comercial.
-- Educacion y accesibilidad: generacion de descripciones de imagenes para personas con discapacidad visual, ejecutandose en equipos modestos gracias a la cuantizacion Q2_K de 11 GB.
-- Prototipado rapido de aplicaciones multimodales: investigadores que necesiten validar una idea con un modelo MoE de 26B sin acceso a GPUs de datacenter pueden usar la version GGUF en una estacion de trabajo con 12-16 GB de VRAM.
-- Procesamiento por lotes de imagenes con preguntas asociadas: en pipelines offline donde la latencia no es critica, el modelo puede clasificar o describir lotes de imagenes con prompts de texto.
-- Experimentacion con tecnicas de cuantizacion: el fichero imatrix publicado permite a otros desarrolladores generar sus propios quants y comparar la degradacion de calidad, un caso de uso orientado a la comunidad de investigacion en compresion de modelos.
+
+- Descripcion automatica de imagenes en ingles: el modelo puede recibir una imagen y generar una descripcion textual detallada, util para sistemas de accesibilidad o catalogacion de contenido visual.
+- Respuesta a preguntas sobre documentos escaneados: combinando OCR previo y entrada de imagen, el modelo puede responder preguntas sobre facturas, formularios o capturas de pantalla en ingles.
+- Asistente conversacional multimodal en local: con la cuantizacion Q4_K_M (17,6 GB) puede desplegarse en una GPU consumer de 24 GB para mantener conversaciones que incluyan imagenes sin enviar datos a la nube.
+- Moderacion de contenido visual: el modelo puede analizar imagenes y texto asociado para detectar contenido inapropiado en plataformas, ejecutandose en infraestructura propia gracias a la licencia Apache 2.0.
+- Prototipado rapido de aplicaciones vision-lenguaje: las cuantizaciones IQ2 e IQ3 (entre 9,7 y 14,3 GB) permiten experimentar en GPUs de 12-16 GB antes de escalar a la version completa.
+- Analisis de capturas de pantalla en herramientas de soporte tecnico: el modelo puede interpretar la imagen de una pantalla de error y generar una explicacion o pasos de resolucion en ingles.
+- Investigacion en eficiencia de cuantizacion: la disponibilidad de 24 variantes de cuantizacion con imatrix permite estudiar el compromiso entre tamano y calidad en un modelo MoE multimodal de 26B.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el unico quant publicado (i1-Q2_K) ocupa aproximadamente 11 GB, por lo que se necesita al menos 12 GB de VRAM para cargarlo completo en GPU; con offloading parcial a CPU puede ejecutarse con menos VRAM a costa de latencia.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 3090 (24 GB) o RTX 4080 (16 GB) para el quant Q2_K completo en GPU. Para quants mayores (Q4_K_M, Q5_K_M, Q6_K) seria necesario generar los ficheros a partir del imatrix y disponer de 16-24 GB o mas de VRAM.
-- Cabe en GPU de consumo: si, en tarjetas con 12 GB o mas para el quant Q2_K; en tarjetas de 8 GB requeriria offloading parcial.
-- Opciones de despliegue: llama.cpp, Ollama (previa conversion o importacion del GGUF), y cualquier runtime compatible con GGUF. Para los pesos originales en safetensors, transformers con aceleracion por GPU. No se confirma soporte de vLLM o TGI para este formato.
-- Latencia y throughput estimados: no disponible. Al ser un modelo MoE, el throughput depende del numero de parametros activos, dato no publicado.
+
+- VRAM estimada para inferencia segun cuantizacion (solo pesos, sin overhead de contexto):
+  - IQ1_S: ~8,7 GB
+  - IQ2_M: ~10,8 GB
+  - IQ3_S: ~12,7 GB
+  - IQ4_XS: ~14,5 GB
+  - Q4_K_M: ~17,6 GB
+  - Q5_K_M: ~20,0 GB
+  - Q6_K: ~23,6 GB
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M, Q5_K_M y Q6_K; RTX 4080/4070 Ti Super (16 GB) para Q4_K_S e IQ4_XS; RTX 4060 Ti 16 GB o RTX 3080 12 GB para IQ3_M e IQ3_S; A100/H100 para despliegues concurrentes con contexto largo.
+- Cabe en GPU consumer: si, desde IQ1_S (8,7 GB) en GPUs de 12 GB, hasta Q6_K (23,6 GB) en GPUs de 24 GB. Las cuantizaciones IQ1 e IQ2 requieren al menos 10-12 GB de VRAM para dejar margen al contexto y al proyector multimodal.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI.
+- Nota sobre vision: los ficheros mmproj necesarios para el procesamiento de imagenes se encuentran en el repositorio estatico https://huggingface.co/mradermacher/Inkling-2-Mini-GGUF, no en este repositorio i1.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini (este) | 26,07B (MoE) | no disponible | Apache 2.0 | GGUF, safetensors | Multimodal image-text-to-text |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se dispone de informacion sobre modelos de la misma categoria y tamano en la documentacion proporcionada |
+No se dispone de datos de benchmarks ni de especificaciones completas del modelo base que permitan una comparacion cuantitativa fiable con alternativas de la misma categoria. Se indica a continuacion una comparacion estructural basica.
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos alternativos de la misma categoria, ya que la informacion proporcionada no incluye modelos comparables ni resultados de rendimiento.
+| Modelo | Parametros | Arquitectura | Contexto | Licencia | Formato |
+|---|---|---|---|---|---|
+| Inkling-2-Mini (este, GGUF) | 26,07 B | MoE multimodal | no disponible | Apache 2.0 | GGUF |
+| Modelo base Inkling-2-Mini | 26,07 B | MoE multimodal | no disponible | Apache 2.0 | safetensors |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
-- Solo soporta ingles; no se documenta capacidad multilingue, lo que limita su uso en castellano u otros idiomas.
-- La cuantizacion Q2_K es agresiva y puede degradar notablemente la calidad respecto al modelo original, especialmente en tareas de razonamiento y comprension de imagenes. El autor sugiere IQ3_XXS como alternativa de mayor calidad.
-- No se han publicado benchmarks, por lo que no es posible evaluar objetivamente su rendimiento frente a alternativas.
-- Se desconoce la longitud de contexto, lo que impide planificar su uso en tareas que requieran ventanas largas.
-- Riesgo de alucinacion inherente a los modelos generativos, sin datos especificos sobre su incidencia en este modelo.
-- No se documentan sesgos conocidos ni medidas de mitigacion aplicadas durante el entrenamiento.
-- Aunque la licencia Apache 2.0 permite uso comercial, la falta de informacion sobre el dataset de entrenamiento impide descartar riesgos de propiedad intelectual en los datos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que la cuantizacion es muy reciente y no ha sido validada por la comunidad.
-- Al ser un modelo MoE, el consumo de memoria puede ser mayor que el sugerido por los parametros activos, ya que todos los expertos deben residir en memoria.
+
+- El modelo solo declara soporte para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Riesgo de alucinacion inherente a los modelos generativos, especialmente en tareas de descripcion de imagenes con detalles finos o texto pequeno.
+- Las cuantizaciones IQ1 e IQ2 (por debajo de 11 GB) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "mostly desperate". No se recomiendan para produccion.
+- La cuantizacion Q2_K_S esta marcada por el autor como "very low quality".
+- El repositorio i1 no incluye los ficheros mmproj para vision; deben descargarse del repositorio estatico, lo que anade un paso de configuracion.
+- No se dispone de informacion sobre sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad del modelo base.
+- Aunque la licencia Apache 2.0 permite uso comercial, el usuario debe verificar las condiciones del modelo base original en thinkingmachines/Inkling-2-Mini.
+- El tamano del repositorio (311,6 GB) implica un coste de almacenamiento y ancho de banda considerable si se descargan varias cuantizaciones.
+- No hay datos publicados de rendimiento (benchmarks) que permitan validar la calidad frente a alternativas.
 
 ## Enlaces
-- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/mradermacher/Inkling-2-Mini-i1-GGUF
+
+- Repositorio Hugging Face (esta version): https://huggingface.co/mradermacher/Inkling-2-Mini-i1-GGUF
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Inkling-2-Mini-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Quants estaticos del mismo autor: https://huggingface.co/mradermacher/Inkling-2-Mini-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Inkling-2-Mini-i1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Inkling-2-Mini-i1-GGUF
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de tipos de quant (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (ejemplo de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Analisis de tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

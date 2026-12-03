@@ -2,101 +2,103 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next es un modelo de lenguaje de gran escala desarrollado por el equipo Qwen (Alibaba). Se distribuye bajo la licencia comunitaria qwen-community-license-1.0 y, según los datos disponibles, cuenta con aproximadamente 177.000 millones de parámetros totales. La información proporcionada no detalla la arquitectura interna ni la longitud de contexto del modelo base, aunque la model card del repositorio de cuantización menciona tensores de atención, SSM (state space models), hyper-connections, expertos compartidos (shared experts) y proyecciones de un indexador DSA, lo que apunta a una arquitectura híbrida con componentes de mezcla de expertos.
+Qwen3.8-Flash-Next es un modelo de lenguaje de gran escala desarrollado por Alibaba Qwen, publicado bajo la licencia comunitaria qwen-community-license-1.0. La ficha presente documenta una familia de cuantizaciones GGUF del modelo original, preparadas por el usuario ji-farthing para su uso con el motor ik_llama.cpp. El modelo base cuenta con 179.551.124.096 parámetros totales, lo que lo sitúa en la categoría de modelos densos de gran tamaño orientados a generación de texto y cargas agénticas.
 
-Esta ficha describe concretamente el repositorio `ji-farthing/Qwen3.8-Flash-Next-ik-llama-GGUF`, una cuantización comunitaria del modelo base orientada a `ik_llama.cpp`. El autor publica tres recetas de cuantización (v3 IQ4_KT, v3 IQ3_KT e IQ4_KT_v2) más una cabeza MTP (multi-token prediction) cuantizada para decodificación especulativa. El objetivo es permitir ejecutar un modelo de ~177B parámetros en hardware de consumo o en configuraciones multi-GPU con offload parcial a RAM, manteniendo una divergencia KL baja respecto al BF16 de referencia.
+El repositorio ofrece cuatro recetas de cuantización distintas: dos versiones de la receta KT (IQ4_KT e IQ3_KT, en su iteración v3), una versión anterior IQ4_KT_v2 y una conversión a GGUF del checkpoint NVFP4 de NVIDIA. Las recetas KT emplean una importance matrix calibrada específicamente para coding agéntico, junto con una cabeza MTP (multi-token prediction) cuantizada por separado que habilita decodificación especulativa. Esta orientación hacia el trabajo agéntico y de generación de código es el rasgo diferencial del paquete.
 
-La relevancia actual del repositorio radica en su enfoque en cargas de trabajo agénticas de programación: la importance matrix se calibró específicamente para "agentic coding", y se incluyen métricas de divergencia KL sobre texto en inglés y código. Es, por tanto, una opción práctica para desarrolladores que quieran desplegar localmente un modelo grande con decodificación especulativa y control fino del reparto VRAM/RAM.
+La relevancia actual del repositorio radica en que permite ejecutar un modelo de 179.000 millones de parámetros en configuraciones de hardware modestas, manteniendo los expertos enrutados en RAM mientras los tensores principales residen en la GPU. Con 7.381 descargas y 20 likes en el momento de la consulta, es una opción consolidada dentro del ecosistema ik_llama.cpp para despliegues de código agéntico con requisitos de memoria ajustados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible en detalle; la model card menciona tensores de atención, SSM, hyper-connections, shared experts y proyecciones de indexador DSA, compatible con un diseño híbrido con mezcla de expertos |
-| Parámetros totales | 176.943.899.520 (~177B) según safetensors del modelo base |
-| Parámetros activos | No disponible |
-| Longitud de contexto | No disponible como especificación del modelo; la model card cita un ejemplo de caché KV y buffers de cómputo de ~7,5 GiB a 256K de contexto con `-ub 1024` |
-| Tipos de cuantización | v3 IQ4_KT, v3 IQ3_KT, IQ4_KT_v2 (modelo principal); IQ4_KT para la cabeza MTP |
-| Idiomas soportados | No disponibles |
-| Licencia | qwen-community-license-1.0 (etiquetada como `other` en Hugging Face) |
-| Formato de pesos | GGUF (compatible con ik_llama.cpp; no con llama.cpp estándar) |
+| Arquitectura | Transformer denso con cabeza MTP (multi-token prediction) para decodificacion especulativa; el modelo base es de tipo MoE segun la nomenclatura de expertos enrutados que emplea la model card |
+| Parametros totales | 179.551.124.096 |
+| Parametros activos | no disponible |
+| Longitud de contexto | 256K tokens (segun el ejemplo de cache KV documentado en la model card) |
+| Tipos de cuantizacion | IQ4_KT (v3), IQ3_KT (v3), IQ4_KT_v2, NVFP4 + FP8, IQ4_KT para la cabeza MTP |
+| Idiomas soportados | no disponible |
+| Licencia | qwen-community-license-1.0 |
+| Formato de pesos | GGUF (multishard para las recetas KT; archivo unico para NVFP4-FP8) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no describe el proceso de entrenamiento del modelo base Qwen3.8-Flash-Next (número de tokens, composición del dataset, RLHF/DPO, etc.). Lo que sí se deduce de la model card de la cuantización es que el modelo combina capas de atención con componentes SSM, hyper-connections, expertos compartidos y un indexador DSA (DeepSeek Sparse Attention o similar, según la abreviatura empleada). La presencia de "routed experts" y "shared-expert tensors" confirma un diseño de mezcla de expertos con enrutamiento disperso.
+El modelo base Qwen3.8-Flash-Next es un transformer de 179.551 millones de parametros con una cabeza MTP (multi-token prediction) que actua como modelo borrador para decodificacion especulativa. La model card del repositorio de cuantizaciones describe el uso de "expertos enrutados" (routed experts), lo que indica una arquitectura de mezcla de expertos (MoE) en la que solo una fraccion de los parametros se activa por token; sin embargo, no se especifica el numero de expertos ni la cantidad de parametros activos. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-El repositorio de cuantización documenta una innovación relevante: la inclusión de una cabeza MTP (multi-token prediction) cuantizada a IQ4_KT (2,21 GiB) que actúa como modelo borrador para decodificación especulativa. Las cuantizaciones v3 emplean una importance matrix (`qwen4exp-agentic-v3.imatrix`, 312 MiB) calibrada para código agéntico, y almacenan los tensores de atención, SSM, hyper-connections y expertos compartidos en Q8_0, mientras que las proyecciones del indexador DSA se mantienen en BF16. Las cuantizaciones se generaron con `ik_llama.cpp` en el commit `d9e2868`, que incorpora el codificador CUDA IQ4_KT/IQ3_KT del PR #2572.
+La innovacion tecnica principal del paquete de cuantizaciones es el uso de una importance matrix (`qwen4exp-agentic-v3.imatrix`) calibrada especificamente para coding agentico, que guia la asignacion de bits durante la cuantizacion para minimizar la divergencia en tareas de codigo. Las recetas KT incorporan ademas una cabeza MTP cuantizada de forma independiente (`Qwen3.8-Flash-Next-MTP-ik_llama-IQ4_KT.gguf`, 2,21 GiB) que permite decodificacion especulativa. La version NVFP4-FP8 es una conversion directa del checkpoint NVFP4 de NVIDIA, sin recuantizar, realizada con ik_llama.cpp en el commit `02bc41b`.
 
 ## Capacidades
 
-- Generación de texto conversacional y de propósito general (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y generación de código: la importance matrix está calibrada explícitamente para "agentic coding", y se reportan métricas de divergencia KL sobre código.
-- Decodificación especulativa mediante cabeza MTP cuantizada, que acelera la generación al proponer varios tokens por paso.
-- Capacidad de ejecución con offload selectivo de tensores a CPU/RAM (`-ot`, `--defer-ple`), lo que permite servir el modelo en configuraciones de VRAM limitada.
-- Soporte de tool calling, agentes y razonamiento multi-paso: no confirmado explícitamente en la información disponible, aunque el calibrado "agentic" sugiere orientación a estos flujos.
-- Capacidades multimodales: no disponibles; el repositorio se etiqueta como `text-only`.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto conversacional y completado de instrucciones, con pipeline text-generation.
+- Generacion y comprension de codigo, con cuantizacion calibrada especificamente para coding agentico mediante importance matrix.
+- Razonamiento multi-paso y flujos agenticos, segun la orientacion declarada del calibrado de la importance matrix.
+- Decodificacion especulativa mediante cabeza MTP, que acelera la generacion al predecir multiples tokens por paso.
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible, aunque la orientacion agentica del calibrado lo sugiere.
+- Capacidades multilingues: no disponible.
+- Modo thinking: no disponible.
+- Vision y audio: no soportados (el repositorio se etiqueta como text-only).
 
 ## Casos de uso
 
-- Asistencia de programación en local: el modelo puede integrarse en un IDE o CLI de agente para autocompletado y refactorización multi-archivo, aprovechando la importance matrix calibrada para código agéntico y la cabeza MTP para reducir latencia de generación.
-- Despliegue en estaciones de trabajo con VRAM limitada: con la configuración documentada, solo 4,5 GiB de tensores residen en GPU y 52,6 GiB de expertos enrutados pueden ubicarse en RAM o VRAM, lo que permite ejecutar un modelo de ~177B en equipos con una o dos GPU de consumo y suficiente memoria del sistema.
-- Servicio de chat conversacional de contexto largo: la model card documenta un ejemplo de caché KV de ~7,5 GiB a 256K de contexto, adecuado para conversaciones multi-turno con documentos extensos, siempre que el hardware lo permita.
-- Generación de código en pipelines de CI/CD: la decodificación especulativa con MTP y el soporte de `ik_llama.cpp` permiten automatizar revisiones, generación de tests o parches en entornos controlados.
-- Investigación sobre cuantización: las métricas de divergencia KL (v3 IQ4_KT: 0,058 en inglés y 0,056 en código; v3 IQ3_KT: 0,085 y 0,078) sirven como referencia para estudiar el impacto de IQ4_KT/IQ3_KT en modelos MoE híbridos.
-- Evaluación de decodificación especulativa: la cabeza MTP cuantizada permite medir ganancias de throughput y tasas de aceptación en `ik_llama.cpp` sin necesidad de un modelo borrador separado.
-- Prototipado de agentes autónomos en local: con offload parcial y contexto largo, se pueden probar flujos de razonamiento multi-paso sin depender de APIs externas, sujeto a las restricciones de la licencia comunitaria.
+- Asistente de coding agentico en produccion: el modelo puede integrarse en pipelines de generacion y revision de codigo, aprovechando la importance matrix calibrada para coding agentico que reduce la divergencia en tareas de programacion (KLD medio de 0,056 en codigo para IQ4_KT v3).
+- Despliegue en servidores con GPU de memoria limitada: gracias a la estrategia de mantener los expertos enrutados en RAM (52,6 GiB para IQ4_KT v3) y solo 4,5 GiB de tensores en GPU, es viable ejecutar un modelo de 179.000 millones de parametros en estaciones de trabajo con GPU de 8-24 GB y suficiente RAM.
+- Generacion de codigo con baja latencia: la cabeza MTP habilita decodificacion especulativa, lo que reduce el tiempo por token en tareas de completado y generacion de codigo, adecuado para asistentes interactivos en IDE.
+- Procesamiento de contextos largos: con 256K tokens de contexto, el modelo puede analizar repositorios completos, documentacion extensa o conversaciones multi-turno largas en tareas de revision y refactorizacion.
+- Evaluacion y experimentacion en investigacion: las distintas recetas de cuantizacion (IQ4_KT, IQ3_KT, IQ4_KT_v2, NVFP4-FP8) con sus respectivas metricas KLD permiten estudiar el impacto de la cuantizacion en la calidad del modelo con referencias cuantitativas.
+- Despliegue en hardware Blackwell con NVFP4: la version NVFP4-FP8, con todos los tensores en GPU (74,4 GiB) y 9,2 GiB de memoria host, esta pensada para GPUs Blackwell con memoria suficiente, como la GB10.
+- Servicio conversacional de texto: el modelo base es de tipo conversacional y puede emplearse en atencion al cliente o asistentes virtuales, aunque la licencia qwen-community-license-1.0 debe revisarse antes de un uso comercial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks convencionales (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí reporta métricas de divergencia KL frente al BF16 de referencia:
+La model card proporciona metricas de divergencia KL (KLD) frente a la referencia BF16, que miden la perdida de calidad introducida por la cuantizacion, no el rendimiento absoluto del modelo en tareas:
 
-| Receta | Tamaño total | Tensores en GPU (config. documentada) | Expertos enrutados (RAM/VRAM) | KLD medio inglés | KLD medio código |
-|---|---:|---:|---:|---:|---:|
-| v3 IQ4_KT | 82,75 GiB | 4,5 GiB | 52,6 GiB | 0,058 | 0,056 |
-| v3 IQ3_KT | 72,52 GiB | 4,5 GiB | 47,2 GiB | 0,085 | 0,078 |
-| IQ4_KT_v2 | 80,72 GiB | 2,4 GiB | 52,6 GiB | 0,133 | 0,125 |
+| Cuantizacion | KLD medio ingles | KLD medio codigo | Peso total | Tensores en GPU | Expertos enrutados |
+|---|---|---|---|---|---|
+| v3 IQ4_KT | 0,058 | 0,056 | 82,75 GiB | 4,5 GiB | 52,6 GiB en RAM o VRAM |
+| v3 IQ3_KT | 0,085 | 0,078 | 72,52 GiB | 4,5 GiB | 47,2 GiB en RAM o VRAM |
+| IQ4_KT_v2 | 0,133 | 0,125 | 80,72 GiB | 2,4 GiB | 52,6 GiB en RAM o VRAM |
+| NVFP4-FP8 | n/a | n/a | 128,02 GiB | 74,4 GiB (todas las capas) | en GPU |
 
-El autor indica que la v3 IQ4_KT reduce la KLD un 56% en inglés y un 55% en código respecto a la IQ4_KT reemplazada, y la v3 IQ3_KT un 44% y 42% respectivamente. La v3 IQ4_KT es 5,7 GiB más pequeña que la reemplazada, y la v3 IQ3_KT 7,7 GiB más pequeña. Estas cifras miden divergencia respecto al BF16, no corrección del código generado ni throughput.
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card advierte explicitamente que un KLD menor no establece la correccion de la generacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con la configuración documentada, 4,5 GiB de tensores del modelo en GPU más 52,6 GiB de expertos enrutados (v3 IQ4_KT) o 47,2 GiB (v3 IQ3_KT). A ello se suman caché KV y buffers de cómputo: ~7,5 GiB a 256K de contexto con `-ub 1024`.
-- RAM del sistema: el tamaño total del archivo (82,75 GiB para v3 IQ4_KT, 72,52 GiB para v3 IQ3_KT) no equivale al requisito de RAM si `--defer-ple` mantiene la tabla PLE en disco.
-- GPU recomendadas: no especificadas en la información disponible. El diseño con offload permite repartir expertos entre VRAM y RAM, por lo que configuraciones multi-GPU (por ejemplo, varias RTX 4090 o A100/H100) son viables, pero no hay cifras de latencia por modelo de GPU.
-- GPU de consumo: el modelo completo no cabe en una sola GPU de consumo; con offload parcial y suficiente RAM del sistema, es ejecutable en equipos con una o varias GPU de consumo, a costa de velocidad de decodificación.
-- Opciones de despliegue: exclusivamente `ik_llama.cpp` en el commit `cb860a9` o posterior (merge del PR #2481). Las builds anteriores no leen correctamente las colas de fila KT. No es compatible con llama.cpp estándar, vLLM, TGI ni Ollama según la información disponible.
-- Latencia y throughput: no disponibles. El autor advierte que reducir `-c` disminuye el contexto, reducir `-ub` reduce la velocidad de procesamiento de prompt, y mover más tensores a CPU con `-ot` reduce la velocidad de decodificación.
+- VRAM para IQ4_KT v3: 4,5 GiB de tensores del modelo en GPU, mas cache KV y buffers de computo (unos 7,5 GiB adicionales a 256K de contexto con `-ub 1024`). Los 52,6 GiB de expertos enrutados pueden residir en RAM o VRAM.
+- VRAM para IQ3_KT v3: 4,5 GiB de tensores en GPU y 47,2 GiB de expertos enrutados en RAM o VRAM.
+- VRAM para IQ4_KT_v2: 2,4 GiB de tensores en GPU y 52,6 GiB de expertos enrutados en RAM o VRAM.
+- VRAM para NVFP4-FP8: 74,4 GiB con todas las capas en GPU, mas 9,2 GiB de memoria host. Probado unicamente en GB10 (Blackwell).
+- GPU recomendadas: para las recetas KT, cualquier GPU con 8-24 GB de VRAM y suficiente RAM del sistema (64 GB o mas recomendable para los expertos enrutados); para NVFP4-FP8, una GPU Blackwell con al menos 74,4 GiB de VRAM utilizable.
+- Cabe en GPU de consumo: si, las recetas KT estan disenadas precisamente para ello, manteniendo los expertos enrutados en RAM del sistema.
+- Opciones de despliegue: ik_llama.cpp en el commit `cb860a9` o posterior (merge del PR #2481) para las recetas KT; commit `832cfca` o posterior para NVFP4-FP8. No se mencionan otros motores como vLLM, Ollama o TGI.
+- Latencia y throughput: no disponibles de forma numerica. La model card indica que reducir `-c` disminuye el contexto, reducir `-ub` reduce la velocidad de procesamiento de prompt y mover tensores a CPU con `-ot` reduce la velocidad de decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
-|---|---:|---|---|---|---|
-| Qwen3.8-Flash-Next (base) | ~177B | No disponible | Safetensors (BF16) | qwen-community-license-1.0 | Referencia de calidad; requiere hardware de datacenter |
-| Este repositorio (v3 IQ4_KT) | ~177B (cuantizado) | No disponible | GGUF (ik_llama.cpp) | qwen-community-license-1.0 | KLD 0,058/0,056; 82,75 GiB; MTP incluida |
-| Este repositorio (v3 IQ3_KT) | ~177B (cuantizado) | No disponible | GGUF (ik_llama.cpp) | qwen-community-license-1.0 | KLD 0,085/0,078; 72,52 GiB; menor huella de expertos |
-| IQ4_KT_v2 (repo `_v2`) | ~177B (cuantizado) | No disponible | GGUF (ik_llama.cpp) | qwen-community-license-1.0 | KLD 0,133/0,125; 80,72 GiB; 2,4 GiB en GPU |
+No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El modelo base Qwen3.8-Flash-Next es la referencia directa, disponible en BF16 en el repositorio oficial de Qwen, pero no se han facilitado datos de rendimiento de terceros para establecer una comparativa cuantitativa.
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (mismo tamaño o misma tarea) en los datos proporcionados.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Qwen3.8-Flash-Next (base) | 179,55 B | no disponible | qwen-community-license-1.0 | safetensors (BF16) |
+| Qwen3.8-Flash-Next ik-llama GGUF (este repo) | 179,55 B | 256K | qwen-community-license-1.0 | GGUF cuantizado |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia qwen-community-license-1.0 puede imponer restricciones al uso comercial; es necesario revisar el texto completo en el enlace de licencia antes de desplegar en producción.
-- El repositorio es una cuantización comunitaria, no oficial de Qwen; la calidad y el mantenimiento dependen del autor `ji-farthing`.
-- Requiere una versión específica de `ik_llama.cpp` (`cb860a9` o posterior). Otras herramientas (llama.cpp estándar, vLLM, Ollama, TGI) no están soportadas según la información disponible.
-- Las métricas de KLD no garantizan la corrección del código generado ni establecen un ranking de throughput; el propio autor lo advierte.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplicables a cualquier modelo de lenguaje de gran escala.
-- Idiomas soportados no disponibles; la calibración de la importance matrix se realizó sobre texto en inglés y código, lo que puede degradar más la calidad en otros idiomas.
-- El rendimiento depende críticamente de la configuración de offload: mover tensores a CPU reduce la velocidad de decodificación, y reducir `-ub` penaliza el procesamiento de prompt.
-- El tamaño del repositorio (350,5 GB) incluye todas las variantes; la descarga selectiva de archivos es necesaria para evitar transferencias innecesarias.
-- La cabeza MTP solo está disponible en el repositorio principal, no en el repositorio `_v2`.
+- La licencia qwen-community-license-1.0 es una licencia "other" que debe revisarse integramente antes de cualquier uso comercial; la model card enlaza al texto de la licencia en el repositorio oficial de Qwen.
+- Las recetas KT requieren una version concreta de ik_llama.cpp (`cb860a9` o posterior); versiones anteriores no leen correctamente las colas de fila KT y producen resultados incorrectos.
+- NVFP4-FP8 requiere `832cfca` o posterior y solo se ha probado en GB10; su uso en otras GPUs Blackwell no esta validado en la informacion disponible.
+- Las metricas KLD miden divergencia frente a la referencia BF16 en las muestras documentadas, pero un KLD bajo no garantiza la correccion de la generacion; el modelo puede alucinar.
+- No se dispone de informacion sobre sesgos conocidos, composicion del dataset de entrenamiento ni evaluaciones de seguridad.
+- Los idiomas soportados no estan documentados; no se puede asumir un rendimiento multilingue uniforme.
+- El widget de descarga de Hugging Face no reconoce los archivos `_KT` ni `NVFP4_KS`, por lo que es necesario usar los enlaces directos de la tabla de la model card.
+- El tamano total del archivo no equivale al requisito de RAM cuando `--defer-ple` mantiene la tabla PLE en disco.
+- El modelo es text-only; no soporta vision ni audio.
 
 ## Enlaces
 
-- Repositorio de cuantización: https://huggingface.co/ji-farthing/Qwen3.8-Flash-Next-ik-llama-GGUF
-- Repositorio v2: https://huggingface.co/ji-farthing/Qwen3.8-Flash-Next-ik-llama-GGUF_v2
+- Repositorio Hugging Face: https://huggingface.co/ji-farthing/Qwen3.8-Flash-Next-ik-llama-GGUF
+- Repositorio de la version v2: https://huggingface.co/ji-farthing/Qwen3.8-Flash-Next-ik-llama-GGUF_v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Licencia del modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
+- Licencia: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/blob/main/LICENSE
 - ik_llama.cpp: https://github.com/ikawrakow/ik_llama.cpp
 - PR #2481 de ik_llama.cpp: https://github.com/ikawrakow/ik_llama.cpp/pull/2481
-- PR #2572 de ik_llama.cpp: https://github.com/ikawrakow/ik_llama.cpp/pull/2572

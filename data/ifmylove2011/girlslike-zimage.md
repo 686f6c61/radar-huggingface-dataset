@@ -2,88 +2,89 @@
 
 ## Resumen
 
-girlslike-zimage es un adaptador LoRA (en concreto, un LoKR de rango completo según el autor) para generación de imágenes texto-a-imagen, entrenado sobre el modelo base Tongyi-MAI/Z-Image y su variante acelerada Z-Image-Turbo. Lo publica el usuario ifmylove2011 en Hugging Face y su propósito declarado es la experimentación con la reproducción de rostros y figuras femeninas concretas mediante palabras de activación (trigger words) asociadas a nombres o abreviaturas. No es un modelo fundacional autónomo: requiere cargar el modelo base Z-Image para funcionar.
+GirlsLike-ZImage es un adaptador LoRA/LoKR de bajo rango para generación de imágenes texto-a-imagen, entrenado sobre el modelo base Tongyi-MAI/Z-Image (y su variante Turbo). Lo desarrolla el usuario de Hugging Face ifmylove2011 y su propósito declarado es la reproducción de retratos de personas concretas mediante el uso de disparadores basados en nombres propios. No es un modelo fundacional, sino un conjunto de pesos de adaptación que se cargan sobre el modelo base para modificar su comportamiento generativo.
 
-El adaptador se distribuye en dos variantes según el modelo de entrenamiento: los sufijos "zi" corresponden a entrenamiento sobre Z-Image base y los "zit" a entrenamiento sobre Z-Image Turbo. Según el autor, los pesos "zi" son compatibles tanto con base como con turbo, mientras que los "zit" solo funcionan con turbo. El repositorio ocupa 8,3 GB y acumula más de 31.000 descargas, lo que lo sitúa entre los adaptadores populares de esta familia.
+El repositorio distribuye dos variantes de adaptadores: la serie "zi", entrenada sobre Z-Image base mediante un esquema de LoKR de rango completo, y la serie "zit", entrenada sobre Z-Image Turbo. Según la model card, los adaptadores "zi" son compatibles tanto con el modelo base como con Turbo, mientras que los "zit" solo funcionan con Turbo. El tamaño del repositorio es de 8,3 GB, lo que incluye los pesos de los adaptadores y las imágenes de ejemplo con sus flujos de trabajo embebidos.
 
-Su relevancia es doble: por un lado, documenta una receta poco habitual para entrenar sobre Z-Image base (LoKR de rango completo), un terreno donde el autor afirma que aún no existe un método estándar consolidado; por otro, ilustra los riesgos de los adaptadores de identidad entrenados sobre modelos que ya contienen representaciones de personas reales en sus datos, con implicaciones éticas y legales que se detallan en la sección de limitaciones.
+La relevancia de esta ficha es fundamentalmente práctica: documenta un adaptador de nicho con más de 33.000 descargas, publicado bajo licencia Apache 2.0, que ilustra el ecosistema de personalización de modelos de difusión. Es importante señalar desde el inicio que el propio autor restringe el uso a pruebas y prohíbe explícitamente emplearlo para suplantación o engaño.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA/LoKR sobre el modelo de difusión Z-Image (texto-a-imagen) |
-| Parámetros totales | no disponible (el adaptador se distribuye como pesos LoKR de rango completo; el modelo base no se incluye) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; no se especifica la longitud de prompt máxima) |
-| Tipos de cuantizacion | no disponible formalmente; los ejemplos del autor usan BF16 sobre Z-Image Turbo |
-| Idiomas soportados | no disponible (los ejemplos usan prompts en chino) |
+| Arquitectura | Adaptador LoRA/LoKR sobre modelo de difusión Z-Image (transformer de difusión) |
+| Parámetros totales | No disponible (adaptador de bajo rango; el tamaño del repo, 8,3 GB, incluye pesos e imágenes) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo texto-a-imagen) |
+| Tipos de cuantizacion | No disponible (los ejemplos usan BF16) |
+| Idiomas soportados | No disponible (los prompts de ejemplo están en chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors / formato diffusers (librería `diffusers`); tamaño del repo 8,3 GB |
+| Formato de pesos | Pesos compatibles con diffusers (safetensors presumiblemente, no confirmado en la información) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se entrena sobre Z-Image, un modelo de difusión texto-a-imagen de Tongyi-MAI (Alibaba), en sus variantes base y Turbo. La técnica elegida para la variante "zi" es un LoKR de rango completo, una descomposición de bajo rango tipo Kronecker que el autor justifica porque no existe todavía un método estándar consolidado para afinar Z-Image base. Para la variante "zit" se emplea un LoRA convencional entrenado sobre Z-Image Turbo.
+El adaptador se construye sobre Z-Image, un modelo de difusión texto-a-imagen de Tongyi-MAI, en sus variantes base y Turbo. La técnica de adaptación empleada para la serie "zi" es un LoKR de rango completo, una variante de descomposición de bajo rango (Kronecker) que, según el autor, es el único esquema que ha resultado viable para el modelo base de Z-Image hasta la fecha. La serie "zit" se entrena directamente sobre Turbo y presenta, según la model card, peor compatibilidad cruzada.
 
-No se publican en la model card datos sobre el dataset de entrenamiento (número de imágenes, resolución, composición), el número de pasos, la tasa de aprendizaje ni si se aplicaron técnicas de regularización. El autor menciona que muchos de los sujetos ya están presentes en los datos de entrenamiento de Z-Image y que el adaptador añade palabras de activación (el propio nombre o una abreviatura con prefijo `girlslikezi for ...`) para reforzar o desambiguar la identidad. También advierte que los problemas anatómicos del modelo base se trasladan al entrenamiento y afectan a la estabilidad de la generación de extremidades.
+No se especifican en la información disponible el número de tokens, la composición del dataset de entrenamiento ni si se aplicaron técnicas de RLHF o DPO (no aplicables a un adaptador de difusión de este tipo). El autor indica que los disparadores son los nombres propios de las personas representadas y que, cuando el nombre ya está "ocupado" en el modelo base, se recurre a disparadores específicos documentados en las marcas de agua de las imágenes de ejemplo (formato "girlslikezi for xxx"). Se menciona que muchos personajes reales ya forman parte del dataset de Z-Image con distinto peso, y que los disparadores sirven para evitar confusiones de concepto.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen de figuras femeninas con identidad reforzada mediante palabras de activación.
-- Compatibilidad cruzada: los pesos "zi" funcionan con Z-Image base y con Z-Image Turbo; los "zit" solo con Turbo.
-- Control de intensidad del adaptador: el autor recomienda pesos entre 0,5 y 1,5, con 1,0 como valor de referencia sobre Turbo.
-- Generación rápida en Turbo: resultados utilizables desde 4 pasos y sin ganancia apreciable por encima de 10.
-- Ajuste de sampler y scheduler: combinaciones `er_sde + sgm_uniform` o `euler + flowmatch`, con CFG en torno a 1.
-- Uso de doble sampler con scheduler DDIM en la primera etapa para aumentar la diversidad.
-- Ajuste del parámetro shift mediante el nodo ModelSamplingAuraFlow (rango 3-10; shift=3 equivale al comportamiento original).
-- No soporta tool calling, agentes, razonamiento multi-step ni modalidades de audio o vídeo: es exclusivamente un adaptador de imagen.
+- Generación de retratos fotorrealistas de personas concretas mediante disparadores de nombre.
+- Compatibilidad de la serie "zi" con Z-Image base y Z-Image Turbo; la serie "zit" solo con Turbo.
+- Control de intensidad del adaptador (pesos recomendados entre 0.5 y 1.5; el autor sugiere no superar 1.5 con Turbo y reducir el peso con el modelo base).
+- Generación con prompts en chino (los ejemplos documentados usan prompts en chino).
+- Ajuste de muestreo mediante doble sampler y scheduler DDIM para aumentar diversidad.
+- Control de la escala de flow matching mediante el nodo ModelSamplingAuraFlow (shift entre 3 y 10).
+- Ajuste de CFG: valores entre 0.7 y 1 amplifican la textura del modelo base; entre 1 y 3 mejoran la precisión a costa de un aspecto más "AI".
+- No se documentan capacidades de tool calling, agentes, visión ni audio (no aplican a un modelo texto-a-imagen).
 
 ## Casos de uso
 
-- Pruebas de concepto de identidad consistente en pipelines de generación: cargar el LoKR sobre Z-Image Turbo con peso 1,0 y un prompt en chino permite obtener retratos de un sujeto concreto en 8 pasos, útil para evaluar la fidelidad del adaptador antes de integrarlo en un flujo mayor.
-- Investigación sobre métodos de ajuste en modelos de difusión: la receta LoKR de rango completo sobre Z-Image base sirve como referencia reproducible para estudiar qué configuraciones funcionan cuando no hay un esquema estándar publicado.
-- Comparación de compatibilidad base vs. turbo: los pares "zi"/"zit" permiten medir empíricamente cómo cambia la textura y la similitud facial al mezclar adaptadores entrenados en distintos checkpoints, un experimento útil para quien diseñe su propia estrategia de entrenamiento.
-- Generación de retratos de referencia para proyectos creativos con consentimiento: en estudios de ilustración o cómic, el adaptador puede producir variaciones de un personaje con parámetros controlados (peso 0,5-1,5, resolución 1080x1440) y luego retocarse manualmente.
-- Evaluación de sesgos y riesgos en modelos generativos: al exponer cómo Z-Image ya reproduce personas reales a partir de sus nombres, el adaptador es un caso de estudio para auditorías de privacidad y para diseñar filtros de seguridad.
-- Docencia y divulgación sobre LoRA: los ejemplos incluyen flujos de trabajo embebidos en las imágenes, lo que facilita reproducir la configuración exacta (sampler, pasos, CFG, resolución) en talleres prácticos.
-- Prototipado rápido en ComfyUI: al integrarse como nodo LoRA estándar, permite iterar sobre prompts y pesos sin reentrenar, adecuado para equipos que exploran estilos fotográficos antes de invertir en un ajuste propio.
+- Pruebas de investigación sobre personalización de modelos de difusión: el adaptador sirve para estudiar cómo un LoKR de rango completo sobre un modelo base se transfiere a su variante Turbo, con y sin pérdida de fidelidad.
+- Generación de retratos de referencia en entornos controlados de test: útil para evaluar la estabilidad de identidad en distintos encuadres (primer plano frente a plano medio) y documentar las diferencias de calidad entre las series "zi" y "zit".
+- Evaluación comparativa de técnicas de adaptación: al ser un LoKR de rango completo, permite contrastar su comportamiento frente a LoRA estándar en el mismo modelo base, midiendo compatibilidad y artefactos anatómicos.
+- Reproducción de flujos de trabajo en ComfyUI: las imágenes de ejemplo incluyen los flujos embebidos, lo que facilita replicar configuraciones (8 pasos, er_sde + sgm_uniform, CFG=1, resolución 1080x1440) en pipelines de prueba.
+- Estudio de la influencia de disparadores en modelos con conocimiento previo de personajes: permite analizar cómo los nombres propios ya presentes en el dataset base interactúan con los disparadores añadidos.
+- Docencia y demostración de buenas prácticas de etiquetado de adaptadores: la distinción entre sufijos "zi" y "zit" y el uso de marcas de agua para documentar disparadores específicos son un ejemplo práctico de gestión de versiones en adaptadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas cuantitativas (FID, CLIP score, similitud facial) ni comparaciones numéricas con otros adaptadores.
 
 ## Requisitos de hardware
 
-- El adaptador en sí ocupa 8,3 GB en el repositorio, pero el coste real de inferencia lo determina el modelo base Z-Image, que debe cargarse aparte en BF16 según los ejemplos del autor.
-- VRAM estimada: no disponible de forma oficial; el autor solo documenta ejecuciones en Z-Image Turbo BF16, sin indicar la GPU utilizada.
-- GPU recomendadas: no disponible. Por el tamaño del modelo base y el uso de BF16, se requiere una GPU con memoria suficiente para cargar los pesos completos; no se confirma que quepa en GPU de consumo.
-- Despliegue: la librería indicada es `diffusers`; los ejemplos del autor mencionan nodos de ComfyUI (ModelSamplingAuraFlow) y samplers propios de ese ecosistema, por lo que ComfyUI es la vía documentada. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusión).
-- Latencia y throughput: no disponibles. El único dato de rendimiento es que con Turbo bastan 4 pasos y que más de 10 no aporta ganancia apreciable.
+- VRAM estimada: no disponible de forma explícita. Al tratarse de un adaptador sobre Z-Image, los requisitos vienen determinados por el modelo base en BF16; el autor menciona explícitamente el uso de "z-image turbo bf16".
+- GPU recomendadas: no disponible. No se especifican modelos de GPU en la documentación.
+- Compatibilidad con GPU de consumo: no confirmada en la información; depende enteramente de los requisitos del modelo base Z-Image, que no se detallan aquí.
+- Opciones de despliegue: diffusers (librería declarada) y ComfyUI (los ejemplos incluyen flujos de trabajo y nodos como ModelSamplingAuraFlow). No se mencionan vLLM, llama.cpp ni TGI, que no aplican a modelos de difusión.
+- Latencia y throughput: no disponibles. El autor indica que aumentar el CFG por encima de 1 incrementa el tiempo de generación, pero sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto/entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| girlslike-zimage | LoRA/LoKR de identidad | Z-Image / Z-Image-Turbo | prompts de texto (longitud no especificada) | Apache 2.0 | Hugging Face, diffusers |
-| Z-Image (Tongyi-MAI) | Modelo de difusión texto-a-imagen | — | prompts de texto | no disponible en la información | Hugging Face |
-| Z-Image-Turbo (Tongyi-MAI) | Variante acelerada del anterior | Z-Image | prompts de texto | no disponible en la información | Hugging Face |
+| Modelo | Tipo | Modelo base | Licencia | Contexto/uso |
+|---|---|---|---|---|
+| GirlsLike-ZImage (este) | LoKR/LoRA de retratos | Z-Image / Z-Image Turbo | Apache 2.0 | Texto-a-imagen, disparadores por nombre |
+| Adaptadores LoRA genéricos para Z-Image | LoRA | Z-Image | Variable según autor | No disponible en la información |
+| Adaptadores LoRA para otros modelos de difusión (p. ej. SDXL) | LoRA | SDXL | Variable | No comparable directamente por distinto modelo base |
 
-No se dispone de datos de benchmarks ni de otros adaptadores comparables en la información proporcionada, por lo que la comparación se limita a la relación entre el adaptador y sus modelos base.
+No se dispone de datos de rendimiento ni de comparativas cuantitativas con alternativas en la información proporcionada. La comparación se limita al tipo de artefacto (adaptador de bajo rango) y al modelo base.
 
 ## Limitaciones y advertencias
 
-- El adaptador reproduce identidades de personas reales a partir de sus nombres o abreviaturas. El propio autor prohíbe explícitamente su uso para suplantación, engaño u otros fines inapropiados; su uso comercial o público sin consentimiento de los retratados puede vulnerar derechos de imagen y normativa de protección de datos.
-- El autor reconoce que la compatibilidad es incierta: persisten problemas anatómicos (extremidades) heredados del modelo base y agravados por el entrenamiento.
-- Los pesos "zit" solo funcionan con Z-Image Turbo; los "zi" funcionan con ambos pero con calidad variable según el checkpoint.
-- No hay información sobre el dataset de entrenamiento, lo que impide auditar sesgos demográficos o posibles infracciones de derechos de autor en las imágenes de origen.
-- Riesgo de alucinación visual y de deriva de identidad al usar pesos altos (por encima de 1,5) o al combinar con otros LoRA; el autor indica que los ejemplos se generaron sin otros adaptadores.
-- La documentación está en chino y los prompts de ejemplo también; el comportamiento con prompts en castellano no está documentado.
-- Licencia Apache 2.0 en el repositorio, pero esa licencia no cubre los derechos de imagen de las personas representadas ni sustituye las condiciones de uso del modelo base Z-Image.
+- El autor restringe explícitamente el uso a pruebas y prohíbe emplearlo para suplantación de identidad, engaño u otros fines inapropiados.
+- La compatibilidad entre series es limitada: los adaptadores "zit" solo funcionan con Turbo, y los "zi" presentan problemas de anatomía (el autor reconoce que persisten "problemas anatómicos graves" que afectan también al entrenamiento).
+- El autor califica la compatibilidad general como "dudosa" y señala que los problemas de extremidades vuelven a ser inestables y difíciles de resolver.
+- Riesgo elevado de alucinación visual y de artefactos en la generación de personas, especialmente en planos cercanos, donde el autor describe el resultado como más "plano".
+- La calidad depende fuertemente de parámetros de muestreo (pasos, sampler, scheduler, CFG, shift); configuraciones fuera de las recomendadas degradan el resultado.
+- El uso de nombres propios de personas reales como disparadores plantea riesgos éticos y legales en jurisdicciones con protección de derechos de imagen, independientemente de la licencia Apache 2.0 del artefacto.
+- La licencia Apache 2.0 cubre los pesos del adaptador, pero no exime del cumplimiento de la licencia del modelo base Z-Image ni de la normativa aplicable sobre imagen de personas.
+- No se documentan sesgos demográficos ni evaluaciones de equidad; el conjunto de ejemplo está compuesto exclusivamente por retratos femeninos.
+- Los prompts de ejemplo están en chino; no se confirma el rendimiento con prompts en castellano.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ifmylove2011/girlslike-zimage
+- Galería de la serie (código de la app): https://huggingface.co/spaces/ifmylove2011/girlslike_lora_gallery/blob/main/app.py
 - Modelo base Z-Image: https://huggingface.co/Tongyi-MAI/Z-Image
-- Modelo base Z-Image-Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Galería de abreviaturas y nombres (Space del autor): https://huggingface.co/spaces/ifmylove2011/girlslike_lora_gallery
+- Modelo base Z-Image Turbo: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
 - Fuente de prompts citada por el autor (Civitai): https://civitai.com/models/2231696

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "efe-T/experimental-Pretrained-base-model",
+  "slug": "efe-t-experimental-pretrained-base-model",
+  "author": "efe-T",
+  "url": "https://huggingface.co/efe-T/experimental-Pretrained-base-model",
+  "created_at": "2026-11-28T23:58:58.000Z",
+  "updated_at": "2026-11-29T16:21:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "custom_code",
+    "pytorch",
+    "causal-lm",
+    "hybrid-architecture",
+    "sliding-window-attention",
+    "gated-delta-rule",
+    "long-context",
+    "text-generation",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 19554829351,
+  "storage_human": "19.6 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

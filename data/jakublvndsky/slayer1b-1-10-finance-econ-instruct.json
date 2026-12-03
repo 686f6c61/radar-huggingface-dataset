@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "jakublvndsky/Slayer1B-1.10-Finance-Econ-Instruct",
+  "slug": "jakublvndsky-slayer1b-1-10-finance-econ-instruct",
+  "author": "jakublvndsky",
+  "url": "https://huggingface.co/jakublvndsky/Slayer1B-1.10-Finance-Econ-Instruct",
+  "created_at": "2026-11-29T22:48:29.000Z",
+  "updated_at": "2026-11-29T22:49:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en",
+    "pl"
+  ],
+  "tags": [
+    "safetensors",
+    "finance",
+    "economics",
+    "instruct",
+    "chat",
+    "en",
+    "pl",
+    "base_model:SlayerLab/Slayer1B-1.10-checkpoints",
+    "base_model:finetune:SlayerLab/Slayer1B-1.10-checkpoints",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 28,
+  "trending_score": 0,
+  "parameters": 1073912832,
+  "parameters_human": "1.07B",
+  "storage_bytes": 2147845014,
+  "storage_human": "2.1 GB",
+  "context_length": null,
+  "base_model": "SlayerLab/Slayer1B-1.10-checkpoints",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "la Repubblica - Ultime notizie di Cronaca, Politica, Economia, Sport ...",
+      "url": "https://www.repubblica.it/",
+      "snippet": "la Repubblica è il quotidiano online aggiornato 24 ore su 24 su politica, cronaca, economia, sport, esteri, spettacoli, musica, cultura, …Read more"
+    },
+    {
+      "title": "La Repubblica.it - News in tempo reale - Le notizie e i video di ...",
+      "url": "https://www.repubblica.it/instant-articles/",
+      "snippet": "Repubblica Ã¨ il quotidiano online aggiornato 24 ore su 24 su politica, cronaca, economia, sport, esteri, spettacoli, musica, cultura, …Read more"
+    }
+  ]
+}

@@ -2,87 +2,84 @@
 
 ## Resumen
 
-GLM-5.3-Flash-Uncensored-GGUF es una cuantizacion en formato GGUF del modelo zai-org/GLM-5.3-Flash, publicada por el usuario orcarouter. Se trata de una variante "abliterated" (sin censura), en la que se han eliminado o atenuado los mecanismos de rechazo del modelo base mediante tecnicas de abliteration, orientada explicitamente a tareas de red teaming y evaluacion de seguridad de IA. El modelo base es un transformer de tipo Mixture of Experts (MoE) desarrollado por Zhipu AI (zai-org), con 320.759.404.382 parametros totales y capacidad multimodal image-text-to-text.
+GLM-5.3-Flash-Uncensored-GGUF es una versión "abliterated" (sin censura) del modelo zai-org/GLM-5.3-Flash, publicada por el usuario orcarouter en Hugging Face. Se distribuye exclusivamente en formato GGUF para su uso con llama.cpp y derivados, e incluye un proyector multimodal (mmproj) que habilita capacidades de visión-lenguaje. El modelo base es un Mixture-of-Experts de la familia GLM-5 de Z.ai (Zhipu AI), con 320.759.404.382 parámetros totales según los pesos en safetensors del modelo original.
 
-La publicacion incluye pesos en formato GGUF con cuantizacion asistida por imatrix, pensados para ejecucion en llama.cpp, y un proyector multimodal (mmproj) que habilita el procesamiento de imagenes. El modelo soporta function calling y razonamiento, y esta etiquetado como compatible con endpoints, lo que facilita su despliegue en infraestructuras de inferencia estandar. Los idiomas declarados son ingles y chino.
+La relevancia de esta ficha radica en que combina tres características poco habituales en un mismo artefacto: un modelo MoE de gran escala, capacidades multimodales (image-text-to-text) y un proceso de abliteration orientado a eliminar los rechazos del alignment. Está etiquetado explícitamente para red-teaming y AI red-team, lo que orienta su uso hacia investigación en seguridad y evaluación de robustez más que hacia despliegue comercial convencional.
 
-Su relevancia actual radica en dos factores: por un lado, ofrece una via practica de ejecutar un modelo MoE de gran escala en hardware de consumo mediante cuantizacion agresiva; por otro, su naturaleza sin censura lo convierte en una herramienta util para investigadores de seguridad que necesitan estudiar comportamientos del modelo sin las capas de rechazo habituales. El acceso esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
+El acceso está restringido (gated): es necesario aceptar condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es MIT, aunque al derivar de un modelo base con sus propias condiciones, conviene verificar la compatibilidad de licencias antes de cualquier uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), multimodal image-text-to-text |
-| Parametros totales | 320.759.404.382 |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, con proyector multimodal (mmproj) para visión-lenguaje |
+| Parametros totales | 320.759.404.382 (320,8 mil millones, dato de safetensors del modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (niveles concretos no disponibles) |
+| Tipos de cuantizacion | GGUF (múltiples niveles; el repo incluye variantes cuantizadas con imatrix) |
 | Idiomas soportados | en, zh |
-| Licencia | MIT |
-| Formato de pesos | GGUF (incluye proyector mmproj para vision) |
+| Licencia | MIT (modelo derivado); verificar licencia del modelo base |
+| Formato de pesos | GGUF (con mmproj separado para visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash emplea una arquitectura de mezcla de expertos (MoE), segun indican las etiquetas del repositorio, con 320.759 millones de parametros totales. La variante publicada por orcarouter es una derivacion abliterated: se han modificado los pesos para suprimir la direccion de activacion asociada al rechazo de peticiones, una tecnica habitual en la comunidad de red teaming. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO.
+El modelo base GLM-5.3-Flash pertenece a la familia GLM-5 de Z.ai y emplea una arquitectura Mixture-of-Experts, según indican las etiquetas del repositorio (`moe`, `glm5-next`). El artefacto publicado aquí no es un entrenamiento nuevo, sino una conversión a GGUF del modelo base tras aplicar una técnica de abliteration, que consiste en identificar y neutralizar las direcciones de activación asociadas al comportamiento de rechazo, de modo que el modelo deja de declinar peticiones que el modelo original rechazaría.
 
-La publicacion incorpora cuantizacion GGUF generada con imatrix (importance matrix), lo que mejora la calidad de los pesos cuantizados respecto a la cuantizacion ingenua. El repositorio incluye tambien el proyector multimodal mmproj, necesario para el pipeline image-text-to-text en llama.cpp. No se han publicado detalles sobre innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal u otras) en la informacion disponible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF, DPO u otras técnicas de alignment. Tampoco se detalla el método exacto de abliteration aplicado ni el proceso de cuantización más allá de la mención a `imatrix` (importance matrix), que se usa habitualmente en llama.cpp para preservar calidad en cuantizaciones agresivas. El repositorio incluye un fichero `mmproj`, lo que confirma que la torre visual del modelo base se ha conservado y convertido para su uso con llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles y chino.
-- Razonamiento y modos de pensamiento (etiqueta reasoning en el repositorio).
-- Function calling / tool calling, con soporte para integracion en pipelines de agentes.
-- Procesamiento de imagenes mediante el proyector mmproj (image-text-to-text).
-- Capacidad de razonamiento multi-paso orientada a agentes.
-- Variante sin censura (abliterated) disenada para pruebas de seguridad y red teaming.
-- Compatibilidad con endpoints de inferencia estandar (etiqueta endpoints_compatible).
-- Ejecucion local mediante llama.cpp gracias al formato GGUF.
+- Generación de texto conversacional multi-turno en inglés y chino.
+- Razonamiento explícito (etiqueta `reasoning`), presumiblemente con modo de pensamiento del modelo base.
+- Function calling / tool calling, según la etiqueta `function-calling` y `endpoints_compatible`.
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con soporte multimodal vía mmproj.
+- Comportamiento sin rechazos (uncensored/abliterated): no aplica las negativas del alignment original.
+- Orientación declarada a red-teaming y evaluación de seguridad.
+- Compatibilidad con llama.cpp y servidores compatibles con la API de endpoints.
+- Capacidades multilingües limitadas a inglés y chino según los metadatos.
 
 ## Casos de uso
 
-- Red teaming y evaluacion de seguridad: el modelo permite estudiar respuestas ante prompts adversarios sin las capas de rechazo del modelo base, lo que facilita identificar sesgos, fugas de informacion y comportamientos indeseados antes de desplegar sistemas en produccion.
-- Investigacion sobre abliteration: comparar el comportamiento del modelo sin censura frente al base permite medir el impacto de la tecnica en calidad, coherencia y seguridad, un area activa de investigacion en alineamiento.
-- Despliegue local de un MoE de gran escala: la cuantizacion GGUF con imatrix permite ejecutar un modelo de 320.000 millones de parametros totales en hardware con VRAM limitada, algo inviable con los pesos originales en safetensors.
-- Asistente multimodal en local: con el proyector mmproj, el modelo puede procesar imagenes y texto en entornos sin conexion, util para analisis de documentos escaneados o capturas de pantalla en infraestructuras aisladas.
-- Automatizacion con function calling: integracion en pipelines de agentes que requieren invocar herramientas externas, con soporte para razonamiento multi-paso y salida estructurada.
-- Procesamiento de contenido en chino e ingles: atencion al cliente o generacion de documentacion bilingue aprovechando el soporte nativo de ambos idiomas.
-- Generacion de codigo asistida: el modelo puede integrarse en entornos de desarrollo para autocompletado y explicacion de codigo, aunque no se han publicado benchmarks especificos que confirmen su rendimiento en esta tarea.
+- Red-teaming de sistemas de IA: el modelo permite generar respuestas que un modelo alineado rechazaría, lo que facilita la construcción de conjuntos de prompts adversarios y la evaluación de filtros de seguridad en pipelines propios.
+- Investigación en alineación y abliteration: sirve para estudiar empíricamente qué comportamientos se ven afectados al eliminar las direcciones de rechazo y cómo varía la calidad general del modelo.
+- Evaluación de robustez de clasificadores de contenido: al producir texto sin censura de forma controlada, se puede usar como generador de casos límite para probar moderadores automáticos.
+- Análisis multimodal en local: con el mmproj incluido, permite describir imágenes y responder preguntas sobre ellas en un entorno GGUF sin dependencia de API externa.
+- Experimentación con MoE de gran escala en llama.cpp: útil para medir el rendimiento real de un MoE de 320,8 mil millones de parámetros totales en hardware propio y comparar configuraciones de cuantización con imatrix.
+- Asistencia bilingüe inglés-chino en flujos internos: conversación y generación de texto en ambos idiomas para equipos que trabajan con documentación en chino.
+- Pruebas de function calling en agentes: validar el comportamiento de tool calling del modelo base en entornos controlados antes de adoptar la versión alineada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible con precision. El repositorio ocupa 1068,1 GB, lo que sugiere que las cuantizaciones incluidas son de alta calidad (probablemente Q8 o similares) y no caben en GPU de consumo. Las cuantizaciones mas agresivas (Q4_K_M, Q3) reduciran el tamano, pero no se detallan en la informacion.
-- GPU recomendadas: no disponible. Para un modelo MoE de este tamano, se requeriria un conjunto multi-GPU (A100, H100 o similares) con suficiente VRAM agregada, o bien ejecucion en CPU con RAM abundante.
-- GPU de consumo: no se puede confirmar que quepa en RTX 4090 u otras GPU consumer; el tamano del repositorio lo hace improbable en cuantizaciones altas.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), y por extension Ollama o servidores compatibles con GGUF. vLLM y TGI no soportan GGUF de forma nativa para este tipo de modelo.
+- VRAM estimada: no disponible de forma oficial. Con 320,8 mil millones de parámetros totales, incluso en cuantizaciones de 4 bits el peso de los pesos supera con holgura los 150 GB, por lo que no cabe en GPU de consumo.
+- GPU recomendadas: no especificadas por el autor. Por tamaño, el despliegue realista requiere múltiples aceleradores de datacenter (A100 80 GB, H100 80 GB) o configuraciones con memoria unificada de gran capacidad.
+- GPU de consumo: no cabe en RTX 4090 ni en tarjetas de 24 GB, ni siquiera en cuantizaciones agresivas, dado el número de parámetros totales.
+- Opciones de despliegue: llama.cpp y servidores compatibles con endpoints; el formato GGUF y la presencia de mmproj apuntan a llama.cpp como vía principal. No se confirma soporte de vLLM o TGI para este artefacto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros totales | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| GLM-5.3-Flash-Uncensored-GGUF | 320.759.404.382 | no disponible | MIT | GGUF | Variante abliterated, vision, gated |
-| zai-org/GLM-5.3-Flash (base) | 320.759.404.382 | no disponible | no disponible | safetensors | Modelo original con censura |
-| Otros MoE abliterated GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de comparativas verificadas |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| GLM-5.3-Flash-Uncensored-GGUF (este) | 320,8 mil millones | no disponible | MIT (derivado) | GGUF + mmproj | Abliterated, multimodal, acceso gated |
+| zai-org/GLM-5.3-Flash (base) | 320,8 mil millones | no disponible | no disponible en esta ficha | safetensors | Modelo original alineado, sin abliteration |
+| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: la supresion de rechazos puede degradar la coherencia y aumentar la probabilidad de generar contenido danino, sesgado o inexacto. No es adecuado para despliegues orientados al publico sin filtros adicionales.
-- Riesgo de alucinacion: como todo modelo generativo, puede producir afirmaciones falsas con aparente seguridad; la ausencia de benchmarks publicados impide cuantificar su fiabilidad.
-- Idiomas limitados: solo se declaran ingles y chino; el rendimiento en castellano no esta verificado y podria ser deficiente.
-- Contexto desconocido: no se ha publicado la longitud de contexto, lo que dificulta planificar aplicaciones con documentos largos.
-- Licencia MIT: permite uso comercial, pero el modelo base esta sujeto a sus propias condiciones; conviene revisar la licencia de zai-org/GLM-5.3-Flash antes de explotar comercialmente la variante.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face, lo que anade una dependencia de la plataforma.
-- Tamano del repositorio (1068,1 GB): la descarga y el almacenamiento requieren infraestructura considerable.
-- Sin datos de parametros activos: al ser MoE, el coste de inferencia depende de los expertos activados, dato no publicado, lo que impide estimar requisitos reales de computo.
+- La abliteration elimina los rechazos del alignment: el modelo puede producir contenido dañino, ilegal o inseguro sin filtro. No es apto para exposición directa a usuarios finales sin moderación adicional.
+- Riesgo elevado de alucinación y de afirmaciones no verificadas, agravado por la pérdida de calidad que puede introducir la abliteration y la cuantización.
+- Idiomas limitados a inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
+- Longitud de contexto no documentada en esta ficha; no se debe asumir una ventana concreta sin verificarla en el repositorio.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que añade fricción a la automatización de descargas.
+- La licencia MIT se declara sobre el derivado, pero el modelo base puede tener condiciones adicionales; verificar antes de uso comercial.
+- El tamaño del repositorio (1068,1 GB) implica requisitos de almacenamiento y ancho de banda considerables para la descarga completa.
+- No hay información publicada sobre sesgos específicos del modelo base ni sobre cómo la abliteration los modifica.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/orcarouter/GLM-5.3-Flash-Uncensored-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
-- llama.cpp: https://github.com/ggml-org/llama.cpp

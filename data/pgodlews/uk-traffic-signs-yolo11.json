@@ -1,0 +1,110 @@
+{
+  "schema": 2,
+  "id": "pgodlews/uk-traffic-signs-yolo11",
+  "slug": "pgodlews-uk-traffic-signs-yolo11",
+  "author": "pgodlews",
+  "url": "https://huggingface.co/pgodlews/uk-traffic-signs-yolo11",
+  "created_at": "2026-11-29T18:43:05.000Z",
+  "updated_at": "2026-12-01T01:02:57.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "onnx",
+    "object-detection",
+    "image-classification",
+    "yolo",
+    "yolo11",
+    "road-signs",
+    "traffic-signs",
+    "uk-tsrgd",
+    "dashcam",
+    "tensorrt",
+    "jetson",
+    "base_model:Ultralytics/YOLO11",
+    "base_model:finetune:Ultralytics/YOLO11",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 3717,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 434596512,
+  "storage_human": "435 MB",
+  "context_length": null,
+  "base_model": "Ultralytics/YOLO11",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "multi8-v4-s mAP50",
+      "value": 0.855
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "multi8-v4-s mAP50-95",
+      "value": 0.662
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "multi8-v4-s precision",
+      "value": 0.834
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "multi8-v4-s recall",
+      "value": 0.835
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "multi8-v4-m mAP50",
+      "value": 0.853
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "multi8-v4-m mAP50-95",
+      "value": 0.681
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "multi8-v3-n mAP50",
+      "value": 0.822
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam 8-group sign test (742 frames, 1,406 boxes, machine-labelled, not published)",
+      "metric": "multi8-v3-n mAP50-95",
+      "value": 0.634
+    },
+    {
+      "task": null,
+      "dataset": "UK front-dashcam sign crops (532 signs + 150 non-signs, machine-labelled, not published)",
+      "metric": "cls-tsrgd54-v9-reviewed top-1 after roll-up to 23 parent classes (7% answered other)",
+      "value": 0.8891
+    }
+  ],
+  "sources": []
+}

@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenRAL/rskill-pi05-makermods_metal-pick_place",
+  "renamed_at": "2026-12-03T10:24:18.058Z",
   "benchmarks": [],
   "sources": []
 }

@@ -2,94 +2,103 @@
 
 ## Resumen
 
-Ternary Bonsai 2.5 27B - NInfer artifacts es una conversión de formato del modelo Ternary Bonsai 2.5 27B de Prism (publicado originalmente como GGUF en `prism-ml/Ternary-Bonsai-2.5-27B-GGUF`) al contenedor de artefactos NInfer v3, empleado por el motor de inferencia `ninfer-windows` del autor zjwan461. No se trata de un reentrenamiento ni de un fine-tune: los pesos ternarios originales con cuantización de grupo de 128 elementos se conservan intactos, incluida la base de Hadamard por bloques que el runtime aplica sobre las activaciones. El repositorio contiene únicamente el componente de texto.
+Bonsai 2.5 27B NInfer es un artefacto de inferencia derivado del modelo Ternary Bonsai 2.5 27B de Prism, un transformer de 27.000 millones de parámetros cuantizado en formato ternario (2 bits por peso, con grupos de 128). Este repositorio, publicado por zjwan461, no contiene pesos nuevos: es una reescritura del contenedor de los pesos GGUF originales al formato propietario NInfer v3, pensado para el motor de inferencia ninfer-windows. La conversión preserva la base de Hadamard por bloques que el runtime aplica sobre las activaciones.
 
-El interés de esta ficha reside en dos frentes. Por un lado, documenta un modelo de 27B con pesos ternarios (2 bits por peso efectivos), lo que reduce el artefacto completo a 5,94 GB por fichero y permite plantear despliegues en hardware muy modesto para su tamaño nominal. Por otro, ilustra un patrón de empaquetado específico de motor (formato `.ninfer`) que rompe la portabilidad respecto a GGUF y obliga a usar el motor del autor para la inferencia.
+El modelo base emplea una arquitectura de atención híbrida y, según los tags del repositorio, incorpora capacidades de visión mediante una torre multimodal (mmproj). El repositorio ofrece cuatro variantes del artefacto: solo texto, texto más visión, texto más cabeza de borrador para decodificación especulativa, y la combinación de las tres. El tamaño del repositorio es de 51,8 GB, aunque cada artefacto individual ocupa entre 5,94 y 6,69 GB.
 
-La información pública disponible es escasa: la model card del repositorio describe el proceso de conversión y los comandos de ejecución, pero no detalla la arquitectura interna del modelo base, el volumen de datos de entrenamiento ni resultados de benchmarks. Esta ficha marca explícitamente como "no disponible" todo dato que no aparece en la información proporcionada.
+La relevancia de esta ficha es doble: por un lado documenta un modelo de 27B que cabe en aproximadamente 5,5 GiB de VRAM gracias a la cuantización ternaria; por otro, ilustra una técnica de decodificación especulativa con una tasa de aceptación del 87 % y aceleraciones de hasta 2,1x en tarjetas con carga. La licencia es Apache 2.0 y el modelo se distribuye bajo la librería `ninfer`, lo que limita su uso a dicho runtime o a conversiones adicionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con atención híbrida (tag `hybrid-attention`); detalles internos no disponibles |
-| Parametros totales | 27B (según nombre del modelo base); desglose no disponible |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | hasta 32768 tokens en el ejemplo de ejecución (`--max-context 32768`); máximo nativo no disponible |
-| Tipos de cuantizacion | Ternaria (2 bits) con grupo de 128 (`g128`); empaquetados PTQ1_0 y PQ2_0, ambos idénticos en forma |
+| Arquitectura | Transformer con atención híbrida (hybrid-attention), pesos ternarios con grupos de 128 y base de Hadamard por bloques |
+| Parámetros totales | 27.000 millones (27B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 32.768 tokens en los ejemplos de ejecución (`--max-context 32768`) |
+| Tipos de cuantización | Ternaria de 2 bits (g128); empaquetados de origen PTQ1_0, PQ2_0 y Q2_0 de llama.cpp; torre de visión en Q4/Q5/Q6/Q8 según componente |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | Contenedor NInfer v3 (`.ninfer`); origen GGUF |
-| Tamano del artefacto | 5,94 GB por fichero (`bonsai25-PTQ1_0.ninfer` y `bonsai25-PQ2_0.ninfer`) |
-| Tensores ternarios | 402 |
-| Objetos empaquetados | 714 |
-| Componentes incluidos | Solo texto (sin torre de visión ni cabeza MTP) |
-| Libreria / motor | `ninfer` (repositorio `zjwan461/ninfer-windows`) |
-| Modos de razonamiento | `xhigh` (por defecto) y `medium`; `low` no soportado |
+| Tamaño de los artefactos | 5,94 GB (texto), 6,24 GB (texto+visión), 6,39 GB (texto+MTP), 6,69 GB (texto+visión+MTP) |
+| VRAM de pesos en GPU | 5,52 GiB (texto) |
+| VRAM total planificada | 6,34 GiB (texto) |
+| Modelo base | prism-ml/Ternary-Bonsai-2.5-27B-GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de 27B parámetros con un esquema de atención etiquetado como híbrido, si bien la información disponible no especifica la combinación concreta (por ejemplo, proporción de capas con atención completa frente a atención lineal o deslizante). Lo que sí está documentado es el esquema de cuantización: pesos ternarios con granularidad de grupo de 128 elementos, lo que sitúa el coste de almacenamiento en torno a 2 bits por peso más las escalas de grupo, y explica que un modelo de 27B quepa en 5,94 GB. La conversión preserva además una base de Hadamard por bloques, de modo que el runtime aplica la transformada correspondiente a las activaciones antes de las multiplicaciones, una técnica habitual para reducir el error de cuantización extrema.
+La información disponible no detalla el proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es la arquitectura de inferencia: un transformer con atención híbrida cuyos pesos están cuantizados en ternario con grupos de 128 elementos, y que requiere que el runtime aplique una transformación de Hadamard por bloques sobre las activaciones para que la cuantización sea coherente. Esta base rotacional se preserva intacta en la conversión al contenedor NInfer.
 
-No hay información en la documentación proporcionada sobre el número de tokens de entrenamiento, la composición del dataset, si hubo fases de RLHF o DPO, ni sobre innovaciones de decodificación. El repositorio de origen menciona una cabeza MTP (multi-token prediction) presente en los GGUF con sufijo `-mtp`, pero esta conversión no incluye ese componente, por lo que no se puede aprovechar decodificación especulativa con ella. Tampoco se incluye la torre de visión (`Ternary-Bonsai-2.5-27B-mmproj-*.gguf`), de modo que este artefacto es exclusivamente de texto.
+El repositorio incluye una torre de visión (mmproj) con 111 tensores, tomada del fichero BF16 original y re-cuantizada a formatos registrados: Q4 para qkv y fc1, Q5 para output y fc2, Q6 para patch y Q8 para merger. También se documenta una cabeza de borrador (draft head) para decodificación especulativa, extraída del GGUF `-mtp` de Prism. La conversión se realizó con las herramientas `bonsai_base` y `tools.convert` con la receta `bonsai2_27b`, y se verificó que los empaquetados PTQ1_0 y PQ2_0 producen 714 de 714 objetos idénticos por SHA-256, lo que confirma que el empaquetado es una propiedad del fichero GGUF y no de los pesos.
 
 ## Capacidades
 
-- Generación de texto en modo conversacional y de completado, con el ejemplo canónico de generación de código Python en la model card.
-- Razonamiento configurable mediante `--reasoning-effort`, con dos niveles disponibles: `xhigh` (valor por defecto del modelo) y `medium`; el nivel `low` no está soportado.
-- Capacidad de visión potencial en el modelo base (existe un `mmproj` en el repositorio original), pero no disponible en este artefacto.
-- Decodificación especulativa potencial vía MTP en el modelo base, no disponible en este artefacto.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible; el repositorio no declara idiomas.
-- Gestión de contexto largo: el motor admite `--max-context 32768` y `--kv-capacity auto` para dimensionar la caché KV.
+- Generación de texto autoregresiva con ventana de contexto de hasta 32.768 tokens.
+- Razonamiento configurable mediante `--reasoning-effort`: admite `xhigh` (valor por defecto del modelo) y `medium`; `low` no está soportado.
+- Comprensión de imágenes: la variante VL incorpora torre de visión y responde correctamente a preguntas sobre contenido visual (probado con un círculo rojo en PNG de 448x448).
+- Decodificación especulativa con cabeza de borrador propia (MTP), con tasa de aceptación del 87 % y texto generado byte-idéntico respecto a la decodificación sin especulación.
+- Generación de código: el ejemplo de la model card solicita una función Python para invertir una lista enlazada.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, audio ni otros idiomas distintos del inglés.
 
 ## Casos de uso
 
-- Despliegue en hardware de gama media: con 5,94 GB de pesos, el modelo cabe en GPUs consumer con 8-12 GB de VRAM (RTX 3060 Ti, 4060 Ti, 4070), algo inviable para un transformer denso de 27B en FP16. Resulta adecuado para prototipos locales de razonamiento a coste reducido.
-- Generación de código en estación de trabajo: el ejemplo de la model card (invertir una lista enlazada en Python) refleja el uso previsto; con 32k de contexto se pueden pasar varios ficheros de un proyecto como referencia.
-- Experimentación con cuantización ternaria: útil para investigadores que quieran medir la degradación de un modelo de 27B a 2 bits por peso frente a su equivalente en 4 u 8 bits, usando el mismo motor y el mismo prompt.
-- Asistente de razonamiento con esfuerzo ajustable: el parámetro `--reasoning-effort` permite elegir entre `medium` (menor latencia) y `xhigh` (mayor profundidad) según la carga, lo que encaja en pipelines por lotes donde se prioriza el coste.
-- Evaluación de motores de inferencia alternativos: el formato `.ninfer` y el motor `ninfer-windows` permiten comparar throughput y latencia frente a llama.cpp u otros runtimes sobre los mismos pesos ternarios de origen.
-- Procesamiento de documentos de longitud media: con 32k tokens de ventana se pueden resumir o extraer información de informes, contratos o transcripciones sin trocear en exceso, siempre que el contenido esté en un idioma que el modelo domine (no declarado).
+- Inferencia de un modelo de 27B en hardware de gama media: con 5,52 GiB de pesos en GPU y 6,34 GiB planificados, el modelo cabe en tarjetas consumer con 8 GB o más, lo que permite desplegar un 27B donde un modelo en FP16 no cabría.
+- Generación de código en local: el ejemplo de la model card genera funciones Python; puede integrarse en editores o pipelines de revisión que requieran ejecución sin conexión.
+- Asistentes con contexto largo: la ventana de 32.768 tokens permite gestionar conversaciones multi-turno extensas o analizar documentos de decenas de miles de tokens en una sola pasada.
+- Procesamiento de imágenes con descripción textual: la variante VL responde a preguntas sobre imágenes (formas, colores, contenido) con un coste de 34 ms en la etapa de visión dentro de una petición de 307 ms.
+- Despliegue en entornos con GPU compartida: la decodificación especulativa con MTP ofrece hasta 2,1x de aceleración en tarjetas con contención, lo que resulta útil en clústeres MIG o servidores multiinquilino.
+- Prototipado de razonamiento con esfuerzo configurable: el selector `xhigh`/`medium` permite ajustar la profundidad de razonamiento según el presupuesto de latencia del caso de uso.
+- Evaluación de técnicas de cuantización extrema: sirve como banco de pruebas para comparar empaquetados PTQ1_0, PQ2_0 y Q2_0, dado que el repositorio demuestra su equivalencia objeto por objeto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos medidos son de rendimiento de inferencia, sobre una slice MIG de Hopper compartida y no sobre la tarjeta objetivo:
+
+| Métrica | Valor |
+|---|---|
+| Decodificación (greedy, 128 tokens) | 143,8-143,9 tok/s |
+| Decodificación con MTP, 2 tokens de borrador | 161,5-166,4 tok/s |
+| Tasa de aceptación de la especulación | 87,0 % |
+| Aceleración en tarjeta ociosa | 1,1x |
+| Aceleración en tarjeta con carga | 2,1x |
+| Prefill de texto, prompt corto | 38-54 ms |
+| Etapa de visión (imagen 448x448) | 34 ms de 307 ms totales |
+| Cabeza de borrador alternativa (Qwen3.8-27B) | 159,0 tok/s con 81,2 % de aceptación |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos ocupan 5,94 GB; hay que sumar la caché KV. Con 32k de contexto y `--kv-capacity auto`, la VRAM total puede situarse holgadamente por encima de los 8 GB, aunque la cifra exacta no está documentada.
-- GPU recomendadas: el ejemplo de compilación usa `-DCMAKE_CUDA_ARCHITECTURES=89`, es decir, arquitectura Ada (RTX 4090, RTX 4080, RTX 4060 Ti, L4). Con recompilación para otras arquitecturas debería funcionar en Ampere (A100, RTX 3090) y anteriores.
-- Cabe en GPU consumer: sí, previsiblemente en modelos con 8 GB o más de VRAM si se limita el contexto; la model card no confirma cifras mínimas.
-- Opciones de despliegue: exclusivamente el motor `ninfer` del repositorio `zjwan461/ninfer-windows`, compilado con CMake y CUDA. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI con este formato; para esos motores habría que usar los GGUF originales de `prism-ml`.
-- Latencia y throughput: no disponibles.
+- VRAM de pesos en GPU: 5,52 GiB para la variante de texto; 6,34 GiB planificados en dispositivo para texto.
+- VRAM adicional para KV cache: no cuantificada en la información; el flag `--kv-capacity auto` la gestiona dinámicamente según el contexto configurado.
+- GPU recomendadas: los datos se midieron en una slice MIG de Hopper; no se especifica la tarjeta objetivo. La compilación de ejemplo usa `CMAKE_CUDA_ARCHITECTURES=89` (Ada Lovelace, p. ej. RTX 4090) y `NINFER_TARGET_SM_COUNT=80`.
+- Cabe en GPU consumer: con 5,52 GiB de pesos, sí cabe en tarjetas de 8 GB o más, aunque la información no confirma pruebas en dichas tarjetas.
+- Opciones de despliegue: exclusivamente el motor ninfer-windows (compilación con CMake y CUDA); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- La variante con visión requiere una compilación con la ruta de medios FFmpeg y bibliotecas v60/v58 o superiores.
+- Latencia y throughput: 143,8 tok/s en decodificación simple y hasta 166,4 tok/s con especulación en la slice MIG medida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato / motor |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Formato / runtime |
 |---|---|---|---|---|---|
-| Ternary Bonsai 2.5 27B - NInfer (este) | 27B | hasta 32k en ejemplo | Ternaria 2-bit g128 | Apache 2.0 | `.ninfer` / ninfer |
-| Ternary Bonsai 2.5 27B (Prism, original) | 27B | no disponible | Ternaria 2-bit g128 + otras | Apache 2.0 | GGUF / llama.cpp y afines |
-| Modelos densos de 27-32B en 4-bit (p. ej. familia Qwen o Gemma) | 27-32B | variable, típicamente 32k-128k | 4-bit (Q4_K_M, AWQ, GPTQ) | variable | GGUF, safetensors |
+| Bonsai 2.5 27B NInfer | 27B | 32.768 | Ternaria 2 bits (g128) | Apache 2.0 | NInfer v3 (ninfer) |
+| Ternary Bonsai 2.5 27B (base) | 27B | no disponible | Ternaria 2 bits (g128) | Apache 2.0 | GGUF (llama.cpp) |
+| Qwen3.8 27B | 27B | no disponible | no disponible | no disponible | NInfer (referencia de conversión) |
 
-La comparación relevante es contra el propio modelo original en GGUF: este artefacto no aporta pesos nuevos, solo un contenedor distinto, por lo que la calidad de salida debería ser idéntica y la diferencia se reduce a rendimiento del motor y portabilidad. Frente a modelos densos de tamaño similar en 4 bits, la ventaja es el menor espacio en disco y VRAM; la contrapartida esperable es una mayor degradación por cuantización, extremo que no puede cuantificarse sin benchmarks publicados.
+La información solo permite comparar con el modelo base de Prism, del que este repositorio es una conversión de contenedor con pesos idénticos, y con Qwen3.8 27B, mencionado únicamente como fuente alternativa de cabeza de borrador y como referencia de conversión. No se dispone de datos de rendimiento de calidad para establecer comparaciones con otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo ni un fine-tune: es una conversión de contenedor. Cualquier limitación del modelo base se hereda íntegramente.
-- Solo incluye el componente de texto. No hay visión ni cabeza MTP, pese a que el modelo base las soporte en sus GGUF originales.
-- Dependencia total del motor `ninfer-windows`: el formato `.ninfer` no es portable a vLLM, llama.cpp, Ollama ni TGI. Migrar requiere volver a los GGUF de origen.
-- Idiomas soportados no declarados: no se puede asumir un buen rendimiento en castellano ni en otros idiomas sin evaluarlo.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero presentes con alta probabilidad en cualquier modelo de lenguaje; la cuantización ternaria puede agravarlos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día: no hay evidencia de uso en producción ni de validación por terceros.
-- El nivel de razonamiento `low` no está soportado; si el pipeline espera ese modo, fallará o se comportará de forma no definida.
-- Licencia Apache 2.0 en el artefacto, pero conviene verificar la licencia del modelo base en `prism-ml/Ternary-Bonsai-2.5-27B-GGUF` antes de un uso comercial, ya que la model card no la reproduce.
-- La compilación de ejemplo fija `CMAKE_CUDA_ARCHITECTURES=89` y `NINFER_TARGET_SM_COUNT=80`; usar esos valores en otra GPU puede degradar el rendimiento o impedir la ejecución.
+- El repositorio no contiene pesos nuevos: es una reescritura de contenedor, por lo que hereda cualquier sesgo o limitación del modelo base de Prism, no documentados en la información disponible.
+- Riesgo de alucinación: no evaluado en la información proporcionada; no hay benchmarks de fidelidad factual.
+- Idiomas soportados: no disponibles; los ejemplos y pruebas están en inglés.
+- El motor está atado a ninfer-windows; no hay soporte documentado para otros runtimes, lo que limita la portabilidad.
+- El modo de razonamiento `low` no está soportado por el modelo; solo `xhigh` y `medium`.
+- La compilación con visión requiere FFmpeg v60/v58 o superior con cabeceras de desarrollo, lo que puede complicar el despliegue en sistemas con versiones antiguas.
+- La cabeza MTP propia del modelo (`blk.64` nextn) no está implementada en el motor; la especulación usa la cabeza incluida en los GGUF `-mtp` o, alternativamente, la de Qwen3.8-27B, con menor aceptación (81,2 % frente a 87,0 %).
+- Las mediciones de rendimiento se realizaron en una slice MIG de Hopper compartida, no en la tarjeta objetivo, por lo que los valores de throughput pueden no ser representativos.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base de Prism, que no se detalla en la información disponible.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/zjwan461/bonsai2.5-27b-ninfer
-- Modelo base (GGUF): https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Motor de inferencia: https://github.com/zjwan461/ninfer-windows
-- Documentación de conversión (referenciada en la model card): `docs/maintainer/bonsai-ternary-conversion.md` dentro del repositorio del motor
+- Repositorio Hugging Face: https://huggingface.co/zjwan461/bonsai2.5-27b-ninfer
+- Modelo base en Hugging Face: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+- Motor ninfer-windows: https://github.com/zjwan461/ninfer-windows

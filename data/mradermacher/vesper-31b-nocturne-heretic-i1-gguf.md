@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Vesper-31B-Nocturne-heretic-i1-GGUF es una distribucion de pesos cuantizados en formato GGUF del modelo Vesper-31B-Nocturne-heretic, publicada por el usuario mradermacher en Hugging Face. No se trata de un modelo entrenado desde cero por este autor, sino de una conversion y cuantizacion del checkpoint original alojado en el repositorio sh0ck0r/Vesper-31B-Nocturne-heretic. El modelo base cuenta con 30.697.345.596 parametros (aproximadamente 30,7 mil millones), lo que lo situa en la categoria de modelos densos de gran tamano, aptos para despliegue en hardware de gama alta o mediante cuantizacion agresiva en GPUs de consumo.
+Vesper-31B-Nocturne-heretic-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo sh0ck0r/Vesper-31B-Nocturne-heretic. El modelo base es un transformer denso de aproximadamente 30.700 millones de parametros (30,7 B), afinado para roleplay conversacional, contenido para adultos y escenarios multijugador, y marcado por sus autores como "heretic", "abliterated" y "decensored", es decir, con las capas de rechazo y moderacion eliminadas o atenuadas respecto al modelo de partida.
 
-La relevancia de esta publicacion radica en que ofrece el modelo en multiples niveles de cuantizacion (desde IQ1_S hasta Q6_K), lo que permite ajustar el equilibrio entre calidad y requisitos de memoria. El sufijo "i1" indica el uso de cuantizacion con matriz de importancia (imatrix), una tecnica que mejora la fidelidad de los pesos cuantizados respecto a la cuantizacion uniforme. El sufijo "heretic" sugiere que el modelo ha sido sometido a un proceso de "abliteration" o modificacion para reducir rechazos y restricciones de alineamiento, aunque esta informacion no se confirma en la documentacion disponible.
+La relevancia de esta ficha no esta en el modelo en si, sino en el trabajo de cuantizacion: mradermacher publica un conjunto amplio de variantes con cuantizacion por importancia (imatrix) que van desde 7,3 GB (IQ1_S) hasta 25,3 GB (Q6_K). Esto permite ejecutar un modelo de 31 B en hardware de consumo, desde tarjetas con 8-12 GB de VRAM en las variantes mas agresivas hasta configuraciones de 24 GB en Q4_K_M o Q5_K_M.
 
-La informacion publicada es muy escasa: no se detallan la arquitectura interna, los datos de entrenamiento, los idiomas soportados ni la licencia. La model card se limita a metadatos tecnicos del proceso de cuantizacion. Por tanto, esta ficha debe interpretarse como una descripcion de la distribucion GGUF y de las caracteristicas inferibles de los metadatos, no como una evaluacion completa del modelo subyacente.
+La licencia declarada es Apache 2.0, lo que facilita el uso comercial, aunque las etiquetas del modelo advierten de contenido NSFW y "not-for-all-audiences". El repositorio ocupa 334,8 GB en total y acumula 6.499 descargas. La model card no detalla arquitectura interna, contexto, datos de entrenamiento ni benchmarks, por lo que buena parte de las especificaciones tecnicas figuran como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer denso, inferido del tamano y formato) |
-| Parametros totales | 30.697.345.596 (aprox. 30,7 B) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL (small), con imatrix |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado), derivado de safetensors del modelo original |
+| Arquitectura | Transformer denso (no se especifica variante en la model card) |
+| Parametros totales | 30.697.345.596 (30,7 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (todas con imatrix) |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (transformers como libreria declarada) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Vesper-31B-Nocturne-heretic en la documentacion proporcionada. Por el numero de parametros (30,7 B) y el formato de conversion (convert_type: hf), se trata de un transformer denso convertido desde pesos Hugging Face a GGUF. No se especifican la composicion del dataset de entrenamiento, el numero de tokens, ni si se aplicaron tecnicas de RLHF, DPO o similares.
+La model card del repositorio de cuantizacion no aporta informacion sobre la arquitectura interna del modelo base: solo se indica que es un transformer de 30,7 B de parametros. No se detalla el numero de capas, dimensiones ocultas, mecanismo de atencion ni si incorpora alguna innovacion como atencion lineal o decodificacion especulativa. Tampoco se documentan los datos de entrenamiento (numero de tokens, composicion del corpus) ni si hubo fases de RLHF, DPO u otro tipo de alineamiento.
 
-La innovacion tecnica documentada en esta publicacion es el proceso de cuantizacion: se han generado cuantizaciones ponderadas con imatrix (indicado por el sufijo "i1" y el tag "imatrix"), lo que implica el uso de una matriz de importancia calculada a partir de un corpus de calibracion para preservar mejor los pesos criticos. El repositorio incluye 24 variantes de cuantizacion distintas, desde IQ1_S (la mas agresiva) hasta Q6_K (la de mayor fidelidad), con un tamano total de 44,1 GB. El tag "heretic" sugiere una modificacion del comportamiento de rechazo, pero no se detalla el metodo.
+Lo que si se deduce de las etiquetas y del nombre es el proceso de "abliteration" o "decensoring": el modelo base Vesper-31B-Nocturne-heretic ha sido modificado para eliminar o reducir los mecanismos de rechazo, lo que se traduce en una menor tasa de respuestas negativas ante peticiones sensibles. La model card menciona que se trata de un modelo de vision ("This is a vision model"), aunque los ficheros mmproj, si existen, se alojan en el repositorio de cuantizaciones estaticas, no en este. La cuantizacion se realizo con imatrix (matriz de importancia) y el pipeline de mradermacher, con version de cuantizacion 2 y cuantizacion de tensores de salida activada.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag "conversational" indica que el modelo esta orientado a dialogos multi-turno.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse mediante APIs compatibles con el formato de Hugging Face.
-- Cuantizacion flexible: al ofrecerse en 24 variantes GGUF, permite desplegarse en distintos niveles de hardware manteniendo el formato de inferencia de llama.cpp.
-- Capacidades de razonamiento, codigo, matematicas o vision: no disponibles en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo "thinking", vision o audio: no disponible.
+- Generacion de texto conversacional multi-turno, orientada a roleplay y narrativa interactiva.
+- Soporte de personajes multiples y escenarios de ensemble, segun las etiquetas del modelo.
+- Contenido para adultos y NSFW sin las restricciones habituales de los modelos alineados (comportamiento "heretic"/"abliterated").
+- Capacidad de vision declarada por el autor de la cuantizacion, condicionada a la disponibilidad de ficheros mmproj en el repositorio estatico.
+- Generacion de texto en ingles; no se declaran otros idiomas.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso orientado a agentes.
+- No se documenta modo "thinking" ni capacidades de audio.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: gracias a las cuantizaciones Q4_K_M o IQ4_XS, el modelo puede ejecutarse en GPUs con 16-24 GB de VRAM, lo que permite experimentar con un modelo de 30,7 B en hardware asequible.
-- Prototipado de asistentes conversacionales: el tag "conversational" y el formato GGUF facilitan integrar el modelo en aplicaciones de chat mediante llama.cpp u Ollama, con contexto multi-turno.
-- Investigacion sobre alineamiento y rechazo: el sufijo "heretic" sugiere que el modelo ha sido modificado para reducir negativas, lo que lo hace util para estudiar el comportamiento de modelos "abliterated" en entornos controlados.
-- Servidores de inferencia ligeros: la compatibilidad con endpoints permite desplegarlo en servicios HTTP compatibles con el formato de Hugging Face, con la cuantizacion adecuada segun la carga.
-- Evaluacion comparativa de cuantizaciones: al ofrecer 24 variantes, es posible medir el impacto de la cuantizacion en la calidad de las respuestas para un mismo modelo base.
-- Fine-tuning o destilacion sobre el modelo base: aunque el repositorio solo distribuye GGUF, el modelo original en safetensors (sh0ck0r/Vesper-31B-Nocturne-heretic) puede servir como punto de partida para ajuste fino, si su licencia lo permite (no confirmada).
+- Roleplay conversacional de larga duracion: el modelo esta afinado especificamente para mantener personajes consistentes en dialogos multi-turno, lo que lo hace adecuado para aplicaciones de ficcion interactiva y compania virtual.
+- Narrativa interactiva con multiples personajes: la etiqueta "multi-character" y "ensemble" sugiere que puede gestionar escenas con varios interlocutores, util para motores de historias ramificadas.
+- Despliegue en hardware de consumo: las variantes IQ2 e IQ3 (8,8-14,5 GB) permiten ejecutar un modelo de 31 B en GPUs de 12-16 GB, algo imposible con los pesos en precision completa.
+- Experimentacion en investigacion sobre alineamiento: al ser un modelo "abliterated", sirve para estudiar el efecto de eliminar capas de rechazo en el comportamiento del modelo, comparandolo con su version original.
+- Generacion de contenido creativo para adultos: escritura de ficcion erotica o guiones maduros donde los modelos alineados rechazan la peticion, con la advertencia legal y etica correspondiente.
+- Pruebas de cuantizacion y evaluacion de calidad: el repositorio ofrece 24 variantes del mismo modelo, lo que permite medir el impacto de la cuantizacion en perplejidad y coherencia para un modelo de 31 B.
+- Inferencia local con llama.cpp u Ollama: los ficheros GGUF son compatibles con el ecosistema estandar de inferencia local, lo que facilita prototipos sin infraestructura cloud.
 
 ## Benchmarks y rendimiento
 
@@ -53,46 +53,49 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion y overhead de llama.cpp):
-  - IQ1_S / IQ1_M: en torno a 6-8 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: en torno a 8-10 GB.
-  - Q3_K_S / IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M: en torno a 11-13 GB.
-  - Q4_0 / Q4_1 / Q4_K_S / IQ4_XS / IQ4_NL: en torno a 15-18 GB.
-  - Q4_K_M: en torno a 18-19 GB.
-  - Q5_K_S / Q5_K_M: en torno a 20-22 GB.
-  - Q6_K: en torno a 24-26 GB.
+- VRAM estimada segun cuantizacion (tamano de fichero, mas overhead de contexto y KV cache):
+  - IQ1_S: 7,3 GB; IQ1_M: 7,8 GB.
+  - IQ2_XXS a IQ2_M: 8,8-11,0 GB.
+  - Q2_K a IQ3_S: 11,1-13,9 GB.
+  - IQ3_M a Q3_K_L: 14,5-16,7 GB.
+  - IQ4_XS a Q4_1: 16,8-19,6 GB.
+  - Q5_K_S a Q5_K_M: 21,4-21,9 GB.
+  - Q6_K: 25,3 GB.
 - GPU recomendadas:
-  - Cuantizaciones Q4_K_M o inferiores: RTX 4090 (24 GB), RTX 3090 (24 GB), RTX 4080 (16 GB) con cuantizaciones Q3 o inferiores.
-  - Cuantizaciones Q5 y Q6: A100 40 GB, H100 80 GB, o configuraciones multi-GPU.
-- Cabe en GPU de consumo: si, en cuantizaciones Q4_K_M o inferiores en GPUs de 24 GB; en GPUs de 16 GB solo con Q3 o inferiores.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con endpoints de Hugging Face; vLLM y TGI no soportan GGUF de forma nativa para este formato (requeririan el modelo en safetensors).
-- Latencia y throughput: no disponibles.
+  - RTX 3060 12 GB / RTX 4070 12 GB: variantes IQ2 e IQ3 bajas.
+  - RTX 4080 16 GB / RTX 4060 Ti 16 GB: IQ3_M, Q3_K_L, IQ4_XS.
+  - RTX 4090 24 GB: Q4_K_M, Q4_1, Q5_K_S con contexto moderado.
+  - A100 40/80 GB, H100: Q6_K y margen amplio para contexto largo.
+- Cabe en GPU de consumo: si, desde 8 GB en las variantes IQ1/IQ2 (con calidad degradada) hasta 24 GB en Q4_K_M/Q5.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. Para vision, requiere el fichero mmproj del repositorio estatico.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base para establecer una comparativa rigurosa. A continuacion se comparan caracteristicas estructurales con alternativas de tamano similar en formato GGUF, sin datos de benchmarks:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Vesper-31B-Nocturne-heretic-i1-GGUF | 30,7 B | no disponible | no disponible | GGUF (24 cuantizaciones) | Hugging Face |
-| Modelos densos de ~30 B en GGUF (categoria generica) | ~30 B | variable | variable | GGUF | Hugging Face |
-| Modelos MoE de ~30 B totales con ~3 B activos | ~30 B totales | variable | variable | GGUF / safetensors | Hugging Face |
+| Vesper-31B-Nocturne-heretic-i1-GGUF | 30,7 B | No disponible | Apache 2.0 | GGUF (24 cuantizaciones) | Roleplay NSFW, abliterated, vision declarada |
+| Vesper-31B-Nocturne-heretic (base) | 30,7 B | No disponible | Apache 2.0 | safetensors | Modelo original sin cuantizar |
+| Vesper-31B-Nocturne-heretic-GGUF (estatico) | 30,7 B | No disponible | Apache 2.0 | GGUF estatico | Cuantizaciones sin imatrix; aloja mmproj |
 
-No se identifican en la informacion proporcionada modelos comparables concretos con los que contrastar parametros, contexto, rendimiento y licencia.
+No se dispone de informacion sobre modelos comparables de otros autores en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Informacion insuficiente: no se documentan arquitectura, contexto, idiomas ni licencia, lo que impide garantizar su idoneidad para produccion.
-- Licencia no disponible: no puede confirmarse el uso comercial; es imprescindible verificar la licencia del modelo original (sh0ck0r/Vesper-31B-Nocturne-heretic) antes de cualquier despliegue.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay evaluaciones publicadas que lo cuantifiquen.
-- El sufijo "heretic" sugiere una reduccion de rechazos y salvaguardas, lo que puede aumentar el riesgo de generar contenido inapropiado o no alineado; requiere moderacion adicional en produccion.
-- Sesgos conocidos: no documentados.
-- Limitaciones de contexto e idioma: no disponibles.
-- Cuantizaciones agresivas (IQ1, IQ2): degradacion significativa de la calidad esperada; no recomendadas para tareas sensibles.
-- Repositorio sin descargas ni likes en el momento de la consulta: no hay evidencia de validacion por parte de la comunidad.
-- Fecha de creacion futura (2026-11-27) en los metadatos: posible inconsistencia que conviene verificar.
+- Contenido NSFW y para adultos: el modelo esta etiquetado como "not-for-all-audiences" y no es apto para entornos sin control de edad o sin moderacion.
+- Ausencia de alineamiento: al ser "abliterated" y "decensored", no rechaza peticiones que los modelos estandar bloquearian, lo que implica riesgo de generar contenido danino, ilegal o sesgado si no se filtra en la aplicacion.
+- Riesgo de alucinacion: no se documenta ninguna evaluacion de factualidad; en roleplay el riesgo es inherente y en usos informativos es alto.
+- Idioma: solo se declara ingles; el rendimiento en castellano no esta verificado y probablemente sea deficiente.
+- Contexto: no se especifica la longitud de contexto, por lo que no se puede garantizar el comportamiento en conversaciones muy largas.
+- Calidad de las cuantizaciones bajas: las variantes IQ1 e IQ2 degradan notablemente la coherencia; el propio autor las describe como "for the desperate".
+- Licencia: Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales sobre material para adultos; la responsabilidad recae en el desplegador.
+- Modelo de vision: la funcionalidad visual depende de ficheros mmproj alojados en otro repositorio; sin ellos, el modelo es solo de texto.
+- Sin benchmarks: no hay datos publicados de MMLU, HumanEval ni similares, por lo que no se puede comparar objetivamente con alternativas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Vesper-31B-Nocturne-heretic-i1-GGUF
-- Modelo original: https://huggingface.co/sh0ck0r/Vesper-31B-Nocturne-heretic
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Vesper-31B-Nocturne-heretic-i1-GGUF
+- Modelo base: https://huggingface.co/sh0ck0r/Vesper-31B-Nocturne-heretic
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Vesper-31B-Nocturne-heretic-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Vesper-31B-Nocturne-heretic-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

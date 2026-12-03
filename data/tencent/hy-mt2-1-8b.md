@@ -2,96 +2,101 @@
 
 ## Resumen
 
-Hy-MT2-1.8B es un modelo de traducción automática multilingüe desarrollado por Tencent, perteneciente a la familia Hy-MT2 diseñada para escenarios reales complejos. Con 1.800 millones de parámetros (2.038.515.712 en total), forma parte de una familia que incluye versiones de 7B y 30B-A3B (MoE). El modelo soporta traducción entre 33 idiomas y es capaz de seguir instrucciones de traducción en múltiples lenguas, lo que le permite adaptarse a tareas con terminología, contexto, estilo o formatos estructurados.
+Hy-MT2-1.8B es un modelo de traducción automática multilingüe desarrollado por Tencent dentro de la familia Hy-MT2, que también incluye variantes de 7B y 30B-A3B (MoE). El modelo resuelve el problema de la traducción entre 33 idiomas con instrucciones de traducción flexibles (terminología, formato, registro), y está diseñado para despliegue en entornos con recursos limitados, incluyendo dispositivos finales gracias a cuantizaciones extremas.
 
-La relevancia actual de Hy-MT2-1.8B reside en su equilibrio entre tamaño compacto y rendimiento. Según la documentación oficial, supera a APIs comerciales de proveedores como Microsoft y Doubao en evaluación global, y su cuantización extrema de 1,25 bits mediante AngelSlim reduce el almacenamiento a solo 440 MB, lo que lo hace viable para despliegue en dispositivos. Se distribuye bajo licencia Apache 2.0 y está disponible en Hugging Face y ModelScope, con soporte para el ecosistema Transformers y formatos GGUF y FP8.
+La arquitectura es un transformer denso (`hunyuan_v1_dense`) con 2.038.515.712 parámetros totales, empaquetado en safetensors (repo de 4,1 GB). Se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial, y está integrado en el ecosistema `transformers` con pipeline de `translation`. Según la model card, la variante de 1.8B supera de forma global a APIs comerciales mainstream como las de Microsoft y Doubao en tareas de traducción general, de negocio y de dominio específico.
 
-El modelo se publicó el 21 de mayo de 2026 junto con IFMTBench, un benchmark para evaluar la capacidad de seguir instrucciones de traducción. Tencent también ofrece un Skill denominado Hy-MT2-Translator para facilitar su integración en aplicaciones de traducción.
+Su relevancia actual radica en tres factores: el soporte de 33 idiomas (incluyendo lenguas de bajos recursos como tibetano, mongol, uigur o jemer), la disponibilidad de cuantizaciones GGUF de 2 bits y 1,25 bits que reducen el modelo a 440 MB, y la publicación del benchmark IFMTBench para evaluar el seguimiento de instrucciones de traducción. Tencent recomienda ya la generación Hy-MT3 (102 idiomas) para nuevos despliegues.
 
-## Arquitectura y entrenamiento
+## Especificaciones tecnicas
 
-Hy-MT2-1.8B se basa en una arquitectura transformer densa (etiqueta `hunyuan_v1_dense` en Hugging Face), con un total de 2.038.515.712 parámetros. No se especifica la longitud de contexto en la información disponible, ni se detalla el número de tokens de entrenamiento o la composición exacta del dataset. La documentación menciona que se trata de un modelo "fast-thinking", lo que sugiere un diseño optimizado para baja latencia en tareas de traducción.
-
-El entrenamiento se ha orientado a la traducción multilingüe con capacidad de seguir instrucciones complejas. Se menciona que el modelo puede manejar tareas con glosarios, estilo, contexto y formatos estructurados, lo que indica un entrenamiento con datos de instrucciones de traducción variados. No se detalla si se utilizaron técnicas como RLHF o DPO; la información disponible no lo especifica. La familia Hy-MT2 incluye además versiones cuantizadas (FP8, GGUF de 2 bits y 1,25 bits) que amplían las opciones de despliegue.
-
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (hunyuan_v1_dense) |
-| Parámetros totales | 2.038.515.712 (1,8B) |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | FP8, GGUF (2-bit, 1,25-bit, etc.) |
-| Idiomas soportados | 33 idiomas: zh, en, fr, pt, es, ja, tr, ru, ar, ko, th, it, de, vi, ms, id, tl, hi, pl, cs, nl, km, my, fa, gu, ur, te, mr, he, bn, ta, uk, bo, kk, mn, ug |
+| Arquitectura | Transformer denso (`hunyuan_v1_dense`) |
+| Parametros totales | 2.038.515.712 |
+| Parametros activos | no aplica (modelo denso) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8, GGUF (estandar), GGUF 2 bits, GGUF 1,25 bits (AngelSlim) |
+| Idiomas soportados | 33: zh, en, fr, pt, es, ja, tr, ru, ar, ko, th, it, de, vi, ms, id, tl, hi, pl, cs, nl, km, my, fa, gu, ur, te, mr, he, bn, ta, uk, bo, kk, mn, ug |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF, FP8 |
+| Formato de pesos | safetensors (principal), GGUF, FP8 |
 
 ## Arquitectura y entrenamiento
 
-Hy-MT2-1.8B es un modelo transformer denso (no MoE) de 1,8B parámetros, diseñado específicamente para traducción multilingüe. La arquitectura se basa en la variante `hunyuan_v1_dense` de Tencent, optimizada para "fast-thinking", es decir, para generar respuestas rápidas sin modos de razonamiento extendido. No se especifica la longitud de contexto en la documentación, pero al ser un modelo de traducción, se espera que maneje secuencias de texto moderadas.
+Hy-MT2-1.8B es un transformer denso de la familia Hunyuan, identificado en los metadatos como `hunyuan_v1_dense`. La model card lo describe como un modelo de "pensamiento rápido" (fast-thinking), es decir, orientado a latencia baja y generación directa de la traducción sin cadena de razonamiento extensa, a diferencia de modos de razonamiento más lentos. No se especifica en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
 
-El entrenamiento se centró en la capacidad de seguir instrucciones de traducción complejas: el modelo acepta prompts con glosario, estilo, contexto, delimitadores o formato estructurado. La documentación menciona que soporta traducción entre 33 idiomas y que el 1,8B supera a APIs comerciales como Microsoft o Doubao en evaluación general, lo que indica un entrenamiento de alta calidad con datos multilingües y posiblemente con técnicas de instrucción-following. No se detalla el volumen de tokens ni el uso de RLHF/DPO, pero la existencia de un benchmark específico (IFMTBench) sugiere que se prestó especial atención a la obediencia de instrucciones.
+La innovación técnica destacable del release es la cuantización extrema AngelSlim 1.25-bit, que reduce el almacenamiento del modelo de 1.8B a 440 MB y mejora la velocidad de inferencia en 1,5x, habilitando despliegue en dispositivo. El modelo se controla mediante prompts de instrucción de traducción en los que se especifican idioma origen, idioma destino y, opcionalmente, glosarios de terminología; la model card indica que los nombres de idioma deben escribirse completos (en chino para prompts en chino, en inglés para prompts en inglés). Junto al modelo se publica IFMTBench, un benchmark para evaluar el seguimiento de instrucciones de traducción.
 
 ## Capacidades
 
-- Traducción multilingüe entre 33 idiomas, incluyendo lenguas europeas, asiáticas y minoritarias.
-- Seguimiento de instrucciones de traducción complejas: glosario, estilo, contexto, formatos estructurados y delimitadores.
-- Modo "fast-thinking" sin razonamiento explícito, orientado a baja latencia.
-- Soporte de cuantización extrema (1,25 bits) para despliegue en dispositivos.
-- Capacidad de traducción con terminología específica mediante ejemplos en el prompt.
-- Soporte de traducción de subtítulos de vídeo (participación en WMT26).
-- Integración con la skill Hy-MT2-Translator para facilitar el uso en aplicaciones.
+- Traducción automática entre 33 idiomas, incluyendo pares con lenguas de bajos recursos (bo, kk, mn, ug, km, my).
+- Seguimiento de instrucciones de traducción en varios idiomas (prompts en chino e inglés documentados).
+- Control de terminología mediante glosarios incluidos en el prompt.
+- Traducción con restricciones de formato (por ejemplo, salida solo del texto traducido, sin explicaciones).
+- Adaptación a dominios específicos y escenarios de negocio reales, según la model card.
+- Modo "fast-thinking": generación directa de traducción con latencia reducida.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- **Traducción de contenido web en tiempo real**: dado su tamaño compacto y baja latencia, puede integrarse en extensiones de navegador o proxies de traducción para traducir páginas completas manteniendo el formato.
-- **Atención al cliente multilingüe**: con su capacidad de seguir instrucciones de estilo y tono, puede generar respuestas de soporte en 33 idiomas, adaptando el registro a la marca.
-- **Traducción de documentación técnica**: permite incorporar glosarios específicos de dominio (legal, médico, TI) mediante ejemplos en el prompt, asegurando coherencia terminológica.
-- **Subtitulación de vídeo**: su soporte de formato y delimitadores facilita la traducción de subtítulos con marcas de tiempo, como se plantea en la tarea de WMT26.
-- **Traducción en dispositivos móviles**: con la cuantización de 1,25 bits (440 MB), puede ejecutarse localmente en smartphones para traducción offline de conversaciones o textos.
-- **Integración en pipelines de CI/CD**: al ser un modelo de traducción con instrucciones, puede usarse para localizar automáticamente mensajes de error, documentación de API o comentarios de código en proyectos de software.
-- **Traducción de contenido de redes sociales**: su capacidad de seguir estilo y contexto permite traducir publicaciones manteniendo el tono informal o formal deseado.
+- Traducción de documentación técnica multilingüe: el modelo puede traducir guías y manuales a los 33 idiomas soportados en una sola pasada, con glosarios de terminología inyectados en el prompt para mantener consistencia de términos entre documentos.
+- Localización de productos de software: integración en pipelines de CI/CD para traducir ficheros de recursos y cadenas de interfaz, con la variante GGUF ejecutándose en runners sin GPU dedicada.
+- Traducción de subtítulos y contenido audiovisual: el formato de instrucción permite forzar salida limpia sin explicaciones adicionales, adecuada para generar ficheros de subtítulos directamente consumibles.
+- Atención al cliente multilingüe: traducción en tiempo real de conversaciones entre agentes y clientes en idiomas como árabe, hindi, tailandés o vietnamita, con latencia baja gracias al modo fast-thinking.
+- Despliegue en dispositivo: la cuantización de 1,25 bits (440 MB) permite ejecutar traducción offline en portátiles, móviles o equipos embebidos mediante llama.cpp, sin conexión a servicios en la nube.
+- Traducción de documentación legal o médica con terminología controlada: el soporte de glosarios en el prompt permite fijar traducciones obligatorias de términos sensibles.
+- Procesamiento por lotes de corpus multilingües: al ser un modelo de 1.8B con licencia Apache 2.0, puede desplegarse en clústeres con vLLM o TGI para traducir grandes volúmenes a coste marginal bajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks detallados en la información disponible. La documentación menciona que Hy-MT2-1.8B supera a APIs comerciales de Microsoft y Doubao en evaluación general, y que las versiones de 7B y 30B-A3B superan a DeepSeek-V4-Pro y Kimi K2.6 en modo fast-thinking. Sin embargo, no se ofrecen cifras concretas de MMLU, HumanEval, GSM8K u otros benchmarks estándar. Se recomienda consultar el informe técnico (arXiv:2605.22064) para datos cuantitativos.
+La model card indica que el modelo se evaluó en tareas de traducción general, de negocio real, de dominio específico y de seguimiento de instrucciones, y que la variante de 1.8B supera globalmente a APIs comerciales como Microsoft y Doubao. Sin embargo, los resultados numéricos se presentan únicamente en una imagen (`imgs/main_result.png`) y en el informe técnico, no en forma de tabla en el texto disponible.
+
+No se han publicado resultados de benchmarks en la información disponible en formato numérico.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no se especifica oficialmente. Para un modelo de 1,8B en FP16 se estima alrededor de 4 GB de VRAM; con cuantización FP8 o GGUF de 4 bits, se reduce a ~2 GB.
-- **GPUs recomendadas**: cualquier GPU con al menos 4 GB de VRAM (por ejemplo, RTX 3060, RTX 4060, M1/M2 de Apple) puede ejecutar el modelo en FP16. Para cuantización 1,25 bits, se requiere menos de 1 GB, viable en dispositivos móviles.
-- **Despliegue**: compatible con vLLM, llama.cpp (GGUF), Ollama y Transformers (safetensors).
-- **Latencia**: no se proporcionan datos concretos, pero al ser un modelo "fast-thinking", se espera una latencia baja en tareas de traducción, especialmente con cuantización.
+- VRAM estimada en FP16/BF16: aproximadamente 4-5 GB para pesos (2.038 M de parámetros) más overhead de activaciones y KV cache.
+- VRAM estimada en FP8: aproximadamente 2-2,5 GB.
+- VRAM estimada en GGUF de 2 bits: en torno a 0,6-0,8 GB; en 1,25 bits, unos 440 MB de almacenamiento según la model card.
+- GPU recomendadas: cualquier GPU consumer con 6 GB o más de VRAM para FP16 (RTX 3060, RTX 4060, RTX 4090); A100/H100 no son necesarias para este tamaño, aunque pueden usarse para servir muchas peticiones concurrentes.
+- Cabe en GPU consumer: sí, incluidas GPUs de gama media e integradas para las variantes cuantizadas; la variante de 1,25 bits está pensada para despliegue en dispositivo.
+- Opciones de despliegue: `transformers` (librería nativa), llama.cpp (variantes GGUF publicadas), y presumiblemente vLLM/TGI para las variantes safetensors y FP8, aunque no se confirma explícitamente en la información disponible.
+- Latencia y throughput: la model card afirma una mejora de 1,5x en velocidad de inferencia con la cuantización AngelSlim 1.25-bit frente al modelo sin cuantizar; no se publican cifras absolutas de tokens por segundo ni latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Observaciones |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| Hy-MT2-1.8B | 1,8B | No disponible | 33 | Apache 2.0 | Traducción con instrucciones, cuantización extrema |
-| Hy-MT2-7B | 7B | No disponible | 33 | Apache 2.0 | Mejor calidad, pero mayor coste computacional |
-| Hy-MT2-30B-A3B | 30B (MoE) | No disponible | 33 | Apache 2.0 | Máxima calidad, pero requiere más recursos |
-| NLLB-200-1.3B (Meta) | 1.3B | 512 tokens | 200+ | CC-BY-NC | Traducción multilingüe sin instrucciones, no comercial |
+| Hy-MT2-1.8B | 1,8B (denso) | no disponible | 33 | Apache 2.0 | Variantes FP8, GGUF, 2 bits y 1,25 bits |
+| Hy-MT2-7B | 7B (denso) | no disponible | 33 | Apache 2.0 | Misma familia; superior en calidad segun la model card |
+| Hy-MT2-30B-A3B | 30B totales / 3B activos (MoE) | no disponible | 33 | Apache 2.0 | Mayor calidad de la familia; requiere mas VRAM |
+| Hy-MT3 (generacion posterior) | no disponible | no disponible | 102 | no disponible | Recomendado por Tencent para nuevos despliegues |
 
-La comparación con NLLB-200 es pertinente por ser un modelo de traducción multilingüe de tamaño similar, pero Hy-MT2-1.8B añade capacidad de seguir instrucciones y soporte de cuantización extrema, mientras que NLLB-200 no tiene licencia comercial.
+No se dispone en la información proporcionada de datos cuantitativos de benchmarks que permitan comparar directamente con DeepSeek-V4-Pro, Kimi K2.6 u otras alternativas; la model card solo afirma cualitativamente que las variantes 7B y 30B-A3B superan a esos modelos en modo fast-thinking.
 
 ## Limitaciones y advertencias
 
-- No se dispone de información sobre sesgos específicos del modelo, pero al estar entrenado con datos web, puede heredar sesgos de género, culturales o políticos.
-- Riesgo de alucinación en traducciones de términos ambiguos o contextos poco comunes, aunque el modo fast-thinking reduce la probabilidad de inventar contenido.
-- La longitud de contexto no está documentada; puede fallar con textos muy largos o de estructura compleja.
-- Aunque la licencia es Apache 2.0, el uso comercial debe verificar los términos de uso de los datos de entrenamiento.
-- La cuantización de 1,25 bits puede degradar la calidad en lenguas con poca representación.
-- No se garantiza el soporte de todos los idiomas con la misma calidad; los idiomas minoritarios pueden tener peor rendimiento.
+- Modelo especializado en traducción: no está diseñado como modelo de propósito general y no se documentan capacidades de razonamiento, código o tool calling.
+- Riesgo de alucinación y de omisión de contenido en textos largos: no se especifica la longitud de contexto, por lo que no se puede garantizar el comportamiento en documentos extensos.
+- Idiomas de bajos recursos (bo, kk, mn, ug, km, my): la calidad esperada es inferior a la de pares de altos recursos, aunque no se publican métricas desglosadas en la información disponible.
+- La model card recomienda migrar a Hy-MT3 (102 idiomas), lo que sugiere que Hy-MT2 puede quedar obsoleto a medio plazo.
+- Las instrucciones de traducción requieren nombres de idioma completos y un formato específico de prompt; un prompt mal formado puede degradar la calidad de salida.
+- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales conocidas, pero conviene verificar los términos del informe técnico y de los datasets de entrenamiento (no detallados).
+- Las cifras de rendimiento frente a APIs comerciales provienen del propio autor y no se han verificado de forma independiente en la información disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/tencent/Hy-MT2-1.8B
 - Colección Hy-MT2 en Hugging Face: https://huggingface.co/collections/tencent/hy-mt2
-- ModelScope: https://modelscope.cn/collections/Tencent-Hunyuan/Hy-MT2
-- Sitio web oficial: https://aistudio.tencent.com/llm/en?tabIndex=0
-- GitHub del proyecto: https://github.com/Tencent-Hunyuan/Hy-MT2
+- Colección Hy-MT3 en Hugging Face: https://huggingface.co/collections/tencent/hy-mt3
+- Colección en ModelScope: https://modelscope.cn/collections/Tencent-Hunyuan/Hy-MT2
+- Repositorio GitHub: https://github.com/Tencent-Hunyuan/Hy-MT2
 - Informe técnico (arXiv): https://arxiv.org/pdf/2605.22064
 - AngelSlim (cuantización): https://github.com/Tencent/AngelSlim/tree/main
-- Skill Hy-MT2-Translator en ClawHub: https://clawhub.ai/tencent-adm/hy-mt2-translator-skill
-- Skill Hy-MT2-Translator en SkillHub: https://skillhub.cn/skills/hy-mt2-translator
+- Benchmark IFMTBench: https://huggingface.co/tencent/Hy-MT2-1.8B/blob/main/IFMTBench/README.md
+- Skill de traducción en ClawHub: https://clawhub.ai/tencent-adm/hy-mt2-translator-skill
+- Skill de traducción en SkillHub: https://skillhub.cn/skills/hy-mt2-translator
+- Sitio oficial: https://aistudio.tencent.com/llm/en?tabIndex=0
+- WMT26 tarea de traducción general: https://www2.statmt.org/wmt26/translation-task.html
+- WMT26 tarea de subtitulado de vídeo: https://www2.statmt.org/wmt26/video-subtitle-translation.html
+- Variantes: [FP8](https://huggingface.co/tencent/Hy-MT2-1.8B-FP8), [GGUF](https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF), [2bit GGUF](https://huggingface.co/tencent/Hy-MT2-1.8B-2bit-GGUF), [1.25bit GGUF](https://huggingface.co/tencent/Hy-MT2-1.8B-1.25bit-GGUF)

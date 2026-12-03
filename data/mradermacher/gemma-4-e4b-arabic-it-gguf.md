@@ -2,49 +2,53 @@
 
 ## Resumen
 
-Gemma-4-E4B-Arabic-It-GGUF es la distribucion en formato GGUF del modelo noman-asif/Gemma-4-E4B-Arabic-It, un ajuste fino de la familia Gemma 4 orientado a arabe estandar y dialecto saudita. El trabajo de cuantizacion lo firma mradermacher, un conocido publicador de versiones GGUF de modelos abiertos, que ofrece el modelo en 12 variantes de cuantizacion (desde Q2_K hasta f16) para facilitar su ejecucion en hardware de consumo. El modelo base parte de Gemma 4 E4B, un transformer denso de aproximadamente 7.500 millones de parametros segun los datos de safetensors del repositorio, y se distribuye bajo licencia Apache 2.0.
+Gemma-4-E4B-Arabic-It es un ajuste fino del modelo base Gemma 4 (variante E4B) orientado a arabe estandar y dialecto saudi, desarrollado por el usuario noman-asif y publicado originalmente en formato transformers. La version aqui descrita es una cuantizacion estatica en GGUF realizada por mradermacher, un conocido cuantizador de la comunidad, que facilita la ejecucion local del modelo en hardware de consumo mediante llama.cpp y herramientas compatibles.
 
-La relevancia de este modelo radica en dos factores. Por un lado, cubre un nicho poco atendido: el razonamiento y la conversacion en arabe, incluyendo variantes dialectales como el saudita, con datos de entrenamiento especificos (Arabic-Reasoning-Instruct-120k y Arabic-Preference-DPO-20k). Por otro, el autor del ajuste declara el uso de tecnicas como rsLoRA, Trust-Region DPO y TIES merging, ademas de un modo de razonamiento en cadena (chain-of-thought), lo que sugiere un esfuerzo por mejorar tanto la calidad del razonamiento como la alineacion con preferencias humanas en ese idioma.
+El modelo resuelve el problema de la escasez de modelos abiertos con buen rendimiento en arabe conversacional y razonamiento en cadena (chain-of-thought), un ambito tradicionalmente dominado por modelos propietarios o por ajustes de menor calidad. Se entrena sobre un dataset de instrucciones de razonamiento en arabe (Arabic-Reasoning-Instruct-30k) y un dataset de preferencias DPO (Arabic-Preference-DPO-6k), lo que sugiere un pipeline de ajuste supervisado seguido de optimizacion de preferencias.
 
-El repositorio GGUF resuelve el problema practico de desplegar el modelo en entornos con recursos limitados: los archivos van desde 4,5 GB (Q2_K) hasta 15,2 GB (f16), lo que permite ejecutarlo en GPU de consumo o incluso en CPU con llama.cpp. La ficha siguiente detalla las especificaciones, la arquitectura declarada, las capacidades, los casos de uso realistas y las precauciones a tener en cuenta antes de llevarlo a produccion.
+Con 7.518.069.290 parametros totales (arquitectura densa, no MoE) y licencia Apache 2.0, el modelo es relevante para desarrolladores que necesitan desplegar asistentes en arabe en entornos con recursos limitados, ya que las cuantizaciones GGUF van desde 4,5 GB (Q2_K) hasta 15,2 GB (f16). La ventana de contexto, el numero de tokens de entrenamiento y los detalles exactos de la arquitectura no se especifican en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Gemma 4) |
-| Parametros totales | 7.518.069.290 (segun safetensors del repo) |
+| Arquitectura | Transformer denso (familia Gemma 4, variante E4B); detalles internos no disponibles |
+| Parametros totales | 7.518.069.290 |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | Arabe (ar), ingles (en) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (estaticas); variantes imatrix en repo i1-GGUF |
+| Idiomas soportados | Arabe (incluye dialecto saudi) e ingles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de cuantizaciones); el modelo base en safetensors |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base original esta en formato transformers/safetensors |
+| Tamano del repo | 75,3 GB |
+| Modelo base | noman-asif/Gemma-4-E4B-Arabic-It |
+| Libreria | transformers (modelo base); GGUF para llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia Gemma 4, con unos 7.500 millones de parametros totales. El ajuste fino noman-asif/Gemma-4-E4B-Arabic-It, del que este repositorio es una cuantizacion, declara en sus etiquetas el uso de rsLoRA (variante de LoRA con escalado por rango), Trust-Region DPO (una variante de optimizacion por preferencias que restringe la divergencia respecto al modelo de referencia) y TIES merging (fusion de pesos de multiples adaptadores). Tambien incorpora un modo de razonamiento en cadena (chain-of-thought) y esta especializado en arabe, con enfasis en dialecto saudita.
+La informacion disponible indica que el modelo base es un transformer denso de la familia Gemma 4 en su variante E4B, con 7.518.069.290 parametros totales. El ajuste fino se realizo mediante LoRA (etiqueta `lora` en la model card) sobre el modelo base Gemma 4, seguido de una fase de optimizacion de preferencias con DPO usando el dataset `noman-asif/Arabic-Preference-DPO-6k`. El ajuste supervisado de instrucciones se apoyo en `noman-asif/Arabic-Reasoning-Instruct-30k`, un conjunto orientado a razonamiento en cadena en arabe.
 
-Los datos de entrenamiento declarados son dos conjuntos del propio autor: noman-asif/Arabic-Reasoning-Instruct-120k, orientado a instrucciones y razonamiento en arabe, y noman-asif/Arabic-Preference-DPO-20k, empleado para la fase de optimizacion por preferencias. No se especifica en la informacion disponible el numero total de tokens de preentrenamiento del modelo base, la composicion exacta de los datasets ni los detalles del pipeline de RLHF/DPO mas alla de las etiquetas mencionadas. Tampoco se documenta ninguna innovacion de inferencia como decodificacion especulativa o atencion lineal.
+No se especifican en la informacion proporcionada el numero total de tokens de entrenamiento, la composicion exacta de los datasets, la longitud de contexto nativa ni innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card del cuantizador es una plantilla estandar de mradermacher y no aporta detalles adicionales sobre el entrenamiento. Las cuantizaciones se generaron con `quantize_version: 2` y `output_tensor_quantised: 1`, con `skip_mmproj: 1`, lo que sugiere que no se incluyen pesos multimodales en el GGUF.
 
 ## Capacidades
 
-- Generacion de texto conversacional en arabe estandar y dialecto saudita, con soporte secundario de ingles.
-- Razonamiento en cadena (chain-of-thought) declarado en las etiquetas del modelo, orientado a tareas de razonamiento en arabe.
-- Instrucciones y dialogo multi-turno, segun el dataset Arabic-Reasoning-Instruct-120k.
-- Alineacion con preferencias humanas mediante Trust-Region DPO, segun la model card del autor del ajuste.
-- Capacidades multilingues limitadas a arabe e ingles (segun el campo `language`).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni otras modalidades en la informacion disponible.
+- Generacion de texto conversacional en arabe estandar y dialecto saudi, con soporte secundario de ingles.
+- Razonamiento en cadena (chain-of-thought) en arabe, entrenado explicitamente con un dataset de razonamiento.
+- Ajuste por preferencias (DPO) para alinear respuestas con preferencias humanas en arabe.
+- Conversacion multi-turno (etiqueta `conversational`).
+- Compatibilidad con endpoints y despliegue en vLLM (etiqueta `endpoints_compatible`, `vllm`).
+- Capacidades de codigo, matematicas o tool calling: no disponibles en la informacion proporcionada.
+- Capacidades multimodales (vision, audio): no disponibles; el cuantizador indica `skip_mmproj: 1`.
 
 ## Casos de uso
 
-- Atencion al cliente en arabe: el modelo puede gestionar conversaciones multi-turno en arabe estandar y dialecto saudita, lo que lo hace adecuado para centros de contacto orientados a usuarios de Arabia Saudi. La cuantizacion Q4_K_M (5,4 GB) permite desplegarlo en una unica GPU de consumo con latencia aceptable.
-- Asistentes conversacionales regionales: integracion en aplicaciones de mensajeria o chatbots para el mercado del Golfo, donde el dialecto saudita es relevante y los modelos genericos suelen fallar.
-- Razonamiento y resolucion de problemas en arabe: uso del modo chain-of-thought para tareas educativas, explicaciones paso a paso o analisis de problemas planteados en arabe.
-- Generacion de contenido en arabe: redaccion de textos, resumenes y respuestas a preguntas en arabe, con la ventaja de un ajuste especifico frente a modelos multilingues genericos.
-- Despliegue en entornos con recursos limitados: gracias a las cuantizaciones Q2_K (4,5 GB) y Q3_K_S (4,8 GB), el modelo puede ejecutarse en portatiles con GPU de 6-8 GB o en CPU mediante llama.cpp, lo que facilita prototipos y pruebas locales.
-- Investigacion sobre alineacion y dialectos: el uso declarado de Trust-Region DPO y TIES merging lo convierte en un objeto de estudio util para quienes investigan tecnicas de ajuste eficiente en lenguas de bajos recursos.
-- Fine-tuning posterior o evaluacion comparativa: al estar en GGUF y en safetensors (modelo base), sirve como punto de partida para experimentos de cuantizacion o para comparar el impacto de las tecnicas de alineacion en arabe.
+- Atencion al cliente en arabe: el modelo puede gestionar conversaciones multi-turno en arabe estandar y dialecto saudi, adecuado para mercados del Golfo donde el dialecto local es habitual en soporte telefonico y chat.
+- Asistente de razonamiento educativo: gracias a su entrenamiento en chain-of-thought en arabe, puede explicar paso a paso problemas de logica o matematicas a estudiantes arabohablantes.
+- Despliegue local en hardware de consumo: las cuantizaciones Q4_K_M (5,4 GB) y Q5_K_M (5,9 GB) permiten ejecutar el modelo en GPUs de 8-12 GB de VRAM con llama.cpp u Ollama, sin depender de la nube.
+- Prototipado rapido de aplicaciones en arabe: con licencia Apache 2.0 y formato GGUF, es sencillo integrarlo en pipelines de investigacion y demos sin coste de licencia.
+- Generacion de contenido editorial en arabe: redaccion de borradores, resumenes y respuestas en arabe con un tono alineado mediante DPO.
+- Traduccion asistida arabe-ingles: el soporte bilingue permite usarlo como base para tareas de traduccion o reformulacion entre ambos idiomas.
+- Servicio de inferencia con vLLM: la etiqueta `endpoints_compatible` indica que puede servirse mediante APIs compatibles con OpenAI en infraestructura propia.
 
 ## Benchmarks y rendimiento
 
@@ -52,41 +56,44 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~4,5 GB; Q3_K_S ~4,8 GB; Q4_K_S ~5,3 GB; Q4_K_M ~5,4 GB; Q5_K_M ~5,9 GB; Q6_K ~6,3 GB; Q8_0 ~8,1 GB; f16 ~15,2 GB.
-- GPU recomendadas: para Q4_K_M, una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB o RTX 4090 de 24 GB son suficientes; para f16 se recomienda una A100 de 40 GB o H100 para dejar margen de contexto.
-- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones. Q2_K y Q3_K_S caben en GPUs de 6-8 GB; Q4_K_M y Q5_K_M en GPUs de 8-12 GB; Q8_0 requiere 12-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Para el modelo base en safetensors, vLLM o TGI (no verificado en la informacion disponible).
-- Latencia y throughput: no disponibles. Dependeran del hardware, la cuantizacion y el backend; como referencia cualitativa, el autor marca Q4_K_S y Q4_K_M como "fast, recommended" y Q8_0 como "fast, best quality".
+- VRAM estimada para inferencia segun cuantizacion (pesos + overhead de contexto):
+  - Q2_K: ~4,5 GB de pesos; ~6-7 GB con contexto moderado.
+  - Q4_K_M: ~5,4 GB de pesos; ~7-8 GB con contexto moderado.
+  - Q5_K_M: ~5,9 GB de pesos; ~8-9 GB con contexto moderado.
+  - Q8_0: ~8,1 GB de pesos; ~10-11 GB con contexto moderado.
+  - f16: ~15,2 GB de pesos; requiere ~17-18 GB.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090 para cuantizaciones Q4-Q8; A100 o H100 para f16 y despliegues de alta concurrencia.
+- Cabe en GPU de consumo: si, en la mayoria de tarjetas con 8 GB o mas usando Q4_K_M o inferiores; Q8_0 requiere 12 GB o mas.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (para el modelo base en transformers o con soporte GGUF), y servidores compatibles con endpoints OpenAI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Gemma-4-E4B-Arabic-It (este) | ~7.500 M | No disponible | ar, en | Apache 2.0 | GGUF, safetensors |
-| Gemma 4 E4B base | ~7.500 M (no confirmado) | No disponible | Multilingue (no confirmado) | Apache 2.0 (no confirmado) | safetensors |
-| Otros ajustes arabes de ~7B | No disponible | No disponible | ar | Variable | Variable |
+| Gemma-4-E4B-Arabic-It (este) | 7,5 B | No disponible | Ar, en | Apache 2.0 | GGUF, safetensors |
+| Gemma 4 E4B base | No disponible | No disponible | Multilingue | Gemma license (no confirmada en la informacion) | Safetensors |
+| Otros ajustes arabes de 7B | No disponible | No disponible | Ar, en | Variable | Variable |
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse con datasets especificos de arabe y dialecto saudita, puede reflejar sesgos culturales o regionales de esas fuentes.
-- Riesgo de alucinacion: inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad para este ajuste.
-- Limitaciones de contexto e idioma: solo se declaran arabe e ingles; el rendimiento fuera de estos idiomas no esta garantizado. La longitud de contexto no se especifica.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma 4 y de los datasets de entrenamiento, que pueden tener terminos adicionales.
-- Caveat de produccion: las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar el razonamiento y la coherencia; para produccion se recomienda Q4_K_M o superior.
-- El repositorio es una cuantizacion de terceros (mradermacher), no el modelo original; para trazabilidad conviene consultar el modelo base noman-asif/Gemma-4-E4B-Arabic-It.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no deberia asumirse su disponibilidad en pipelines automatizados.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse sobre datasets especificos de arabe, puede reflejar sesgos de esos corpus.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; el entrenamiento en chain-of-thought no elimina la posibilidad de razonamientos plausibles pero incorrectos.
+- Limitaciones de idioma: el soporte se limita a arabe e ingles; el rendimiento en otros idiomas no esta garantizado.
+- Contexto: la longitud de contexto no se especifica, por lo que no se puede garantizar el manejo de documentos largos.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma 4 original, ya que la licencia del ajuste no exime de las obligaciones de la licencia del modelo subyacente.
+- Produccion: al ser una cuantizacion de la comunidad (mradermacher), no hay garantia de soporte oficial; las cuantizaciones de baja calidad (Q2_K, Q3_K_M) degradan notablemente la calidad.
+- Capacidades multimodales: no incluidas en el GGUF (`skip_mmproj: 1`), por lo que no debe esperarse vision ni audio.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Gemma-4-E4B-Arabic-It-GGUF
-- Modelo base: https://huggingface.co/noman-asif/Gemma-4-E4B-Arabic-It
-- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/Gemma-4-E4B-Arabic-It-i1-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Gemma-4-E4B-Arabic-It-GGUF
-- Dataset de razonamiento: https://huggingface.co/datasets/noman-asif/Arabic-Reasoning-Instruct-120k
-- Dataset de preferencias DPO: https://huggingface.co/datasets/noman-asif/Arabic-Preference-DPO-20k
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/Gemma-4-E4B-Arabic-It-GGUF
+- Modelo base original: https://huggingface.co/noman-asif/Gemma-4-E4B-Arabic-It
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Gemma-4-E4B-Arabic-It-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Gemma-4-E4B-Arabic-It-GGUF
+- Dataset de razonamiento: https://huggingface.co/datasets/noman-asif/Arabic-Reasoning-Instruct-30k
+- Dataset de preferencias DPO: https://huggingface.co/datasets/noman-asif/Arabic-Preference-DPO-6k
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica de perplejidad por cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests

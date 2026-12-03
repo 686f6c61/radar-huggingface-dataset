@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "efe-T/experimental-Pretrained-base-model-fine-tuned-stage2",
+  "slug": "efe-t-experimental-pretrained-base-model-fine-tuned-stage2",
+  "author": "efe-T",
+  "url": "https://huggingface.co/efe-T/experimental-Pretrained-base-model-fine-tuned-stage2",
+  "created_at": "2026-11-29T19:00:15.000Z",
+  "updated_at": "2026-11-29T20:35:11.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "conversational",
+    "custom-code",
+    "text-generation",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/smoltalk2",
+    "dataset:nvidia/Nemotron-SFT-Instruction-Following-Chat-v4",
+    "dataset:nvidia/Nemotron-SFT-Math-v4",
+    "dataset:nvidia/Nemotron-SFT-Science-v2",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 262445984,
+  "parameters_human": "262.4M",
+  "storage_bytes": 524904042,
+  "storage_human": "525 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

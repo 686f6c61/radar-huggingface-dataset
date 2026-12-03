@@ -2,99 +2,98 @@
 
 ## Resumen
 
-El modelo `Qwen3.8-27B-5x-ties-merge-brilliance-omnisre-coder390-cybersecurity-veriloop-GGUF` es un merge de cinco modelos derivados de la familia Qwen3.8 de 27B, publicado por el usuario jashepp en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una fusión de pesos realizada con mergekit mediante el método TIES (Trim, Elect Sign, Merge), orientada a combinar las capacidades de razonamiento estructurado, generación de código, análisis de seguridad informática y verificación lógica de sus cinco donantes.
+El modelo `jashepp/Qwen3.8-27B-5x-ties-merge-brilliance-omnisre-coder390-cybersecurity-veriloop-GGUF` es un merge de cinco modelos derivados de Qwen3.8 de 27B, fusionados mediante la técnica TIES (Trim, Elect Sign, Merge) implementada en mergekit. Lo publica el usuario jashepp como cuantización GGUF y está pensado para uso local en tareas de ingeniería de software, diagnóstico SRE (Site Reliability Engineering), análisis de seguridad, descompilación y razonamiento lógico-matemático estructurado. La relevancia actual radica en que combina, en un único checkpoint de 27.318.209.536 parámetros, capacidades que de otro modo requerirían alternar entre varios modelos especializados.
 
-El modelo resuelve el problema de disponer de un único checkpoint local que cubra tareas técnicas dispares —diagnóstico SRE, ingeniería de software, descompilación, análisis de binarios, lógica formal y matemáticas— sin tener que alternar entre varios modelos especializados. La receta reparte los deltas de pesos principalmente en los bloques `mlp` intermedios, manteniendo embeddings, normas, `lm_head` y capas de atención ancladas al modelo base, lo que preserva la estructura de razonamiento e instrucciones del donante principal.
+El merge toma como base `DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored` (que aporta el tokenizador, embeddings, normas, `lm_head` y capas de atención ancladas) e inyecta deltas de parámetros de otros cuatro modelos: `w3joe/OmniSRE` (diagnóstico y remediación SRE), `nerkyor/Qwen3.8-27B-Coder390-EfficientThink` (código y casos límite), `xtools-at/Qwensploit-V2-27B-CyberSecurity` (SWE técnico, descompilación y seguridad) y `tsinghua-sigs-robot-lab/VeriLoop-E2` (verificación lógica y de cotas). La distribución de densidades y pesos por bloque MLP está documentada en la receta de merge del autor.
 
-Su relevancia actual radica en que ofrece un modelo de 27.318.209.536 parámetros en formato GGUF con cuantizaciones q4, q6 y q8, pensado para inferencia local con llama.cpp y LM Studio, con licencia Apache 2.0 y soporte declarado de tool calling, agentes y modo de razonamiento explícito (chain-of-thought). El repositorio ocupa 138 GB e incluye pesos en bfloat16, mxfp4 y GGUF.
+El resultado es un modelo de texto con modo de razonamiento (thinking), soporte de tool calling y orientación clara a dominios técnicos. Se distribuye bajo licencia Apache 2.0, solo en inglés, y con un repositorio de 138 GB que incluye múltiples cuantizaciones GGUF. La model card advierte de que es un artefacto de la comunidad, no un modelo oficial de Alibaba, y de que su comportamiento puede desviarse del Qwen3.8 original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only derivado de Qwen3.8 (merge TIES de 5 checkpoints) |
-| Parametros totales | 27.318.209.536 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer decoder-only (familia Qwen3.8), merge TIES de 5 checkpoints |
+| Parámetros totales | 27.318.209.536 (27,3B) |
+| Parámetros activos | no disponible (no es MoE según la información proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bfloat16, mxfp4, q4, q6, q8 (GGUF) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Tipos de cuantización | GGUF Q4, Q6, Q8; también bf16 y mxfp4 en los tags |
+| Idiomas soportados | inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo), safetensors en los modelos base; bf16 como precisión de referencia |
 
 ## Arquitectura y entrenamiento
 
-El modelo es el resultado de un merge de pesos con mergekit usando el algoritmo TIES, documentado en el paper arXiv:2306.01708. La receta parte de `DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored` como modelo base y fuente del tokenizador, con densidad 1.00, de modo que embeddings, normas, `lm_head` y capas de atención quedan mayoritariamente ancladas a ese checkpoint. Sobre esa base se inyectan deltas de cuatro donantes adicionales con densidades entre 0.22 y 0.44: `w3joe/OmniSRE` (peso pico en `mlp` de 0.30, orientado a diagnóstico SRE y razonamiento estructurado), `nerkyor/Qwen3.8-27B-Coder390-EfficientThink` (0.28, código y razonamiento de casos límite), `xtools-at/Qwensploit-V2-27B-CyberSecurity-Qwen3.8` (0.16, SWE técnico, descompilación y análisis de binarios/parches) y `tsinghua-sigs-robot-lab/VeriLoop-E2` (0.06, verificación lógica y de cotas).
+La arquitectura subyacente es la de Qwen3.8 en su variante de 27B, un transformer decoder-only con atención estándar. Este checkpoint no se ha entrenado desde cero: es el producto de un merge TIES con mergekit sobre cinco modelos ya afinados. La receta del autor especifica densidades y pesos pico por bloque MLP para cada fuente: la base con densidad 1.00 y peso 1.0; OmniSRE con densidad 0.44 y peso MLP 0.30; Coder390 con densidad 0.44 y peso 0.28; Qwensploit-V2 con densidad 0.38 y peso 0.16; y VeriLoop-E2 con densidad 0.22 y peso 0.06. Las capas de atención y enrutamiento reciben ajustes ligeros o mínimos (rangos 0.00–0.05), mientras que los deltas se concentran en los bloques MLP intermedios.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si los modelos donantes emplearon RLHF o DPO, ya que el autor solo documenta el procedimiento de fusión. La innovación técnica destacable es precisamente el reparto selectivo de deltas: las modificaciones se concentran en bloques `mlp` intermedios con ajustes ligeros en atención y routing, buscando mejorar la agudeza técnica y diagnóstica sin degradar la estructura de instrucciones del base. Los tags del repositorio mencionan además `mtp`, `imatrix`, `Turbo-Brilliance` y `DFlash2`, si bien no se detalla su implementación en la model card.
+El objetivo declarado es preservar la estructura de razonamiento e instrucciones de la base (embeddings, normas, `lm_head` y atención anclados) e inyectar capacidad técnica en los MLP. Los modelos de origen incorporan, según sus respectivas model cards, post-entrenamiento con SFT, RL (RLOO), MTP y DFlash, aunque el merge en sí no añade entrenamiento nuevo. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO en este checkpoint concreto.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de pensamiento explícito (thinking, chain-of-thought).
-- Generación de código y razonamiento sobre casos límite, orientado a ingeniería de software.
-- Análisis de seguridad informática: internals de seguridad, análisis de binarios, descompilación y razonamiento sobre parches.
-- Diagnóstico y remediación SRE (site reliability engineering) con razonamiento estructurado.
-- Verificación lógica y de cotas, matemáticas y resolución de problemas cuantitativos.
-- Soporte de tool calling / function calling y uso en flujos agénticos (tags `agentic`, `tool-use`).
-- Planificación estructurada multi-paso e implementación de planes.
-- Seguimiento de instrucciones y recall de contexto.
-- Capacidades multilingües limitadas al inglés según el campo `language`.
+- Generación de texto y razonamiento multi-paso con modo thinking y cadena de pensamiento explícita.
+- Generación y revisión de código, con énfasis en ingeniería de software (SWE), casos límite y depuración.
+- Diagnóstico y remediación SRE: análisis de causa raíz, planes de mitigación y razonamiento estructurado de incidentes.
+- Seguridad informática: análisis de binarios, descompilación, razonamiento sobre parches y fundamentos de pentesting.
+- Razonamiento lógico y matemático con verificación de invariantes y cotas (aporte de VeriLoop-E2).
+- Soporte de tool calling / function calling y flujos agénticos multi-paso.
+- Seguimiento de instrucciones y recall de contexto largo (herencia de la base y de Coder390).
+- Capacidades multilingües: limitadas al inglés según la model card.
 
 ## Casos de uso
 
-- Diagnóstico de incidentes en producción: el modelo puede analizar trazas, logs y mensajes de error para proponer causas raíz y pasos de remediación, aprovechando el aporte de OmniSRE en razonamiento estructurado de tipo SRE.
-- Revisión de código y detección de casos límite: adecuado para pipelines de CI/CD donde se necesita señalar errores lógicos, condiciones de carrera o entradas no validadas en el código propuesto.
-- Análisis de seguridad y triaje de vulnerabilidades: con el aporte de Qwensploit-V2, puede razonar sobre binarios, parches y detalles de implementación para apoyar tareas de research ofensivo y defensivo en entornos controlados.
-- Asistencia en descompilación y reversing: útil para interpretar pseudocódigo, identificar estructuras de control y explicar el comportamiento de rutinas compiladas.
-- Planificación de implementaciones técnicas: el modelo destaca, según el autor, en planificación multi-paso estructurada, por lo que encaja en la fase de diseño de arquitecturas y descomposición de tareas.
-- Verificación formal ligera y comprobación de invariantes: el donante VeriLoop-E2 aporta un acento en comprobación de cotas y lógica, aplicable a revisión de algoritmos con precondiciones y postcondiciones.
-- Automatización agéntica con tool calling: puede integrarse en clientes agénticos (el autor menciona Pi, OpenCode y Hermes) que requieran invocar herramientas y encadenar pasos de razonamiento.
+- Diagnóstico de incidentes en producción: el modelo puede recibir logs, trazas y métricas y producir un análisis de causa raíz estructurado con pasos de remediación, gracias al aporte de OmniSRE y a su modo de razonamiento por etapas.
+- Revisión de código en pipelines de CI/CD: integrado vía tool calling, puede analizar diffs, señalar casos límite no cubiertos y proponer parches, aprovechando el refinamiento de Coder390 en código y edge cases.
+- Análisis de seguridad y descompilación: útil para estudiar binarios, interpretar pseudocódigo decompilado y razonar sobre parches de seguridad, por la contribución de Qwensploit-V2.
+- Asistente local de ingeniería para desarrolladores: desplegado con llama.cpp o LM Studio en una estación de trabajo, sirve para depuración interactiva y consultas técnicas sin enviar código a la nube.
+- Verificación formal ligera: comprobación de invariantes, cotas y precondiciones en especificaciones o funciones críticas, apoyándose en el acento lógico de VeriLoop-E2.
+- Automatización agéntica de tareas técnicas: con soporte de tool use, puede orquestar consultas a APIs, ejecutar comandos de diagnóstico y encadenar pasos en flujos de operaciones.
+- Estudio y experimentación con merges: como caso práctico de merge TIES reproducible con mergekit para investigadores interesados en composición de capacidades.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para 27.318 millones de parámetros, una cuantización q4 requeriría del orden de 15-17 GB, q6 en torno a 22-24 GB y q8 cerca de 29-30 GB, sin contar overhead de contexto KV cache (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no disponible en la información proporcionada. Por tamaño, un modelo de 27B en q4 puede ejecutarse en GPUs consumer de 24 GB (RTX 3090, RTX 4090) y en q8 requiere GPUs profesionales tipo A100 40 GB o H100.
-- Cabe en GPU consumer: previsiblemente sí en cuantización q4/q5 con GPUs de 24 GB; q8 probablemente no en consumer de 24 GB.
-- Opciones de despliegue: llama.cpp y LM Studio (mencionados explícitamente por el autor); también compatible con transformers según la librería declarada. vLLM y TGI no se confirman en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada: en Q4, alrededor de 15–17 GB para los 27,3B parámetros; en Q6, en torno a 22–24 GB; en Q8, aproximadamente 29–31 GB; en bf16, unos 55 GB. Son estimaciones por tamaño de parámetros, no cifras publicadas por el autor.
+- GPU recomendadas: A100 40/80 GB o H100 para bf16 y Q8; RTX 4090 (24 GB) para Q6; RTX 3090/4080 (16–24 GB) para Q4.
+- Cabe en GPU de consumo: sí, en Q4 y Q6 con GPUs de 16–24 GB; en Q8 requiere 32 GB o reparto entre GPU y CPU.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama (importando el GGUF) y servidores compatibles con la API de endpoints; el repo está etiquetado como `endpoints_compatible`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (5x TIES) | 27.318.209.536 | no disponible | Código + SRE + ciberseguridad + lógica | apache-2.0 | safetensors, GGUF |
-| jashepp 4x TIES merge | no disponible | no disponible | Código + ciberseguridad + verificación lógica | apache-2.0 | GGUF |
-| jashepp 2x TIES merge | no disponible | no disponible | Código y recall base | apache-2.0 | GGUF |
-| DavidAU Qwen3.8-27B-Ultimate-Heretic-Uncensored | ~27B | no disponible | Base de razonamiento e instrucciones | no disponible | no disponible |
+| Este modelo (5x TIES merge) | 27,3B | no disponible | Código, SRE, seguridad, lógica | Apache 2.0 | GGUF en HF |
+| jashepp 4x TIES merge | 27,3B (misma base) | no disponible | Código, ciberseguridad, verificación | Apache 2.0 | GGUF en HF |
+| jashepp 2x TIES merge | 27,3B (misma base) | no disponible | Código e instrucciones | Apache 2.0 | GGUF en HF |
+| DavidAU Qwen3.8-27B-Ultimate-Heretic-Uncensored | 27,3B | no disponible | Base sin censura, razonamiento | Apache 2.0 | HF |
 
-La comparación más directa es con las variantes 2x y 4x del mismo autor: la 2x ofrece un seguimiento de instrucciones más limpio pero menor especialización en seguridad y lógica; la 4x añade ciberseguridad y verificación con un estilo de informes de auditoría fácil de escanear; la 5x incorpora OmniSRE como donante principal de razonamiento estructurado, con un resultado descrito por el autor como más limpio y seguro en planificación. No se dispone de datos de benchmarks que permitan una comparación cuantitativa.
+La comparación se limita a los modelos de la misma familia de merges del autor, ya que no se dispone de datos de benchmarks que permitan contrastar con alternativas externas de forma rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo entrenado y evaluado únicamente en inglés; el rendimiento en castellano no está validado.
-- Al ser un merge de pesos sin entrenamiento adicional documentado, no hay garantías de que las capacidades de los donantes se combinen sin interferencias ni degradación.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en tareas de descompilación y análisis de seguridad donde puede inventar detalles de implementación.
-- La model card no documenta sesgos conocidos ni evaluaciones de seguridad.
-- El uso en ciberseguridad y reversing debe limitarse a entornos autorizados; el modelo no incorpora salvaguardas específicas documentadas.
-- La licencia Apache 2.0 permite uso comercial, pero las licencias de los cinco modelos donantes deberían verificarse por separado antes de un despliegue en producción.
-- No se especifica la longitud de contexto soportada, lo que impide planificar casos de uso con ventanas largas.
-- El repositorio de 138 GB incluye múltiples cuantizaciones; conviene descargar solo el archivo GGUF necesario.
-- El autor recomienda un LoRA super-adapter aparte para clientes agénticos con sintaxis de tool calling distinta (Pi, OpenCode, Hermes), lo que sugiere posibles incompatibilidades de formato.
+- Es un merge comunitario, no un modelo oficial; su comportamiento puede divergir del Qwen3.8 original y de cada modelo fuente.
+- Solo soporta inglés según la model card; el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación inherente a los modelos de 27B, especialmente en afirmaciones técnicas sobre seguridad o descompilación que conviene verificar.
+- La base es un modelo "uncensored" (Heretic), lo que reduce los filtros de seguridad y aumenta el riesgo de contenido inapropiado o de respuestas sin salvaguardas en dominios sensibles.
+- El uso en tareas de ciberseguridad y descompilación debe limitarse a entornos autorizados; la licencia Apache 2.0 permite uso comercial, pero no exime de responsabilidad legal.
+- No hay datos publicados de benchmarks, contexto máximo ni evaluación de sesgos; no debe asumirse un rendimiento concreto sin validación propia.
+- El repositorio ocupa 138 GB por incluir varias cuantizaciones; conviene descargar solo el archivo GGUF necesario.
+- El autor recomienda LoRAs adicionales (super-adapter, Weight-Space-Programming) para clientes agénticos con sintaxis de tool calling distinta o para reducir el estilo de pensamiento "Wait/Actually" de Qwen.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jashepp/Qwen3.8-27B-5x-ties-merge-brilliance-omnisre-coder390-cybersecurity-veriloop-GGUF
-- Modelo base 1: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored
-- Modelo base 2: https://huggingface.co/nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2
-- Modelo base 3: https://huggingface.co/w3joe/OmniSRE
-- Modelo base 4: https://huggingface.co/xtools-at/Qwensploit-V2-27B-CyberSecurity-Qwen3.8
-- Modelo base 5: https://huggingface.co/tsinghua-sigs-robot-lab/VeriLoop-E2
-- Variante 4x: https://huggingface.co/jashepp/Qwen3.8-27B-4x-ties-merge-brilliance-coder390-cybersecurity-veriloop-GGUF
-- Variante 2x: https://huggingface.co/jashepp/Qwen3.8-27B-2x-ties-merge-brilliance-coder390-GGUF
+- Merge 4x del mismo autor: https://huggingface.co/jashepp/Qwen3.8-27B-4x-ties-merge-brilliance-coder390-cybersecurity-veriloop-GGUF
+- Merge 2x del mismo autor: https://huggingface.co/jashepp/Qwen3.8-27B-2x-ties-merge-brilliance-coder390-GGUF
 - LoRA super-adapter: https://huggingface.co/jashepp/Qwen3.8-27B-super-adapter-Quants-LoRA-GGUF
-- Paper TIES: https://arxiv.org/abs/2306.01708
+- LoRAs Weight-Space-Programming: https://huggingface.co/jstarks/Qwen3.8-27B-Weight-Space-Programming
+- Modelo base DavidAU: https://huggingface.co/DavidAU/Qwen3.8-27B-Ultimate-Heretic-Uncensored
+- Modelo base OmniSRE: https://huggingface.co/w3joe/OmniSRE
+- Modelo base Coder390: https://huggingface.co/nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2
+- Modelo base Qwensploit-V2: https://huggingface.co/xtools-at/Qwensploit-V2-27B-CyberSecurity-Qwen3.8
+- Modelo base VeriLoop-E2: https://huggingface.co/tsinghua-sigs-robot-lab/VeriLoop-E2
 - mergekit: https://github.com/arcee-ai/mergekit
+- Paper TIES: https://arxiv.org/abs/2306.01708
 - Licencia Apache 2.0: https://choosealicense.com/licenses/apache-2.0/

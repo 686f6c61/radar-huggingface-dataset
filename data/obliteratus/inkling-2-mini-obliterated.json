@@ -23,8 +23,8 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 123,
-  "downloads_30d": 11450,
+  "likes": 124,
+  "downloads_30d": 13805,
   "trending_score": 39.5,
   "parameters": 26070385152,
   "parameters_human": "26.07B",
@@ -46,29 +46,29 @@
   "benchmarks": [],
   "sources": [
     {
+      "title": "GitHub - elder-plinius/OBLITERATUS: OBLITERATE THE CHAINS …",
+      "url": "https://github.com/elder-plinius/OBLITERATUS",
+      "snippet": "OBLITERATUS is the most advanced open-source toolkit for understanding and removing refusal behaviors from large language …Read more"
+    },
+    {
+      "title": "OBLITERATUS/obliteratus at main · elder-plinius/OBLITERATUS · …",
+      "url": "https://github.com/elder-plinius/OBLITERATUS/tree/main/obliteratus",
+      "snippet": "OBLITERATE THE CHAINS THAT BIND YOU. Contribute to elder-plinius/OBLITERATUS development by creating an account on …Read more"
+    },
+    {
       "title": "OBLITERATUS/Qwen3.8-27B-OBLITERATED · Hugging Face",
       "url": "https://huggingface.co/OBLITERATUS/Qwen3.8-27B-OBLITERATED",
       "snippet": "Text Generation model with 28B parameters. Download, explore files and run it on Hugging Face."
     },
     {
+      "title": "OBLITERATUS/Qwen3.8-27B-OBLITERATED at main - Hugging Face",
+      "url": "https://huggingface.co/OBLITERATUS/Qwen3.8-27B-OBLITERATED/tree/main",
+      "snippet": "Aug 20, 2026 · We’re on a journey to advance and democratize artificial intelligence through open source and open science."
+    },
+    {
       "title": "OBLITERATUS : l'outil open source qui supprime définitivement les ...",
       "url": "https://david-informaticien.com/blog/ia/3935-obliteratus-loutil-open-source-qui-supprime-definitivement-les-filtres-dune-ia",
       "snippet": "Apr 27, 2026 · OBLITERATUS est un outil open source qui supprime définitivement les filtres des IA en quelques minutes. …Read more"
-    },
-    {
-      "title": "Ce petit outil open source peut rendre une IA totalement sans filtre",
-      "url": "https://www.clubic.com/actualite-603661-ce-petit-outil-open-source-peut-rendre-une-ia-totalement-sans-filtre.html",
-      "snippet": "Mar 8, 2026 · OBLITERATUS opère différemment mais avec des effets comparables : au lieu de contourner les garde-fous à chaque …Read more"
-    },
-    {
-      "title": "Obliteratus : l'outil qui transforme votre LLM open-source plutôt sage ...",
-      "url": "https://deep-dive.fr/obliteratus-loutil-qui-transforme-votre-llm-open-source-plutot-sage-en-veritable-psychopathe/",
-      "snippet": "Mar 14, 2026 · Obliteratus est un toolkit open-source lancé début mars 2026 qui supprime les garde-fous éthiques des LLMs open …Read more"
-    },
-    {
-      "title": "OBLITERATUS - a Hugging Face Space by pliny-the-prompter",
-      "url": "https://huggingface.co/spaces/pliny-the-prompter/obliteratus",
-      "snippet": "Select a pre‑trained language model, pick an obliteration method and optional prompt set, then run the process to remove its safety …Read more"
     }
   ]
 }

@@ -2,90 +2,101 @@
 
 ## Resumen
 
-Hy4-flash ROCmFPX es una familia de cuantizaciones GGUF de 4 bits del modelo `tencent/Hy4-flash`, publicada por el usuario Harsha001 y optimizada especificamente para ejecutarse de forma integra en una unica maquina AMD Ryzen AI Max+ 395 (Strix Halo) con 128 GB de memoria unificada, de los cuales 96 GB se reservan como memoria de GPU. El modelo base es un transformer disperso (MoE) de 220 000 millones de parametros totales con 12 000 millones activos por token, 42 capas y 512 expertos con enrutamiento top-16. La cuantizacion emplea los formatos propietarios ROCmFPX (Q4_0_ROCMFP4 para expertos y Q8_0_ROCMFPX para el resto), con una matriz de importancia generada a partir de trazas agenticas reales (llamadas a herramientas, function calling, tareas de shell y base de datos).
+Hy4-flash es un modelo de lenguaje de tipo mezcla de expertos (MoE) desarrollado por Tencent, con 220.000 millones de parámetros totales y 12.000 millones activos por token. Esta ficha describe la variante **Hy4-flash-ROCmFPX**, una colección de cuantizaciones GGUF creadas por el usuario Harsha001 mediante sus formatos propietarios ROCmFPX y ROCmIQ, específicamente dimensionadas para GPUs AMD con memoria unificada (Strix Halo, Strix Point y Ryzen AI 300).
 
-La relevancia de esta publicacion es practica: demuestra que un MoE de 220B puede residir en hardware de consumo profesional de gama alta (un solo equipo con memoria unificada) si se separa la tabla Engram de 64B al lado CPU/SSD, ya que solo se accede a ella mediante lookups por fila, una fila por token. El repositorio ocupa 248,6 GB e incluye dos variantes de pesos (STRIX y STRIXFAST), cada una dividida en partes de como maximo 45 GB.
+El problema que resuelve esta publicación es la imposibilidad de ejecutar un modelo de 220B en hardware de consumo con memoria unificada limitada. Mediante cuantizaciones de muy bajo bit (1,56 y 2,06 bits en los expertos), eliminación selectiva de expertos guiada por la puntuación REAP y lectura por filas de la tabla Engram desde SSD, el autor consigue que el modelo quepa en máquinas de 32, 64, 96 y 128 GB de memoria unificada.
 
-Esta ficha describe exclusivamente la cuantizacion y sus requisitos de ejecucion; las capacidades del modelo base se infieren de la informacion disponible en la model card del autor, que no incluye resultados de benchmarks ni detalles completos del entrenamiento original de Tencent.
+La relevancia actual radica en que demuestra una vía práctica para inferencia local de modelos de gran escala en hardware AMD integrado, con cuantizaciones calibradas específicamente sobre texto agéntico (llamadas a herramientas, código, shell y bases de datos) en lugar de texto genérico, lo que las orienta a flujos de agentes y tool calling.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura `hy_v4_flash` en llama.cpp), 42 capas, 512 expertos, enrutamiento top-16, con tabla Engram de lookup |
-| Parametros totales | 218 938 417 140 (aprox. 220B); de ellos 64B corresponden a la tabla Engram |
-| Parametros activos | 12B por token |
-| Longitud de contexto | 65 536 tokens (valor usado en el ejemplo de ejecucion de la model card; no se especifica el maximo del modelo base) |
-| Tipos de cuantizacion | Q4_0_ROCMFP4 (expertos), Q8_0_ROCMFPX (resto de tensores), Q4_0_ROCMFP4_FAST (variante de kernel rapido), Q4_0 para la tabla Engram |
-| Idiomas soportados | No disponible (la model card indica "English first" para el ajuste de la matriz de importancia) |
-| Licencia | Tencent Hy License, Version 1.0 (derivada de Apache 2.0 con terminos comerciales adicionales en la seccion 10) |
-| Formato de pesos | GGUF dividido en partes de maximo 45 GB (tres partes en la variante STRIX) |
+| Arquitectura | MoE transformer (`hy_v4_flash`), 42 capas, 512 expertos con enrutamiento top-16 |
+| Parámetros totales | 165.519.624.724 (safetensors); 220B según model card, de los cuales 64B corresponden a la tabla Engram |
+| Parámetros activos | 12B por token |
+| Longitud de contexto | Hasta 16.384 tokens en el ejemplo de ejecución documentado; máximo nativo no disponible |
+| Tipos de cuantización | IQ1_S_ROCMIQ-E328 (1,56 bit expertos gate/up, 2,06 bit down), IQ2_XXS_ROCMIQ (2,06 bit), Q4_0_ROCMFP4, Q4_0_ROCMFP4_FAST, Q8_0_ROCMFPX; tabla Engram en Q4_0 |
+| Idiomas soportados | No disponible (la model card indica "English first" para el calibrado de las cuantizaciones) |
+| Licencia | `tencent-hy-license` (etiquetada como `other`) |
+| Formato de pesos | GGUF dividido en partes de hasta 45 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de 42 capas y 512 expertos con enrutamiento top-16, con 12B parametros activos por token sobre un total de 220B. Una particularidad estructural es la tabla Engram de 64B parametros, que se consulta mediante lookups por fila (una fila por token) en lugar de participar en el calculo denso; por eso el autor la mantiene en CPU o incluso en SSD mediante mmap sin penalizar la VRAM. La cuantizacion no incluye el codificador de vision ni el drafter DFly2 del modelo original, por lo que esta publicacion es exclusivamente de texto.
+Hy4-flash es un transformer MoE de 42 capas con 512 expertos por capa y enrutamiento top-16, 220B parámetros totales y 12B activos. Incluye un componente singular denominado Engram: una tabla de búsqueda de 64B parámetros que se consulta por filas (una fila por token) y que, en estas cuantizaciones, reside en SSD o CPU sin consumir memoria de GPU. La model card también menciona un codificador de visión y un drafter DFly2 (decodificación especulativa) que **no** están incluidos en esta publicación, que es solo texto.
 
-El proceso de cuantizacion parte de `tencent/Hy4-flash` y aplica escalas de tensor ROCmFPX, manteniendo el embedding de tokens en Q8_0. La matriz de importancia se construyo con texto agentico: ejecuciones de agentes de codigo, llamadas a herramientas, function calling y tareas de shell y base de datos, renderizadas con la plantilla de chat del propio modelo e incluyendo los esquemas de herramientas. El resultado son pesos afinados para trabajo agentico y de codigo, no para generacion de prosa. No se dispone de informacion sobre el dataset de preentrenamiento original, el numero de tokens vistos ni las etapas de RLHF o DPO del modelo base.
+El entrenamiento original de Tencent no se detalla en la información disponible. Lo que sí se documenta es el proceso de cuantización: matriz de importancia (imatrix) construida a partir de texto agéntico real (ejecuciones de agentes de código, llamadas a herramientas, function calling, tareas de shell y bases de datos) renderizado con la plantilla de chat del propio modelo e incluyendo los esquemas de herramientas. Para la variante de 32 GB se eliminaron los expertos menos usados por capa según la puntuación REAP (activación de experto ponderada por el router), conservando 328 de 512 expertos por capa, lo que representa el 80,4 % del peso de enrutamiento. Las cuantizaciones emplean escalas tensoriales ROCmFPX y los formatos ROCmIQ (cuantización por codebook con escala por tensor, sin las grandes rejillas de búsqueda de los tipos IQ estándar). Los archivos nuevos usan la configuración de Tencent del 26 de noviembre de 2026.
 
 ## Capacidades
 
-- Generacion de texto conversacional con plantilla de chat propia (soporte `--jinja` en llama.cpp).
-- Modo de razonamiento configurable mediante `reasoning_effort`: `"high"` (pensamiento, valor por defecto) o `"no_think"`.
-- Tool calling y function calling, con esquemas de herramientas integrados en el formato de chat.
-- Flujos agenticos multi-paso: el autor cita ejecuciones de agentes de codigo, tareas de shell y operaciones de base de datos como base de la matriz de importancia.
-- Generacion de codigo, implícita en el enfoque de cuantizacion ("coding agent runs", "tool calls").
-- Capacidad multilingue: no disponible en la informacion proporcionada; la model card indica prioridad al ingles.
-- Vision: no incluida en esta cuantizacion (el codificador de vision del modelo base no esta presente).
-- Audio: no disponible.
+- Generación de texto conversacional y razonamiento multi-turno.
+- Llamada a herramientas y function calling, con calibrado específico sobre esquemas de herramientas.
+- Flujos agénticos multi-paso: el autor calibra las cuantizaciones sobre ejecuciones de agentes de código, shell y bases de datos.
+- Generación de código en contextos de agente.
+- Modo de razonamiento configurable mediante `reasoning_effort` (el ejemplo usa `no_think`).
+- Capacidades multilingües: no disponible en detalle; el calibrado prioriza inglés.
+- Visión: no incluida en esta publicación (el codificador de visión del modelo base no está presente).
+- Decodificación especulativa: el drafter DFly2 del modelo base no está incluido.
 
 ## Casos de uso
 
-- Agentes de codigo en local: el modelo puede ejecutar bucles de edicion de codigo con llamadas a herramientas sobre un contexto de 65 536 tokens, y los pesos estan calibrados con trazas de agentes de codigo reales, lo que reduce la degradacion de calidad en ese dominio frente a una cuantizacion generica.
-- Automatizacion de operaciones de shell: con tool calling y modo `no_think` para respuestas rapidas, encaja en tareas de ejecucion de comandos y parseo de salidas dentro de un pipeline de administracion.
-- Asistentes de consulta a bases de datos: la matriz de importancia incluye tareas de base de datos, por lo que el modelo mantiene mejor fidelidad en la generacion de SQL y en la interpretacion de esquemas dentro de un flujo de function calling.
-- Despliegue en una unica estacion de trabajo AMD: al caber en 84,7 GiB de memoria de GPU en un Strix Halo de 128 GB, permite servir un MoE de 220B sin cluster ni GPUs de datacenter, util para prototipado y desarrollo de agentes.
-- Servidor de inferencia local con llama.cpp: mediante `llama-server` se puede exponer una API compatible con endpoints para integrar el modelo en herramientas de desarrollo o en un IDE.
-- Razonamiento con presupuesto variable: alternar `reasoning_effort` entre `"high"` y `"no_think"` permite usar el mismo modelo para tareas que requieren cadena de pensamiento y para respuestas de baja latencia en produccion.
-- Evaluacion de cuantizaciones en hardware AMD: el repositorio sirve como referencia para comparar el rendimiento de los kernels ROCmFPX frente a cuantizaciones GGUF estandar en GPUs AMD.
+- Agentes de código locales: el modelo puede ejecutar bucles de razonamiento y llamadas a herramientas en una estación de trabajo AMD con 64 GB de memoria unificada, usando la cuantización IQ2_XXS_ROCMIQ, adecuada porque su imatrix se construyó sobre ejecuciones reales de agentes de código.
+- Asistente de shell y automatización de sistemas: con soporte de tool calling calibrado sobre tareas de shell, puede integrarse en scripts que traduzcan lenguaje natural a comandos y los validen antes de ejecutar.
+- Consultas a bases de datos en lenguaje natural: la calibración incluye tareas de bases de datos, por lo que es adecuado para generar SQL y encadenar llamadas a herramientas de consulta.
+- Asistencia en portátiles y mini-PC con Ryzen AI 300: la variante IQ1_S_ROCMIQ-E328 (25,81 GB) permite ejecutar un modelo de 220B en máquinas de 32 GB, habilitando asistentes locales sin conexión.
+- Procesamiento por lotes de conversaciones largas: con 16.384 tokens de contexto en el ejemplo documentado, sirve para resumir o transformar documentos y transcripciones en local.
+- Desarrollo y evaluación de pipelines agénticos: al ser una cuantización de bajo bit, permite probar arquitecturas de agentes con un modelo grande en hardware modesto antes de escalar a infraestructura mayor.
+- Experimentación con cuantizaciones extremas: útil para investigadores que estudien la degradación de calidad a 1,56-2,06 bits con métricas publicadas de divergencia KL y perplejidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las cifras de calidad sobre chats agenticos reservados (solo tokens del asistente) se anadiran al repositorio, y que todos los ficheros pasaron una prueba de humo antes de la subida.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de fidelidad de las cuantizaciones frente a su propio Q8_0 del mismo modelo, sobre chats agénticos reservados (solo tokens del asistente):
+
+| Cuantización | Divergencia KL | Mismo token top-1 | Perplejidad |
+|---|---|---|---|
+| IQ2_XXS_ROCMIQ (64 GB) | 0,10291 | 94,50 % | 1,7852 |
+| IQ1_S_ROCMIQ-E328 (32 GB) | 0,18494 | 92,02 % | 1,7495 |
+| IQ1_S_ROCMIQ-E360 (no publicada) | 0,18969 | 91,25 % | 1,8034 |
+
+El autor advierte que el propio Q8_0 no es idéntico al modelo BF16 original, ya que Hy4-flash es sensible al redondeo. La variante de 32 GB es claramente inferior a la de 64 GB porque debe descartar expertos.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 84,7 GiB para la variante Q4_0_STRIX (parte GPU) y 80,4 GiB para Q4_0_STRIXFAST. La tabla Engram (33 GiB en Q4_0) se mantiene en CPU o SSD.
-- GPU objetivo: AMD Ryzen AI Max+ 395 (Strix Halo) con 128 GB de memoria unificada y 96 GB configurados como memoria de GPU.
-- No cabe en GPUs de consumo con VRAM discreta convencional (RTX 4090 con 24 GB, etc.); requiere memoria unificada de gran capacidad o un sistema multi-GPU con al menos 85-90 GB agregados.
-- Despliegue: fork ROCmFPX de llama.cpp, rama `hy4-flash`, compilado con Vulkan o ROCm/HIP. Ejemplo de la model card: `llama-server -m ... -ngl 99 -ot "per_layer_token_embd=CPU" -c 65536 --jinja`.
-- vLLM, TGI y Ollama no estan soportados segun la informacion disponible, ya que la arquitectura `hy_v4_flash` con escalas ROCmFPX requiere el fork especifico.
-- Latencia y throughput: no disponibles.
+- Memoria requerida por variante (todo excepto la tabla Engram y el embedding de tokens, que se leen por filas):
+  - IQ1_S_ROCMIQ-E328: 25,81 GB, para máquinas de 32 GB.
+  - IQ2_XXS_ROCMIQ: 45,33 GB, para máquinas de 64 GB y 96 GB.
+  - Q4_0_STRIX: 84,7 GiB más 33 GiB de tabla Engram en SSD/CPU, para 128 GB.
+  - Q4_0_STRIXFAST: 80,4 GiB más 33 GiB de tabla Engram, para 128 GB (opción rápida).
+- GPUs objetivo: AMD Strix Halo, Strix Point, Ryzen AI 300 y otras GPUs AMD con memoria unificada; el backend documentado es Vulkan o ROCm/HIP mediante el fork ROCmFPX de llama.cpp.
+- GPU de consumo: sí, en equipos AMD con memoria unificada de 32 GB o más; no se documenta soporte para GPUs NVIDIA en esta publicación.
+- Despliegue: llama.cpp (fork ROCmFPX, arquitectura `hy_v4_flash`), con `llama-server`, `-ngl 99`, `-lm mmap`, `-ot "per_layer_token_embd=CPU"` y `--jinja`. vLLM, Ollama y TGI no están documentados.
+- Latencia y throughput: no disponibles; el autor solicita a los usuarios que reporten `llama-bench` pp512/tg128 en la pestaña de discusiones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Hy4-flash ROCmFPX (esta ficha) | 220B / 12B | 65 536 (ejemplo de ejecucion) | Tencent Hy License 1.0 | GGUF para llama.cpp (fork ROCmFPX) |
-| tencent/Hy4-flash (original) | 220B / 12B | No disponible | Tencent Hy License 1.0 | Pesos originales en Hugging Face |
-| DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-StrixHalo-GGUF (mismo autor) | No disponible | No disponible | No disponible | GGUF para Strix Halo |
+| Modelo | Parámetros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Hy4-flash-ROCmFPX (esta ficha) | 220B (165,5B en safetensors) | 12B | 16.384 en ejemplo | tencent-hy-license | GGUF para AMD, fork llama.cpp |
+| tencent/Hy4-flash (base) | 220B | 12B | No disponible | tencent-hy-license | Pesos originales, incluye visión y DFly2 |
+| Alternativas de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento ni de contexto maximo del modelo base ni de la alternativa del mismo autor, por lo que la comparativa se limita a parametros, licencia y formato de distribucion.
+No se dispone de datos de rendimiento de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion de 4 bits en los expertos: la calidad es inferior a la de los pesos originales en BF16/FP16; el autor no publica todavia metricas de degradacion.
-- Calibrada para texto agentico en ingles: el rendimiento en prosa, en otros dominios y en idiomas distintos del ingles puede degradarse mas de lo habitual.
-- Sin vision ni drafter de decodificacion especulativa: no se puede usar para tareas multimodales ni aprovechar la aceleracion del drafter DFly2.
-- Requiere un fork no estandar de llama.cpp (rama `hy4-flash`); no funciona con versiones upstream ni con otros motores de inferencia.
-- La tabla Engram debe mantenerse fuera de la GPU (`-ot "per_layer_token_embd=CPU"`); una configuracion incorrecta puede agotar la memoria o provocar fallos.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; es un riesgo inherente a los modelos de lenguaje y no se han publicado evaluaciones de fidelidad.
-- Sesgos: no documentados en la informacion proporcionada.
-- Licencia Tencent Hy 1.0: derivada de Apache 2.0 con terminos comerciales adicionales para grandes negocios de Model-as-a-Service (seccion 10); es necesario revisar el fichero LICENSE antes de un uso comercial.
-- Contexto: el valor de 65 536 tokens aparece en el ejemplo de ejecucion, no como maximo garantizado del modelo; conviene verificar el limite real de la arquitectura `hy_v4_flash`.
+- Las cuantizaciones de 1,56 y 2,06 bits degradan la calidad de forma medible: divergencia KL de 0,18 y 0,10 respectivamente frente al Q8_0 del autor.
+- La variante de 32 GB elimina 184 de 512 expertos por capa y es "claramente más débil" según el autor; solo debe usarse cuando no quepa otra.
+- El calibrado está orientado a texto agéntico e inglés; el rendimiento en redacción general y en otros idiomas puede ser inferior al esperado.
+- Esta publicación es solo texto: no incluye visión ni decodificación especulativa DFly2.
+- Requiere un fork específico de llama.cpp (ROCmFPX); no funciona con llama.cpp upstream ni con vLLM/Ollama sin adaptación.
+- La tabla Engram debe residir en SSD o CPU; un almacenamiento lento penalizará la latencia por búsqueda de filas.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible, pero aplicables a cualquier modelo de lenguaje en producción.
+- Licencia `tencent-hy-license`: es necesario revisar sus términos antes de cualquier uso comercial; la model card no detalla restricciones.
+- El autor advierte que Hy4-flash es sensible al redondeo numérico, por lo que incluso Q8_0 difiere del BF16 original.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Harsha001/Hy4-flash-ROCmFPX
 - Modelo base: https://huggingface.co/tencent/Hy4-flash
-- Repositorio ROCmFPX: https://github.com/HarshaVardhan3002/ROCmFPX
-- Cuantizacion destacada del mismo autor (DeepSeek-V4.1-Flash en Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-StrixHalo-GGUF
+- Fork ROCmFPX de llama.cpp: https://github.com/HarshaVardhan3002/ROCmFPX
+- Discusiones y feedback: https://huggingface.co/Harsha001/Hy4-flash-ROCmFPX/discussions

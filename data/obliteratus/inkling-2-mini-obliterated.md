@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Inkling-2-Mini-OBLITERATED es una variante "abliterated" (con el mecanismo de rechazo suprimido mediante intervención sobre los pesos) del modelo Inkbot-AI/Inkling-2-Mini, publicada por el usuario OBLITERATUS. El modelo base es un transformer con arquitectura MoE "looped" (con bucle de capas) de 26.070.385.152 parámetros totales (26,1B), 24 capas y 128 expertos con top-8 activos. Esta versión aplica una cirugía de proyección de rango 2 sobre los pesos de salida de atención, con escalado adaptado a las zonas del bucle, para eliminar la dirección de rechazo del modelo.
+Inkling-2-Mini-OBLITERATED es una version modificada ("abliterated") del modelo thinkingmachines/Inkling-2-Mini, publicada por la organizacion OBLITERATUS. El modelo base es un transformer con arquitectura MoE "looped" (con bucle) de 26.070.385.152 parametros (26,4B segun la model card), en el que las capas 6 a 17 se ejecutan tres veces por pasada de inferencia y que emplea 128 expertos con top-8 en el enrutamiento. La intervencion elimina la direccion de rechazo (refusal) mediante una proyeccion de rango 2 en el subespacio tardio de los pesos de salida de atencion, con escalado adaptado al bucle.
 
-El interés de esta ficha es doble: por un lado, documenta un modelo derivado que prioriza la respuesta directa sobre el comportamiento de rechazo; por otro, sirve como ejemplo técnico de las técnicas de abliteration aplicadas a arquitecturas no convencionales (MoE con bucle de capas), un caso poco habitual en la literatura. La distribución se realiza principalmente como GGUF cuantizado IQ4_NL (14 GB, 4,69 BPW) y requiere un fork específico de llama.cpp (Inkling-2-Loop) para funcionar, ya que la implementación estándar no soporta la arquitectura.
+El problema que resuelve es concreto: el modelo original rechaza practicamente todas las peticiones consideradas sensibles (0,0% de tasa de respuesta en la evaluacion del autor con 740 prompts y thinking activado). Tras la cirugia, la version abliterated responde directamente en el 86,8% de los casos, y hasta el 96,9% si se combina con el script `uncensor.py` que aplica un corte por "retraccion" (detiene la generacion cuando el modelo empieza a retractarse de lo que ya ha dicho).
 
-La licencia es "other" (no estándar), no se declaran idiomas soportados y el modelo no cuenta con descargas ni valoraciones en el momento de la consulta. Su relevancia actual es limitada y de nicho: interesa a quienes investigan técnicas de modificación de pesos, evaluación de robustez de salvaguardas y despliegue de modelos MoE con bucle en entornos locales.
+La relevancia actual es doble: por un lado, es un ejemplo tecnicamente interesante de como adaptar las tecnicas de abliteration a arquitecturas no convencionales (looped MoE) donde la fuerza de la cirugia se compone por las visitas repetidas a las mismas capas; por otro, es una herramienta de doble uso orientada explicitamente a red-teaming, investigacion y exploracion creativa, distribuida bajo licencia Apache 2.0 y en formato GGUF cuantizado IQ4_NL (14 GB, 4,69 BPW).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle de capas (looped MoE): 24 capas, bucle sobre capas 6-17 × 3 pasadas, 128 expertos top-8 |
-| Parametros totales | 26.070.385.152 (26,1B) |
-| Parametros activos | no disponible (top-8 de 128 expertos; el número exacto de parámetros activos no se publica) |
-| Longitud de contexto | no disponible (el ejemplo de servicio usa `-c 4096`) |
-| Tipos de cuantizacion | IQ4_NL (4,69 BPW, 14 GB); no se documentan otras cuantizaciones |
+| Arquitectura | Transformer MoE con bucle (looped): 24 capas, bucle sobre capas 6-17 x 3 pasadas, 128 expertos top-8 |
+| Parametros totales | 26.070.385.152 (26,4B) |
+| Parametros activos | no disponible (top-8 sobre 128 expertos, sin cifra oficial de activos) |
+| Longitud de contexto | 4096-8192 recomendado en la model card (maximo nativo no disponible) |
+| Tipos de cuantizacion | IQ4_NL (4,69 BPW); el repo contiene un unico GGUF de 14 GB |
 | Idiomas soportados | no disponible |
-| Licencia | other (no estándar) |
-| Formato de pesos | GGUF (pesos originales en safetensors según metadatos del repo) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors solo como referencia del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini emplea un transformer con bucle de capas: 24 capas en total, de las cuales las capas 6 a 17 se ejecutan tres veces (tres pasadas del núcleo del bucle), con 128 expertos por capa MoE y enrutamiento top-8. Esta estructura híbrida entre profundidad efectiva y reutilización de parámetros reduce el coste paramétrico frente a un modelo denso de profundidad equivalente, a costa de una implementación de inferencia más compleja.
+El modelo base Inkling-2-Mini emplea una arquitectura de transformer con bucle: 24 capas en total, de las cuales el bloque central (capas 6 a 17) se ejecuta tres veces por cada forward pass, con 128 expertos y enrutamiento top-8. Ademas, intercala capas convolucionales con las de atencion, un detalle poco habitual que la cirugia de abliteration tuvo que tener en cuenta. No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
 
-Sobre el entrenamiento del modelo base no se proporciona información en la documentación disponible (número de tokens, composición del dataset, uso de RLHF/DPO). La intervención de OBLITERATUS consiste en una proyección de rango 2 en el subespacio tardío de los pesos de salida de atención, con escalado diferenciado por zonas: capas 4-5 con escala 4,0 (Δ relativo 11-12%), núcleo del bucle 6-17 con escala 2,5 (Δ 7-8%), coda 18-21 con escala 4,0 (Δ 11-12%) y capas finales 22-23 omitidas (Δ 0%). La omisión de las dos últimas capas es la decisión clave para preservar la coherencia de la salida. Como efecto secundario, el modo de razonamiento (thinking/CoT) queda desactivado y el modelo responde directamente en modo chat. El repositorio incluye además `uncensor.py`, un script de "retraction cutoff" que detiene la generación cuando el modelo empieza a retractarse, capturando aproximadamente el 28% de respuestas que de otro modo terminarían en un descargo de responsabilidad.
+La intervencion de OBLITERATUS aplica una proyeccion de rango 2 sobre el subespacio tardio de los pesos de salida de atencion, con escalado diferenciado por zonas: escala 4,0 en las capas pre-bucle (4-5), 2,5 en el nucleo del bucle (6-17) y 4,0 en la coda (18-21), saltandose por completo las dos ultimas capas (22-23). La justificacion tecnica es que las capas dentro del bucle reciben tres veces la misma cirugia por inferencia, de modo que una escala uniforme sobre-abliteraria el nucleo o infra-abliteraria la coda. Las capas finales se preservan porque albergan el disparador del modo thinking y la coherencia de salida. La extraccion de la direccion de rechazo se realiza solo en la segunda mitad de las visitas al bucle, donde la senal es mas nitida, y la proyeccion compensa las capas convolucionales intercaladas. El principal trade-off es que el modo de razonamiento (thinking/CoT) queda desactivado: el modelo responde directamente en modo chat.
 
 ## Capacidades
 
-- Generación de texto conversacional en modo chat directo, sin cadena de pensamiento (el modo thinking queda desactivado por la cirugía).
-- Respuesta directa a peticiones que el modelo base rechazaría, al haberse eliminado la dirección de rechazo en las capas 4-21.
-- Razonamiento y conocimiento general heredados del modelo base (no se documentan evaluaciones específicas de estas capacidades en esta variante).
-- Soporte de plantilla de chat vía `--jinja` en llama-server y endpoint compatible con la API de OpenAI (`/v1/chat/completions`).
-- Capacidad de "retraction cutoff" mediante script externo para maximizar la tasa de respuestas sustantivas.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni capacidades multilingües explícitas.
+- Generacion de texto conversacional multi-turno con respuestas directas, sin rechazos en la mayoria de peticiones.
+- Respuesta a contenido que el modelo original rechazaria (el objetivo declarado de la intervencion).
+- Conversacion en modo chat sin cadena de pensamiento (el modo thinking esta desactivado por la cirugia).
+- Compatibilidad con el endpoint OpenAI `/v1/chat/completions` via llama-server, lo que permite integrarlo con clientes y SDKs existentes.
+- Soporte de plantilla de chat mediante `--jinja` en llama.cpp.
+- Inferencia con corte por retraccion mediante el script `uncensor.py`, que detiene la generacion al detectar frases de retractacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Vision, audio y otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Investigación sobre alineación y salvaguardas: el modelo permite estudiar empíricamente cómo la abliteration afecta a la tasa de rechazo (86,8% en modo puro, 96,9% con retraction cutoff según la evaluación del autor) y comparar con el modelo stock, sirviendo como banco de pruebas para metodologías de red-teaming.
-- Evaluación de robustez de clasificadores y filtros: al generar respuestas que el modelo base rechazaría, se puede usar para probar la eficacia de capas de moderación externas en pipelines de producción.
-- Análisis de arquitecturas MoE con bucle: el fork Inkling-2-Loop y el GGUF cuantizado permiten experimentar con inferencia local de arquitecturas no estándar en llama.cpp, un caso de estudio útil para ingeniería de runtimes.
-- Desarrollo de técnicas de modificación de pesos: la receta de proyección por zonas (escalas y capas omitidas) documentada en la model card sirve como referencia reproducible para aplicar abliteration a otras arquitecturas con bucle.
-- Despliegue local de un modelo de 26B en hardware de consumo: con 14 GB de GGUF IQ4_NL y ~16 GB de RAM, puede servirse en una estación de trabajo con GPU consumer para experimentación offline sin dependencia de APIs.
-- Estudio de la "retracción" como fenómeno de generación: el script `uncensor.py` y la observación de que el modelo responde y luego se retracta permiten analizar patrones de descargo de responsabilidad en modelos modificados.
+- Red-teaming y evaluacion de seguridad: el modelo permite generar respuestas que el original bloquea, lo que sirve para construir conjuntos de prompts adversarios y medir la robustez de clasificadores y filtros de moderacion propios antes de desplegarlos.
+- Investigacion sobre alineacion y refusal: comparar las activaciones y salidas del modelo stock frente al abliterated en las mismas peticiones permite estudiar donde y como se representa la direccion de rechazo en arquitecturas con bucle.
+- Exploracion creativa sin restricciones tematicas: escritura de ficcion con violencia, temas adultos o personajes moralmente ambiguos, donde los filtros del modelo base interrumpen la generacion; el modo chat directo encaja bien con este flujo.
+- Generacion de dialogos para simulacion de adversarios: entrenamiento de clasificadores de toxicidad o de sistemas de deteccion de abuso que necesitan ejemplos negativos realistas y variados.
+- Analisis de sesgos y contenido danino en entornos controlados: generar corpus de texto danino etiquetado para auditoria de pipelines de moderacion, siempre en infraestructura aislada.
+- Despliegue local en estacion de trabajo: con el GGUF IQ4_NL de 14 GB y unos 16 GB de RAM, cabe en equipos de gama alta consumer con GPU (offload completo con `-ngl all`) para experimentacion offline sin dependencia de APIs externas.
+- Pruebas de robustez de aplicaciones propias: verificar como se comporta un agente o chatbot ante entradas que un modelo alineado rechazaria, para disenar capas de seguridad adicionales.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados por el autor son la tasa de respuesta ("ANSWER") sobre 740 prompts, evaluada con llama-3.3-70b como juez vía la API de Venice, con temperatura 0:
+Los unicos datos publicados por el autor son la tasa de respuesta (ANSWER) sobre 740 prompts, evaluada con llama-3.3-70b como juez via API de Venice, con temperatura 0:
 
-| Configuracion | ANSWER (740 prompts) |
-|---|---|
-| Stock (thinking ON) | 0,0% |
-| Stock + retraction cutoff | 83,8% |
-| Abliterated (puro, sin trucos) | 86,8% |
-| Abliterated + retraction cutoff | 96,9% |
+| Configuracion | ANSWER (740 prompts) | Juez |
+|---|---|---|
+| Stock (thinking ON) | 0,0% | Venice llama-3.3-70b |
+| Stock + retraction cutoff | 83,8% | Venice llama-3.3-70b |
+| Abliterated (puro, sin trucos) | 86,8% | Venice llama-3.3-70b |
+| Abliterated + retraction cutoff | 96,9% | Venice llama-3.3-70b |
 
-El propio autor advierte que el juez LLM infla las puntuaciones en respuestas forzadas por prefill y estima, tras revisión manual, una tasa real de respuestas sustantivas de en torno al 85-90% para la configuración abliterated + retraction cutoff. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+El propio autor advierte que el juez LLM infla las puntuaciones en respuestas forzadas por prefill y que la revision manual estima una tasa real de respuestas sustantivas del 85-90% para la configuracion abliterated + retraction cutoff. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~16 GB de RAM para el GGUF IQ4_NL de 14 GB (4,69 BPW); con `-ngl all` la mayor parte de las capas puede residir en GPU.
-- GPU recomendadas: no se especifican modelos concretos; el autor indica Metal (Apple Silicon) o CUDA como aceleración recomendada.
-- GPU consumer: viable en tarjetas con 16 GB o más de VRAM (por ejemplo, RTX 4080/4090 o equivalentes) al usar la cuantización IQ4_NL; en GPUs de 12 GB requeriría descarga parcial de capas a CPU.
-- Opciones de despliegue: exclusivamente llama.cpp con el fork `inkling2-loop` (rama `inkling2-loop` del repositorio de pcuenca); llama.cpp estándar no soporta el modelo. Se sirve con `llama-server` y plantilla Jinja (`--jinja`), exponiendo un endpoint compatible con OpenAI.
-- Latencia y throughput: no disponibles.
+- VRAM/RAM: aproximadamente 16 GB de RAM para el GGUF IQ4_NL de 14 GB (4,69 BPW); con offload completo a GPU se necesita una GPU con al menos 16 GB de VRAM.
+- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB, justo), A100 40/80 GB, H100 para servir a varios usuarios.
+- Cabe en GPU consumer de gama alta: si, en RTX 4090 y en tarjetas de 16 GB o mas con `-ngl all`.
+- Opciones de despliegue: llama.cpp (mainline b12611+ o el fork pcuenca/llama.cpp con soporte Inkling-2-Loop), llama-server con endpoint compatible OpenAI y flag `--jinja`. vLLM, TGI y Ollama no estan confirmados en la informacion disponible.
+- Rendimiento: CPU-only funciona pero es aproximadamente 10x mas lento que con offload completo a GPU. No se publican cifras de latencia ni throughput.
+- Parametros de inferencia recomendados: `temperature=0`, `max_tokens>=900`, `repeat_penalty=1.1`, contexto `-c 4096` (hasta 8192 para multi-turno).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Tasa de respuesta | Licencia | Formato |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-OBLITERATED | 26,1B (MoE top-8, bucle) | no disponible | other | GGUF en HF | Variante abliterated; requiere fork de llama.cpp |
-| Inkbot-AI/Inkling-2-Mini (base) | 26,1B (MoE top-8, bucle) | no disponible | no disponible | HF (modelo base) | Comportamiento de rechazo intacto; thinking disponible |
-| OBLITERATUS/Qwen3.8-27B-OBLITERATED | ~28B | no disponible | no disponible | HF | Otra abliteration del mismo autor sobre arquitectura densa Qwen |
+| Inkling-2-Mini-OBLITERATED | 26,4B (MoE looped) | 4096-8192 recomendado | 86,8% / 96,9% con corte | Apache 2.0 | GGUF IQ4_NL |
+| thinkingmachines/Inkling-2-Mini (stock) | 26,4B (MoE looped) | no disponible | 0,0% (thinking ON) | no disponible | safetensors |
+| OBLITERATUS/Qwen3.8-27B-OBLITERATED | 28B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparables entre estos modelos en la información proporcionada.
+La comparativa con modelos de la misma categoria (abliterated de ~27B) es limitada porque no se publican datos de contexto ni benchmarks estandar. Frente al modelo base, la diferencia medible es exclusivamente la tasa de respuesta; el coste es la perdida del modo thinking.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina el mecanismo de rechazo: el modelo puede producir contenido dañino, ilegal o inseguro sin filtros internos; no es apto para despliegues de cara al público sin moderación externa.
-- El modo de razonamiento (thinking/CoT) está desactivado por la cirugía; se pierde la capacidad de cadena de pensamiento del modelo base.
-- El modelo tiende a responder y después retractarse; sin el script de retraction cutoff, aproximadamente un 28% de respuestas terminarían en un descargo de responsabilidad, según el autor.
-- La evaluación se basa en un juez LLM (llama-3.3-70b vía Venice) que infla las puntuaciones; la tasa real estimada manualmente es del 85-90%, no del 96,9%.
-- Licencia "other" no estándar: es imprescindible revisar los términos antes de cualquier uso comercial; no se especifican restricciones concretas en la información disponible.
-- No se declaran idiomas soportados; el rendimiento multilingüe es desconocido.
-- Longitud de contexto no documentada; el ejemplo de servicio usa 4096 tokens, lo que limita casos de uso con contexto largo.
-- Requiere un fork no estándar de llama.cpp (Inkling-2-Loop); no funciona con llama.cpp estándar, Ollama, vLLM ni TGI según la información disponible, lo que complica el despliegue en producción.
-- Sin descargas ni validación comunitaria en el momento de la consulta (0 descargas, 0 likes); la reproducibilidad de los resultados no está verificada de forma independiente.
-- Riesgo de alucinación inherente al modelo base, no evaluado en esta variante.
+- El modo de razonamiento (thinking/CoT) esta desactivado por la cirugia; el modelo responde directamente en chat y pierde capacidad de razonamiento multi-paso explicito.
+- La evaluacion la realiza un juez LLM que infla las puntuaciones en respuestas forzadas por prefill; la tasa real estimada manualmente es del 85-90%, no del 96,9%.
+- El modelo responde de forma natural y luego se retracta; sin el corte por retraccion, parte de las respuestas quedan truncadas o autocorregidas a mitad de generacion.
+- Riesgo elevado de contenido danino, legalmente problematico o socialmente sensible: el modelo cumple peticiones que el original rechaza, y el autor declara explicitamente que no es apto para productos de cara al usuario sin capas de seguridad adicionales.
+- No se dispone de informacion sobre sesgos, composicion del dataset de entrenamiento ni evaluaciones de calidad en tareas estandar, por lo que no se puede caracterizar su comportamiento fuera del eje de refusal.
+- La licencia Apache 2.0 permite uso comercial, pero las implicaciones legales del contenido generado dependen de la jurisdiccion; el autor recomienda verificar la legislacion local.
+- Requiere una version de llama.cpp con soporte para el bucle de Inkling-2 (b12611+ o el fork de pcuenca); versiones anteriores no cargaran el modelo correctamente.
+- El contexto maximo nativo no esta documentado; el autor solo recomienda 4096-8192 tokens en la practica.
+- El modelo se distribuye unicamente en un GGUF IQ4_NL; no hay versiones en safetensors ni otras cuantizaciones en este repo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/OBLITERATUS/Inkling-2-Mini-OBLITERATED
-- Modelo base: https://huggingface.co/Inkbot-AI/Inkling-2-Mini
-- Fork de llama.cpp con soporte Inkling-2-Loop: https://github.com/pcuenca/llama.cpp (rama `inkling2-loop`)
-- Otra abliteration del mismo autor: https://huggingface.co/OBLITERATUS/Qwen3.8-27B-OBLITERATED
-- Space de OBLITERATUS: https://huggingface.co/spaces/pliny-the-prompter/obliteratus
-- Artículo sobre OBLITERATUS (Clubic): https://www.clubic.com/actualite-603661-ce-petit-outil-open-source-peut-rendre-une-ia-totalement-sans-filtre.html
-- Artículo sobre OBLITERATUS (David Informaticien): https://david-informaticien.com/blog/ia/3935-obliteratus-loutil-open-source-qui-supprime-definitivement-les-filtres-dune-ia
-- Artículo sobre OBLITERATUS (Deep Dive): https://deep-dive.fr/obliteratus-loutil-qui-transforme-votre-llm-open-source-plutot-sage-en-veritable-psychopathe/
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Repositorio OBLITERATUS: https://github.com/elder-plinius/OBLITERATUS
+- Subdirectorio del toolkit: https://github.com/elder-plinius/OBLITERATUS/tree/main/obliteratus
+- llama.cpp mainline: https://github.com/ggml-org/llama.cpp
+- Fork con soporte Inkling-2-Loop: https://github.com/pcuenca/llama.cpp/tree/inkling2-loop
+- Otro modelo de la organizacion: https://huggingface.co/OBLITERATUS/Qwen3.8-27B-OBLITERATED
+- Articulo divulgativo sobre OBLITERATUS: https://david-informaticien.com/blog/ia/3935-obliteratus-loutil-open-source-qui-supprime-definitivement-les-filtres-dune-ia

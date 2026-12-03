@@ -5,7 +5,7 @@
   "author": "Pengcuo2",
   "url": "https://huggingface.co/Pengcuo2/Qwen3-30B-A3B-bo-sft2",
   "created_at": "2026-11-24T02:47:16.000Z",
-  "updated_at": "2026-11-24T02:56:10.000Z",
+  "updated_at": "2026-12-03T06:18:18.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,8 +36,8 @@
   "trending_score": 0,
   "parameters": 30564628480,
   "parameters_human": "30.56B",
-  "storage_bytes": 61143872358,
-  "storage_human": "61.1 GB",
+  "storage_bytes": 122275459270,
+  "storage_human": "122.3 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen3-30B-A3B-Base",
   "formats": [
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Pengcuo2/Qwen3-30B-A3B-bo-sft",
+  "renamed_at": "2026-12-03T10:41:41.066Z",
   "benchmarks": [],
   "sources": []
 }

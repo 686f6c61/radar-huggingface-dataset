@@ -5,7 +5,7 @@
   "author": "SpeechAntiSpoofingBenchmarks",
   "url": "https://huggingface.co/SpeechAntiSpoofingBenchmarks/tropa-voice-mini",
   "created_at": "2026-11-10T09:41:41.000Z",
-  "updated_at": "2026-12-01T22:36:19.000Z",
+  "updated_at": "2026-12-02T23:15:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 256,
+  "downloads_30d": 274,
   "trending_score": 0,
   "parameters": 315868803,
   "parameters_human": "315.9M",

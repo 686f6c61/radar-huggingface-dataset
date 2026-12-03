@@ -27,7 +27,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 63,
+  "downloads_30d": 64,
   "trending_score": 0,
   "parameters": 3878549248,
   "parameters_human": "3.88B",
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "FangZhangTNS/Qwen3.8-Flash-Next-MTP512-BF16",
+  "renamed_at": "2026-12-03T05:48:58.186Z",
   "benchmarks": [],
   "sources": []
 }

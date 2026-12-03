@@ -5,7 +5,7 @@
   "author": "RedHatAI",
   "url": "https://huggingface.co/RedHatAI/Meta-Llama-3.1-8B-Instruct-FP8",
   "created_at": "2024-07-23T20:48:26.000Z",
-  "updated_at": "2026-08-19T21:44:23.000Z",
+  "updated_at": "2026-12-02T19:42:05.000Z",
   "license": "llama3.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -45,7 +45,7 @@
     "region:us"
   ],
   "likes": 45,
-  "downloads_30d": 66681,
+  "downloads_30d": 66381,
   "trending_score": 0,
   "parameters": 8030261248,
   "parameters_human": "8.03B",

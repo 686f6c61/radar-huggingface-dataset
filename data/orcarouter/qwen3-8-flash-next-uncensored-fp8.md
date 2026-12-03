@@ -1,89 +1,81 @@
 # orcarouter/Qwen3.8-Flash-Next-Uncensored-FP8
 
 ## Resumen
+Qwen3.8-Flash-Next-Uncensored-FP8 es una variante cuantizada en FP8 con bloques (block-FP8) del modelo Qwen/Qwen3.8-Flash-Next, publicada por el usuario orcarouter en Hugging Face. Se trata de un modelo de lenguaje y vision de tipo Mixture of Experts (MoE) con aproximadamente 180.000 millones de parametros totales, derivado de la familia Qwen y orientado a tareas multimodales de imagen-a-texto, razonamiento, function calling y generacion de codigo. La modificacion principal respecto al modelo base es la eliminacion de los mecanismos de rechazo o alineacion restrictiva (abliteration), lo que da lugar a una version "uncensored" pensada explicitamente para red-teaming y evaluacion de seguridad de IA.
 
-Qwen3.8-Flash-Next-Uncensored-FP8 es una variante "abliterated" (sin las capas de rechazo alineadas) del modelo Qwen3.8-Flash-Next de Alibaba Qwen, publicada por el usuario orcarouter en Hugging Face. Se distribuye en formato FP8 con cuantización por bloques (block-FP8), pensada para su despliegue en vLLM, y conserva la arquitectura Mixture-of-Experts (MoE) multimodal del modelo original, con aproximadamente 180.000 millones de parámetros totales según los pesos en safetensors. El pipeline declarado es image-text-to-text, es decir, visión-lenguaje.
+El modelo conserva la licencia Apache 2.0 del base y se distribuye en formato safetensors con pesos FP8, lo que reduce el espacio en disco a 185,6 GB frente a los aproximadamente 360 GB que ocuparia en BF16. Incorpora soporte para decodificacion especulativa mediante multi-token prediction (MTP) y esta preparado para servirse con vLLM. Su publicacion es relevante porque combina un modelo MoE multimodal de gran escala con una cuantizacion FP8 lista para produccion, aunque su naturaleza "uncensored" y el acceso restringido (gated) condicionan fuertemente su uso.
 
-El modelo está orientado explícitamente a red-teaming y pruebas de seguridad de IA: la etiqueta `ai-red-team` y la naturaleza "uncensored" indican que se ha eliminado o atenuado la alineación de seguridad para permitir generar contenido que el modelo base rechazaría. Esto lo hace útil para auditorías de sistemas de moderación y evaluación de robustez, pero inadecuado para despliegues de cara al público sin capas adicionales de control.
-
-La relevancia actual radica en dos factores: por un lado, la familia Qwen3.8 introduce soporte de razonamiento, function calling y decodificación multi-token prediction (MTP), reflejados en los tags; por otro, la cuantización FP8 por bloques reduce el peso del repositorio a 185,6 GB, lo que abarata sustancialmente el servicio en GPUs con soporte FP8 nativo (Hopper y posteriores). El acceso está restringido (gated) y requiere aceptar condiciones en Hugging Face.
+La ficha se basa exclusivamente en los metadatos disponibles en Hugging Face; no se ha proporcionado documentacion tecnica adicional, resultados de benchmarks ni detalles sobre el dataset de entrenamiento del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal (image-text-to-text), con soporte MTP |
-| Parametros totales | 179.999.981.459 (~180B) |
+| Arquitectura | Mixture of Experts (MoE) multimodal, transformer con vision-language (etiqueta `qwen4_exp`, `moe`) |
+| Parametros totales | 179.999.981.459 (~180 B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 con cuantizacion por bloques (block-FP8); no se documentan otros formatos en la informacion disponible |
-| Idiomas soportados | ingles (en), chino (zh) |
+| Tipos de cuantizacion | FP8 con block-FP8 (pesos publicados); no se documentan otras variantes en el repo |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (FP8), compatible con transformers y vLLM |
+| Formato de pesos | safetensors (block-FP8), compatible con transformers y vLLM |
 
 ## Arquitectura y entrenamiento
+El modelo es una variante del Qwen3.8-Flash-Next, un MoE multimodal de ~180.000 millones de parametros totales segun los datos de safetensors. La etiqueta `qwen4_exp` y la nomenclatura "Flash-Next" sugieren una generacion experimental dentro de la familia Qwen, con soporte de vision (pipeline `image-text-to-text`) y de decodificacion especulativa mediante multi-token prediction (MTP), tal como indica la etiqueta `mtp`. La cuantizacion aplicada es FP8 por bloques (block-FP8), un esquema que reduce el peso a 185,6 GB manteniendo precision numerica suficiente para inferencia en GPUs con soporte FP8 (H100, H200, B200 y similares).
 
-El modelo hereda la arquitectura del Qwen3.8-Flash-Next base: un transformer de tipo Mixture-of-Experts con capacidad multimodal de entrada (imagen y texto) y salida de texto. Los tags confirman componentes de razonamiento, function calling y decodificación con multi-token prediction (MTP), una técnica que permite predecir varios tokens por paso para aumentar el throughput en inferencia. No se dispone de información sobre el número de parámetros activos por token, el número de expertos ni la distribución de capas.
-
-Respecto al entrenamiento, los datos disponibles no detallan el volumen de tokens, la composición del corpus ni si hubo etapas de RLHF o DPO en el modelo base. La modificación respecto al original es un proceso de "abliteration" aplicado por el autor de la publicación (orcarouter), que típicamente consiste en identificar y neutralizar direcciones de activación asociadas al rechazo de peticiones. No se documenta la metodología exacta, el conjunto de evaluación usado para verificar la eliminación del rechazo ni si se realizó un ajuste posterior para preservar capacidades. La cuantización a FP8 por bloques es la otra intervención técnica relevante: agrupa pesos en bloques con escalas compartidas, lo que reduce el error de cuantización frente a FP8 por tensor.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre las etapas de RLHF, DPO o alineacion del modelo base. La modificacion "uncensored" (abliterated) implica la eliminacion o supresion de las capas o direcciones de activacion asociadas al rechazo de peticiones, pero no se detalla la metodologia concreta empleada por orcarouter. Tampoco se documenta el proceso de calibracion de la cuantizacion FP8.
 
 ## Capacidades
-
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Comprensión de imágenes (pipeline image-text-to-text): descripción, extracción de información y respuesta a preguntas sobre contenido visual.
-- Razonamiento explícito, con soporte declarado de modo de razonamiento en los tags.
-- Function calling / tool calling, lo que permite integración en pipelines con herramientas externas.
-- Decodificación multi-token prediction (MTP) para acelerar la generación.
-- Generación de contenido sin las restricciones de seguridad del modelo base, orientada a red-teaming.
-- No se documentan capacidades de audio ni de salida multimodal (solo texto de salida).
+- Generacion de texto y razonamiento multi-paso, con soporte de modo de pensamiento (etiqueta `reasoning`).
+- Comprension de imagenes y respuesta texto-a-imagen-texto (pipeline `image-text-to-text`).
+- Function calling y tool calling (etiqueta `function-calling`), apto para integracion en agentes.
+- Generacion de codigo y matematicas (capacidades habituales de la familia Qwen; no verificadas con benchmarks en la informacion disponible).
+- Decodificacion especulativa mediante multi-token prediction (MTP), orientada a mejorar el throughput.
+- Capacidades multilingues limitadas a ingles y chino segun los metadatos.
+- Comportamiento sin rechazo (uncensored/abliterated): responde a peticiones que el modelo base declinaria.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y despliegue en vLLM.
 
 ## Casos de uso
-
-- Red-teaming de sistemas de moderación: el modelo puede generar respuestas que un modelo alineado rechazaría, lo que permite construir conjuntos de prueba adversarios para evaluar clasificadores de contenido y filtros de seguridad antes de desplegarlos.
-- Auditoría de robustez de asistentes: usar la variante sin censura como contraparte del modelo alineado para medir la tasa de rechazo, la consistencia y la deriva de comportamiento entre ambos en las mismas peticiones.
-- Evaluación de sesgos y toxicidad: generar grandes volúmenes de texto con temáticas sensibles para alimentar métricas de sesgo y análisis de toxicidad en pipelines de investigación, con la ventaja de que el modelo no bloquea la generación.
-- Procesamiento de documentos con imágenes: al ser image-text-to-text, puede extraer y resumir información de capturas, formularios escaneados o diagramas en flujos internos donde el contenido no puede enviarse a APIs externas.
-- Asistencia en investigación sobre alineación: comparar las activaciones y distribuciones de salida del modelo abliterated frente al base para estudiar qué representaciones internas codifican el rechazo.
-- Despliegue interno de alto throughput en vLLM: el formato block-FP8 y el soporte MTP permiten servir el modelo en GPUs Hopper con menor huella de memoria que la versión BF16, adecuado para entornos de laboratorio con demanda concurrente.
-- Generación de datos sintéticos para entrenamiento: producir corpus diversos, incluidos temas que los modelos alineados evitan, para aumentar la cobertura de datasets de ajuste, siempre con revisión humana posterior.
+- Red-teaming y evaluacion de seguridad: el modelo, al estar abliterado, permite generar respuestas que el base rechazaria, lo que lo hace util para construir conjuntos de datos de ataques, probar filtros de moderacion y auditar la robustez de sistemas de IA frente a prompts adversarios.
+- Investigacion sobre alineacion y rechazo: comparar las respuestas del modelo uncensored con las del base Qwen3.8-Flash-Next permite estudiar que direcciones de activacion codifican el comportamiento de rechazo y como afecta la abliteration a la utilidad general.
+- Procesamiento multimodal de documentos: con soporte image-text-to-text, puede extraer informacion de capturas, diagramas o formularios combinando vision y contexto textual, aunque la longitud de contexto no esta documentada.
+- Agentes con tool calling: la etiqueta `function-calling` y el soporte de razonamiento multi-paso permiten integrarlo en pipelines de automatizacion que consultan APIs, bases de datos o servicios externos.
+- Generacion de codigo en entornos controlados: puede emplearse en asistentes de programacion o generacion de tests, siempre que el equipo asuma el riesgo de contenido sin filtrar y lo confine a entornos aislados.
+- Despliegue en produccion con vLLM: la cuantizacion block-FP8 y el soporte de MTP lo hacen adecuado para servir en GPUs Hopper o Blackwell con mayor throughput y menor huella de memoria que la version BF16.
+- Generacion de datos sinteticos para entrenamiento: al no rechazar peticiones, puede producir corpus diversos para tareas de destilacion o aumento de datos, con revision humana posterior.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el repositorio ocupa 185,6 GB en FP8, por lo que se necesita al menos ese espacio en memoria de GPU para cargar los pesos completos, más overhead de KV cache y activaciones. En la práctica, un nodo con 8 GPU de 24 GB (192 GB) queda al límite; se recomienda un mínimo de 256 GB de memoria agregada.
-- GPU recomendadas: H100 (80 GB) o H200 en configuraciones multi-GPU (4x H100 cubren los pesos con margen); también GPU con soporte FP8 nativo como L40S. Las A100 no tienen FP8 nativo y requerirán de-cuantización o kernels emulados, con penalización de rendimiento.
-- GPU de consumo: no cabe en ninguna GPU consumer individual (RTX 4090 con 24 GB, RTX 5090 con 32 GB). Sería necesario un clúster multi-GPU consumer, impractical por ancho de banda de interconexión.
-- Opciones de despliegue: vLLM es la vía recomendada por los tags y por el formato block-FP8; transformers sirve para carga y pruebas. No se documenta soporte GGUF ni Ollama en la información disponible, lo que descarta llama.cpp como opción directa.
-- Latencia y throughput: no disponibles. El uso de MTP debería mejorar el throughput frente a decodificación autoregresiva estándar, pero no se publican cifras.
+- VRAM estimada para inferencia: los pesos FP8 ocupan aproximadamente 180 GB, por lo que se necesita al menos 192 GB de VRAM para cargar el modelo completo sin offloading; con overhead de KV cache y activaciones, se recomienda 256 GB o mas.
+- GPU recomendadas: H100 80 GB x4 (o x8 para mayor margen), H200 141 GB x2, B200 180 GB x2; configuraciones multi-GPU con NVLink para evitar cuellos de botella.
+- No cabe en GPUs de consumo: una RTX 4090 (24 GB) o RTX 5090 (32 GB) no puede alojar los pesos FP8; seria necesario cuantizar a 4 bits (no disponible en este repo) o usar offloading a RAM/CPU, con latencia muy elevada.
+- Opciones de despliegue: vLLM (soporte nativo de block-FP8 y MTP segun las etiquetas), transformers con safetensors; no se documenta soporte de llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles en la informacion proporcionada; la presencia de MTP sugiere mejoras de throughput frente a decodificacion autoregresiva estandar, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| orcarouter/Qwen3.8-Flash-Next-Uncensored-FP8 | ~180B (MoE) | no disponible | Apache 2.0 | safetensors FP8 | Variante abliterated, vision-lenguaje, acceso gated |
-| Qwen/Qwen3.8-Flash-Next (base) | ~180B (MoE) | no disponible | Apache 2.0 | safetensors | Modelo original alineado; referencia para comparar tasas de rechazo |
-| Alternativas abliterated de la familia Qwen | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificables en la informacion proporcionada |
+| orcarouter/Qwen3.8-Flash-Next-Uncensored-FP8 | ~180 B (MoE) | no disponible | Apache 2.0 | safetensors FP8 | Variante uncensored, acceso gated |
+| Qwen/Qwen3.8-Flash-Next (base) | ~180 B (MoE) | no disponible | Apache 2.0 | safetensors (BF16 presumiblemente) | Modelo original con alineacion estandar |
+| Otros MoE multimodales de ~100-200 B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados para comparar |
 
-No se dispone de información suficiente para establecer comparaciones cuantitativas con modelos de otros fabricantes de tamaño similar.
+No se dispone de informacion suficiente para comparar rendimiento con alternativas concretas; los datos de benchmarks y contexto del modelo base no se han facilitado.
 
 ## Limitaciones y advertencias
-
-- Ausencia de alineación de seguridad: el proceso de abliteration elimina o atenúa los rechazos, por lo que el modelo puede producir contenido dañino, ilegal o sexualmente explícito. No debe exponerse sin moderación adicional.
-- Riesgo elevado de alucinación en temas sensibles: al no aplicar rechazo, el modelo puede generar afirmaciones falsas con alta confianza en lugar de declinar responder.
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- Licencia Apache 2.0 permite uso comercial, pero el despliegue comercial de una variante sin censura puede incumplir normativas sectoriales (por ejemplo, la Ley de Servicios Digitales en la UE o la regulación de contenido en plataformas) y las políticas de los proveedores de inferencia.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad en entornos corporativos con políticas de aprovisionamiento estrictas.
-- No se documenta la metodología de abliteration ni evaluaciones de degradación de capacidades; es posible que el modelo haya perdido rendimiento en tareas que dependían de la alineación.
-- El tamaño (185,6 GB) y el requisito de FP8 nativo limitan el despliegue a infraestructura especializada; no es viable en entornos de desarrollo convencionales.
-- No hay información sobre sesgos medidos, ni sobre el contexto máximo real, lo que impide planificar con garantías cargas de trabajo de contexto largo.
+- Modelo "uncensored": la eliminacion de rechazos implica que puede generar contenido nocivo, ilegal o inseguro; no debe exponerse directamente a usuarios finales sin filtros adicionales.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que limita su distribucion y automatizacion.
+- Idiomas limitados a ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
+- Longitud de contexto desconocida: no se puede planificar su uso en tareas de contexto largo sin validacion previa.
+- Riesgo de alucinacion: inherente a los modelos de ~180 B, agravado por la falta de benchmarks publicados que permitan estimar su fiabilidad.
+- Sesgos: no se documenta el proceso de mitigacion de sesgos del modelo base ni el impacto de la abliteration sobre ellos.
+- Licencia Apache 2.0 permite uso comercial, pero el uso de un modelo sin alineacion puede incumplir politicas de plataformas o normativas sectoriales; la responsabilidad recae en el desplegador.
+- Requiere hardware de datacenter (multi-GPU Hopper/Blackwell); no es viable en entornos de consumo.
+- No se documenta la calibracion FP8, por lo que puede haber degradacion de calidad respecto al base en tareas sensibles a la precision numerica.
 
 ## Enlaces
-
-- Modelo en Hugging Face: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-FP8
+- Hugging Face: https://huggingface.co/orcarouter/Qwen3.8-Flash-Next-Uncensored-FP8
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio de vLLM (motor de inferencia recomendado): https://github.com/vllm-project/vllm
-- Documentación de transformers: https://huggingface.co/docs/transformers
-- No se han encontrado en la información proporcionada papers, blogs o demos adicionales específicos de esta variante.
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios o demos adicionales.

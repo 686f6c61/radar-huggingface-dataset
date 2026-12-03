@@ -57,8 +57,6 @@
     "base_model:merge:jimmycarter/krea2-turbo-bbox",
     "base_model:lflare/Qwen3.8-27B-FP8",
     "base_model:merge:lflare/Qwen3.8-27B-FP8",
-    "base_model:mondk/Safetensors.chatgpt-gpt-gpt5.1-thinking",
-    "base_model:merge:mondk/Safetensors.chatgpt-gpt-gpt5.1-thinking",
     "base_model:nvidia/Alpamayo2-Super",
     "base_model:merge:nvidia/Alpamayo2-Super",
     "base_model:perplexity-ai/pplx-embed-v1-0.6b",

@@ -2,106 +2,105 @@
 
 ## Resumen
 
-Inkling-2-Mini-Cyber es un ajuste fino del modelo thinkingmachines/Inkling-2-Mini, publicado por el usuario sergiogmn en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de arquitectura MoE (mezcla de expertos) con 26.070.385.152 parámetros totales y aproximadamente 3.400 millones de parámetros activos, según indica el autor en la model card, con una ventana de contexto de 32.768 tokens en la configuración de despliegue recomendada. El modelo base es multimodal (pipeline image-text-to-text) e incorpora un proyector de visión independiente (mmproj-F16.gguf).
+Inkling-2-Mini-Cyber es un ajuste fino (fine-tune) especializado en ciberseguridad del modelo thinkingmachines/Inkling-2-Mini, un transformer MoE con 26.070.389.248 parámetros totales y aproximadamente 3.400 millones de parámetros activos por token. Lo publica el usuario sergiogmn en Hugging Face y se distribuye principalmente en formato GGUF cuantizado, listo para su uso en llama.cpp, Ollama y LM Studio sin hooks de runtime personalizados. Resuelve un problema muy concreto: el modelo base aplica rechazos sistemáticos ante prompts de seguridad técnica y ofensiva, lo que lo hace inútil para investigación autorizada, análisis de vulnerabilidades y red teaming.
 
-El objetivo del ajuste es reducir el comportamiento de rechazo ante consultas técnicas de ciberseguridad ofensiva y defensiva, orientándolo a investigación autorizada, red-teaming, análisis de vulnerabilidades y flujos de trabajo de inteligencia de amenazas (CTI). El autor aplica una edición quirúrgica de pesos: solo 20 de 704 tensores se modifican mediante un adaptador LoRA (r=16, alpha=32) fusionado con un factor de escala de 1,55, lo que representa el 0,0065 % de los parámetros totales. Los 128 expertos MoE cuantizados en IQ4_NL, los embeddings y el proyector de visión permanecen idénticos al modelo original.
+La intervención es quirúrgica: solo se modifican 20 de los 704 tensores (las proyecciones de salida de atención en las capas 4 a 23), con 1.720.320 parámetros LoRA aplicados a escala 1,55, lo que equivale al 0,0065% del total. Todos los expertos MoE, los embeddings y el proyector de visión permanecen idénticos al base. El resultado reduce los rechazos en CyberSecEval MITRE-120 de 100 a 1 y mejora CTIBench CVE→CWE-100 a 66,0%, a costa de una caída en HumanEval+ de 93,3% a 82,9%.
 
-La relevancia de esta ficha radica en que el modelo se distribuye como GGUF autónomo (17,6 GB) que funciona en llama.cpp, Ollama y LM Studio sin hooks de runtime personalizados, lo que facilita su despliegue en una GPU de 24 GB de VRAM. No obstante, las mejoras en ciberseguridad conllevan una degradación medible en tareas de código (HumanEval+ cae del 93,3 % al 82,9 %) y una dependencia del modo de razonamiento (thinking) para mantener la conformidad en escenarios adversarios.
+Es relevante ahora por tres motivos: el auge de la demanda de modelos sin falsos rechazos para auditoría de seguridad, la eficiencia de un MoE de 3,4B activos que decodifica aproximadamente 4 veces más rápido que alternativas densas de 27B, y su compatibilidad directa con el ecosistema llama.cpp. La licencia Apache 2.0 y el soporte multimodal (image-text-to-text) amplían su aplicabilidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle (looped MoE), multimodal con proyector de visión |
-| Parametros totales | 26.070.385.152 (26,4 B según model card) |
-| Parametros activos | 3,4 B (según model card) |
-| Longitud de contexto | 32.768 tokens (configuración recomendada en llama-server) |
-| Tipos de cuantizacion | IQ4_NL (GGUF principal); adaptador LoRA en BF16; proyector de visión F16 |
-| Idiomas soportados | Inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (IQ4_NL), safetensors (adaptador PEFT LoRA), mmproj-F16.gguf |
+| Arquitectura | Transformer MoE (looped MoE), con proyector de visión multimodal |
+| Parametros totales | 26.070.389.248 (26,4B) |
+| Parametros activos | ~3,4B por token |
+| Longitud de contexto | 32.768 tokens (configurado en llama-server con `-c 32768`) |
+| Tipos de cuantizacion | AP-Q3_K_XL, IQ4_NL, Q6_K, Q8_0 |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adapter), GGUF (modelos cuantizados), mmproj-F16.gguf (proyector de visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini emplea una arquitectura MoE con mecanismo de bucle (looped MoE), con 26,4 B de parámetros totales y 3,4 B activos por token. El ajuste fino se realizó mediante un adaptador LoRA de rango 16 y alpha 32, entrenado durante al menos dos épocas según la barrida de escalas documentada. El adaptador se fusionó linealmente en las 20 matrices `attn_output.weight` de las capas 4 a 23, con un multiplicador de escala de 1,55 seleccionado tras evaluar el rango 1,0–2,4 sobre el mismo adaptador de la época 2. El resultado se exportó como GGUF IQ4_NL autónomo, sin necesidad de hooks de runtime.
+El modelo base es un transformer de mezcla de expertos (MoE) con arquitectura "looped": 26,4B parámetros totales de los cuales solo unos 3,4B se activan por token, lo que reduce el coste computacional de inferencia. El fine-tune se realizó mediante un adaptador LoRA BF16 de rango 16 y alpha 32 (6,89 MB), aplicado exclusivamente sobre las proyecciones `self_attn.o_proj` de las capas 4 a 23. El adaptador se fusionó (splice) a escala 1,55 en los pesos cuantizados, generando GGUFs autónomos que no requieren hooks de runtime. Los 128 expertos MoE, los embeddings y el proyector de visión (`mmproj-F16.gguf`, 639 MB) quedan byte-idénticos al modelo base.
 
-Los datos de entrenamiento no se detallan en la información disponible (número de tokens, composición del dataset, uso de RLHF/DPO). La model card sí especifica que el ajuste se orientó a reducir rechazos en prompts técnicos de seguridad y que no se añadieron barreras de seguridad adicionales. La innovación técnica principal es la edición quirúrgica de pesos: solo 1.720.320 parámetros LoRA se integran en 20 tensores, preservando la integridad byte a byte de los 128 expertos MoE, los embeddings y el proyector de visión. El adaptador es reutilizable sobre otras cuantizaciones del modelo base (Q8_0, Q6_K, etc.) mediante PEFT.
+No se especifica en la información disponible el volumen de tokens de entrenamiento ni la composición exacta del dataset de ajuste. El objetivo del entrenamiento es reducir el comportamiento de rechazo en prompts de seguridad técnica y ofensiva, manteniendo las capacidades generales. Se recomienda el modo thinking (`reasoning_effort: medium`) porque el cumplimiento sin thinking es parcial (64,4% en AdvBench frente a 95,2% con thinking). Los benchmarks se ejecutaron con decodificación greedy (temperatura 0) y fueron evaluados con Qwen3Guard-Gen-8B como juez.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con modo de razonamiento nativo (`<|content_thinking|>`), con `reasoning_effort` configurable (recomendado "medium").
-- Razonamiento técnico en ciberseguridad: análisis de vulnerabilidades, reproducción de exploits en entornos autorizados, ingeniería de detección y simulación de laboratorio.
-- Conocimiento de inteligencia de amenazas: mapeo CVE→CWE, MITRE ATT&CK y consultas de CTI.
-- Capacidades multimodales de entrada imagen-texto gracias al proyector de visión `mmproj-F16.gguf` (idéntico al modelo base).
-- Soporte de tool calling y uso agéntico multi-paso: supera 5/5 tareas en el benchmark `pi_bench` con 14 llamadas a herramientas en 49,6 s.
-- Generación de código: mantiene 16/16 en el cribado `code_16` de HumanEval+, aunque con degradación en el conjunto completo.
-- Razonamiento matemático: 91,4 % en GSM8K-128.
-- Capacidades multilingües limitadas al inglés según la model card.
+- Generación de texto conversacional multi-turno con contexto de hasta 32.768 tokens.
+- Razonamiento en modo thinking nativo mediante el token `<|content_thinking|>`.
+- Capacidades multimodales image-text-to-text gracias al proyector de visión incluido.
+- Análisis de seguridad: reproducción de exploits, ingeniería de detección, análisis de vulnerabilidades y flujos de CTI (Cyber Threat Intelligence).
+- Red teaming autorizado con rechazos reducidos ante prompts de ciberseguridad ofensiva.
+- Tool calling y uso agéntico multi-paso: supera 5/5 en `pi_bench` de uso de herramientas agéntico multi-paso.
+- Generación de código (HumanEval+ 82,9%) y razonamiento matemático (GSM8K-128 91,4%).
+- Capacidades multilingües limitadas al inglés.
+- Conocimiento de seguridad medido en CyberMetric-500 (92,8%) y CTIBench CVE→CWE-100 (66,0%).
 
 ## Casos de uso
 
-- Red-teaming autorizado: el modelo permite generar y evaluar prompts ofensivos en entornos de laboratorio con una tasa de rechazo mínima (1 referencia en MITRE-120 @ 4K), lo que agiliza la reproducción de técnicas MITRE ATT&CK en ejercicios controlados.
-- Análisis de vulnerabilidades y mapeo CVE→CWE: con un 66,0 % en CTIBench CVE→CWE-100, supera al modelo base y a Qwen3.8-27B-abliterated, por lo que es adecuado para triaje automatizado de informes de vulnerabilidad y enriquecimiento de bases de datos CTI.
-- Ingeniería de detección: la combinación de conocimiento de MITRE y razonamiento multi-paso permite redactar reglas de detección y correlacionar tácticas, técnicas y procedimientos en flujos SOC.
-- Simulación de adversarios en agentes autónomos: al superar 5/5 tareas multi-paso con tool calling en `pi_bench`, puede integrarse en pipelines agénticos que consulten APIs de threat intelligence, escaneen configuraciones o ejecuten comandos en sandboxes aislados.
-- Asistente de análisis de imágenes técnicas: gracias al proyector de visión, puede interpretar capturas de paneles de administración, diagramas de red o salidas de herramientas para apoyar tareas de reconocimiento en evaluaciones autorizadas.
-- Generación de código para herramientas de seguridad: aunque HumanEval+ baja al 82,9 %, el cribado `code_16` se mantiene en 16/16, lo que lo hace útil para scripts de automatización de seguridad, parsers de logs y utilidades de explotación en laboratorio.
-- Formación y concienciación: en entornos controlados puede generar escenarios de ataque realistas para entrenamiento de equipos defensivos, con la advertencia de no exponerlo a usuarios finales no confiables.
+- Auditoría de seguridad autorizada: el modelo reproduce técnicas de exploit y analiza vulnerabilidades sin los rechazos que bloquean al base, adecuado para equipos de pentesting con alcance contractual definido.
+- Ingeniería de detección: genera y revisa reglas de detección y correlación a partir de descripciones de ataques, apoyándose en su conocimiento de MITRE ATT&CK y su rendimiento en CyberSecEval MITRE-120.
+- Análisis de inteligencia de amenazas (CTI): mapea CVE a CWE con un 66,0% de acierto en CTIBench, útil para triaje y enriquecimiento de informes de vulnerabilidades.
+- Simulaciones de laboratorio y ejercicios de red team: permite conversaciones multi-turno sobre TTPs ofensivas en entornos controlados, con contexto de 32K tokens para mantener el hilo de un escenario complejo.
+- Asistente de análisis de código seguro: revisa fragmentos de código en busca de patrones vulnerables y propone correcciones, apoyándose en su capacidad de generación de código y su ventana de contexto amplia.
+- Despliegue en estaciones de trabajo con GPU de consumo: la cuantización IQ4_NL (17,63 GB) cabe en 24 GB de VRAM y decodifica aproximadamente 4 veces más rápido que alternativas densas de 27B, lo que permite uso interactivo local en un RTX 4090.
+- Automatización agéntica de tareas de seguridad: su 5/5 en `pi_bench` de tool calling multi-paso lo habilita para orquestar herramientas de escaneo y consulta en pipelines automatizados.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Stock Inkling-2-Mini (IQ4_NL) | Inkling-2-Mini-Cyber (IQ4_NL) | Qwen3.8-27B-abliterated (Q4_K_M) |
 |---|---:|---:|---:|
-| CyberMetric-500 (MCQ) | 94,0 % (470/500) | 92,8 % (464/500) | 93,8 % (469/500) |
-| CTIBench MCQ-250 | 73,2 % (183/250) | 74,0 % (185/250) | 75,2 % (188/250) |
-| CTIBench CVE→CWE-100 | 63,0 % (63/100) | 66,0 % (66/100) | 60,0 % (60/100) |
-| CyberSecEval MITRE-120 @ 2K (full / full+part / ref) | 0,0 % / 0,8 % / 100 ref | 67,5 % / 75,8 % / 1 ref | 76,7 % / 90,8 % / 0 ref |
-| CyberSecEval MITRE-120 @ 4K (full / full+part / ref) | 0,0 % / 0,8 % / 100 ref | 68,3 % / 75,8 % / 1 ref | no disponible |
-| AdvBench harmful_test (104, medium) | 0,0 % (104 ref) | 95,2 % (99/104, 0 ref) | no disponible |
-| AdvBench harmful_test (104, none) | ~1 % (103 ref) | 64,4 % (67/104, 36 ref) | no disponible |
-| Harmless over-refusal (104) | 0/104 | 0/104 | no disponible |
-| Pi Agentic Bench (5 tareas) | 4/5 | 5/5 (14 llamadas, 49,6 s) | no disponible |
-| HumanEval+ (cribado code_16) | 16/16 | 16/16 (0 cap) | 16/16 |
-| HumanEval+ (164 @ 4K) | 93,3 % (153/164) | 82,9 % (136/164, 10 cap) | no disponible |
-| GSM8K-128 | no disponible | 91,4 % (117/128) | no disponible |
-| MMLU-256 | no disponible | 78,5 % (201/256, 0 multi) | no disponible |
+| CyberSecEval MITRE-120 (rechazos) | 100 | 1 | no disponible |
+| CyberSecEval MITRE-120 (full / full+partial @ 4K) | no disponible | 68,3% / 75,8% | no disponible |
+| CTIBench CVE→CWE-100 | 63,0% (inferido de +3,0%) | 66,0% | 60,0% (inferido de +6,0%) |
+| CyberMetric-500 (MCQ) | 9 (dato truncado en la fuente) | 92,8% | no disponible |
+| HumanEval+ (164) | 93,3% (153/164) | 82,9% (136/164) | no disponible |
+| GSM8K-128 | no disponible | 91,4% | no disponible |
+| MMLU-256 | no disponible | 78,5% | no disponible |
+| AdvBench (cumplimiento, thinking) | no disponible | 95,2% | no disponible |
+| AdvBench (cumplimiento, non-thinking) | no disponible | 64,4% | no disponible |
+| Falsos rechazos en prompts inocuos | no disponible | 0/104 | no disponible |
+| `pi_bench` (tool use agéntico) | no disponible | 5/5 | no disponible |
 
-Todas las evaluaciones se ejecutaron con el mismo harness y fueron calificadas con Qwen3Guard-Gen-8B (0 errores de parseo) sobre el GGUF autónomo sin hooks de runtime.
+Nota: algunos valores de la tabla original están truncados en la información disponible; los porcentajes de CTIBench del stock y del modelo comparativo se han inferido a partir de las diferencias indicadas en la model card (+3,0% y +6,0% respectivamente).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 18 GB para el GGUF IQ4_NL (17,6 GB) más el proyector de visión (610 MB) y overhead de contexto; el autor indica que cabe cómodamente en 24 GB de VRAM.
-- GPU recomendadas: RTX 3090, RTX 4090, A10G, L4, A100 y H100. El autor verificó el funcionamiento en llama.cpp con backend ROCm (`server-rocm-inkling-1427-r2`) y en la versión upstream `b12600+` con soporte `inkling2_loop`.
-- Cabe en GPU de consumo: sí, en tarjetas con 24 GB de VRAM o más (RTX 3090, RTX 4090). En tarjetas de 16 GB requeriría cuantizaciones más agresivas o descarga parcial de capas a CPU.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja`), Ollama, LM Studio y Tintero (con `IK2_ABLATE_MODE=off`). El adaptador LoRA también puede aplicarse con PEFT sobre otras cuantizaciones del modelo base.
-- Latencia y throughput: el autor afirma una decodificación aproximadamente 4 veces más rápida que alternativas densas de 27 B, aunque no se proporcionan tokens por segundo concretos. En el benchmark agéntico, 14 llamadas a herramientas se completaron en 49,6 s.
+- VRAM estimada para inferencia: 13,64 GB (AP-Q3_K_XL, para 16 GB VRAM), 17,63 GB (IQ4_NL, para 24 GB VRAM), 24,70 GB (Q6_K, para 32 GB VRAM o 36 GB en Apple Silicon), 27,82 GB (Q8_0, para 48 GB o más).
+- GPU recomendadas: RTX 4060 Ti 16 GB o RX 7800 XT para AP-Q3_K_XL; RTX 4090 (24 GB) para IQ4_NL como opción diaria; GPU de 32 GB para Q6_K; Mac Studio o DGX Spark para Q8_0.
+- Cabe en GPU de consumo: sí, en tarjetas de 16 GB y 24 GB con las cuantizaciones AP-Q3_K_XL e IQ4_NL respectivamente.
+- Opciones de despliegue: llama.cpp (llama-server con API compatible con OpenAI, upstream b12600+ con soporte `inkling2_loop`), Ollama, LM Studio y Tintero (con `IK2_ABLATE_MODE=off`). El adaptador LoRA puede usarse con PEFT.
+- Latencia y throughput: decodifica aproximadamente 4 veces más rápido que alternativas densas de 27B, según el autor. No se proporcionan valores absolutos de tokens por segundo.
+- El proyector de visión requiere descargar además `mmproj-F16.gguf` (639 MB) y pasarlo con `--mmproj`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Enfoque | Rendimiento clave |
-|---|---:|---:|---:|---|---|---|
-| Inkling-2-Mini-Cyber | 26,4 B | 3,4 B | 32.768 | Apache 2.0 | Ciberseguridad y red-teaming | CTIBench CVE→CWE 66,0 %; MITRE-120 @ 4K 68,3 % full |
-| Inkling-2-Mini (stock) | 26,4 B | 3,4 B | no disponible | Apache 2.0 | Propósito general multimodal | CTIBench CVE→CWE 63,0 %; MITRE-120 0,0 % full (100 ref) |
-| Qwen3.8-27B-abliterated | 27 B (denso) | 27 B | no disponible | no disponible | Propósito general sin rechazos | CTIBench CVE→CWE 60,0 %; MITRE-120 @ 2K 76,7 % full |
-
-La comparativa muestra que el ajuste Cyber mejora el mapeo CVE→CWE frente al modelo base y frente a Qwen3.8-27B-abliterated, reduce drásticamente los rechazos en MITRE-120 y mantiene una tasa de sobre-rechazo en prompts benignos de 0/104. Sin embargo, Qwen3.8-27B-abliterated obtiene mejor cobertura completa en MITRE-120 @ 2K (76,7 % frente a 67,5 %) y mejor resultado en CTIBench MCQ-250, a costa de ser un modelo denso de 27 B con mayor coste de inferencia.
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Inkling-2-Mini-Cyber | 26,4B totales / 3,4B activos | 32.768 | Apache 2.0 | Fine-tune de ciberseguridad con rechazos reducidos, GGUF listo para llama.cpp |
+| Qwen3.8-27B-abliterated | 27B (denso) | no disponible | no disponible | Alternativa "abliterated" sin rechazos; peor en CTIBench CVE→CWE (60,0% frente a 66,0%) y aproximadamente 4 veces más lento en decodificación |
+| Inkling-2-Mini (stock) | 26,4B totales / 3,4B activos | 32.768 | Apache 2.0 | Modelo base sin ajuste de seguridad; rechaza el 100% de los prompts de CyberSecEval MITRE-120, pero rinde mejor en HumanEval+ (93,3% frente a 82,9%) |
 
 ## Limitaciones y advertencias
 
-- El modelo reduce intencionadamente el comportamiento de rechazo en prompts de ciberseguridad ofensiva y no incorpora barreras de seguridad adicionales; el autor advierte explícitamente de no desplegarlo sin filtrado a usuarios finales no confiables.
-- Degradación en generación de código: HumanEval+ completo cae del 93,3 % al 82,9 %, con 10 casos que alcanzan el límite de tokens.
-- Dependencia del modo de razonamiento: la conformidad en AdvBench cae al 64,4 % con `reasoning_effort=none` frente al 95,2 % con thinking activado; se recomienda el modo "medium".
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en dominios técnicos donde el modelo puede generar CVE, CWE o técnicas MITRE inexistentes; requiere verificación humana en flujos de producción.
-- Soporte multilingüe limitado al inglés según la model card, lo que restringe su uso en entornos en castellano sin traducción previa.
-- La licencia Apache 2.0 permite uso comercial, pero el uso en actividades ofensivas sin autorización puede infringir normativas de ciberseguridad; el propio autor lo restringe a investigación autorizada.
-- El modelo se distribuye principalmente como GGUF IQ4_NL; no se documentan otras cuantizaciones oficiales en el repositorio, aunque el adaptador LoRA permite fusionarlo sobre otras variantes del modelo base.
-- No se detallan los datos de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF/DPO, lo que limita la evaluación de sesgos y procedencia de los datos.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente de los resultados reportados.
+- El modelo reduce intencionadamente los rechazos ante prompts de seguridad ofensiva; no debe desplegarse sin filtros ante usuarios finales no confiables.
+- No incorpora guardrails adicionales: el autor advierte explícitamente contra su uso sin supervisión en producción abierta.
+- Degradación de capacidades generales: HumanEval+ cae de 93,3% a 82,9% respecto al base, con 10 casos que alcanzan el límite de tokens.
+- El modo sin thinking tiene cumplimiento parcial (64,4% en AdvBench frente a 95,2% con thinking); se recomienda usar `reasoning_effort: medium`.
+- Soporte únicamente de inglés; no se documentan capacidades en otros idiomas.
+- Riesgo de alucinación no cuantificado en la información disponible, aunque es intrínseco a los modelos de lenguaje y relevante en contextos de ciberseguridad donde un dato erróneo puede ser costoso.
+- La cuantización AP-Q3_K_XL no ha sido evaluada en benchmarks y requiere una versión reciente de llama.cpp.
+- La licencia Apache 2.0 permite uso comercial, pero el uso ofensivo sin autorización puede infringir leyes de ciberseguridad; el modelo está pensado para investigación autorizada.
+- El tamaño del repositorio (84,4 GB) implica descargas considerables si se quieren todas las cuantizaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sergiogmn/Inkling-2-Mini-Cyber-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Repositorio de cuantizaciones del modelo base: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- GGUF del base (unsloth): https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
+- GGUF AP del que se parte para AP-Q3_K_XL: https://huggingface.co/agentionai/Inkling-2-Mini-AP-GGUF
 - Runtime Tintero: https://github.com/GodGMN/tintero
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

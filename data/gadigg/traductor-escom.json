@@ -5,7 +5,7 @@
   "author": "GadiGG",
   "url": "https://huggingface.co/GadiGG/traductor-escom",
   "created_at": "2026-10-29T02:48:45.000Z",
-  "updated_at": "2026-11-28T02:38:40.000Z",
+  "updated_at": "2026-12-02T04:32:21.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "translation",
@@ -36,12 +36,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 47,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 483905536,
   "parameters_human": "483.9M",
-  "storage_bytes": 3873787169,
-  "storage_human": "3.9 GB",
+  "storage_bytes": 5809469057,
+  "storage_human": "5.8 GB",
   "context_length": null,
   "base_model": "facebook/m2m100_418M",
   "formats": [
@@ -53,8 +53,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "Escom-traductor/traductor-escom",
+  "renamed_at": "2026-12-03T06:05:31.048Z",
   "benchmarks": [],
   "sources": []
 }

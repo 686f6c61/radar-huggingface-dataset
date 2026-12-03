@@ -2,100 +2,96 @@
 
 ## Resumen
 
-SenseNova-Loop-9B es un modelo multimodal de tipo image-text-to-text desarrollado por SenseTime (organización sensenova) que explora la eficiencia de parámetros mediante una arquitectura de transformer con bucles (*looped transformer*). Con aproximadamente 9.200 millones de parámetros, el modelo reutiliza pesos de capas intermedias para ampliar la profundidad computacional sin incrementar el presupuesto de parámetros: 32 capas físicas se ejecutan como 56 capas efectivas por pase forward. Está diseñado para razonamiento complejo, generación de código, uso de herramientas y tareas multimodales.
+SenseNova-Loop-9B-GGUF es la distribucion cuantizada en formato GGUF del modelo multimodal SenseNova-Loop-9B, desarrollado por SenseNova (el equipo de investigacion de IA de SenseTime). El modelo resuelve tareas de comprension de imagen y texto combinados (pipeline image-text-to-text) y generacion de lenguaje, con soporte de razonamiento explicito y decodificacion especulativa mediante una cabeza MTP (multi-token prediction). Esta publicacion concreta es relevante porque pone el modelo a disposicion de llama.cpp, lo que permite ejecutarlo en hardware de consumo con cuantizaciones de 4 a 8 bits.
 
-La arquitectura combina un bloque central compartido que se ejecuta dos veces, conexiones hiperbólicas restringidas a variedad (*manifold-constrained hyper-connections*, mHC) de doble flujo y atención híbrida que intercala atención lineal y atención completa en un patrón repetido de cuatro capas. El entrenamiento incluye texto, imágenes, código y trayectorias de uso de herramientas, con una longitud de contexto extendida hasta 512K tokens. El modelo se publica bajo licencia Apache 2.0, con pesos en formato GGUF (esta ficha) y también en AWQ de 4 bits.
+El modelo base tiene 9.200.240.000 parametros y una arquitectura propietaria `sensenova_loop` que almacena 32 grupos de capas decodificadoras pero ejecuta 56 capas logicas de tronco, seguida de una cabeza MTP opcional para decodificacion especulativa. El contexto declarado en metadatos es de 524.288 tokens con factor YaRN 2 sobre un contexto original de 262.144 tokens.
 
-La relevancia actual del modelo reside en su propuesta de eficiencia: consigue resultados competitivos con modelos de mayor tamaño en tareas agénticas y de análisis de datos, y ofrece un despliegue de bajo consumo de memoria (aproximadamente 15 GiB de VRAM para inferencia multimodal a 256K de contexto con pesos de 4 bits y caché KV de 8 bits).
+La licencia Apache 2.0 y la disponibilidad de pesos en BF16, Q8_0, Q5_K_M y Q4_K_M lo convierten en una opcion atractiva para despliegues locales y entornos de produccion que requieran inferencia multimodal sin dependencia de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con bloques en bucle (*looped transformer*), atención híbrida (lineal + completa) y conexiones mHC de doble flujo |
-| Parametros totales | 9.200.240.000 (aproximadamente 9B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | Hasta 512K tokens (entrenamiento); inferencia multimodal a 256K con aproximadamente 15 GiB |
-| Tipos de cuantizacion | GGUF (esta ficha); AWQ de 4 bits (versión oficial separada) |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | `sensenova_loop` (transformer con 32 grupos de capas decodificadoras que ejecutan 56 capas logicas de tronco, mas cabeza MTP opcional) |
+| Parametros totales | 9.200.240.000 (9,2 B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 524.288 tokens en metadatos (262.144 originales con factor YaRN 2) |
+| Tipos de cuantizacion | BF16, Q8_0, Q5_K_M, Q4_K_M (texto); F16 (proyector de imagen) |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo actual); safetensors en el modelo base; AWQ en repo separado |
+| Formato de pesos | GGUF (texto y proyector multimodal separados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de transformer con un bloque central compartido que se ejecuta en bucle: 24 capas decodificadoras se ejecutan dos veces en secuencia, de modo que las 32 capas físicas producen 56 ejecuciones de capa por pase forward. Esta reutilización de pesos amplía la profundidad computacional efectiva sin aumentar el número de parámetros. El bloque en bucle incorpora conexiones hiperbólicas restringidas a variedad (mHC) de doble flujo, que enrutan y combinan información entre dos flujos residuales mediante asignaciones aprendidas. La atención es híbrida: intercala atención lineal y atención completa en un patrón repetido de cuatro capas.
+La arquitectura `sensenova_loop` organiza el modelo en 32 grupos de capas decodificadoras que se ejecutan como 56 capas logicas de tronco. Esta organizacion por grupos, junto con tensores especificos de enrutamiento mHC (multi-head routing con convolucion y normalizacion), sugiere un diseno hibrido que combina procesamiento secuencial con algun mecanismo de enrutamiento o reutilizacion de capas. La cabeza MTP (multi-token prediction) permite decodificacion especulativa: el modelo predice varios tokens por paso y valida las propuestas, acelerando la generacion en llama.cpp mediante los flags `--spec-type draft-mtp`.
 
-El recetario de entrenamiento incluye texto, imágenes, código y trayectorias de uso de herramientas, con la longitud de contexto extendida hasta 512K tokens. La model card no detalla el número exacto de tokens de entrenamiento ni la composición porcentual del dataset, ni si se aplicaron técnicas de RLHF o DPO. El modelo se publicó primero como Preview (2026-10-31) y la versión oficial (2026-11-17) mejora el rendimiento en tareas agénticas, de código y de análisis de datos respecto a la Preview.
+Los detalles sobre el dataset de entrenamiento (numero de tokens, composicion, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada. La model card unicamente indica que los GGUF se basan en la revision `3cc220e9c14bd7a74813c1299765e22147b1a3d5` del modelo oficial y que la exportacion BF16 contiene los 15 tensores de `step9000.safetensors`, lo que sugiere un checkpoint intermedio del entrenamiento. Las cuantizaciones Q8_0, Q5_K_M y Q4_K_M se generaron directamente desde el BF16 GGUF con el cuantizador estandar de llama.cpp sin matriz de importancia, preservando los 280 tensores F32 (enrutamiento mHC, convolucion y normalizacion) con precision completa.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso.
-- Generación de código y tareas de ingeniería de software (evaluado en Terminal-Bench 2.1 y NL2Repo).
-- Comprensión de imágenes y generación de texto a partir de ellas (pipeline image-text-to-text).
-- Uso de herramientas (*tool calling*) y trayectorias agénticas, según el recetario de entrenamiento.
-- Análisis de datos (evaluado en AIDABench) y automatización de flujos (AutomationBench).
-- Comprensión de contexto largo, con ventana de hasta 512K tokens en entrenamiento.
-- Capacidades multilingües limitadas a inglés y chino.
-- Generación de artefactos visuales y web en los ejemplos de la model card (escenas 3D, SVG, webs interactivas, carteles, diseño editorial).
+- Generacion de texto conversacional multi-turno con plantilla de chat embebida en cada GGUF.
+- Comprension de imagenes: el proyector `mmproj-SenseNova-Loop-9B-F16.gguf` habilita entrada image-text-to-text.
+- Razonamiento explicito mediante el flag `--reasoning on`, que activa un modo de pensamiento antes de la respuesta final.
+- Decodificacion especulativa con cabeza MTP, que acelera la generacion en llama.cpp (hasta 3 tokens draft por paso con `--spec-draft-n-max 3`).
+- Capacidades multilingues limitadas a ingles y chino.
+- Soporte de contexto largo declarado (hasta 524.288 tokens en metadatos), aunque la precision en contexto largo no ha sido validada por el autor de la cuantizacion.
+- No se documenta soporte explicito de tool calling, function calling ni comportamiento agentico multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- **Automatización de flujos de trabajo agénticos**: el modelo puede encadenar pasos de razonamiento y llamadas a herramientas gracias a su entrenamiento en trayectorias de uso de herramientas y a su contexto de hasta 512K tokens, adecuado para tareas de automatización evaluadas en AutomationBench.
-- **Asistencia en ingeniería de software**: integrable en pipelines de CI/CD para generar parches, interpretar errores de terminal y resolver tareas de reparación de repositorios, dado su rendimiento en Terminal-Bench 2.1 (59,55) y NL2Repo (41,36).
-- **Análisis de datos conversacional**: puede interpretar tablas, gráficos e imágenes junto con texto para responder preguntas analíticas, con resultados de 65,31 en AIDABench, competitivos con modelos de mayor tamaño.
-- **Generación de interfaces y artefactos web**: los ejemplos de la model card muestran generación de webs interactivas, SVG y carteles animados, útil para prototipado rápido de UI y contenido visual.
-- **Atención al cliente multimodal**: puede gestionar conversaciones multi-turno con imágenes adjuntas (capturas, productos) y contexto largo, lo que permite mantener historiales extensos sin truncamiento.
-- **Procesamiento de documentos largos con imágenes**: con contexto de hasta 256K en inferencia multimodal y aproximadamente 15 GiB de VRAM en 4 bits, es viable para analizar informes, manuales o expedientes que combinan texto e imágenes.
-- **Prototipado de escenas 3D y contenido creativo**: la model card incluye ejemplos de escenas 3D rotatorias y carteles animados, lo que lo hace adecuado para herramientas de creación asistida.
+- Asistente conversacional local multilingue (en/zh): el modelo puede gestionar dialogos multi-turno con contexto largo gracias a su ventana declarada de hasta 524.288 tokens, desplegado con llama-server y cuantizacion Q4_K_M en una GPU de consumo.
+- Descripcion y analisis de imagenes en local: con el proyector F16 y el flag `--image`, se puede usar para generar descripciones, responder preguntas sobre capturas de pantalla o extraer informacion de documentos escaneados sin enviar datos a la nube.
+- Razonamiento matematico y logico paso a paso: el modo `--reasoning on` permite obtener cadenas de razonamiento antes de la respuesta, util para tutoria o verificacion de calculos (por ejemplo, "What is 13 times 7?").
+- Aceleracion de inferencia en produccion: la cabeza MTP con decodificacion especulativa reduce la latencia en servidores llama.cpp, adecuada para aplicaciones interactivas donde el tiempo de respuesta es critico.
+- Procesamiento de documentacion tecnica bilingue: con contextos de hasta 262.144 tokens originales, puede resumir o extraer informacion de manuales y repositorios extensos en ingles o chino.
+- Despliegue en entornos con requisitos de soberania de datos: al ser Apache 2.0 y ejecutable en llama.cpp, permite inferencia completamente offline en hardware propio, sin dependencia de APIs externas.
+- Prototipado rapido de aplicaciones multimodales: la separacion entre modelo de texto y proyector de imagen permite cambiar la cuantizacion del texto (Q4 a BF16) sin redescargar el proyector, facilitando experimentos en distintas GPUs.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | SenseNova-Loop-9B | SenseNova-Loop-9B-Preview | Qwen3.8-27B |
-|---|---|---|---|
-| AutomationBench | 36,67 | 14,33 | 36,67 |
-| Terminal-Bench 2.1 | 59,55 | 40,45 | no disponible |
-| GAIA | 69,90 | 37,86 | no disponible |
-| NL2Repo | 41,36 | no disponible | 44,60 |
-| AIDABench | 65,31 | no disponible | 65,01 |
-
-La model card indica que la versión oficial supera a la Preview en los siete benchmarks mostrados, pero solo se detallan los valores anteriores. No se han publicado en la información disponible resultados de MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que "dataset accuracy and long-context inference have not been evaluated for these exports". Las unicas validaciones reportadas son de integridad: los cuatro variantes de texto pasaron comprobaciones de tensores y metadatos, el BF16 contiene los 15 tensores de `step9000.safetensors`, los 280 tensores F32 se preservan exactamente en las versiones cuantizadas y las cuatro variantes generaron tokens con MTP activado.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: aproximadamente 15 GiB de memoria GPU para inferencia multimodal a 256K de contexto con pesos de 4 bits y caché KV de 8 bits, según la model card.
-- **GPU recomendadas**: no se especifican modelos concretos en la información disponible; por el perfil de memoria, una GPU con 16-24 GiB (por ejemplo, RTX 4090, A10G, L4) podría alojar la configuración de 4 bits a contextos moderados, aunque no está confirmado por el autor.
-- **Consumer GPU**: plausible en GPUs de 24 GiB con cuantización de 4 bits y contexto reducido; no confirmado explícitamente.
-- **Opciones de despliegue**: el repo GGUF es compatible con llama.cpp y derivados (Ollama, LM Studio); la librería indicada es transformers con código personalizado (`custom_code`); existe versión AWQ oficial para vLLM/TGI. La model card no detalla configuraciones de servido.
-- **Latencia y throughput**: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin KV cache ni buffers de trabajo):
+  - BF16: 18,42 GB.
+  - Q8_0: 9,80 GB.
+  - Q5_K_M: 6,67 GB.
+  - Q4_K_M: 5,82 GB.
+  - Proyector de imagen F16 (adicional si se usa vision): 0,92 GB.
+- GPU recomendadas: el autor no especifica modelos concretos. Por tamano, Q4_K_M y Q5_K_M caben en GPUs de consumo con 8-12 GB de VRAM (RTX 3060 12 GB, RTX 4070, RTX 4060 Ti 16 GB). Q8_0 requiere 12-16 GB (RTX 4080, RTX 4090, A10). BF16 requiere 24 GB o mas (RTX 3090, RTX 4090, A100 40 GB, H100).
+- Cabe en GPU de consumo: si, en cuantizaciones Q4_K_M y Q5_K_M con GPUs de 8 GB o mas, siempre que se ajuste el contexto para limitar el KV cache.
+- Opciones de despliegue: llama.cpp (unica opcion documentada), con `llama-cli` para uso interactivo y `llama-server` para servicio HTTP. Requiere una build con soporte de la arquitectura `sensenova_loop` y MTP (PR #32588, commit `2683845da`).
+- Latencia y throughput estimados: no disponibles. La decodificacion especulativa con MTP esta disenada para reducir latencia, pero el autor no publica cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Modalidad |
 |---|---|---|---|---|---|
-| SenseNova-Loop-9B | ~9B | 512K (entrenamiento) | Apache 2.0 | GGUF, AWQ, safetensors | Arquitectura en bucle, multimodal |
-| Qwen3.8-27B | 27B (según denominación) | no disponible | no disponible | no disponible | Referencia de comparación en la model card; supera en NL2Repo (44,60 vs 41,36), empata en AIDABench y AutomationBench |
-| SenseNova-Loop-9B-Preview | ~9B | no disponible | Apache 2.0 | no disponible | Versión previa; inferior en los siete benchmarks mostrados |
+| SenseNova-Loop-9B-GGUF | 9,2 B | 524.288 (metadatos) | Apache 2.0 | Si (BF16, Q8_0, Q5_K_M, Q4_K_M) | Texto + imagen |
+| Qwen2.5-VL-7B (referencia) | 7 B | 128 K | Apache 2.0 | Si (comunidad) | Texto + imagen |
+| Llama 3.2 11B Vision (referencia) | 11 B | 128 K | Llama 3.2 Community | Si (comunidad) | Texto + imagen |
+| InternVL2.5-8B (referencia) | 8 B | 32 K | MIT | Si (comunidad) | Texto + imagen |
 
-No se dispone de datos suficientes para comparar con otras alternativas multimodales de tamaño similar (por ejemplo, familias Qwen-VL o InternVL) en la información proporcionada.
+Nota: los datos de los modelos de referencia corresponden a conocimiento general y no proceden de la informacion proporcionada en esta busqueda; se incluyen solo como orientacion de categoria. No se dispone de comparaciones de rendimiento (benchmarks) entre SenseNova-Loop-9B y estos modelos.
 
 ## Limitaciones y advertencias
 
-- **Idiomas**: solo inglés y chino; el rendimiento en castellano no está evaluado y probablemente sea limitado.
-- **Sesgos**: no se documentan sesgos específicos en la información disponible; al entrenarse con datos web y multimodales, es esperable un sesgo heredado no cuantificado.
-- **Alucinación**: no se reportan tasas de alucinación; como modelo generativo multimodal, existe riesgo en tareas de descripción de imágenes y análisis de datos.
-- **Contexto**: aunque el entrenamiento alcanza 512K, la inferencia multimodal práctica se documenta a 256K con aproximadamente 15 GiB; contextos mayores requieren más memoria.
-- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo incluye código personalizado (`custom_code`) que debe revisarse para cumplimiento y reproducibilidad.
-- **Producción**: la model card no detalla latencia, throughput ni estabilidad en servido; la versión GGUF es una cuantización de la comunidad/oficial sin garantías de paridad exacta con el modelo base.
-- **Datos incompletos**: no se especifican tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
+- Idiomas limitados a ingles y chino; no se declara soporte de castellano ni de otros idiomas, por lo que el rendimiento en espanol es incierto.
+- La precision en contexto largo (hasta 524.288 tokens) no ha sido evaluada por el autor de la cuantizacion; el uso de YaRN factor 2 puede degradar la calidad en secuencias muy largas.
+- No se han publicado evaluaciones de exactitud en datasets; el rendimiento real en tareas concretas (razonamiento, matematicas, vision) es desconocido.
+- Riesgo de alucinacion inherente a los modelos generativos; no hay datos especificos sobre tasas de alucinacion en este modelo.
+- Sesgos conocidos: no documentados en la informacion disponible; al entrenarse presumiblemente con datos en ingles y chino, puede reflejar sesgos culturales y linguisticos de esas fuentes.
+- Requiere una build especifica de llama.cpp (PR #32588) con soporte de `sensenova_loop` y MTP; las builds estables pueden no ser compatibles.
+- Las cuantizaciones se generaron sin matriz de importancia, lo que puede reducir la calidad en comparacion con cuantizaciones calibradas, especialmente en Q4_K_M.
+- El KV cache y los buffers de trabajo no estan incluidos en los tamanos de archivo; con contextos largos el consumo de VRAM puede superar ampliamente el de los pesos.
+- Aunque la licencia es Apache 2.0, conviene revisar la licencia del modelo base y del proyecto upstream (OpenSenseNova/SenseNova-Loop) para confirmar terminos de uso comercial.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/sensenova/SenseNova-Loop-9B-GGUF
-- Hugging Face (modelo base): https://huggingface.co/sensenova/SenseNova-Loop-9B
-- Hugging Face (Preview): https://huggingface.co/sensenova/SenseNova-Loop-9B-Preview
-- Hugging Face (AWQ): https://huggingface.co/sensenova/SenseNova-Loop-9B-AWQ
-- ModelScope: https://modelscope.cn/models/sensenova/SenseNova-Loop-9B
-- ModelScope (Preview): https://modelscope.cn/models/SenseNova/SenseNova-Loop-9B-Preview
-- GitHub: https://github.com/OpenSenseNova/SenseNova-Loop
-- Licencia en GitHub: https://github.com/OpenSenseNova/SenseNova-Loop/blob/main/LICENSE
-- Discord: https://discord.com/invite/BuTXPHmQub
+- Modelo GGUF en Hugging Face: https://huggingface.co/sensenova/SenseNova-Loop-9B-GGUF
+- Modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B
+- Revision del modelo base: https://huggingface.co/sensenova/SenseNova-Loop-9B/tree/3cc220e9c14bd7a74813c1299765e22147b1a3d5
+- Repositorio upstream: https://github.com/OpenSenseNova/SenseNova-Loop
+- PR de llama.cpp con soporte de la arquitectura: https://github.com/ggml-org/llama.cpp/pull/32588
+- Issue de seguimiento de arquitectura en llama.cpp: https://github.com/ggml-org/llama.cpp/issues/31571

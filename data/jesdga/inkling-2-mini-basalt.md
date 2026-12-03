@@ -2,98 +2,108 @@
 
 ## Resumen
 
-Inkling-2-Mini-Basalt es un empaquetado cuantizado y reempaquetado del modelo Inkling-2-Mini de Thinking Machines Lab, preparado por el autor jesdga para su uso con Basalt, un motor de inferencia local orientado a GPUs NVIDIA Blackwell (sm_120) que expone una API compatible con OpenAI y Anthropic. El modelo base es un transformer de tipo Mixture of Experts (MoE) con capacidades multimodales (vision y texto) y una ventana de contexto que, en este empaquetado, alcanza hasta 1.048.576 tokens.
+Inkling-2-Mini-Basalt es un empaquetado cuantizado y unificado del modelo Inkling-2-Mini de Thinking Machines Lab, preparado por el desarrollador jesdga para su uso con Basalt, un motor de inferencia local orientado a GPUs NVIDIA Blackwell (sm_120). El paquete incluye en un único fichero los pesos del modelo, el codificador de visión, el tokenizador, la plantilla de chat y el drafter especulativo DSpark, lo que simplifica el despliegue en una sola tarjeta Blackwell.
 
-El paquete incluye en un unico fichero autocentenido los pesos cuantizados, el codificador de vision, el tokenizer, la plantilla de chat y un drafter de decodificacion especulativa denominado DSpark. Los expertos enrutados de las capas 0-19 conservan la cuantizacion NVFP4 original de Thinking Machines sin re-redondeo, mientras que el resto de componentes se redondea una sola vez a Q8_0, BF16 o F32 segun su funcion.
+El modelo subyacente es de arquitectura MoE (Mixture of Experts), según las etiquetas del repositorio, y el pack aplica cuantización NVFP4 a los expertos enrutados de las capas 0-19 y MXFP8 a los de las capas 20-23, manteniendo atención y proyecciones en Q8_0. El resultado es un fichero de 19,6 GB que cabe en una RTX 5090 con todos los expertos en la tarjeta, y que admite contexto de hasta 1.048.576 tokens con desalojo selectivo de expertos a RAM.
 
-Su relevancia actual radica en que permite ejecutar un modelo MoE multimodal de gran contexto en una unica tarjeta Blackwell (por ejemplo, una RTX 5090), con volcado selectivo de los expertos menos usados a RAM del sistema cuando el contexto solicitado no cabe en la VRAM. La licencia del modelo base es Apache-2.0 y el motor Basalt es MIT.
+Su relevancia actual radica en que ofrece inferencia local de un modelo multimodal con ventana de contexto de un millón de tokens, visión dinámica y decodificación especulativa, con una pérdida de calidad mínima respecto a la referencia (KLD media de 0,00305 y 97,76% de coincidencia en top-1 sobre Wikitext-2). La licencia Apache-2.0 del modelo original facilita su uso comercial, aunque este pack concreto no es una release oficial de Thinking Machines.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) multimodal con atencion y proyecciones cuantizadas; incluye drafter especulativo DSpark |
+| Arquitectura | Transformer con mezcla de expertos (MoE), vision encoder y drafter especulativo DSpark |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE con 128 expertos por capa y top-8 en capas 0-19) |
-| Longitud de contexto | hasta 1.048.576 tokens (`--max-context`); opcion `--kv fp8` para reducir a la mitad la cache KV |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados capas 0-19), Q8_0 (expertos MXFP8 originales de capas 20-23, atencion, gate, convolucion corta y proyecciones de salida), BF16 (cabeza de salida, embeddings, encoder de vision, projector, drafter), F32 (norms, router, biases y tensores pequenos del bucle) |
+| Parametros activos | no disponible (MoE, top-8 de 128 expertos por capa en capas 0-19) |
+| Longitud de contexto | hasta 1.048.576 tokens (`--max-context`) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados capas 0-19), MXFP8 (expertos capas 20-23), Q8_0 (atención, gate, proyecciones de salida), BF16 (cabeza de salida, embeddings, encoder de visión, drafter), F32 (norms, router, biases) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (modelo base); Basalt es MIT |
-| Formato de pesos | `.basalt` (fichero unico autocentenido de 19,6 GB); no se distribuyen safetensors ni GGUF en este repo |
+| Licencia | Apache-2.0 (modelo original de Thinking Machines Lab; este pack es una forma modificada) |
+| Formato de pesos | `.basalt` (fichero único autocontenido para el motor Basalt) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini, de Thinking Machines Lab, es un transformer de tipo Mixture of Experts con 24 capas, de las cuales las capas 0-19 emplean 128 expertos por capa con enrutamiento top-8. Incluye modulos de atencion, gate, convolucion corta ("short-convolution") y proyecciones de salida, ademas de un encoder de vision y un projector multimodal. El empaquetado incorpora tambien un drafter de decodificacion especulativa llamado DSpark, que propone hasta siete tokens por pasada y cuya salida es verificada, de modo que el texto final es el del propio modelo.
+El modelo base es un transformer con mezcla de expertos: las capas 0-19 contienen 128 expertos enrutados por capa con activación top-8, y las capas 20-23 usan un esquema de expertos con cuantización MXFP8. Incluye además un codificador de visión con proyector, un drafter especulativo DSpark y una plantilla de chat con niveles de esfuerzo de razonamiento y soporte de llamadas a herramientas. El pack conserva los bits de cuantización de los expertos enrutados tal como los publicó Thinking Machines, sin redondear de nuevo, y aplica un único redondeo al resto de componentes.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento en la informacion proporcionada. La innovacion tecnica destacable de este paquete es la preservacion bit a bit de la cuantizacion NVFP4 de los expertos originales en las capas 0-19, el redondeo unico del resto de componentes y la gestion dinamica de expertos: cuando el contexto solicitado no cabe junto a todos los expertos en la tarjeta, los expertos menos enrutados se trasladan a RAM del sistema y vuelven a la GPU a medida que la cache libera espacio.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en la información proporcionada. La innovación técnica destacable del empaquetado es la decodificación especulativa con DSpark (hasta siete tokens por pasada, verificados, por lo que la salida es la del propio modelo) y la gestión de memoria que mueve los expertos menos enrutados a RAM cuando el contexto solicitado no cabe junto a todos ellos en la tarjeta, devolviéndolos a la GPU según se libera caché.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, con niveles de esfuerzo de razonamiento configurables a traves de la plantilla de chat.
-- Procesamiento de imagenes con `--vision dynamic`: cada imagen se lee a su tamano propio, con un token por celda de 40 x 40 pixeles, codificada dentro del motor.
-- Soporte de tool calling y function calling a traves del servidor compatible con las APIs de OpenAI y Anthropic.
-- Decodificacion especulativa con DSpark activada por defecto (hasta siete tokens por pasada, verificados); se puede desactivar con `--spec 1`.
-- Contexto largo de hasta 1.048.576 tokens, con recuperacion de agujas ("needles") verificada a 131K y 400K tokens.
-- Gestion de memoria adaptativa: volcado de expertos menos usados a RAM cuando el contexto excede la VRAM disponible.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento con niveles de esfuerzo configurables a través de la plantilla de chat.
+- Procesamiento de imágenes con visión dinámica: cada imagen se lee a su tamaño propio, con un token por celda de 40 x 40 píxeles.
+- Llamadas a herramientas (tool calling) expuestas a través del servidor compatible con las APIs de OpenAI y Anthropic.
+- Razonamiento multi-paso y uso como agente, apoyado por la ventana de contexto de hasta 1.048.576 tokens.
+- Decodificación especulativa integrada (DSpark) activada por defecto, desactivable con `--spec 1`.
+- Recuperación de información en contextos largos: se han verificado needles a 131K y 400K tokens.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: el modelo puede mantener conversaciones multi-turno con documentos extensos adjuntos gracias a su ventana de hasta 1.048.576 tokens, util para analisis de contratos, expedientes o bases de conocimiento completas en una sola sesion.
-- Analisis de documentos con imagenes: con `--vision dynamic`, puede procesar capturas, diagramas o paginas escaneadas junto con texto en la misma conversacion, adecuado para tareas de extraccion de informacion de informes mixtos.
-- Agente con tool calling en produccion: la API compatible con OpenAI y Anthropic permite integrarlo en orquestadores de agentes existentes sin adaptadores adicionales, con llamadas a funciones para consultas a bases de datos o APIs externas.
-- Despliegue local en estacion de trabajo con GPU Blackwell: al caber en una unica tarjeta (RTX 5090 en las pruebas del autor), es viable para entornos con requisitos de privacidad donde los datos no pueden salir de la maquina.
-- Recuperacion aumentada sobre corpus masivos: con contexto de 400K-1M tokens y velocidad de prefill de aproximadamente 8.900-12.240 tok/s, permite inyectar grandes volumenes de documentacion sin trocear en exceso.
-- Generacion asistida de codigo en pipelines internos: el soporte de tool calling y la API compatible permiten integrarlo en flujos de CI/CD o asistentes de IDE autoalojados.
-- Analisis forense o de registros extensos: la capacidad de encontrar informacion ("needles") en contextos de 131K y 400K tokens lo hace adecuado para revisar logs o transcripciones muy largas en una sola pasada.
+- Análisis de repositorios completos: con hasta 1.048.576 tokens de contexto, el modelo puede ingerir varios ficheros de código y documentación en una sola pasada para tareas de revisión, refactorización o explicación de arquitectura.
+- Asistentes de documentación técnica con imágenes: la visión dinámica permite procesar diagramas, capturas de pantalla y figuras a su resolución nativa, útil para generar documentación a partir de material visual.
+- Agentes con tool calling en producción: el servidor expone APIs compatibles con OpenAI y Anthropic, lo que permite integrar el modelo en pipelines existentes que ya usan esas interfaces sin reescribir el cliente.
+- Procesamiento de expedientes largos: contratos, informes o transcripciones de cientos de miles de tokens pueden analizarse en una sola ventana, con recuperación de needles verificada a 400K.
+- Inferencia local en estación de trabajo: al caber en una RTX 5090 con todos los expertos en la tarjeta, es adecuado para entornos con requisitos de privacidad donde los datos no pueden salir a la nube.
+- Generación de código asistida de baja latencia: con 613 tok/s en modo estructurado y 338 tok/s en conversación, resulta viable para autocompletado y generación en el editor.
+- Búsqueda y resumen sobre corpus extensos: el prefill de 12.240 tok/s con prompts de 16K permite indexar y resumir grandes volúmenes de texto con latencias manejables.
 
 ## Benchmarks y rendimiento
 
-Calidad medida con `basalt-bench --quality` frente a la release oficial con expertos desquantizados a BF16 (referencia no equivalente a un BF16 real, segun el autor), sobre Wikitext-2 en fragmentos de 512 tokens:
+Rendimiento de velocidad según `basalt-bench` (una RTX 5090 a 400 W, todos los expertos en la tarjeta, dos ejecuciones con semilla, DSpark activado):
 
-| Fragmentos | PPL | PPL referencia | KLD media | Mismo top-1 |
+| Escenario | Tokens/s |
+|---|---:|
+| Conversación | 338 |
+| Salida estructurada | 613 |
+| Prosa | 287 |
+| Prefill, prompt de 16K | 12.240 |
+
+Lectura de prompts: aproximadamente 14.100 tok/s a 2K, 12.200 tok/s a 32K y 8.900 tok/s a 128K. Con `--max-context 1048576 --kv fp8` y expertos desalojados a RAM: 264 tok/s en chat corto, 173 tok/s a 131K y 108 tok/s a 400K en decodificación simple; un prompt de 400K se lee en unos 97 s.
+
+Calidad medida con `basalt-bench --quality` frente a la release oficial con expertos dequantizados a BF16 (referencia no equivalente a un BF16 real, según el autor), sobre Wikitext-2 en fragmentos de 512 tokens:
+
+| Fragmentos | PPL | PPL referencia | KLD media | Coincidencia top-1 |
 |---:|---:|---:|---:|---:|
 | 100 | 7,0695 | 7,0633 | 0,00305 | 97,76% |
 | 20 | 7,6642 | 7,6534 | 0,00264 | 97,80% |
 
-Rendimiento en una RTX 5090 a 400 W, todos los expertos en la tarjeta, DSpark activado, tokens/s:
-
-| Conversacion | Estructurado | Prosa | Prefill (prompt de 16K) |
-|---:|---:|---:|---:|
-| 338 | 613 | 287 | 12.240 |
-
-Lectura de prompts de 2K, 32K y 128K tokens: aproximadamente 14.100, 12.200 y 8.900 tok/s. Con `--max-context 1048576 --kv fp8` y expertos volcados a RAM segun necesidad: 264 tok/s en chat corto, 173 a 131K y 108 a 400K en decodificacion plana; un prompt de 400K se lee en unos 97 segundos.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero pesa 19,6 GB; con todos los expertos en la tarjeta cabe en una GPU de 24 GB o superior. Para contexto completo de 1M tokens con `--kv fp8` se requiere volcado de expertos a RAM del sistema.
-- GPU recomendadas: NVIDIA Blackwell (sm_120), con una RTX 5090 validada por el autor a 400 W. Basalt esta especificamente orientado a esta generacion; no se documenta soporte para A100, H100 u otras arquitecturas en la informacion disponible.
-- Cabe en GPU de consumo: si, en RTX 5090 (Blackwell). No se confirma compatibilidad con generaciones anteriores (RTX 4090, etc.).
-- Opciones de despliegue: motor Basalt (`bin/basalt serve`), con API compatible con OpenAI y Anthropic. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 287-613 tok/s en generacion segun tipo de salida y 12.240 tok/s de prefill con prompt de 16K en RTX 5090; en modo contexto largo con volcado a RAM, 108-264 tok/s.
+- VRAM estimada: el fichero ocupa 19,6 GB; con caché KV en FP8 y contexto largo, el consumo crece y puede requerir desalojo de expertos a RAM.
+- GPU recomendadas: NVIDIA Blackwell sm_120, en particular una RTX 5090 para mantener todos los expertos en la tarjeta; el motor está diseñado para una sola tarjeta Blackwell.
+- Cabe en GPU de consumo: sí, en RTX 5090 según las mediciones del autor a 400 W.
+- Opciones de despliegue: exclusivamente el motor Basalt (`bin/basalt serve`), con API compatible con OpenAI y Anthropic; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 338 tok/s en conversación, 613 tok/s en salida estructurada, 287 tok/s en prosa y 12.240 tok/s de prefill a 16K; con contexto de 1M y desalojo a RAM, 108 tok/s a 400K.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria (MoE multimodal con contexto de 1M tokens) ni sus especificaciones, por lo que no es posible establecer una comparacion rigurosa sin inventar cifras.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Inkling-2-Mini-Basalt | no disponible (MoE) | 1.048.576 | Apache-2.0 | Hugging Face, motor Basalt |
+| thinkingmachines/Inkling-2-Mini | no disponible (MoE) | no disponible | Apache-2.0 | Hugging Face (release oficial) |
+| Alternativas de mismo tamaño | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Este paquete no es una release oficial de Thinking Machines Lab: es una modificacion (cuantizacion y reempaquetado) de los pesos originales realizada por un tercero.
-- La referencia de calidad BF16 usada en las pruebas no es un modelo BF16 real (la release oficial no distribuye pesos BF16), por lo que su KLD no es comparable con la de otros modelos.
-- El motor Basalt esta limitado a GPUs NVIDIA Blackwell (sm_120); no se documenta compatibilidad con otras arquitecturas, lo que restringe el despliegue en hardware no Blackwell.
-- El rendimiento con contexto muy largo depende del volcado de expertos a RAM, con caida de throughput (108 tok/s a 400K) y latencia de lectura de prompts elevada (unos 97 s para 400K tokens).
-- No se dispone de informacion sobre sesgos conocidos, riesgo de alucinacion especifico, idiomas soportados ni evaluaciones de seguridad en la informacion proporcionada.
-- Aunque la licencia del modelo base es Apache-2.0, conviene verificar las condiciones de la release original de Thinking Machines Lab antes de un uso comercial, dado que este paquete es una modificacion de terceros.
-- El formato de pesos es propietario del motor Basalt (`.basalt`), lo que limita la portabilidad a otros frameworks de inferencia.
+- Este pack no es una release oficial de Thinking Machines Lab; es una forma modificada (cuantizada y reempaquetada) de los pesos originales.
+- La referencia de calidad usada por el autor no es un modelo BF16 real, por lo que su KLD no es comparable con la de otros modelos.
+- La cuantización NVFP4/MXFP8 introduce una pérdida medible: alrededor del 2,2% de discrepancias en top-1 frente a la referencia.
+- El motor Basalt está limitado a GPUs NVIDIA Blackwell (sm_120); no hay soporte documentado para otras arquitecturas.
+- El desalojo de expertos a RAM reduce el throughput de forma notable (de 338 a 264 tok/s en chat corto y a 108 tok/s a 400K).
+- No hay información sobre sesgos, idiomas soportados ni tasas de alucinación.
+- La licencia Apache-2.0 permite uso comercial, pero debe conservarse la atribución a Thinking Machines Lab y tenerse en cuenta que el empaquetado es de un tercero.
+- La librería y el formato `.basalt` son específicos del motor Basalt, lo que limita la portabilidad a otros stacks de inferencia.
 
 ## Enlaces
 
-- [Hugging Face: jesdga/Inkling-2-Mini-Basalt](https://huggingface.co/jesdga/Inkling-2-Mini-Basalt)
-- [Modelo base: thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)
-- [Web de Basalt](https://basalt.jgulfo.com)
-- [Repositorio Basalt en GitHub](https://github.com/jesdga95/basalt)
-- [Documentacion de Inkling 2 Mini en Basalt](https://github.com/jesdga95/basalt/blob/main/docs/models/inkling2.md)
-- [Documentacion de modelos y router de Basalt](https://github.com/jesdga95/basalt/blob/main/docs/configuration/models.md)
-- [Strata (fork base de Basalt)](https://github.com/Niko1221/Strata)
+- Modelo en Hugging Face: https://huggingface.co/jesdga/Inkling-2-Mini-Basalt
+- Modelo base oficial: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Motor Basalt (repositorio): https://github.com/jesdga95/basalt
+- Documentación de Inkling 2 Mini en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/inkling2.md
+- Documentación de modelos y router: https://github.com/jesdga95/basalt/blob/main/docs/configuration/models.md
+- Web del proyecto Basalt: https://basalt.jgulfo.com
+- Strata (fork base del motor, MIT): https://github.com/Niko1221/Strata

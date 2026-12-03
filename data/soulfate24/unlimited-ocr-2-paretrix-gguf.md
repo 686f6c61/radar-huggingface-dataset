@@ -2,107 +2,103 @@
 
 ## Resumen
 
-Unlimited-OCR-2-Paretrix-GGUF es una coleccion de cuantizaciones GGUF del modelo base baidu/Unlimited-OCR-2, un modelo vision-language especializado en reconocimiento optico de caracteres (OCR) desarrollado por Baidu. La publica el usuario Soulfate24 bajo el paraguas de su suite de cuantizacion Paretrix, que aplica una planificacion no uniforme por clases de tensores en lugar de una asignacion homogenea de bits. El modelo resuelve el problema de ejecutar OCR multimodal de calidad en hardware modesto mediante compresion agresiva pero medida contra los logits de referencia en BF16.
+Unlimited-OCR-2-Paretrix-GGUF es una colección de cuantizaciones GGUF del modelo multimodal baidu/Unlimited-OCR-2, publicada por el usuario Soulfate24 bajo el paraguas de su suite de cuantización Paretrix. El modelo base es un vision-language model de Baidu orientado a tareas de reconocimiento óptico de caracteres (OCR) y comprensión de documentos, con pipeline image-text-to-text y soporte multilingüe. La versión cuantizada mantiene la licencia MIT del original y está pensada para su despliegue con llama.cpp.
 
-El modelo base tiene 2.938.670.848 parametros (~2,94 mil millones) y se distribuye con licencia MIT, lo que lo hace atractivo para integracion comercial. Esta ficha se centra en la variante GGUF cuantizada, pensada para inferencia con llama.cpp y compatible con endpoints de tipo transformers. El repositorio ocupa 16,2 GB e incluye multiples niveles de cuantizacion con perfiles de fidelidad distintos (desde Fidelity-48pc hasta Femto-21pc).
+El interés de esta publicación no reside en un nuevo modelo, sino en el método de cuantización: Paretrix aplica una planificación no uniforme por clase de tensor, midiendo la sensibilidad de cada capa frente a los logits BF16 y resolviendo la asignación de bits como un problema de mochila (knapsack). El resultado son varios "escalones" (rungs) que, según la model card, dominan en régimen de veredicto (contexto 4096, 8 muestras) a las cuantizaciones estándar de llama.cpp con tamaño comparable.
 
-La relevancia actual reside en que permite desplegar un OCR vision-language multilingue en GPU de consumo o incluso CPU, con tamanos que van desde 1261 MiB (Femto-21pc) hasta 2989 MiB (Q8_0 stock). La suite Paretrix documenta metricas objetivas de perplejidad (PPL), divergencia KL (KLD) y RMS delta-p para cada nivel, lo que facilita elegir el compromiso calidad/tamano adecuado.
+El modelo base ronda los 2.938 millones de parámetros (2,94 B) y el repositorio ocupa 31,9 GB en total, repartidos entre los distintos ficheros GGUF. Es relevante para quienes necesitan ejecutar OCR multimodal en hardware modesto sin renunciar a la fidelidad de las cuantizaciones de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language transformer (modelo base baidu/Unlimited-OCR-2); detalles internos no disponibles |
-| Parametros totales | 2.938.670.848 (~2,94 mil millones) |
+| Arquitectura | Vision-language transformer (image-text-to-text); detalles internos del base no disponibles |
+| Parametros totales | 2.938.670.848 (2,94 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: Q8_0, Q6_K-imx, Q5_K_M-imx, IQ4_XS-imx, IQ3_M-imx (stock) y niveles Paretrix: Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc, Femto-21pc |
-| Idiomas soportados | multilingue |
+| Longitud de contexto | no disponible (el régimen de veredicto de las evaluaciones usa 4096 tokens) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, IQ4_XS, IQ3_M de referencia, más rungs Paretrix Fidelity-48pc, Precision-42pc, Quality-36pc, Compact-33pc, Mini-30pc, Nano-27pc, Pico-24pc y Femto-21pc |
+| Idiomas soportados | multilingüe (sin listado explícito de idiomas) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (repo de 16,2 GB; tambien etiquetado como transformers) |
+| Formato de pesos | GGUF (para llama.cpp); el base original en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base baidu/Unlimited-OCR-2 es un modelo vision-language orientado a OCR y a la conversion imagen-texto (pipeline image-text-to-text). La informacion disponible no detalla la arquitectura interna del modelo base (tipo de encoder visual, numero de capas, mecanismo de atencion ni composicion del dataset de entrenamiento). Lo que si se documenta es el proceso de cuantizacion aplicado por Paretrix.
+El modelo base baidu/Unlimited-OCR-2 es un vision-language model de Baidu con pipeline image-text-to-text, etiquetado como OCR y vision. La información disponible no detalla la arquitectura interna (número de capas, tipo de encoder visual, mecanismo de atención) ni los datos de entrenamiento: no se especifican tokens de preentrenamiento, composición del dataset ni si hubo RLHF o DPO. Tampoco se documenta ninguna innovación técnica del base en la información proporcionada.
 
-La innovacion tecnica de esta variante es el esquema de cuantizacion hibrida Paretrix. En lugar de aplicar una unica familia de bitwidth a toda la red, el planificador mueve cada clase de tensor individualmente a cada tipo de cuantizacion y mide la respuesta contra los logits en BF16. A partir de esas celdas de medida, una mochila exacta (knapsack) planifica cada nivel, y un duelo en el regimen de veredicto decide si el plan sustituye al campeon. Se apoya en tres bases stock (Q8_0, Q6_K-imx e IQ4_XS-imx). El resultado son niveles con metricas de fidelidad documentadas: por ejemplo, Quality-36pc ocupa 2069 MiB con KLD de 0,0193 y RMS delta-p de 2,45%, frente a los 2124 MiB de Q5_K_M-imx stock con KLD de 0,0392.
+La aportación técnica de esta publicación es el esquema de cuantización Paretrix. Parte de cuatro bases (Q8_0, Q6_K-imx, IQ4_XS-imx y Q4_K-pure) y, para cada clase de tensor, la mueve de forma aislada a cada tipo de cuantización midiendo la desviación frente a los logits BF16. Con esas celdas de sensibilidad, un knapsack exacto planifica cada escalón, y un duelo en el régimen de veredicto (contexto 4096 × 8) decide si el plan sustituye al campeón previo. Las métricas reportadas son perplejidad (PPL), divergencia KL (KLD), RMS de la diferencia de probabilidades y top-p.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) sobre imagenes, con pipeline image-text-to-text.
-- Generacion de texto conversacional a partir de imagenes (entrada image-text-to-text).
-- Soporte multilingue declarado en la model card.
-- Capacidad de vision integrada (tag `vision`).
-- Compatibilidad con llama.cpp gracias al formato GGUF.
-- Compatibilidad con endpoints de tipo transformers (tag `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible en la informacion proporcionada.
+- Reconocimiento óptico de caracteres (OCR) sobre imágenes, según la etiqueta del modelo base.
+- Comprensión de documentos e imágenes en formato image-text-to-text.
+- Generación de texto conversacional derivada del pipeline conversational.
+- Soporte multilingüe declarado en la model card.
+- Integración con llama.cpp y con endpoints compatibles (tag endpoints_compatible).
+- Capacidades de tool calling, agentes, razonamiento multi-paso, visión avanzada o audio: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Digitalizacion de documentos escaneados: el modelo puede procesar imagenes de facturas, contratos o formularios y extraer el texto mediante su pipeline image-text-to-text, adecuado por su naturaleza OCR y su tamano contenido (~2,94 mil millones de parametros).
-- Extraccion de texto en aplicaciones moviles o de escritorio: con los niveles Pico-24pc (1409 MiB) o Femto-21pc (1261 MiB) puede ejecutarse en equipos con recursos limitados, permitiendo OCR local sin conexion.
-- Procesamiento por lotes en servidores modestos: los niveles Quality-36pc (2069 MiB) y Precision-42pc (2405 MiB) ofrecen un equilibrio medido entre fidelidad y memoria, apropiado para pipelines de digitalizacion masiva con GPU de gama media.
-- Atencion al cliente con capturas de pantalla: al aceptar entrada image-text-to-text, puede interpretar imagenes enviadas por usuarios y responder en un contexto conversacional multilingue.
-- Digitalizacion de patrimonio documental multilingue: el soporte multilingue declarado lo hace util para archivos con documentos en varios idiomas, ejecutable en infraestructura con licencia MIT.
-- Integracion en flujos de accesibilidad: lectura de texto presente en imagenes para aplicaciones de asistencia, desplegable con llama.cpp en hardware de consumo.
-- Prototipado e investigacion: la licencia MIT y la disponibilidad de multiples niveles con metricas de fidelidad (PPL, KLD, RMS delta-p) permiten experimentar con distintos compromisos calidad/rendimiento sin coste de licencia.
+- Digitalización de documentos escaneados: el modelo recibe la imagen de una página y devuelve el texto reconocido; las cuantizaciones de 1,4 a 2,0 GB permiten desplegarlo en servidores sin GPU dedicada.
+- Extracción de datos de facturas y formularios: al ser image-text-to-text, puede transcribir campos estructurados de una imagen y devolverlos en texto para su posterior parseo.
+- Procesamiento por lotes en CPU: con llama.cpp y los rungs Compact-33pc o Mini-30pc se puede ejecutar OCR masivo en clústeres de CPU, priorizando throughput sobre fidelidad máxima.
+- OCR en el borde (edge): el escalón Femto-21pc (1250 MiB) o Pico-24pc (1413 MiB) caben en dispositivos con memoria limitada para tareas de lectura de texto en tiempo real.
+- Indexación de archivos históricos multilingües: el soporte multilingüe declarado permite transcribir corpus en varios idiomas antes de pasarlos a un motor de búsqueda.
+- Evaluación de pipelines de cuantización: los datos de PPL/KLD por escalón sirven para comparar el impacto de la cuantización en una tarea concreta de OCR antes de fijar el tamaño de despliegue en producción.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Si documenta metricas de fidelidad de cuantizacion para cada nivel:
+La model card publica métricas de cuantización (no benchmarks de tarea como MMLU o HumanEval). Se reproducen a continuación:
 
-| Modelo | MiB | PPL | Delta PPL | KLD | RMS delta-p | top-p |
+| Modelo | MiB | PPL | ΔPPL | KLD | RMS Δp | top-p |
 |---|---:|---:|---:|---:|---:|---:|
-| Q8_0 (stock) | 2989 | 101,0398 | -0,1541 | 0,0071 | 1,53% | 94,6% |
-| Fidelity-48pc | 2697 | 101,0332 | -0,1607 | 0,0075 | 1,57% | 94,5% |
-| Q6_K-imx (stock) | 2500 | 102,2643 | +1,0704 | 0,0191 | 2,38% | 90,7% |
-| Precision-42pc | 2405 | 101,1203 | -0,0736 | 0,0108 | 1,90% | 93,2% |
-| Q5_K_M-imx (stock) | 2124 | 103,3608 | +2,1669 | 0,0392 | 3,51% | 86,9% |
-| Quality-36pc | 2069 | 101,7078 | +0,5139 | 0,0193 | 2,45% | 91,2% |
-| Compact-33pc | 1902 | 101,9916 | +0,7977 | 0,0230 | 2,61% | 90,3% |
-| Mini-30pc | 1727 | 103,2422 | +2,0483 | 0,0308 | 3,15% | 88,5% |
-| IQ4_XS-imx (stock) | 1572 | 104,3518 | +3,1579 | 0,1234 | 6,01% | 77,9% |
-| Nano-27pc | 1567 | 103,8156 | +2,6217 | 0,0496 | 3,92% | 85,0% |
-| Pico-24pc | 1409 | 105,3252 | +4,1313 | 0,0724 | 4,78% | 82,5% |
-| IQ3_M-imx (stock) | 1389 | 111,4107 | +10,2168 | 0,2382 | 8,99% | 69,7% |
-| Femto-21pc | 1261 | 110,7349 | +9,5410 | 0,1283 | 6,26% | 76,8% |
+| Q8_0 (stock) | 2989 | 101,0398† | −0,1541 | 0,0071 | 1,53 % | 94,6 % |
+| Fidelity-48pc | 2684 | 101,1117† | −0,0822 | 0,0074 | 1,54 % | 94,5 % |
+| Q6_K-imx (stock) | 2500 | 102,2643 | +1,0704 | 0,0191 | 2,38 % | 90,7 % |
+| Precision-42pc | 2339 | 101,2183 | +0,0244 | 0,0097 | 1,77 % | 93,7 % |
+| Q5_K_M-imx (stock) | 2124 | 103,3608 | +2,1669 | 0,0392 | 3,51 % | 86,9 % |
+| Quality-36pc | 2052 | 101,2923 | +0,0984 | 0,0167 | 2,38 % | 91,8 % |
+| Compact-33pc | 1893 | 101,8315 | +0,6376 | 0,0218 | 2,52 % | 90,5 % |
+| Mini-30pc | 1733 | 103,5399 | +2,3460 | 0,0291 | 3,03 % | 88,9 % |
+| IQ4_XS-imx (stock) | 1572 | 104,3518 | +3,1579 | 0,1234 | 6,01 % | 77,9 % |
+| Nano-27pc | 1568 | 102,1511 | +0,9573 | 0,0426 | 3,53 % | 86,1 % |
+| Pico-24pc | 1413 | 105,1644 | +3,9705 | 0,0726 | 4,79 % | 82,5 % |
+| IQ3_M-imx (stock) | 1389 | 111,4107 | +10,2168 | 0,2382 | 8,99 % | 69,7 % |
+| Femto-21pc | 1250 | 112,2088 | +11,0149 | 0,1375 | 6,49 % | 76,2 % |
+
+† El autor marca estos valores con una daga; la model card no aclara el motivo en el texto disponible. No se han publicado resultados de benchmarks de tarea (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 1261 MiB (Femto-21pc) y 2989 MiB (Q8_0) solo para pesos; hay que anadir la memoria del encoder visual y del contexto, no cuantificada de forma explicita en la informacion disponible.
-- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano de pesos, cualquier GPU con 4-8 GB de VRAM deberia poder alojar los niveles bajos y medios; los niveles Fidelity y Q8_0 requieren al menos ~3 GB solo de pesos.
-- GPU de consumo: si, cabe en GPU consumer de gama media y alta con 6-8 GB de VRAM para los niveles Compact, Mini, Nano, Pico y Femto; los niveles superiores necesitan mas margen.
-- Opciones de despliegue: llama.cpp (formato GGUF), transformers (libreria declarada), y endpoints compatibles segun el tag `endpoints_compatible`. vLLM, TGI y Ollama no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada según el fichero GGUF elegido: entre 1250 MiB (Femto-21pc) y 2989 MiB (Q8_0), más el overhead de contexto y del encoder visual.
+- GPU recomendadas: no disponibles en la información proporcionada; por tamaño, cualquier GPU consumer con 4-8 GB de VRAM debería alojar los escalones pequeños.
+- Cabe en GPU consumer: sí, los escalones de 1,2 a 2,1 GB caben en tarjetas de 4 GB o más; los de 2,5 a 3 GB requieren 4-6 GB.
+- Opciones de despliegue: llama.cpp (motor de referencia de la cuantización), gguf-py para manipulación de ficheros y endpoints compatibles con la API de llama.cpp.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de tareas del modelo base que permitan una comparacion directa con alternativas OCR. Comparativa por metricas de cuantizacion internas entre niveles Paretrix y sus bases stock:
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Unlimited-OCR-2-Paretrix-GGUF | 2,94 B | no disponible | MIT | GGUF | Cuantización no uniforme con 8 escalones; métricas PPL/KLD publicadas |
+| baidu/Unlimited-OCR-2 (base) | 2,94 B | no disponible | MIT | safetensors (transformers) | Modelo original sin cuantizar; referencia de fidelidad |
+| Cuantizaciones estándar de llama.cpp (Q8_0, Q6_K, Q5_K_M, IQ4_XS, IQ3_M) | 2,94 B | no disponible | MIT | GGUF | Línea base incluida en la propia tabla del autor; Paretrix reporta dominarlas en el régimen de veredicto |
 
-| Comparacion | Tamano | KLD | RMS delta-p | Observacion |
-|---|---:|---:|---:|---|
-| Quality-36pc vs Q5_K_M-imx | 2069 vs 2124 MiB | 0,0193 vs 0,0392 | 2,45% vs 3,51% | Paretrix mejora fidelidad con menos tamano |
-| Precision-42pc vs Q6_K-imx | 2405 vs 2500 MiB | 0,0108 vs 0,0191 | 1,90% vs 2,38% | Mejor KLD y menor tamano |
-| Nano-27pc vs IQ4_XS-imx | 1567 vs 1572 MiB | 0,0496 vs 0,1234 | 3,92% vs 6,01% | Mejora notable con tamano casi identico |
-| Femto-21pc vs IQ3_M-imx | 1261 vs 1389 MiB | 0,1283 vs 0,2382 | 6,26% vs 8,99% | Menor tamano y mejor fidelidad |
-
-Comparacion con otros modelos OCR de la misma categoria: no disponible en la informacion proporcionada.
+No se dispone de información sobre otros modelos OCR de tamaño comparable para una comparación cruzada.
 
 ## Limitaciones y advertencias
 
-- No se documentan sesgos conocidos del modelo base en la informacion disponible.
-- Riesgo de alucinacion: inherente a los modelos generativos vision-language; no se cuantifica en la model card.
-- La cuantizacion introduce degradacion medible: incluso el nivel Femto-21pc presenta un delta PPL de +9,5410 y KLD de 0,1283 frente a BF16, por lo que en tareas de OCR critico conviene usar niveles altos (Fidelity-48pc o Precision-42pc).
-- Longitud de contexto no documentada; puede limitar el procesamiento de documentos muy extensos o conversaciones largas.
-- Idiomas: se declara "multilingual" sin lista concreta de idiomas soportados ni cobertura por idioma.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base baidu/Unlimited-OCR-2, ya que esta variante es una cuantizacion del mismo.
-- El repositorio tiene 0 likes y fue creado y actualizado en noviembre de 2026; es un artefacto de cuantizacion de un tercero, no una publicacion oficial de Baidu.
-- No hay informacion sobre latencia, throughput ni requisitos de memoria del encoder visual, datos relevantes para planificar produccion.
+- Los benchmarks publicados son de cuantización (PPL, KLD), no de precisión de OCR; no hay evidencia en la información disponible sobre la tasa de error de reconocimiento por escalón.
+- El escalón Femto-21pc presenta un ΔPPL de +11,01 y un top-p de 76,2 %, lo que indica una degradación notable; no es adecuado para tareas que exijan fidelidad alta.
+- El modelo base no documenta sesgos conocidos ni riesgos de alucinación en la información proporcionada; en tareas OCR, la alucinación de texto ausente en la imagen es un riesgo genérico no cuantificado aquí.
+- No se especifica la longitud de contexto real del modelo; el régimen de evaluación de 4096 tokens no debe interpretarse como el máximo soportado.
+- El listado de idiomas es genérico ("multilingual"); no hay garantía documentada de cobertura para idiomas concretos.
+- La licencia MIT del base permite uso comercial, pero conviene verificar los términos del modelo original y de los pesos derivados antes de producción.
+- La publicación tiene 0 likes y fue creada en noviembre de 2026; la madurez y el soporte de la comunidad son limitados.
+- El repositorio requiere custom_code en transformers para el modelo base; la carga en llama.cpp puede necesitar una build reciente (la model card cita la build 12420).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Soulfate24/Unlimited-OCR-2-Paretrix-GGUF
 - Modelo base: https://huggingface.co/baidu/Unlimited-OCR-2
-- Suite de cuantizacion Paretrix: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
+- Suite de cuantización Paretrix: https://huggingface.co/Soulfate24/Paretrix_Quantization_Suite
+- llama.cpp: https://github.com/ggml-org/llama.cpp

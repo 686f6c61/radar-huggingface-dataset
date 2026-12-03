@@ -2,114 +2,128 @@
 
 ## Resumen
 
-Inkling-2-Mini-dondon-GGUF es una colección de cuantizaciones GGUF de baja precisión del modelo Thinking Machines Inkling 2 Mini, publicada por el usuario kaitchup bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de un trabajo de re-cuantización que parte de los GGUF existentes (propios y los UD GGUF de Unsloth) y reajusta las escalas de cuantización mediante un framework propio. El resultado son tres ficheros (Q2_K_XS, Q3_K_S y Q3_K_M) que comprimen un modelo de 26.070.390.272 parámetros (unos 26 000 millones) hasta ocupar entre 8 y 11,66 GB.
+Inkling-2-Mini-dondon-GGUF es un conjunto de cuantizaciones de baja precisión del modelo Thinking Machines Inkling 2 Mini, publicadas por el usuario kaitchup (The Kaitchup) bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de un trabajo de recompresión: parte de los GGUF existentes (tanto propios como los UD GGUF de Unsloth) y reajusta la precisión matriz por matriz, además de reentrenar las escalas de cuantización para reducir la degradación respecto a BF16. El modelo base cuenta con 26.070.385.664 parámetros (unos 26.000 millones) y una arquitectura con bucle iterativo (inkling2_loop), según se deduce de las etiquetas y del material del autor.
 
-El modelo subyacente, Inkling 2 Mini, es un transformer de 24 bloques decodificadores con atención en bloques "looped" (etiqueta inkling2_loop) y capacidades multimodales, ya que el repositorio incluye un codificador de visión separado (mmproj-BF16.gguf, 0,64 GB) y un drafter DSpark derivado de los pesos MTP (dspark-Inkling-2-Mini-Q8_0.gguf, 0,40 GB) para decodificación especulativa. El contexto declarado en las evaluaciones es de 262 144 tokens.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de ~26B en hardware de consumo: los ficheros van desde 6,48 GB (Q2_K_XXS) hasta 11,66 GB (Q3_K_M), frente a los 52,23 GB del BF16. El autor publica métricas de fidelidad frente a BF16 (KL@10 y EAR@10) y resultados en GPQA Diamond, lo que facilita evaluar el compromiso entre tamaño y calidad antes de desplegar.
 
-La relevancia de esta ficha es doble: por un lado, permite ejecutar un modelo de ~26B con capacidades de razonamiento, código y visión en hardware de consumo con cuantizaciones de 2-3 bits; por otro, documenta con detalle el compromiso entre tamaño y fidelidad (KL, EAR@10, GPQA Diamond) frente a BF16 y frente a las cuantizaciones de Unsloth. Es, por tanto, una referencia útil para quien necesite desplegar localmente un modelo grande con restricciones de VRAM.
+El repositorio incluye además dos artefactos auxiliares: un codificador de visión en GGUF (mmproj-BF16.gguf, 0,64 GB) y un drafter DSpark derivado de los pesos MTP para decodificación especulativa (dspark-Inkling-2-Mini-Q8_0.gguf, 0,40 GB). El conjunto suma 45,2 GB de repositorio y acumula 7.526 descargas y 15 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con 24 bloques decodificadores y atención en bloques "looped" (inkling2_loop); incluye encoder de visión y pesos MTP para drafter especulativo |
-| Parametros totales | 26.070.390.272 (~26B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262 144 tokens en evaluación; el ejemplo de llama-server usa 8 192 tokens |
-| Tipos de cuantizacion | Q2_K_XS, Q3_K_S, Q3_K_M (GGUF de precisión mixta por capa); mmproj BF16; drafter Q8_0 |
+| Arquitectura | Transformer con bucle iterativo (etiqueta `inkling2_loop`); detalles internos no disponibles |
+| Parametros totales | 26.070.385.664 (~26B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens (usado en la evaluación del autor) |
+| Tipos de cuantizacion | GGUF: Q2_K_XXS, Q2_K_XS, Q2_K_S, Q3_K_S, Q3_K_M (mixed-precision con imatrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); ficheros separados mmproj-BF16.gguf y dspark-Inkling-2-Mini-Q8_0.gguf |
+| Formato de pesos | GGUF (llama.cpp) |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Tamano de ficheros | 6,48 GB a 11,66 GB segun cuantizacion |
+| Artefactos auxiliares | mmproj-BF16.gguf (vision, 0,64 GB), dspark-Inkling-2-Mini-Q8_0.gguf (drafter, 0,40 GB) |
+| Libreria | gguf / llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling 2 Mini emplea una arquitectura transformer con 24 bloques decodificadores y atención en bloques "looped", un esquema que repite ciertos bloques para aumentar la profundidad efectiva sin incrementar proporcionalmente el número de parámetros. Incluye además pesos MTP (multi-token prediction) que el autor del repositorio reutiliza para construir un drafter DSpark de decodificación especulativa, y un codificador de visión independiente que habilita la entrada de imágenes.
+El modelo base Inkling 2 Mini emplea una arquitectura de transformer con un mecanismo de bucle iterativo, tal como indica la etiqueta `inkling2_loop` y el análisis del autor sobre el coste en memoria del looping. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO en el modelo original.
 
-Sobre el entrenamiento del modelo original (número de tokens, composición del dataset, uso de RLHF/DPO) no se proporciona información en la documentación disponible. Lo que sí se documenta es el proceso de cuantización: el framework "dondon" de kaitchup re-trabaja la precisión de GGUF ya existentes y reentrena las escalas de cuantización, produciendo matrices de formato mixto a lo largo de los 24 bloques decodificadores (los diagramas de precisión por capa están incluidos en el repositorio). La evaluación se realizó con kaiLLM contra el GGUF BF16 de ggml-org, ejecutado en llama.cpp, cubriendo dominios de matemáticas, razonamiento de opción múltiple, código, instrucciones, texto web multilingüe, libros, chat humano, trazas de razonamiento mixtas y coding agéntico.
+El trabajo de esta ficha es exclusivamente de cuantización. El autor describe un marco de recuantización propio que reajusta la precisión de los GGUF existentes (propios y los de Unsloth) y reentrena las escalas de cuantización. Los ficheros son de precisión mixta: la matriz de formatos se distribuye por capa a lo largo de los 24 bloques del decodificador, y se emplea imatrix para guiar la asignación. La evaluación se realizó con kaiLLM frente al GGUF BF16 de ggml-org, ejecutado en llama.cpp. El repositorio incluye además un drafter DSpark construido a partir de los pesos MTP, pensado para decodificación especulativa.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento de múltiples pasos, con modo "thinking" y esfuerzo de razonamiento alto (high reasoning effort) empleado en las evaluaciones.
-- Razonamiento matemático y de opción múltiple (evaluado en GPQA Diamond).
-- Razonamiento de código y coding agéntico (agentic coding) según los dominios de evaluación declarados.
-- Entrada de imágenes mediante el codificador de visión mmproj-BF16.gguf.
-- Decodificación especulativa mediante el drafter DSpark derivado de los pesos MTP.
-- Capacidades multilingües: la evaluación incluye texto web multilingüe, aunque no se detallan los idiomas concretos soportados.
+- Generación de texto conversacional y de razonamiento, con modo thinking habilitado y esfuerzo de razonamiento alto en las evaluaciones del autor.
+- Razonamiento matemático y de opción múltiple: la evaluación cubre dominios de matemáticas y razonamiento tipo test.
+- Razonamiento sobre código y código fuente: incluido en los dominios de evaluación.
+- Seguimiento de instrucciones (instruction following).
+- Texto multilingüe de web: dominio evaluado explícitamente, aunque la lista de idiomas no está publicada.
+- Razonamiento agéntico y agentic coding: dominios incluidos en el conjunto de evaluación.
+- Procesamiento de trazas de razonamiento mixtas.
+- Capacidad de visión: se distribuye un codificador visual separado (mmproj-BF16.gguf) compatible con llama.cpp.
+- Decodificación especulativa: drafter DSpark derivado de los pesos MTP incluido como fichero aparte.
 - Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes: parcialmente evidenciado por el dominio "agentic coding" de la evaluación, sin más detalle.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: con Q2_K_XS (8,00 GB) o Q3_K_S (10,00 GB) el modelo cabe en tarjetas de 12-16 GB de VRAM, permitiendo ejecutar un modelo de ~26B con razonamiento y visión en una estación de trabajo personal.
-- Asistente de código en local: el dominio de evaluación incluye razonamiento de código y coding agéntico; el modelo puede integrarse en editores o pipelines de CI/CD mediante llama-server con contexto de 8 192 tokens.
-- Razonamiento matemático y científico asistido: los resultados en GPQA Diamond (85,1-85,9 % en las cuantizaciones dondon) lo hacen adecuado para preguntas de opción múltiple de nivel avanzado, con la cautela de que las diferencias están dentro del ruido de ejecución.
-- Procesamiento de documentos con imágenes: gracias al codificador de visión separado (mmproj-BF16.gguf), puede emplearse para tareas de comprensión de documentos escaneados o capturas, añadiendo `--mmproj` al servidor llama.cpp.
-- Generación aumentada por recuperación (RAG) sobre corpus largos: el contexto de 262 144 tokens declarado en la evaluación permite ingerir documentos extensos, aunque en la práctica el ejemplo de despliegue usa 8 192 tokens por limitaciones de memoria.
-- Servicio de inferencia autoalojado con API compatible: el repositorio está etiquetado como endpoints_compatible y se sirve con llama-server, lo que facilita montar un endpoint HTTP propio sin depender de proveedores externos.
-- Experimentación en investigación sobre cuantización: los ficheros y las métricas publicadas (KL@10, EAR@10, precisión por capa) sirven como referencia para estudiar el impacto de la cuantización de baja precisión en modelos grandes.
+- Despliegue local en estación de trabajo con GPU de consumo: los ficheros Q2_K_XXS (6,48 GB) y Q2_K_S (7,99 GB) permiten ejecutar un modelo de ~26B en tarjetas con 8-12 GB de VRAM, usando llama.cpp con offload parcial o total según el caso.
+- Razonamiento matemático y de opción múltiple en local: el autor reporta 81,1-85,9 % en GPQA Diamond según la cuantización, lo que hace viable usar el modelo para resolver problemas de razonamiento sin depender de API externa.
+- Asistencia de código en entornos con recursos limitados: el modelo cubre razonamiento sobre código y agentic coding; con Q3_K_M (11,66 GB) se obtiene un KL@10 de 0,0319, la mejor fidelidad de la familia dondon.
+- Procesamiento de documentos largos: la ventana de 262.144 tokens permite analizar repositorios, informes o transcripciones extensas en una sola pasada, aunque el KV cache debe dimensionarse en consecuencia.
+- Inferencia con decodificación especulativa: cargando el drafter DSpark (0,40 GB) junto al modelo principal se puede acelerar la generación en llama.cpp a costa de VRAM adicional.
+- Aplicaciones multimodales ligeras: con el codificador mmproj-BF16.gguf se puede añadir entrada de imagen a un pipeline de texto ya desplegado, por ejemplo para descripción de capturas o extracción de información de documentos escaneados.
+- Evaluación comparativa de cuantizaciones: el repositorio publica métricas KL@10 y EAR@10 por fichero, útil para equipos que necesiten elegir el punto de compromiso tamaño/calidad en su propio hardware.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card corresponden a evaluaciones held-out realizadas con kaiLLM contra el GGUF BF16 de ggml-org en llama.cpp, con thinking activado, temperatura 1,0, contexto de 262 144 tokens y GPQA Diamond promediado sobre dos ejecuciones por pregunta (EvalScope 1.15.0, semilla 42).
+Resultados publicados por el autor frente al GGUF BF16 de ggml-org, medidos con kaiLLM en llama.cpp. GPQA Diamond con thinking a esfuerzo alto, temperatura 1.0, contexto de 262.144 tokens y caché KV en FP8; media de dos ejecuciones por pregunta con EvalScope 1.15.0 (semilla 42).
 
 | Checkpoint | GB | KL@10 ↓ | EAR@10 (%) ↑ | GPQA Diamond (%) ↑ |
 |---|---:|---:|---:|---:|
+| dondon Q2_K_XXS | 6,48 | 0,1002 | 89,61 | 81,1 |
 | dondon Q2_K_XS | 8,00 | 0,0760 | 91,17 | 85,1 |
+| dondon Q2_K_S | 7,99 | 0,0686 | 91,64 | 83,8 |
 | dondon Q3_K_S | 10,00 | 0,0459 | 93,55 | 84,6 |
 | dondon Q3_K_M | 11,66 | 0,0319 | 94,91 | 85,9 |
+| chimachima Q2_K_XXS | 6,50 | 0,0614 | 92,34 | 84,3 |
 | chimachima Q2_K_XS | 8,00 | 0,0456 | 93,62 | 86,4 |
+| chimachima Q2_K_S | 8,00 | 0,0451 | 93,61 | 86,6 |
 | chimachima Q3_K_S | 10,00 | 0,0298 | 95,19 | 85,9 |
 | chimachima Q3_K_M | 12,00 | 0,0223 | 96,15 | 87,9 |
+| unsloth UD-IQ1_S | 7,76 | 0,1012 | 89,70 | 83,8 |
 | unsloth UD-IQ1_M | 8,02 | 0,0985 | 90,41 | 84,8 |
 | unsloth UD-Q2_K_XL | 9,14 | 0,0681 | 91,76 | 84,3 |
 | unsloth UD-IQ3_XXS | 11,66 | 0,0351 | 94,72 | 86,6 |
-| Inkling 2 Mini BF16 | 52,23 | - | - | 86,4 |
+| Inkling 2 Mini BF16 | 52,23 | — | — | 86,4 |
 
-El autor advierte que las diferencias en GPQA Diamond están dentro del ruido entre ejecuciones, con un error estándar pareado de aproximadamente 1,5 puntos. No se han publicado en la información disponible resultados de MMLU, HumanEval o GSM8K.
+El autor advierte de que las diferencias en GPQA están dentro del ruido entre ejecuciones, con un error estándar pareado de aproximadamente 1,5 puntos. La única excepción clara es dondon Q2_K_XXS, 5,3 puntos por debajo de BF16 con un error estándar pareado de 2,0. La evaluación de KL@10 y EAR@10 se realizó sobre 192 muestras de 65.536 tokens en dominios de matemáticas, razonamiento de opción múltiple, código, seguimiento de instrucciones, texto web multilingüe, libros, chat humano, trazas de razonamiento mixtas y agentic coding.
 
 ## Requisitos de hardware
 
-- VRAM estimada: Q2_K_XS requiere unos 8 GB para los pesos; Q3_K_S unos 10 GB; Q3_K_M unos 11,66 GB. A ello hay que sumar la memoria para el contexto KV y, opcionalmente, 0,64 GB del mmproj y 0,40 GB del drafter.
-- GPU recomendadas: el autor indica que, con offload parcial o con los expertos en CPU, llama.cpp devuelve NaN para estos GGUF, por lo que el modelo completo debe caber en la GPU. Esto favorece tarjetas de 16 GB o más (RTX 4080/4090, A100, H100) para las cuantizaciones Q3, y de 12 GB para Q2_K_XS.
-- Cabe en GPU de consumo: sí, con Q2_K_XS en tarjetas de 12 GB y con Q3_K_S/Q3_K_M en tarjetas de 16 GB o superiores.
-- Opciones de despliegue: llama.cpp (versión b12611 o superior, primera con la corrección de los bloques "looped", PR #32704) mediante llama-server; el drafter DSpark requiere por ahora la build de llama.cpp de Unsloth. El autor también menciona kaiLLM y su variante chimachima (kaiPTQ) como alternativa más precisa al mismo tamaño.
-- Latencia y throughput: no disponibles en la información proporcionada. El ejemplo de servidor usa `--n-gpu-layers 99 --ctx-size 8192`.
+- VRAM estimada para pesos: 6,48 GB (Q2_K_XXS), 7,99-8,00 GB (Q2_K_XS y Q2_K_S), 10,00 GB (Q3_K_S) y 11,66 GB (Q3_K_M). A esto hay que sumar el KV cache para contexto largo y los buffers de llama.cpp.
+- Contexto largo: con 262.144 tokens el KV cache es el factor dominante; el autor menciona explícitamente el coste en memoria del bucle y de un KV cache mayor en su análisis del modelo base.
+- GPU de consumo: los ficheros Q2 caben en tarjetas de 12 GB (RTX 3060 12 GB, RTX 4070) y, con offload parcial, en 8 GB. Q3_K_M requiere 16 GB o más para pesos y contexto moderado.
+- GPU de gama alta: RTX 4090 (24 GB), RTX 5090, A100 (40/80 GB) y H100 permiten cargar Q3_K_M con contexto amplio y margen para el drafter y el codificador visual.
+- Despliegue: llama.cpp es el runtime de referencia empleado por el autor. No se confirma soporte de vLLM, TGI u Ollama en la información proporcionada, aunque el formato GGUF es compatible con Ollama y otros frontends de llama.cpp.
+- Aceleración opcional: drafter DSpark (0,40 GB) para decodificación especulativa y mmproj-BF16.gguf (0,64 GB) para visión; ambos consumen VRAM adicional.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
-|---|---|---:|---|---|---|
-| Inkling-2-Mini-dondon (Q2_K_XS / Q3_K_S / Q3_K_M) | ~26B | 262 144 (evaluación) | Apache 2.0 | GGUF | Re-cuantización con reentrenamiento de escalas; EAR@10 91,17-94,91 %; GPQA 84,6-85,9 % |
-| Inkling-2-Mini-chimachima (kaiPTQ) | ~26B | 262 144 (evaluación) | Apache 2.0 | GGUF/kaiPTQ | Más preciso al mismo tamaño (KL@10 0,0223-0,0456; GPQA 85,9-87,9 %) |
-| Unsloth UD GGUF de Inkling-2-Mini | ~26B | 262 144 (evaluación) | Apache 2.0 | GGUF | Base de la re-cuantización; UD-IQ1_M, UD-Q2_K_XL y UD-IQ3_XXS comparados en la tabla de benchmarks |
-| Inkling 2 Mini BF16 (ggml-org) | ~26B | 262 144 (evaluación) | Apache 2.0 | GGUF BF16 | Referencia de fidelidad (52,23 GB); GPQA 86,4 % |
+Comparación entre las distintas familias de cuantización del mismo modelo base, con datos del autor:
 
-No se dispone de datos de otros modelos de ~26B ajenos a la familia Inkling 2 Mini en la información proporcionada, por lo que la comparativa se limita a las variantes del mismo modelo base.
+| Alternativa | GB | KL@10 ↓ | EAR@10 (%) ↑ | GPQA Diamond (%) ↑ |
+|---|---:|---:|---:|---:|
+| dondon Q3_K_M | 11,66 | 0,0319 | 94,91 | 85,9 |
+| chimachima Q3_K_M | 12,00 | 0,0223 | 96,15 | 87,9 |
+| unsloth UD-IQ3_XXS | 11,66 | 0,0351 | 94,72 | 86,6 |
+| dondon Q2_K_S | 7,99 | 0,0686 | 91,64 | 83,8 |
+| unsloth UD-Q2_K_XL | 9,14 | 0,0681 | 91,76 | 84,3 |
+| BF16 (referencia) | 52,23 | — | — | 86,4 |
+
+En el mismo rango de tamaño, chimachima supera a dondon en fidelidad (menor KL@10 y mayor EAR@10) y en GPQA, mientras que dondon Q2_K_S ofrece una fidelidad comparable a unsloth UD-Q2_K_XL con 1,15 GB menos. El autor recomienda chimachima si se puede usar kaiLLM, por ser más preciso a igual tamaño. No se dispone de comparación con modelos de otras familias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones de 2-3 bits introducen degradación medible: KL@10 entre 0,0319 y 0,0760 y EAR@10 entre 91,17 % y 94,91 %, frente al BF16 de referencia.
-- El autor advierte explícitamente de que las diferencias en GPQA Diamond están dentro del ruido entre ejecuciones (±1,5 puntos), por lo que no deben interpretarse como mejoras reales.
-- Con offload parcial de capas o con los expertos en CPU, llama.cpp devuelve NaN para estos GGUF (issue #32710): es obligatorio que el modelo completo quepa en la GPU.
-- Se requiere llama.cpp b12611 o superior; versiones anteriores no incluyen la corrección de los bloques "looped" (PR #32704).
-- El drafter DSpark solo funciona con la build de llama.cpp de Unsloth; el soporte en mainline sigue en pull requests abiertas (#32218, #32773).
-- No se detallan los idiomas soportados ni los sesgos conocidos del modelo base; tampoco hay información sobre tool calling o function calling.
-- No hay datos publicados de MMLU, HumanEval o GSM8K en la información disponible, lo que limita la comparación con otros modelos.
-- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base thinkingmachines/Inkling-2-Mini antes de un uso comercial en producción.
-- El autor recomienda probar el modelo antes de fiarse de sus métricas ("try the model yourself before trusting my numbers").
+- Las cuantizaciones de 2 bits degradan la calidad: dondon Q2_K_XXS queda 5,3 puntos por debajo de BF16 en GPQA Diamond, una diferencia que el autor considera fuera del ruido.
+- Las diferencias de GPQA entre el resto de cuantizaciones están dentro del ruido de ejecución (error estándar pareado de ~1,5 puntos), por lo que no deben interpretarse como mejoras reales.
+- El autor advierte explícitamente de que se pruebe el modelo antes de confiar en sus números.
+- El modelo base no se distribuye con esta ficha; los derechos y restricciones del modelo original (thinkingmachines/Inkling-2-Mini) deben verificarse por separado, aunque esta cuantización se publica bajo Apache 2.0.
+- Idiomas soportados no documentados: no hay lista oficial de lenguas, lo que limita la planificación de despliegues multilingües.
+- Riesgo de alucinación: inherente a los modelos generativos; no se han publicado evaluaciones específicas de factualidad para estas cuantizaciones.
+- Sesgos: no se han documentado sesgos conocidos en la información disponible.
+- El contexto de 262.144 tokens exige un KV cache grande; en hardware de consumo esto puede obligar a reducir la ventana efectiva o a usar cuantización del KV cache (el autor empleó FP8 en sus pruebas).
+- El soporte de tool calling y de agentes no está confirmado en la documentación de esta ficha.
+- Los gráficos comparativos del repositorio no incluyen los ficheros nuevos del 30 de noviembre (Q2_K_XXS y Q2_K_S).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kaitchup/Inkling-2-Mini-dondon-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- GGUF BF16 de referencia: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
 - GGUF de Unsloth: https://huggingface.co/unsloth/Inkling-2-Mini-GGUF
-- GGUF BF16 de ggml-org: https://huggingface.co/ggml-org/Inkling-2-Mini-GGUF
-- Variante chimachima (kaiPTQ): https://huggingface.co/kaitchup/Inkling-2-Mini-chimachima-kaiPTQ
-- Framework kaiLLM: https://github.com/the-kaitchup/kaiLLM
-- PR de llama.cpp con la corrección de bloques "looped": https://github.com/ggml-org/llama.cpp/pull/32704
-- Issue de llama.cpp sobre NaN con offload parcial: https://github.com/ggml-org/llama.cpp/issues/32710
-- PR de soporte del drafter DSpark (#32218): https://github.com/ggml-org/llama.cpp/pull/32218
-- PR de soporte del drafter DSpark (#32773): https://github.com/ggml-org/llama.cpp/pull/32773
-- Builds de llama.cpp de Unsloth: https://github.com/unslothai/llama.cpp/releases
+- Cuantización alternativa chimachima (kaiPTQ): https://huggingface.co/kaitchup/Inkling-2-Mini-chimachima-kaiPTQ
+- Herramienta kaiLLM: https://github.com/the-kaitchup/kaiLLM
+- Artículo del autor sobre Inkling 2 Mini: https://kaitchup.substack.com/p/inkling-2-mini-vs-qwen36-35b-a3b-vs-gemma-4-26b-a4b
 - Newsletter del autor: https://kaitchup.substack.com/subscribe
 - Apoyo al autor: https://buymeacoffee.com/kaitchup

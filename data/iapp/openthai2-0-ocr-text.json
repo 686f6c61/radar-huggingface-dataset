@@ -48,5 +48,31 @@
   "renamed_to": "iapp/OpenThai2.2-OCR-Text-20261127",
   "renamed_at": "2026-11-27T11:33:18.456Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "IAPP",
+      "url": "https://iapp.org/",
+      "snippet": "The IAPP is a policy neutral, not-for-profit association founded in 2000 with a mission to define, promote and improve the professions …"
+    },
+    {
+      "title": "Certification | IAPP",
+      "url": "https://iapp.org/certify",
+      "snippet": "The IAPP offers six distinct CIPP designation concentrations, demonstrating mastery in privacy laws, regulations and frameworks for …"
+    },
+    {
+      "title": "MyIAPP",
+      "url": "https://myiapp.org/",
+      "snippet": "Manage your IAPP account"
+    },
+    {
+      "title": "Amyline — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Amyline",
+      "snippet": "Les dépôts amyloïdes dérivant du polypeptide amyloïde des îlots (IAPP ou amyline) se trouvent couramment dans les îlots …"
+    },
+    {
+      "title": "IAPP2 - Se perfectionner en APP",
+      "url": "https://www.anne-chimchirian.com/formation-iapp2/",
+      "snippet": "IAPP2, perfectionnement ouvert à tous les certifiés de la Méthode APEOS® : 20 h sur 3 jours et un certificat de niveau …"
+    }
+  ]
 }

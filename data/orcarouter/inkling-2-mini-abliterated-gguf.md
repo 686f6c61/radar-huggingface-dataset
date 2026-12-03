@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Inkling-2-Mini-abliterated-GGUF es una cuantización en formato GGUF del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario orcarouter. Se trata de una variante "abliterated", es decir, con las direcciones de rechazo (refusal directions) suprimidas del espacio de activaciones, lo que elimina los mecanismos de negativa del modelo original y da lugar a una versión sin censura (uncensored). El modelo conserva la arquitectura del original, un transformer con mezcla de expertos (MoE) de aproximadamente 26.070 millones de parámetros totales, y se distribuye en cuantizaciones GGUF de precisión mixta generadas con imatrix para su uso con llama.cpp.
+Inkling-2-Mini-abliterated-GGUF es una cuantización en formato GGUF del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario orcarouter. Se trata de una variante "abliterated", es decir, con las direcciones de rechazo (refusal directions) eliminadas del espacio de activaciones mediante la técnica de abliteration, lo que da como resultado un modelo "uncensored" que no aplica los filtros de seguridad habituales del modelo original. El modelo base es un transformer de tipo Mixture of Experts (MoE) con 26.070.385.152 parámetros totales y está orientado a generación de texto conversacional en inglés.
 
-La relevancia de esta ficha es doble. Por un lado, documenta un caso práctico de cuantización GGUF de un modelo MoE de tamano medio, con un repo de 27,4 GB que sugiere múltiples niveles de cuantización. Por otro, ilustra el ecosistema de variantes abliterated, que interesan a desarrolladores que necesitan control fino sobre el comportamiento de rechazo en entornos de investigación o generación creativa, pero que introducen riesgos relevantes en producción.
+La relevancia de esta ficha radica en que combina tres elementos poco habituales: una arquitectura MoE de gran tamaño (26B parámetros totales), una cuantización mixta (mixed-precision) con calibración imatrix para llama.cpp, y la modificación abliterated que elimina los mecanismos de rechazo. El repositorio acumula 36.270 descargas y 410 likes, lo que indica una adopción significativa en la comunidad de inferencia local. La licencia Apache 2.0 del modelo base se mantiene, aunque el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-El acceso al repositorio está restringido (gated): es necesario aceptar las condiciones en Hugging Face antes de descargar los pesos. La licencia declarada es Apache 2.0, heredada del modelo base, y el único idioma declarado en los metadatos es el inglés.
+El modelo está pensado para despliegue local mediante llama.cpp y herramientas compatibles con GGUF, con un tamaño de repositorio de 27,4 GB que sugiere múltiples niveles de cuantización disponibles. Su ventana de contexto, composición del dataset de entrenamiento y detalles del proceso de alineación del modelo base no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), según el modelo base Inkling-2-Mini |
-| Parametros totales | 26.070.385.152 (26,07 mil millones) |
+| Arquitectura | Mixture of Experts (MoE), transformer (según tags del repo) |
+| Parametros totales | 26.070.385.152 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF de precisión mixta generados con imatrix (niveles concretos no disponibles en la información proporcionada) |
+| Tipos de cuantizacion | GGUF con mixed-precision e imatrix (según tags); niveles concretos no disponibles |
 | Idiomas soportados | en (inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Inkling-2-Mini, desarrollado por Thinking Machines, emplea una arquitectura transformer con mezcla de expertos (MoE), según indican las etiquetas del repositorio. El recuento de parámetros en safetensors asciende a 26.070.385.152, lo que sitúa al modelo en la franja de 26 mil millones de parámetros totales; el número de parámetros activos por token no se especifica en la información disponible. El repositorio declara el tag "mixed-precision" e "imatrix", lo que indica que las cuantizaciones se han generado con matrices de importancia (importance matrices) para preservar las capas más sensibles y con precisión mixta entre tensores.
+El modelo base thinkingmachines/Inkling-2-Mini es un transformer con arquitectura Mixture of Experts, según los tags del repositorio (`moe`). El recuento de parámetros totales asciende a 26.070.385.152, aunque no se dispone del número de parámetros activos por token ni del número de expertos ni de la top-k de enrutamiento. Tampoco está disponible la longitud de contexto nativa ni la composición del dataset de entrenamiento (número de tokens, proporción de código, matemáticas o multilingüe).
 
-La modificación "abliterated" consiste en la supresión de las direcciones de rechazo en el espacio de activaciones del modelo, una técnica de edición de pesos que elimina la tendencia a negarse a responder determinadas peticiones sin necesidad de reentrenamiento. No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) ni sobre el procedimiento exacto de abliteración aplicado por orcarouter. Tampoco se documentan innovaciones técnicas adicionales como decodificación especulativa o atención lineal.
+La variante publicada por orcarouter aplica abliteration sobre el modelo base: se identifican las direcciones de activación asociadas al rechazo de peticiones y se proyectan fuera del espacio de representaciones, de modo que el modelo deja de activar respuestas de negativa. La cuantización emplea una estrategia de precisión mixta con calibración imatrix (importance matrix), técnica que asigna bits de forma no uniforme según la sensibilidad de cada tensor, preservando mejor la calidad en capas críticas frente a una cuantización uniforme. No se dispone de información sobre si el modelo base utilizó RLHF, DPO u otra técnica de alineación, ni sobre innovaciones como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Generación de texto conversacional: el pipeline declarado es text-generation y el tag "conversational" indica uso orientado a diálogo.
-- Razonamiento y generación de código: capacidades heredadas del modelo base, aunque no se documentan evaluaciones específicas en la información disponible.
-- Comportamiento sin censura: la abliteración elimina los rechazos del modelo original, de modo que responde a peticiones que el modelo base declinaría.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" sugiere que puede servirse a través de infraestructuras de inferencia compatibles con la API de endpoints de Hugging Face.
-- Ejecución local: al estar en GGUF, es compatible con llama.cpp y con los runners que lo integran.
-- Capacidades multilingües: limitadas al inglés según los metadatos del repositorio.
-- No se documentan capacidades de visión, audio, tool calling ni modos de razonamiento extendido (thinking mode) en la información disponible.
+- Generación de texto conversacional en inglés, orientada a diálogo multi-turno.
+- Razonamiento y respuesta a instrucciones, heredado del modelo base (sin datos específicos de benchmarks).
+- Generación de código: capacidad esperable en un modelo de 26B parámetros, aunque no confirmada con evaluaciones publicadas en la información disponible.
+- Matemáticas: no hay datos específicos disponibles.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo de idiomas del repositorio.
+- Modo "uncensored": la abliteration elimina los rechazos, por lo que el modelo responde a peticiones que el modelo base declinaría.
+- Sin capacidades de visión ni audio indicadas en los tags.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar cómo varía el comportamiento de un MoE al eliminar las direcciones de rechazo, comparando sus respuestas con las del modelo base en un mismo conjunto de prompts.
-- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa que requiera explorar temas sensibles sin las negativas del modelo alineado, ejecutada localmente con llama.cpp.
-- Red teaming y evaluación de salvaguardas: uso como modelo adversario para probar clasificadores de contenido y filtros de moderación en pipelines propios.
-- Despliegue local en estaciones de trabajo: con cuantizaciones GGUF de precisión mixta, el modelo puede ejecutarse en hardware de consumo o en servidores sin GPU de gama alta, según el nivel de cuantización elegido.
-- Prototipado de asistentes conversacionales en inglés: gracias a su naturaleza conversacional y a la compatibilidad con endpoints, sirve para validar flujos de diálogo antes de migrar a un modelo alineado.
-- Experimentación con cuantización de MoE: el repo permite comparar la calidad de distintas cuantizaciones imatrix de un mismo modelo y medir el impacto de la precisión mixta en las capas de expertos.
-- Fine-tuning y destilación sobre datos sintéticos: al no rechazar peticiones, puede generar corpus sintéticos difíciles de obtener con modelos alineados, siempre que se apliquen las salvaguardas legales y éticas correspondientes.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un MoE abliterated frente al original, comparando tasas de rechazo, calidad de respuesta y derivas en dominios sensibles en entornos controlados de laboratorio.
+- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa con temáticas adultas o controvertidas que el modelo base rechazaría, ejecutada localmente mediante llama.cpp.
+- Despliegue local en estaciones de trabajo: al estar en formato GGUF, se integra en llama.cpp, Ollama o interfaces compatibles, permitiendo inferencia sin conexión y sin enviar datos a terceros.
+- Prototipado de asistentes conversacionales en inglés: el modelo puede gestionar diálogos multi-turno, aunque la ventana de contexto no está documentada y debe verificarse empíricamente antes de usarla en producción.
+- Evaluación de cuantizaciones mixtas con imatrix: sirve como caso de estudio para medir la pérdida de calidad de la cuantización mixta frente a los pesos originales en un MoE de 26B.
+- Generación de código en pipelines internos: con las precauciones propias de un modelo uncensored, puede emplearse para autocompletado o generación de scripts en herramientas de desarrollo locales.
+- Fine-tuning posterior: al conservar la licencia Apache 2.0, puede servir como base para ajustes específicos de dominio, siempre que se asuma la ausencia de filtros de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; el repo ocupa 27,4 GB, lo que sugiere que el conjunto de cuantizaciones incluye niveles en torno a 4-8 bits. Como referencia orientativa, un MoE de 26 mil millones de parámetros en 4 bits ronda los 14-16 GB y en 8 bits los 26-28 GB, aunque estas cifras no están confirmadas en la información proporcionada.
-- GPU recomendadas: no disponible. Para el rango de tamano indicado, serían razonables GPUs con 24 GB o más (RTX 4090, A100 40 GB, H100), pero no hay datos oficiales que lo confirmen.
-- Compatibilidad con GPU de consumo: probable en cuantizaciones bajas si el numero de parametros activos es reducido, aunque el dato de parametros activos no esta disponible.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF) y runners basados en él; el tag "endpoints_compatible" apunta a despliegue mediante endpoints compatibles. No se documenta soporte de vLLM o TGI para este repo.
+- VRAM estimada: no disponible de forma exacta; el repositorio ocupa 27,4 GB, por lo que la cuantización de mayor tamaño rondará esa cifra y las de menor nivel (Q4, Q5) requerirán entre 14 y 20 GB aproximadamente, aunque estos valores son estimaciones y no datos confirmados.
+- GPU recomendadas: para las cuantizaciones de mayor tamaño, GPUs con 24 GB o más (RTX 3090, RTX 4090, A100 40GB, H100); para cuantizaciones bajas, GPUs de 16 GB podrían ser suficientes, sin confirmación oficial.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con cuantizaciones Q4/Q5; en GPUs de 16 GB solo con cuantizaciones agresivas y posible offload a RAM.
+- Opciones de despliegue: llama.cpp (formato nativo), Ollama, interfaces compatibles con GGUF y servidores con soporte de endpoints compatibles (tag `endpoints_compatible`).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| orcarouter/Inkling-2-Mini-abliterated-GGUF | 26,07 mil millones (MoE) | no disponible | Apache 2.0 | GGUF | Variante abliterated, solo inglés, acceso restringido |
-| thinkingmachines/Inkling-2-Mini | 26,07 mil millones (MoE) | no disponible | Apache 2.0 (según modelo derivado) | safetensors | Modelo base alineado, sin modificar |
-| Otras variantes abliterated de la familia Inkling | no disponible | no disponible | no disponible | no disponible | No se dispone de información sobre otras variantes publicadas |
-
-No se dispone de datos de benchmarks ni de especificaciones de contexto que permitan una comparación cuantitativa con alternativas de la misma categoría.
+| orcarouter/Inkling-2-Mini-abliterated-GGUF | 26,07B (MoE) | no disponible | Apache 2.0 | GGUF | Variante abliterated, acceso gated |
+| thinkingmachines/Inkling-2-Mini | 26,07B (MoE) | no disponible | Apache 2.0 | safetensors (presumible) | Modelo base con alineación de seguridad |
+| Otros MoE abliterated de tamano similar | no disponible | no disponible | no disponible | no disponible | No se dispone de comparativas verificadas en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los rechazos del modelo: puede generar contenido dañino, ilegal o inseguro sin filtros propios, lo que exige moderación externa en cualquier despliegue.
-- Riesgo de alucinación: no se documentan evaluaciones de fidelidad; al ser un modelo derivado de un base no evaluado en la información disponible, la fiabilidad factual no está garantizada.
-- Idiomas: solo se declara inglés; el rendimiento en castellano no está verificado y probablemente sea deficiente.
-- Licencia: Apache 2.0 permite uso comercial, pero la modificación abliterated puede entrar en conflicto con las políticas de uso del modelo base y con la legislación aplicable; conviene revisar los términos del modelo original.
-- Acceso restringido: el repo es gated y requiere aceptar condiciones en Hugging Face, lo que afecta a la automatización de descargas en CI/CD.
-- Sin métricas publicadas: no hay benchmarks, datos de contexto ni de parámetros activos, lo que dificulta la planificación de capacidad.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por parte de la comunidad.
-- Procedencia de la cuantización: al ser una publicación de un tercero (orcarouter), la calidad de las cuantizaciones imatrix no está auditada de forma independiente.
+- La abliteration elimina los mecanismos de rechazo: el modelo responderá a peticiones dañinas, ilegales o éticamente problemáticas sin filtros, lo que exige supervisión humana y políticas de uso estrictas en cualquier despliegue.
+- Riesgo elevado de alucinación: no hay datos de evaluación que permitan cuantificar la fiabilidad factual; en un modelo uncensored, la ausencia de rechazo puede aumentar la confianza aparente en respuestas incorrectas.
+- Idiomas: solo inglés documentado; el rendimiento en castellano no está garantizado.
+- Contexto: la longitud de ventana no está disponible, por lo que no debe asumirse un contexto largo sin verificación previa.
+- Licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio está restringido (gated) y requiere aceptar condiciones; además, la responsabilidad legal del uso de un modelo uncensored recae en el desplegador.
+- Calidad de cuantización: la precisión mixta con imatrix reduce pero no elimina la degradación respecto a los pesos originales; conviene validar la cuantización elegida en la tarea concreta.
+- Procedencia: el publicador es un usuario individual (orcarouter), no el equipo original de Thinking Machines; no hay garantías de soporte ni mantenimiento.
+- Sesgos: no se dispone de análisis de sesgos del modelo base ni de la variante abliterated; la eliminación de rechazos puede amplificar sesgos presentes en los datos de entrenamiento.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/orcarouter/Inkling-2-Mini-abliterated-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- OrcaRouter (sitio principal): https://www.orcarouter.ai/
-- Documentación de OrcaRouter: https://docs.orcarouter.ai/introduction
-- Playground de OrcaRouter: https://www.orcarouter.ai/playground

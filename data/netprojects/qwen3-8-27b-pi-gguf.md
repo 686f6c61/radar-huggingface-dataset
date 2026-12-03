@@ -2,115 +2,95 @@
 
 ## Resumen
 
-Qwen3.8-27B-pi-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen3.8-27B-pi-adapted, publicado por el usuario netprojects. El modelo subyacente parte de Qwen/Qwen3.8-27B, al que se le ha fusionado un adaptador LoRA entrenado por harness-hub mediante aprendizaje por refuerzo (AsyncGRPO en TRL) para convertir al modelo en el motor del agente de programacion pi, orientado a tareas de ingenieria de software y de terminal. El resultado se ha convertido a GGUF para llama.cpp, de modo que puede ejecutarse sin necesidad de cargar el LoRA por separado con `--lora`.
+Qwen3.8-27B-pi-GGUF es una cuantización en formato GGUF del modelo Qwen3.8-27B-pi-adapted, un ajuste fino mediante LoRA del modelo base Qwen/Qwen3.8-27B (27.320.697.856 parámetros). El adaptador fue entrenado por harness-hub con aprendizaje por refuerzo (AsyncGRPO en TRL) para convertir el modelo en el motor del agente de programación pi (earendil-works/pi) en tareas de ingeniería de software y de terminal. netprojects se encarga de fusionar el adaptador con el modelo base y publicar los pesos cuantizados listos para llama.cpp, sin necesidad de cargar el LoRA por separado.
 
-La relevancia de esta publicacion es doble. Por un lado, empaqueta un ajuste fino especializado en agentes de codigo en formatos listos para usar en hardware de consumo, con cuantizaciones desde 9,95 GB hasta 29 GB. Por otro, conserva la capa de prediccion multi-token (MTP) de Qwen, que llama-server puede aprovechar para acelerar la decodificacion, e incluye un proyector de vision (`mmproj`) que habilita la entrada de imagenes. El modelo tiene 27.320.697.856 parametros y se distribuye bajo licencia Apache 2.0.
+El modelo resuelve un problema muy concreto: mejorar la fiabilidad de un LLM como agente autónomo que opera en terminal y modifica repositorios de código. Según los resultados publicados por harness-hub, con el modo thinking desactivado, el adaptador eleva Terminal-Bench 2.1 del 39,5 % al 55,8 % y SWE-bench Pro (hard 51) del 29,4 % al 62,7 % respecto al modelo base, con entre un 55 % y un 64 % menos de llamadas a herramientas por tarea.
 
-El autor aporta ademas comprobaciones de fidelidad de cada cuantizacion frente a los pesos BF16 (porcentaje de mismo siguiente token y divergencia KL media), asi como builds "mix" por tensor que mejoran la relacion tamano/fidelidad respecto a las cuantizaciones estandar de llama.cpp. Es, por tanto, una ficha practica para quien quiera desplegar un agente de codigo local con requisitos de memoria acotados.
+La relevancia actual reside en que es un modelo de 27B con capacidades multimodales (image-text-to-text), una capa de multi-token prediction (MTP) conservada en todos los ficheros para acelerar la decodificación en llama-server, y una licencia Apache 2.0 que permite uso comercial. El repositorio ocupa 191 GB y ofrece cuantizaciones desde 9,9 GB (Q2_K_XL) hasta 29,0 GB (Q8_0), lo que permite desplegarlo desde equipos con 16 GB de memoria hasta servidores.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.8) con capa de prediccion multi-token (MTP); proyector de vision para entrada de imagen |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q6_K, Q8_0, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ3_XXS, IQ2_M, Q2_K_XL, Q3_K_XL, Q4_K_XL (mix por tensor); proyector de vision en F16 |
+| Arquitectura | Transformer (Qwen3.8) con capa de multi-token prediction (MTP); adaptador LoRA fusionado |
+| Parámetros totales | 27.320.697.856 |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible en la información proporcionada (el ejemplo de llama-server usa `-c 65536`) |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_XL, Q4_K_M, IQ4_XS, Q3_K_XL, Q3_K_M, IQ3_XXS, Q2_K_XL, IQ2_M; además builds MLX de 2.5, 3, 4, 6 y 8 bits y bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); tambien existen builds MLX en repos separados |
+| Formato de pesos | GGUF (llama.cpp); MLX en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen/Qwen3.8-27B (revision 3756181), un transformer de aproximadamente 27.300 millones de parametros que incorpora una capa de prediccion multi-token (MTP). Sobre el se fusiono el adaptador LoRA de harness-hub/Qwen3.8-27B-pi-adapted (revision e786f84), entrenado con aprendizaje por refuerzo mediante AsyncGRPO en TRL. El objetivo del ajuste era convertir el modelo en el motor del agente de codigo pi, especializado en tareas de ingenieria de software y de terminal. La fusion se realizo antes de la conversion a GGUF, de modo que los ficheros resultantes no requieren cargar el LoRA por separado.
+El modelo parte de Qwen/Qwen3.8-27B (revisión `3756181`), un transformer de 27,3 mil millones de parámetros. Sobre él se aplicó el adaptador harness-hub/Qwen3.8-27B-pi-adapted (revisión `e786f84`), entrenado con aprendizaje por refuerzo mediante AsyncGRPO en la librería TRL. El objetivo del entrenamiento fue optimizar el comportamiento del modelo como agente de programación dentro del harness pi, sobre tareas de ingeniería de software y de terminal. La model card no detalla el número de tokens de entrenamiento ni la composición exacta del dataset, remitiendo a la ficha del adaptador original.
 
-La publicacion no detalla el volumen de datos de entrenamiento ni la composicion del dataset, que se remiten a la model card del adaptador original. La innovacion tecnica destacable en este repositorio es la conservacion de la capa MTP en todas las cuantizaciones, lo que permite a llama-server emplearla para acelerar la decodificacion. Ademas, el autor genera builds "mix" asignando un tipo de cuantizacion distinto a cada tensor (mas bits en la cabeza de salida, atencion y capas finales; menos en las menos sensibles), siguiendo la receta dinamica de unsloth para Qwen3.8-27B y aplicandola con la imatrix propia del modelo.
+La innovación técnica destacable es la conservación de la capa de multi-token prediction (MTP) de Qwen en todos los ficheros GGUF: llama-server puede activarla con `--spec-type draft-mtp` para una decodificación especulativa más rápida. Además, el repositorio incluye un proyector multimodal (`mmproj-Qwen3.8-27B-pi-F16.gguf`, 0,9 GB) que habilita la entrada de imágenes. Las cuantizaciones se generaron con imatrix y mezclas por tensor (sufijo `_XL`), y el autor publica métricas de fidelidad frente al original: Q8_0 conserva el 99,2 % del siguiente token con KL 0,0003, Q6_K el 98,4 % con KL 0,0038 y Q4_K_XL el 96,6 % con KL 0,0075.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, heredados del modelo base Qwen3.8-27B.
-- Especializacion en tareas de agente de codigo: resolucion de problemas de ingenieria de software y ejecucion de comandos en terminal.
-- Uso de herramientas (tool calling) y razonamiento multi-paso dentro de un bucle de agente, con una reduccion reportada del 55-64% en el numero de llamadas a herramientas por tarea frente al modelo base.
-- Entrada de imagen mediante el proyector `mmproj-Qwen3.8-27B-pi-F16.gguf` (pipeline image-text-to-text).
-- Decodificacion acelerada mediante la capa MTP en llama-server.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento general, heredados del modelo base Qwen3.8-27B.
+- Agente de programación: resolución de tareas de ingeniería de software y operación en terminal, optimizado explícitamente para el harness pi.
+- Uso intensivo de herramientas (tool calling / function calling) con menor número de llamadas por tarea (55-64 % menos que el base).
+- Razonamiento multi-paso y ejecución de agentes autónomos.
+- Entrada de imágenes (pipeline image-text-to-text) mediante el proyector mmproj.
+- Modo thinking configurable (`enable_thinking`); el adaptador fue entrenado y evaluado con thinking desactivado.
+- Decodificación especulativa mediante la capa MTP integrada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Agente de programacion local: el modelo puede ejecutar el bucle del agente pi sobre tareas de ingenieria de software, resolviendo issues y modificando repositorios con menos llamadas a herramientas, lo que reduce coste y latencia en entornos con memoria limitada.
-- Automatizacion de terminal: al estar especializado en tareas de terminal, encaja en flujos de administracion de sistemas y scripts donde el modelo interpreta la salida de comandos y decide el siguiente paso.
-- Asistente de codigo en estaciones de trabajo con GPU de consumo: las cuantizaciones IQ2_M (10,2 GB) y Q3_K_M (13,5 GB) permiten desplegar un agente de 27B en equipos de 16-24 GB de memoria.
-- Revision de capturas e interfaces: gracias al proyector de vision, puede analizar imagenes junto con texto, por ejemplo para interpretar errores mostrados en pantalla o diagramas.
-- Servicio de agente en servidor con llama-server: la capa MTP y los ficheros Q6_K/Q8_0 permiten montar un endpoint compatible con herramientas de agente manteniendo alta fidelidad respecto a BF16.
-- Prototipado en Apple Silicon: los builds MLX en repos separados y las cuantizaciones GGUF de este repositorio cubren desde 16 GB hasta 64 GB o mas de memoria unificada.
-- Evaluacion de ajustes por refuerzo: util para investigadores que quieran reproducir o comparar el efecto del entrenamiento AsyncGRPO sobre tareas de agente sin disponer de hardware de datacenter.
+- Agente de terminal autónomo: desplegado con llama-server y el harness pi, el modelo ejecuta comandos, inspecciona salidas y corrige errores en bucles multi-paso; sus resultados en Terminal-Bench 2.1 (55,8 %) lo hacen adecuado para automatizar tareas de administración y depuración.
+- Resolución de incidencias en repositorios (SWE-bench Pro): puede localizar el fallo, editar los ficheros afectados y validar el cambio, con un 62,7 % en la variante hard 51, lo que lo hace viable para triaje automatizado de issues.
+- Integración en pipelines de CI/CD: con tool calling y menos llamadas por tarea, encaja como paso de corrección automática de tests fallidos o de generación de parches antes de la revisión humana.
+- Asistente de programación local en estación de trabajo: la cuantización Q4_K_XL (17,7 GB) cabe en GPUs de 24-32 GB y permite autocompletado y refactorización sin enviar código a la nube.
+- Análisis de capturas y diagramas: gracias al proyector mmproj, puede recibir imágenes junto al texto, por ejemplo para interpretar errores en pantalla o diagramas de arquitectura durante una sesión de depuración.
+- Despliegue en hardware de consumo: la variante Q2_K_XL (9,9 GB) permite ejecutar el modelo en equipos con 16 GB de memoria, útil para prototipos y pruebas de agentes en local.
+- Servicio de agente en servidor: con Q8_0 (29,0 GB) y decodificación MTP en una GPU de 48 GB o superior, se obtiene la variante más fiel al original para entornos de producción.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por harness-hub para el adaptador, medidos bajo el agente pi con el modo thinking desactivado:
+Resultados publicados por harness-hub para el adaptador, con thinking desactivado bajo el harness pi, frente al modelo base:
 
 | Benchmark | Modelo base | Qwen3.8-27B-pi-adapted |
 |---|---|---|
-| Terminal-Bench 2.1 | 39,5% | 55,8% |
-| SWE-bench Pro (hard 51) | 29,4% | 62,7% |
-| Llamadas a herramientas por tarea | referencia | 55-64% menos |
+| Terminal-Bench 2.1 | 39,5 % | 55,8 % |
+| SWE-bench Pro (hard 51) | 29,4 % | 62,7 % |
+| Llamadas a herramientas por tarea | referencia | 55-64 % menos |
 
-Fidelidad de las cuantizaciones respecto a los pesos BF16 (mismo siguiente token y divergencia KL media):
-
-| Fichero | Tamano | Mismo siguiente token | KL media |
-|---|---|---|---|
-| Q6_K | 22,4 GB | 98,4% | 0,0038 |
-| Q8_0 | 29,0 GB | 99,2% | 0,0003 |
-| Q5_K_M | 19,5 GB | 97,1% (vs Q8_0) | 0,0052 (vs Q8_0) |
-| Q4_K_M | 16,8 GB | 94,2% | 0,0595 |
-| IQ4_XS | 15,3 GB | 94,1% (vs Q8_0) | 0,0197 (vs Q8_0) |
-| Q3_K_M | 13,5 GB | 93,1% (vs Q8_0) | 0,0804 (vs Q8_0) |
-| IQ3_XXS | 11,4 GB | 91,5% (vs Q8_0) | 0,1244 (vs Q8_0) |
-| IQ2_M | 10,2 GB | 89,6% (vs Q8_0) | 0,1715 (vs Q8_0) |
-
-Builds mix por tensor, comparados con la cuantizacion estandar equivalente:
-
-| Fichero | Tamano | KLD vs Q8_0 | Build estandar (tipo, tamano, KLD) |
-|---|---|---|---|
-| Q2_K_XL | 9,95 GB | 0,1308 | Q2_K, 10,95 GB, 0,1594 |
-| IQ3_XXS | 10,93 GB | 0,0874 | IQ3_XXS, 11,43 GB, 0,0952 |
-| Q3_K_XL | 13,15 GB | 0,0393 | Q3_K_M, 13,54 GB, 0,0538 |
-| Q4_K_XL | 17,66 GB | 0,0075 | Q4_K_M, 16,79 GB, 0,0160 |
-
-No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la información disponible resultados de MMLU, HumanEval, GSM8K ni de las cuantizaciones GGUF concretas sobre estos benchmarks.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: 10,2 GB (IQ2_M), 11,4 GB (IQ3_XXS), 13,5 GB (Q3_K_M), 15,3 GB (IQ4_XS), 16,8 GB (Q4_K_M), 19,5 GB (Q5_K_M), 22,4 GB (Q6_K), 29,0 GB (Q8_0); builds mix desde 9,95 GB (Q2_K_XL) hasta 17,66 GB (Q4_K_XL).
-- Proyector de vision adicional: 0,9 GB (`mmproj-Qwen3.8-27B-pi-F16.gguf`).
-- GPU recomendadas: no se especifican modelos concretos; el autor orienta las recomendaciones por cantidad de memoria (16, 24, 32, 48 y 64 GB o mas).
-- Cabe en GPU de consumo: si, con las cuantizaciones de menor tamano (IQ2_M, Q3_K_M, Q4_K_M) en tarjetas de 16-24 GB; Q6_K y Q8_0 requieren 24-32 GB o mas.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama y LM Studio para GGUF; mlx-lm, mlx-vlm y LM Studio MLX para los builds MLX.
-- Latencia y throughput: no disponibles; el autor indica que la capa MTP permite una decodificacion mas rapida en llama-server, pero sin cifras concretas.
+- VRAM estimada según fichero: Q2_K_XL 9,9 GB; IQ2_M 10,2 GB; IQ3_XXS 10,9 GB; Q3_K_XL 13,1 GB; Q3_K_M 13,5 GB; IQ4_XS 15,3 GB; Q4_K_M 16,8 GB; Q4_K_XL 17,7 GB; Q5_K_M 19,5 GB; Q6_K 22,4 GB; Q8_0 29,0 GB. Añadir 0,9 GB si se usa entrada de imágenes (mmproj F16).
+- Guía del autor por memoria del sistema: 16 GB → Q2_K_XL; 24 GB → Q3_K_XL; 32 GB → Q4_K_XL; 48 GB → Q6_K (recomendado); 64 GB o más → Q8_0.
+- GPU de consumo: cabe en RTX 4090 (24 GB) con Q4_K_XL o Q5_K_M; en GPUs de 16 GB, con Q3_K_XL o inferiores. En Mac con memoria unificada, el autor ofrece builds MLX de 2,5 a 8 bits y bf16.
+- GPU de centro de datos: A100 (40/80 GB) y H100 permiten Q8_0 con contexto largo; para Q6_K basta una GPU de 48 GB.
+- Despliegue: llama.cpp (llama-server), LM Studio y Ollama; el repositorio está etiquetado como compatible con endpoints. Para entrada de imágenes, cargar `-mm mmproj-Qwen3.8-27B-pi-F16.gguf`.
+- Aceleración: activar la capa MTP con `--spec-type draft-mtp` en llama-server para decodificación especulativa; el ejemplo del autor usa `-c 65536`.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-pi (este) | 27,3B | no disponible | Agente de codigo y terminal | Apache 2.0 | GGUF, MLX |
-| Qwen/Qwen3.8-27B (base) | 27,3B | no disponible | Proposito general | no disponible | safetensors y derivados |
-| harness-hub/Qwen3.8-27B-pi-adapted | 27,3B | no disponible | Agente de codigo (LoRA sin fusionar) | no disponible | adaptador |
-| unsloth/Qwen3.8-27B-GGUF | 27,3B | no disponible | Proposito general cuantizado | no disponible | GGUF |
+| Qwen3.8-27B-pi (este) | 27,3 B | no disponible | Agente de código y terminal (RL sobre Qwen3.8-27B) | Apache 2.0 | GGUF y MLX en Hugging Face |
+| Qwen/Qwen3.8-27B (base) | 27,3 B | no disponible | Modelo generalista multimodal | no disponible en la información | Hugging Face |
+| harness-hub/Qwen3.8-27B-pi-adapted | 27,3 B | no disponible | Adaptador LoRA del anterior | no disponible en la información | Hugging Face (requiere cargar LoRA) |
 
-No se dispone de datos de benchmarks comparativos con modelos de otros desarrolladores en la informacion proporcionada.
+No se dispone en la información proporcionada de datos de benchmarks de modelos de la competencia (por ejemplo, otras familias de agentes de código) para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El ajuste esta orientado a tareas de agente de codigo y terminal; su comportamiento en dominios generales puede diferir del modelo base sin ajustar.
-- Los benchmarks reportados (Terminal-Bench 2.1 y SWE-bench Pro) se midieron con el agente pi y con el modo thinking desactivado; no deben extrapolarse a otros arneses o configuraciones.
-- Las cuantizaciones de menor tamano (IQ2_M, IQ3_XXS, Q3_K_M) presentan divergencia KL apreciable respecto a Q8_0 (hasta 0,1715), lo que puede degradar la calidad en tareas complejas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, no cuantificado en la informacion disponible.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; conviene validar el comportamiento en castellano antes de usarlo en produccion.
-- Longitud de contexto: no disponible, lo que impide planificar tareas con prompts largos sin verificacion previa.
-- Licencia Apache 2.0, que permite uso comercial; no obstante, el modelo base y el adaptador deben revisarse por si incorporan terminos adicionales.
-- El autor declara no estar afiliado a unsloth, aunque la receta de cuantizacion por tensor sigue su publicacion.
+- El adaptador fue entrenado y evaluado con thinking desactivado; activar el modo thinking puede degradar el rendimiento esperado en tareas de agente.
+- Las cuantizaciones agresivas pierden fidelidad: Q2_K_XL conserva el 85,1 % del siguiente token (KL 0,1308) e IQ2_M el 89,6 % (KL 0,1715), lo que puede afectar a tareas de razonamiento largo.
+- El modelo está especializado en tareas de ingeniería de software y terminal; su comportamiento en dominios generales puede diferir del modelo base.
+- Riesgo de alucinación inherente a los LLM, especialmente en la generación de parches de código y comandos de terminal; se recomienda sandboxing y validación automática de los cambios.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles; no se garantiza un rendimiento uniforme fuera de los idiomas del entrenamiento.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.8-27B y del adaptador original.
+- El repositorio ocupa 191 GB; descargar solo los ficheros necesarios.
+- En equipos de 16 GB el autor advierte de que hay que cerrar otras aplicaciones y limitar el prompt a unos pocos miles de tokens.
 
 ## Enlaces
 
@@ -118,10 +98,4 @@ No se dispone de datos de benchmarks comparativos con modelos de otros desarroll
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Adaptador original: https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted
 - Agente pi: https://github.com/earendil-works/pi
-- Receta de cuantizacion de referencia: https://huggingface.co/unsloth/Qwen3.8-27B-GGUF
-- Builds MLX 6-bit: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-6bit
-- Builds MLX 2.5-bit: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-2.5bit
-- Builds MLX 3-bit: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-3bit
-- Builds MLX 4-bit: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-4bit
-- Builds MLX 8-bit: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-8bit
-- Perfil del autor: https://huggingface.co/netprojects
+- Builds MLX: https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-2.5bit · https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-3bit · https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-4bit · https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-6bit · https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-8bit · https://huggingface.co/netprojects/Qwen3.8-27B-pi-adapted-MLX-bf16

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "agibeliver/GigaChat4-37B-Abliterated",
+  "slug": "agibeliver-gigachat4-37b-abliterated",
+  "author": "agibeliver",
+  "url": "https://huggingface.co/agibeliver/GigaChat4-37B-Abliterated",
+  "created_at": "2026-12-03T07:58:17.000Z",
+  "updated_at": "2026-12-03T11:57:23.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gigachat4",
+    "text-generation",
+    "conversational",
+    "custom_code",
+    "ru",
+    "en",
+    "base_model:ai-sage/GigaChat4-37B-A4B-bf16",
+    "base_model:finetune:ai-sage/GigaChat4-37B-A4B-bf16",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 71636982069,
+  "storage_human": "71.6 GB",
+  "context_length": null,
+  "base_model": "ai-sage/GigaChat4-37B-A4B-bf16",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

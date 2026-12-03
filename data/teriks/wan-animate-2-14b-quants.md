@@ -2,85 +2,82 @@
 
 ## Resumen
 
-Teriks/Wan-Animate-2-14B-quants es un conjunto de cuantizaciones del transformer del modelo Wan-AI/Wan2.2-Animate-2-14B-Diffusers, un modelo de difusión para animación de vídeo. El autor, Teriks, publica 12 formatos GGUF (desde Q2_K hasta Q8_0, incluyendo IQ4_NL e IQ4_XS) y dos cuantizaciones en safetensors para ComfyUI (float8_e4m3fn e int8_tensorwise), generadas con la herramienta dgenerate 6.0.0. No se trata de un modelo nuevo, sino de una redistribución optimizada para inferencia con memoria reducida.
+Teriks/Wan-Animate-2-14B-quants es un repositorio de cuantizaciones del modelo Wan-AI/Wan2.2-Animate-2-14B-Diffusers, un modelo de difusion de 14B parametros orientado a la animacion y generacion de video. El autor, Teriks, no entrena el modelo base: produce versiones comprimidas de su componente `transformer` para que pueda ejecutarse en hardware con VRAM limitada, empleando la herramienta dgenerate 6.0.0.
 
-El modelo base es Wan2.2-Animate-2-14B, que según el recuento real de parámetros del repositorio (safetensors) contiene 16.394.878.784 parámetros, lo que corresponde a la variante "14B" del transformer de difusión. Este repositorio no incluye el pipeline completo (VAE, text encoder, scheduler), solo el componente `transformer`; para usarlo hay que mantener el repositorio original como modelo y cargar el archivo cuantizado con la opción de componente correspondiente.
+El repositorio ofrece doce formatos GGUF (desde Q2_K hasta IQ4_XS) y dos cuantizaciones safetensors para ComfyUI (float8_e4m3fn e int8_tensorwise). Los tensores siguen el layout de ComfyUI (`--comfy`), de modo que los ficheros estan pensados para cargarse junto al repositorio original como modelo base, no de forma autonoma.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de animación de vídeo de gran tamaño en hardware más modesto, especialmente en ComfyUI con ComfyUI-GGUF. La licencia no está declarada en el repositorio, pero el autor indica que se aplica la licencia del modelo fuente, por lo que conviene consultarla en el repositorio original.
+Es relevante porque reduce el peso del transformer desde los aproximadamente 16.394 millones de parametros del modelo original hasta ficheros de entre 5,0 GB (Q2_K) y 16,2 GB (Q8_0), lo que acerca la animacion por difusion a GPUs de consumo. El repositorio acumula cerca de 9.877 descargas desde su creacion el 20 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión (componente `transformer` de Wan2.2-Animate-2-14B-Diffusers) |
-| Parametros totales | 16.394.878.784 (dato real del repositorio safetensors) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | No disponible (modelo de difusion; el repositorio solo cuantiza el componente `transformer`) |
+| Parametros totales | 16.394.878.784 |
+| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | GGUF: Q2_K, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q5_K, Q6_K, Q8_0, IQ4_NL, IQ4_XS; safetensors ComfyUI: float8_e4m3fn, int8_tensorwise |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible en el repositorio; se aplica la licencia del modelo fuente Wan-AI/Wan2.2-Animate-2-14B-Diffusers |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (se indica que aplica la licencia del modelo de origen) |
 | Formato de pesos | GGUF y safetensors (ComfyUI) |
-| Tamano del repositorio | 157,8 GB |
-| Modelo base | Wan-AI/Wan2.2-Animate-2-14B-Diffusers |
-| Herramienta de cuantizacion | dgenerate 6.0.0 |
-| Layout de tensores | ComfyUI (`--comfy`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del componente cuantizado es la del transformer de difusión de Wan2.2-Animate-2-14B. No se dispone de información detallada en la model card sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO; estos datos corresponden al modelo base y no están incluidos en la información proporcionada.
+El repositorio no entrena ningun modelo: es un artefacto de cuantizacion. El modelo base es Wan-AI/Wan2.2-Animate-2-14B-Diffusers, un modelo de difusion de 14B parametros para animacion de video, del que aqui solo se procesa el submodulo `transformer`. La ficha del autor no detalla la arquitectura interna (tipo de bloques, atencion, mecanismo de difusion) ni los datos de entrenamiento del modelo original.
 
-La innovación técnica de este repositorio es la cuantización del transformer en 12 formatos GGUF y dos formatos safetensors para ComfyUI, generados con dgenerate 6.0.0. Los nombres de los tensores siguen el layout de ComfyUI, y los archivos GGUF incluyen un key map para que ComfyUI y ComfyUI-GGUF puedan cargarlos. Si un componente no tiene key map, la carga produce un error. No se documentan innovaciones adicionales como decodificación especulativa o atención lineal en esta información.
+La innovacion tecnica del repositorio es el proceso de cuantizacion realizado con dgenerate 6.0.0, que genera los tensores con la nomenclatura de ComfyUI (opcion `--comfy`). Un detalle relevante: la normalizacion de atencion cruzada de cada bloque se almacena como `blocks.<N>.norm3`, y las copias descargadas antes del 30 de noviembre de 2026 guardaban ese peso como `blocks.<N>.norm2`, por lo que deben sustituirse por los ficheros actuales. ComfyUI y ComfyUI-GGUF cargan los ficheros que disponen de key map para la arquitectura; un componente sin key map se considera error.
 
 ## Capacidades
 
-- Generación de animación de vídeo a partir de un modelo de difusión Wan2.2-Animate.
-- Ejecución del componente transformer en ComfyUI mediante ComfyUI-GGUF o safetensors cuantizados.
-- Carga con dgenerate usando el repositorio original como modelo y el archivo cuantizado como componente.
-- Cuantizaciones de 2 a 8 bits para ajustar el equilibrio entre calidad y memoria.
-- No se dispone de información sobre tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües, visión, audio o thinking mode; estas capacidades no están documentadas en la model card.
+- Animacion y generacion de video por difusion a partir del modelo base Wan2.2-Animate-2-14B (la cuantizacion conserva las capacidades del original en la medida en que la compresion lo permita).
+- Carga en ComfyUI mediante ComfyUI-GGUF o mediante los safetensors float8/int8.
+- Uso como pesos cuantizados del componente `transformer` junto al repositorio original como modelo base.
+- Compatibilidad con el ecosistema dgenerate.
+- No se documentan capacidades de texto, razonamiento, codigo, tool calling, agentes ni multilingues: es un modelo de difusion, no un LLM.
 
 ## Casos de uso
 
-- Animación de personajes en ComfyUI: cargar `transformer-Q8_0-comfy.gguf` o `transformer-float8_e4m3fn-comfy.safetensors` junto al repositorio base para generar animaciones con menor uso de VRAM que el modelo original.
-- Prototipado en GPU de consumo: usar `transformer-Q4_K-comfy.gguf` (8,6 GB) o `transformer-IQ4_XS-comfy.gguf` (8,1 GB) para probar el pipeline en tarjetas con 12-16 GB de VRAM.
-- Despliegue en entornos con memoria limitada: emplear `transformer-Q2_K-comfy.gguf` (5,0 GB) para pruebas rápidas o generación de baja resolución donde la fidelidad no sea crítica.
-- Integración en pipelines de dgenerate: usar el comando documentado con `--sub-command quantize` para regenerar o adaptar cuantizaciones a otros formatos.
-- Evaluación comparativa de cuantizaciones: ejecutar el mismo prompt con Q4_0, Q5_K y Q8_0 para medir la degradación de calidad frente al coste de memoria.
-- Distribución de modelos en entornos con ancho de banda limitado: elegir el archivo GGUF más pequeño que mantenga una calidad aceptable para reducir el tamaño de descarga frente a los 157,8 GB del repositorio completo.
+- Animacion de personajes en ComfyUI: cargar el GGUF Q8_0 o Q6_K junto al repositorio base para generar animaciones con calidad cercana al original en GPUs de 24 GB.
+- Prototipado en GPU de consumo: usar Q4_K (8,6 GB) o IQ4_XS (8,1 GB) para iterar rapidamente en una RTX 4090 o similar, sacrificando algo de fidelidad a cambio de menor VRAM.
+- Pruebas en hardware muy limitado: Q2_K (5,0 GB) permite validar pipelines y flujos de trabajo en GPUs con poca memoria antes de escalar a cuantizaciones mayores.
+- Despliegue en produccion con ComfyUI: los safetensors float8_e4m3fn e int8_tensorwise (15,3 GB cada uno) ofrecen una via de precision reducida integrada en el cargador nativo de ComfyUI.
+- Integracion en pipelines automatizados con dgenerate: el mismo conjunto de pesos puede invocarse desde scripts de generacion por lotes.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye doce variantes GGUF, lo que permite medir el impacto de cada nivel de compresion sobre la calidad de la animacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el transformer: aproximadamente 5,0 GB (Q2_K), 6,6 GB (Q3_K), 8,1-8,6 GB (IQ4_XS, IQ4_NL, Q4_0, Q4_K), 9,6 GB (Q4_1), 10,5 GB (Q5_0, Q5_K), 11,5 GB (Q5_1), 12,5 GB (Q6_K), 15,3 GB (float8_e4m3fn, int8_tensorwise) y 16,2 GB (Q8_0). Hay que sumar la memoria del VAE, el text encoder y el resto del pipeline.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, las cuantizaciones Q4 y Q5 podrían caber en GPU de consumo con 12-16 GB, y Q8_0 o los safetensors en GPU de 24 GB o superiores; esta estimación es orientativa y no está confirmada por el autor.
-- Opciones de despliegue: ComfyUI con ComfyUI-GGUF, dgenerate 6.0.0 y carga de safetensors cuantizados en ComfyUI.
+- VRAM estimada para el transformer cuantizado: aproximadamente 5,0 GB (Q2_K), 6,6 GB (Q3_K), 8,1-8,6 GB (IQ4_XS, IQ4_NL, Q4_0, Q4_K), 9,6 GB (Q4_1), 10,5 GB (Q5_0, Q5_K), 11,5 GB (Q5_1), 12,5 GB (Q6_K), 15,3 GB (float8_e4m3fn, int8_tensorwise) y 16,2 GB (Q8_0). Hay que sumar la memoria de los demas componentes del pipeline de difusion, no incluidos en este repositorio.
+- GPU recomendadas: no especificadas por el autor. Por tamano, las variantes Q4 y Q5 encajan en GPUs de 16-24 GB (RTX 4090, RTX 4080, A5000); Q8_0 y los safetensors requieren 24 GB o mas (RTX 4090, A100, H100).
+- GPU de consumo: si, las cuantizaciones Q2_K a Q5_K caben en tarjetas de 8-16 GB segun la variante y el resto del pipeline.
+- Opciones de despliegue: ComfyUI con ComfyUI-GGUF (GGUF), ComfyUI con safetensors nativos (float8/int8) y dgenerate.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formatos | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato | Contexto | Licencia | Notas |
 |---|---|---|---|---|---|
-| Teriks/Wan-Animate-2-14B-quants | 16.394.878.784 | no disponible | GGUF (12) y safetensors (2) | la del modelo fuente | Hugging Face |
-| Wan-AI/Wan2.2-Animate-2-14B-Diffusers | no disponible en esta ficha | no disponible | safetensors originales | no disponible en esta ficha | Hugging Face |
-| Otras cuantizaciones de Wan2.2-Animate | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Teriks/Wan-Animate-2-14B-quants | 16.394.878.784 | GGUF, safetensors | No disponible | La del modelo base (no disponible) | Cuantizacion del transformer de Wan2.2-Animate-2-14B |
+| Wan-AI/Wan2.2-Animate-2-14B-Diffusers | 14B (segun nombre) | Diffusers/safetensors | No disponible | No disponible | Modelo base sin cuantizar; mayor VRAM |
+| Otras cuantizaciones GGUF de Wan2.2-Animate | No disponible | GGUF | No disponible | No disponible | No se dispone de datos en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de informacion suficiente para comparar rendimiento con alternativas.
 
 ## Limitaciones y advertencias
 
-- Solo se cuantiza el componente `transformer`; el resto del pipeline (VAE, text encoder, scheduler) debe tomarse del repositorio original.
-- Los archivos GGUF requieren un key map para la arquitectura; un componente sin key map produce un error al cargar.
-- La cuantización a 2-4 bits puede degradar la calidad de la animación generada; no se documentan métricas de degradación.
-- La licencia no está declarada en el repositorio; el autor remite a la licencia del modelo fuente, que debe verificarse antes de cualquier uso comercial.
-- No se dispone de información sobre sesgos, riesgo de alucinación, limitaciones de contexto o idioma del modelo base en la información proporcionada.
-- El repositorio ocupa 157,8 GB e incluye archivos de ejecuciones de cuantización anteriores; conviene descargar solo el archivo necesario.
-- No se documentan requisitos mínimos de hardware ni latencias, por lo que las estimaciones de VRAM son orientativas.
+- La cuantizacion introduce perdida de calidad respecto al modelo original; las variantes Q2_K y Q3_K son las mas agresivas y pueden degradar la fidelidad de la animacion.
+- Los ficheros no son autonomos: deben usarse junto al repositorio Wan-AI/Wan2.2-Animate-2-14B-Diffusers, del que se toma la configuracion.
+- Las copias descargadas antes del 30 de noviembre de 2026 contienen el peso `blocks.<N>.norm2` en lugar de `blocks.<N>.norm3` y deben reemplazarse.
+- La licencia no se especifica en el repositorio; se indica que aplica la del modelo de origen, por lo que el uso comercial depende de los terminos de Wan-AI/Wan2.2-Animate-2-14B-Diffusers.
+- No se documentan sesgos, idiomas ni riesgos de alucinacion, al no ser un modelo de lenguaje.
+- El repositorio ocupa 315,7 GB en total por acumular todas las variantes; la descarga selectiva de un solo fichero es lo recomendable.
+- No hay garantias de compatibilidad fuera de ComfyUI y dgenerate segun la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Teriks/Wan-Animate-2-14B-quants
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-Animate-2-14B-Diffusers
-- Herramienta dgenerate: https://github.com/Teriks/dgenerate
+- Herramienta de cuantizacion dgenerate: https://github.com/Teriks/dgenerate

@@ -2,90 +2,88 @@
 
 ## Resumen
 
-OrcaSAQ-2-Cyber-27B-Uncensored-GGUF es una cuantización de precisión mixta del modelo orcarouter/Qwen3.8-27B-Uncensored, publicada por el propio autor orcarouter. Se distribuye exclusivamente en formato GGUF para su uso con llama.cpp y derivados, e incorpora una estrategia de cuantización denominada SAQ-2 (mixed-precision) con calibración mediante imatrix. El modelo base parte de la familia Qwen3.8 (también etiquetada como qwen3_5 en los tags) y ha sido sometido a un proceso de "abliteration" para eliminar los mecanismos de rechazo, de ahí la etiqueta uncensored.
+OrcaSAQ-2-Cyber-27B-Uncensored-GGUF es una cuantizacion GGUF de precision mixta (SAQ-2) del modelo base orcarouter/Qwen3.8-27B-Uncensored, un transformer denso de 27.320.697.856 parametros derivado de la familia Qwen. El autor, orcarouter, publica esta version optimizada para llama.cpp con el objetivo de reducir el peso en disco y memoria frente a los pesos originales, manteniendo las capacidades de razonamiento, function calling y contexto largo del modelo base. El repositorio ocupa 15,7 GB y acumula 8.471 descargas y 619 likes, lo que indica una adopcion notable dentro de la comunidad de inferencia local.
 
-Con 27.320.697.856 parámetros totales (aproximadamente 27,3 mil millones) y un repositorio de 15,7 GB, se posiciona en la franja de modelos densos de gran tamaño aptos para despliegue en una sola GPU de 80 GB o en configuraciones multi-GPU consumer. Los tags declaran soporte de razonamiento, function calling, contexto largo y una variante de decodificación denominada dflash2, además de compatibilidad con endpoints.
+El modelo se distribuye en variantes "uncensored" y "abliterated", es decir, con las capas de rechazo atenuadas mediante tecnicas de abliteration, y esta orientado a casos de uso donde el filtrado por defecto resulta limitador (analisis de seguridad, red teaming, generacion creativa sin restricciones). Soporta ingles y chino, e incluye etiquetas de razonamiento, function calling y long-context. La licencia es Apache 2.0, aunque el acceso al repositorio esta restringido (gated) y requiere aceptar condiciones en Hugging Face.
 
-Su relevancia actual radica en la combinación de tres factores poco habituales: cuantización mixta optimizada por capas, eliminación de restricciones de contenido y soporte declarado de tool calling y razonamiento multi-paso, lo que lo hace atractivo para entornos de investigación que requieren modelos sin filtros y para pipelines de agentes que necesitan contexto extendido. El acceso es restringido (gated) y requiere aceptar las condiciones en Hugging Face.
+La relevancia actual radica en que combina un tamano de 27B —manejable en GPUs de gama alta de consumo con cuantizaciones agresivas— con tecnicas de cuantizacion de precision mixta guiadas por imatrix, que preservan mejor las capas sensibles que una cuantizacion uniforme. Es, por tanto, una opcion practica para despliegues locales de razonamiento y agentes sin depender de API externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen3.8 / qwen3_5); detalles de capas y atención no disponibles |
-| Parametros totales | 27.320.697.856 (27,3 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible (el tag long-context confirma soporte extendido, sin cifra publicada) |
-| Tipos de cuantizacion | GGUF con esquema mixto SAQ-2 (mixed-precision) calibrado con imatrix; niveles concretos (Q4_K_M, Q5_K_M, etc.) no disponibles |
-| Idiomas soportados | Inglés (en), chino (zh) |
+| Arquitectura | Transformer denso (familia Qwen, tag qwen3_5 / qwen3.8) |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (el modelo declara soporte long-context, sin cifra publicada) |
+| Tipos de cuantizacion | GGUF de precision mixta (SAQ-2), calibrado con imatrix; niveles concretos no disponibles |
+| Idiomas soportados | en, zh |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (exclusivamente; no se distribuyen safetensors en este repo) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del checkpoint orcarouter/Qwen3.8-27B-Uncensored, que a su vez deriva de la familia Qwen3.8 de Alibaba. La arquitectura subyacente es un transformer denso de 27,3 mil millones de parámetros; no se dispone de información detallada sobre número de capas, dimensión oculta, configuración de atención (GQA/MHA) ni tipo de positional encoding en la información proporcionada.
+El modelo base es un transformer denso de 27.320.697.856 parametros perteneciente a la familia Qwen (etiquetado como qwen3_5 y qwen3.8 en los metadatos). No se dispone de informacion publicada sobre el numero de tokens de entrenamiento, la composicion del dataset ni las etapas de alineacion (RLHF, DPO) aplicadas al modelo original. La variante "Uncensored" del modelo base implica la eliminacion o atenuacion de las capas de rechazo, presumiblemente mediante abliteration, una tecnica que identifica y neutraliza las direcciones de activacion asociadas al comportamiento de negativa.
 
-El proceso de entrenamiento del modelo base incluye un paso de abliteration, técnica que identifica y neutraliza las direcciones de activación asociadas a la negativa a responder, dando lugar a la variante "Uncensored". Sobre el checkpoint resultante, orcarouter aplicó una cuantización de precisión mixta SAQ-2 con calibración imatrix, que asigna distintos bits por capa o tensor según su sensibilidad, preservando mayor precisión en las capas críticas. Los tags mencionan "dflash2", presumiblemente una variante de decodificación especulativa o acelerada, aunque no se documenta su funcionamiento. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+La innovacion tecnica de esta publicacion es la cuantizacion SAQ-2: una estrategia de precision mixta que asigna distintos anchos de bits a distintas capas o tensores segun su sensibilidad, usando una matriz de importancia (imatrix) calculada sobre un corpus de calibracion. Frente a una cuantizacion uniforme, este enfoque busca conservar la calidad en las capas criticas para el razonamiento y el function calling mientras comprime con mas agresividad las capas menos sensibles. El resultado es un unico archivo GGUF de 15,7 GB para 27B de parametros, lo que equivale a una media efectiva de aproximadamente 4,6 bits por parametro. No se detalla la composicion del corpus de calibracion ni los niveles de cuantizacion publicados.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento explícito (tag reasoning), con soporte de modo de pensamiento.
-- Function calling / tool calling, según los tags del repositorio.
-- Razonamiento multi-paso orientado a agentes.
-- Contexto largo (tag long-context), adecuado para documentos extensos y conversaciones prolongadas.
-- Respuestas sin filtros de contenido (abliterated/uncensored): no aplica rechazo por políticas de seguridad del modelo base.
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que facilita su despliegue tras APIs compatibles con OpenAI.
-- Inferencia vía llama.cpp y ecosistema GGUF.
+- Generacion de texto conversacional multi-turno en ingles y chino.
+- Razonamiento explicito (tag "reasoning"), con cadenas de pensamiento antes de la respuesta final.
+- Function calling / tool calling, apto para integracion en pipelines de agentes.
+- Razonamiento multi-paso y uso de herramientas en tareas de agente.
+- Contexto largo (tag "long-context"), aunque sin cifra oficial de tokens.
+- Generacion de codigo y matematicas (capacidad esperada por la familia Qwen; sin benchmarks publicados en la informacion disponible).
+- Modo sin censura (abliterated): responde sin las negativas por defecto del modelo alineado.
+- Inferencia via llama.cpp y ecosistema GGUF (Ollama, LM Studio, servidores compatibles con endpoints).
 
 ## Casos de uso
 
-- Investigación en seguridad de IA: el modelo permite estudiar comportamientos sin filtros, generar conjuntos de datos de red teaming y analizar cómo la abliteration afecta a la calidad y coherencia de las respuestas en comparación con el modelo original.
-- Agentes autónomos con tool calling: gracias al soporte declarado de function calling y razonamiento multi-paso, puede integrarse en bucles de agente que consultan APIs, ejecutan código o recuperan información de bases de datos, con el contexto largo como ventaja para mantener el estado de la conversación.
-- Análisis de documentos extensos en inglés y chino: el tag long-context permite procesar contratos, informes técnicos o expedientes completos en una sola pasada, resumiendo y extrayendo entidades sin fragmentación.
-- Asistencia a la escritura creativa sin restricciones: útil para guionistas e investigadores que necesitan explorar narrativas que los modelos alineados rechazan, en un entorno controlado y con revisión humana.
-- Despliegue local en estaciones de trabajo: al distribuirse en GGUF, puede ejecutarse con llama.cpp u Ollama en equipos con GPU consumer de gama alta, sin depender de servicios en la nube ni de conectividad.
-- Generación de código y explicaciones técnicas: el modelo base Qwen tiene buen desempeño en código; esta variante puede emplearse en asistentes de programación internos donde se requiera ausencia de filtros en las respuestas.
-- Evaluación comparativa de cuantizaciones: el esquema SAQ-2 con imatrix permite a investigadores medir la degradación de precisión frente al modelo en fp16/bf16 en tareas de razonamiento y código.
+- Red teaming y evaluacion de seguridad: el caracter abliterated permite generar respuestas que un modelo alineado rechazaria, lo que facilita probar defensas y clasificadores de contenido en entornos controlados.
+- Analisis de contenido sensible: en moderacion o investigacion de discurso, el modelo puede procesar y describir material que otros modelos filtran, con la supervision humana correspondiente.
+- Agentes locales con function calling: al soportar tool calling y contexto largo, puede orquestar llamadas a APIs y bases de datos en un servidor llama.cpp sin salida a la nube.
+- Asistente de codigo en local: 27B en GGUF cabe en una RTX 4090 con cuantizacion agresiva, lo que permite autocompletado y refactorizacion sin enviar codigo propietario a terceros.
+- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa con tematicas adultas o controvertidas que los modelos alineados suavizan.
+- Razonamiento multi-paso en documentacion tecnica larga: el soporte de contexto extendido permite resumir y cruzar informacion de manuales o expedientes extensos.
+- Despliegue en infraestructura propia con requisitos de soberania de datos: al ser Apache 2.0 y ejecutarse con llama.cpp, encaja en entornos con restricciones de residencia de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 27,3 B parámetros, en Q4 aproximadamente 15-16 GB, en Q5 en torno a 19-20 GB, en Q8 cerca de 29 GB y en fp16 unos 55 GB. Los niveles exactos del esquema SAQ-2 no están publicados.
-- GPU recomendadas: A100 80 GB o H100 para fp16 sin cuantizar; A100 40 GB, L40S o RTX 6000 Ada para Q8; RTX 4090 (24 GB) para Q4/Q5 con contexto moderado.
-- Cabe en GPU consumer: sí, en RTX 4090, RTX 3090 y RTX 4080 (16 GB) con cuantizaciones Q4 y contexto reducido; en GPUs de 12 GB solo con cuantizaciones agresivas y contexto muy limitado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con la API de OpenAI que acepten GGUF.
-- Latencia y throughput: no disponibles; dependerán de la cuantización, la GPU y la longitud de contexto.
+- VRAM estimada: el repositorio pesa 15,7 GB, por lo que la inferencia completa requiere al menos unos 16-18 GB de VRAM (pesos mas KV cache). Con cuantizaciones mas agresivas dentro del mismo repo (si existen) el requisito baja, pero no se detallan los niveles.
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para el archivo completo con contexto moderado. En GPUs de 16 GB (RTX 4080, 4060 Ti 16 GB) puede requerir offloading parcial a CPU.
+- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) y potencialmente en RTX 4080/4060 Ti 16 GB con contexto reducido u offloading.
+- Opciones de despliegue: llama.cpp (nativo), Ollama, LM Studio, servidores compatibles con endpoints (el repo incluye el tag endpoints_compatible), y potencialmente vLLM si se convierte el GGUF (no confirmado).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| OrcaSAQ-2-Cyber-27B-Uncensored-GGUF | 27,3 B | No disponible (long-context) | Apache 2.0 | GGUF | Abliterated, cuantización mixta SAQ-2, tool calling |
-| Qwen3.8-27B-Uncensored (base) | 27,3 B | No disponible | Apache 2.0 | Safetensors | Checkpoint original sin cuantizar |
-| Qwen3 (modelos densos de la familia) | Variable (hasta ~32 B) | Hasta 128K en algunas variantes | Apache 2.0 | Safetensors, GGUF | Alineados, con filtros de seguridad |
-| Llama 3.x 27-32B (referencia de categoría) | 27-32 B | 128K en variantes recientes | Llama Community License | Safetensors, GGUF | Ecosistema amplio, licencia no Apache |
+| OrcaSAQ-2-Cyber-27B-Uncensored-GGUF | 27,3B | no disponible | Apache 2.0 | GGUF | Abliterated, precision mixta SAQ-2, gated |
+| Modelo base Qwen3.8-27B-Uncensored | 27,3B | no disponible | no disponible | safetensors (presumible) | Pesos originales; esta publicacion es su cuantizacion |
+| Alternativas de 27B-32B GGUF de la familia Qwen | ~27-32B | variable | Apache 2.0 (segun variante) | GGUF | No se dispone de datos concretos de benchmarks para comparar rendimiento |
+
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la informacion proporcionada, por lo que la comparacion cuantitativa de rendimiento no esta disponible.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration puede degradar la coherencia, la precisión factual y la capacidad de seguir instrucciones complejas; conviene validar el modelo en la tarea concreta antes de usarlo en producción.
-- Riesgo elevado de alucinación, especialmente en dominios especializados y con contexto largo; no se han publicado evaluaciones de fidelidad.
-- Ausencia de filtros de seguridad: puede generar contenido dañino, ilegal o sesgado; el despliegue exige moderación externa y revisión humana.
-- Sesgos heredados del corpus de entrenamiento de Qwen, con posible infrarrepresentación de culturas distintas de la china y la anglosajona.
-- Soporte limitado a inglés y chino; el rendimiento en castellano no está garantizado ni documentado.
-- Licencia Apache 2.0 permite uso comercial, pero el acceso al repositorio es restringido (gated) y requiere aceptar condiciones en Hugging Face.
-- No se dispone de información sobre la longitud exacta de contexto soportada ni sobre el impacto de la cuantización mixta en tareas de razonamiento largo.
-- La etiqueta "Cyber" en el nombre sugiere un enfoque hacia seguridad ofensiva o análisis de ciberseguridad, pero no se documenta qué ajuste específico se aplicó; no debe asumirse una especialización real sin verificación.
+- Modelo abliterated: la eliminacion de las capas de rechazo implica que puede generar contenido danino, ilegal o inseguro sin filtro. Requiere supervision humana y politicas de uso estrictas en produccion.
+- Riesgo de alucinacion: como todo LLM de 27B, puede inventar hechos, citas o APIs; no hay benchmarks publicados que cuantifiquen su fiabilidad.
+- Idiomas: solo ingles y chino declarados; el rendimiento en castellano no esta garantizado ni evaluado.
+- Contexto: aunque se anuncia long-context, no se publica la cifra oficial de tokens, lo que impide dimensionar la KV cache y planificar el despliegue.
+- Licencia: Apache 2.0 permite uso comercial, pero el acceso esta gated y el modelo base tiene su propia licencia (no verificada); conviene revisar las condiciones del modelo base antes de redistribuir.
+- Cuantizacion de precision mixta: la calidad puede degradarse de forma no uniforme respecto al modelo original; no se publican evaluaciones comparativas entre el GGUF y los pesos completos.
+- Sin datos de benchmarks: no es posible validar afirmaciones de rendimiento en razonamiento, codigo o matematicas.
+- Repositorio gated: la descarga requiere aceptar condiciones, lo que puede complicar automatizaciones y despliegues en CI.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/orcarouter/OrcaSAQ-2-Cyber-27B-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/orcarouter/OrcaSAQ-2-Cyber-27B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/orcarouter/Qwen3.8-27B-Uncensored
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
-- Familia Qwen (referencia): https://huggingface.co/Qwen
-- Paper de abliteration (referencia metodológica): no disponible en la información proporcionada
-- Blog o demo oficial: no disponible en la información proporcionada
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- No se han encontrado papers, blogs ni demos adicionales en la informacion disponible.

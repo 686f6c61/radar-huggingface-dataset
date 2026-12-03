@@ -2,98 +2,91 @@
 
 ## Resumen
 
-`mradermacher/Qwen2.5-32B-Instruct-SOM-heretic-i1-GGUF` es una cuantizacion en formato GGUF del modelo `richardyoung/Qwen2.5-32B-Instruct-SOM-heretic`, un fine-tuning de tipo "abliterated/heretic" sobre Qwen2.5-32B-Instruct. El autor de la cuantizacion es mradermacher, conocido por publicar versiones GGUF de modelos de la comunidad con una matriz de cuantizaciones amplia (Q2 a Q6, incluyendo variantes i-quant e IQ). El modelo base subyacente es Qwen2.5-32B-Instruct, desarrollado por Alibaba Qwen, un transformer denso de 32 mil millones de parametros con una ventana de contexto nativa de 32.768 tokens (extensible a 131.072 mediante YaRN).
+Qwen2.5-32B-Instruct-SOM-heretic-i1-GGUF es una cuantización en formato GGUF del modelo richardyoung/Qwen2.5-32B-Instruct-SOM-heretic, un derivado "abliterated" (con los mecanismos de rechazo eliminados) del Qwen2.5-32B-Instruct de Alibaba. El trabajo de cuantización lo firma mradermacher, especialista habitual en publicar versiones GGUF de modelos de la comunidad, usando cuantización con matriz de importancia (imatrix) para preservar la calidad en tamaños reducidos.
 
-El prefijo "heretic" hace referencia a una tecnica de "abliteration" orientada a eliminar o reducir los mecanismos de rechazo del modelo alineado, de modo que responda a peticiones que el modelo original rechazaria. Se trata, por tanto, de una variante sin las salvaguardas de alineamiento habituales, pensada para investigacion sobre comportamiento de modelos y para usos donde el filtrado estandar resulta limitante. El sufijo "SOM" corresponde a la convencion de nomenclatura del autor del fine-tuning y no se detalla en la informacion disponible.
+El modelo base parte de la arquitectura transformer densa de Qwen2.5 con 32.763.876.352 parámetros (aproximadamente 32,8 mil millones), orientada a conversación e instrucciones. El proceso "heretic" del autor original elimina las respuestas de rechazo, lo que convierte al modelo en un sistema sin censura alineada, pensado explícitamente para investigación en seguridad de IA, red-teaming y evaluación.
 
-La relevancia de esta ficha es doble: por un lado, documenta un artefacto de cuantizacion practico para desplegar un modelo de 32B en hardware de consumo o servidor modesto; por otro, advierte de que se trata de un modelo sin alineamiento de seguridad, con implicaciones claras para produccion. Los metadatos de Hugging Face indican 0 descargas y 0 likes en el momento de la consulta, y el tamano del repo figura como 0.0 GB, lo que sugiere que los pesos pueden no estar completamente subidos o que los metadatos estan incompletos.
+Su relevancia práctica radica en que permite ejecutar un modelo de 32B en hardware de consumo mediante cuantizaciones que van desde aproximadamente 7,4 GB (IQ1_S) hasta el rango de 20 GB en Q4_K_M, manteniendo el contexto nativo de Qwen2.5 de 128.000 tokens. La licencia declarada es Apache 2.0, aunque el modelo base incluye un gating de acceso con compromiso de uso lícito.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5), decodificador autorregresivo con RoPE, SwiGLU y RMSNorm |
-| Parametros totales | 32.500 millones (modelo base Qwen2.5-32B); el dato "7.476.928" del repo corresponde a otro artefacto y no al modelo |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 32.768 tokens nativos; 131.072 con YaRN (segun especificaciones de Qwen2.5-32B-Instruct) |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M |
-| Idiomas soportados | no disponible en la model card; el base Qwen2.5 soporta principalmente ingles y chino, con cobertura multilingue parcial |
-| Licencia | no disponible (el base Qwen2.5-32B-Instruct se distribuye bajo Apache 2.0, pero la licencia del fine-tuning heretic no se especifica) |
-| Formato de pesos | GGUF (cuantizaciones con imatrix/weighted) |
+| Arquitectura | Transformer denso (Qwen2.5), derivado abliterated del Qwen2.5-32B-Instruct |
+| Parámetros totales | 32.763.876.352 (32,8B) |
+| Parámetros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la información proporcionada (el Qwen2.5-32B-Instruct base soporta 128.000 tokens) |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0 (y siguientes en el listado) |
+| Idiomas soportados | Inglés (declarado en la model card) |
+| Licencia | Apache 2.0 (con gating de acceso en el modelo base) |
+| Formato de pesos | GGUF (con fichero imatrix incluido) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen2.5-32B-Instruct, un transformer denso de 32B parametros con atencion por cabezas agrupadas (GQA), RoPE, activacion SwiGLU y normalizacion RMSNorm. Qwen2.5 se entreno sobre un corpus de aproximadamente 18 billones de tokens, con una fase de post-entrenamiento que incluye SFT y optimizacion por preferencias (DPO/RLHF segun la documentacion de Qwen). La ventana de contexto nativa es de 32.768 tokens, ampliable a 131.072 con escalado YaRN.
+El modelo es una cuantización GGUF del checkpoint richardyoung/Qwen2.5-32B-Instruct-SOM-heretic, que a su vez deriva del Qwen2.5-32B-Instruct. La arquitectura subyacente es un transformer denso decoder-only de Qwen2.5, con 32,8B parámetros. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento del modelo original ni sobre la composición del dataset.
 
-Sobre esa base, `richardyoung/Qwen2.5-32B-Instruct-SOM-heretic` aplica una tecnica de abliteration/heretic: se identifican las direcciones de activacion asociadas al rechazo y se proyectan fuera de los pesos, de modo que el modelo pierde parte de su comportamiento de negativa. No se dispone de informacion sobre el dataset exacto, el numero de pasos ni la metodologia concreta empleada por el autor del fine-tuning. La cuantizacion de mradermacher usa imatrix (matriz de importancia) para las variantes IQ y weighted quants, lo que mejora la calidad en tasas de bits bajas.
+La innovación principal del derivado es el proceso "heretic" (abliteration), que modifica los pesos para eliminar la tendencia a rechazar peticiones, dando lugar a un modelo "uncensored/decensored". mradermacher aplica cuantización con matriz de importancia (imatrix) generada específicamente para este modelo, lo que mejora la fidelidad de las cuantizaciones de baja precisión respecto a cuantizaciones estáticas. El repositorio incluye el fichero imatrix para que terceros puedan generar sus propias cuantizaciones. No se documentan en la información disponible detalles sobre RLHF, DPO u otras etapas de alineación posteriores al modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-turno en ingles y chino principalmente, con soporte parcial de otros idiomas.
-- Generacion de codigo en multiples lenguajes y explicacion de codigo existente.
-- Razonamiento matematico y resolucion de problemas de varios pasos.
-- Soporte de tool calling / function calling estructurado (heredado de Qwen2.5-Instruct).
-- Capacidad de seguir instrucciones complejas y mantener formato JSON.
-- Respuestas a peticiones que el modelo alineado rechazaria (comportamiento heretic/abliterated).
-- No incluye vision ni audio: es un modelo puramente textual.
-- Longitud de contexto efectiva de 32K tokens nativos, ampliable a 128K con YaRN.
-- Capacidad de rol y estilo mediante prompting (system prompt).
+- Generación de texto conversacional multi-turno en inglés.
+- Respuestas sin rechazo ante peticiones que un modelo alineado estándar declinaría (comportamiento "abliterated").
+- Razonamiento general y matemáticas heredadas del Qwen2.5-32B-Instruct base.
+- Generación de código (capacidad del modelo base Qwen2.5-Instruct).
+- Formato chat mediante plantilla conversacional de Qwen.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingües del modelo base no confirmadas en esta ficha; la model card solo declara inglés.
+- No se documentan en la información disponible capacidades de tool calling, agentes, visión ni thinking mode para este derivado concreto.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como varia la tasa de rechazo tras la abliteration, comparando respuestas con el Qwen2.5-32B-Instruct original en un banco de prompts controlado.
-- Generacion de codigo en local: con cuantizacion Q4_K_M o Q5_K_M se puede desplegar en una RTX 4090 (24 GB) y usarse como asistente de programacion offline mediante llama.cpp u Ollama, sin dependencia de APIs.
-- Redaccion tecnica y documentacion: el contexto de 32K permite procesar documentos largos (manuales, RFCs, papers) y generar resumenes o secciones nuevas en una sola pasada.
-- Procesamiento de datos sinteticos: generacion de datasets de instrucciones o pares pregunta-respuesta para fine-tuning, aprovechando que el modelo no rechaza peticiones de contenido sensible dentro de un marco de investigacion.
-- Chatbot de dominio interno sin filtros corporativos: en entornos donde el filtrado estandar bloquea consultas legitimas (por ejemplo, analisis de vulnerabilidades o contenido medico), el modelo responde sin las negativas del base.
-- Evaluacion de robustez de guardarrailes: uso como "modelo adversario" para probar clasificadores de seguridad o sistemas de moderacion, midiendo su capacidad de producir contenido que estos deberian detectar.
-- Despliegue en servidor con vLLM o TGI: la variante GGUF es adecuada para llama.cpp, pero para produccion con concurrencia se recomienda partir del modelo en safetensors y servirlo con vLLM (soporte de Qwen2.5 nativo).
+- Investigación en seguridad de IA: el modelo sirve para estudiar cómo se comporta un sistema sin mecanismos de rechazo, comparando sus respuestas con las del Qwen2.5-32B-Instruct original en baterías de evaluación de seguridad.
+- Red-teaming y evaluación de salvaguardas: útil para generar intentos adversariales y probar clasificadores de contenido o filtros de moderación antes de desplegarlos en producción.
+- Experimentación personal en hardware de consumo: las cuantizaciones IQ2/IQ3 (9-15 GB) permiten ejecutar un modelo de 32B en GPUs de 12-16 GB de VRAM con llama.cpp u Ollama.
+- Docencia y cursos sobre alineación: permite ilustrar de forma práctica qué es el abliteration y cómo cambia el comportamiento de un modelo al eliminar la capa de rechazo.
+- Generación creativa sin restricciones de tono: escritura de ficción o guiones donde el modelo alineado estándar introduce rechazos no deseados, siempre con revisión humana del contenido.
+- Evaluación comparativa de cuantizaciones: el fichero imatrix y el amplio conjunto de quants permiten medir la degradación de calidad de IQ1 a Q4 en un mismo modelo de referencia.
+- Despliegue local de chat en inglés: con la cuantización Q4_K_M en una GPU de 24 GB (RTX 3090/4090) se obtiene un asistente conversacional de 32B con latencia aceptable para uso individual.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. No hay datos del autor del fine-tuning ni de la cuantizacion que midan MMLU, HumanEval, GSM8K u otras metricas, ni comparaciones con el modelo base. Cualquier cifra que se cite para Qwen2.5-32B-Instruct corresponde al modelo original y no necesariamente se mantiene tras la abliteration, que suele degradar ligeramente el rendimiento en tareas estandar.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos + overhead de contexto):
-  - Q2_K / IQ2: ~12-14 GB.
-  - Q3_K_M / IQ3: ~15-17 GB.
-  - Q4_K_M / IQ4_XS: ~19-21 GB.
-  - Q5_K_M: ~23-25 GB.
-  - Q6_K: ~27-29 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5_K_M con contexto moderado; A100 40/80 GB o H100 para Q6_K y contextos largos; RTX 3090 (24 GB) valida para Q4.
-- Cabe en GPU de consumo: si, en RTX 4090/3090 con cuantizaciones Q4 y Q5; en GPUs de 16 GB solo con Q2/IQ2 y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, koboldcpp. Para vLLM o TGI se recomienda usar el modelo en safetensors, no GGUF.
-- Latencia y throughput estimados: no disponibles. Como referencia cualitativa, un 32B en Q4_K_M en una RTX 4090 suele generar del orden de 10-20 tokens/s con llama.cpp, pero no se ha medido en este artefacto concreto.
+- VRAM estimada según cuantización: IQ1_S ~7,4 GB; IQ2_M ~11,4 GB; IQ3_M ~14,9 GB; IQ4_XS ~17,8 GB; Q4_0 ~18,8 GB (tamaños de fichero del repositorio; la VRAM necesaria añade overhead de contexto KV).
+- GPU de consumo: las cuantizaciones IQ2 e IQ3 caben en GPUs de 12-16 GB (RTX 3060 12 GB, RTX 4070 Ti, RTX 4080); las Q4 requieren 24 GB (RTX 3090, RTX 4090).
+- GPU profesionales: A100 40/80 GB y H100 permiten ejecutar el modelo en FP16 o con contexto largo sin cuantización agresiva.
+- Despliegue: llama.cpp y Ollama para GGUF; vLLM y TGI no consumen GGUF de forma nativa y requerirían el checkpoint original en safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- El repositorio ocupa 351,5 GB en total por incluir todas las cuantizaciones; conviene descargar solo el fichero GGUF deseado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-32B-Instruct-SOM-heretic-i1-GGUF (este) | 32B | 32K (128K YaRN) | no disponible | GGUF | Variante abliterated, sin benchmarks publicados |
-| Qwen2.5-32B-Instruct (base) | 32B | 32K (128K YaRN) | Apache 2.0 | safetensors, GGUF | Alineado, con benchmarks publicados por Qwen |
-| Qwen2.5-32B-Instruct-ARA-heretic-GGUF | 32B | 32K (128K YaRN) | no disponible | GGUF | Otra variante heretic del mismo base, cuantizada por mradermacher |
-| Llama-3.3-70B-Instruct | 70B | 128K | Llama 3.3 Community License | safetensors, GGUF | Mayor tamano y contexto, requiere mas VRAM |
-
-La comparacion directa con el base Qwen2.5-32B-Instruct es la mas relevante: misma arquitectura y tamano, pero distinto comportamiento de rechazo y, previsiblemente, ligera perdida de calidad en tareas estandar tras la abliteration. Las variantes ARA y SOM son alternativas de la misma familia heretic, sin datos publicos que permitan diferenciarlas mas alla de la nomenclatura del autor.
+| Qwen2.5-32B-Instruct-SOM-heretic-i1-GGUF (este) | 32,8B | No disponible (base: 128K) | Apache 2.0 con gating | GGUF | Sin rechazo, cuantizado con imatrix |
+| Qwen2.5-32B-Instruct (original) | 32,8B | 128K | Apache 2.0 | safetensors, GGUF | Alineado, con rechazos |
+| richardyoung/Qwen2.5-32B-Instruct-SOM-heretic | 32,8B | No disponible | Apache 2.0 con gating | safetensors | Modelo fuente sin cuantizar |
+| Versiones GGUF estáticas del mismo heretic | 32,8B | No disponible | Apache 2.0 | GGUF | Sin imatrix; calidad inferior a igual tamaño según el autor |
 
 ## Limitaciones y advertencias
 
-- Modelo sin alineamiento de seguridad: la abliteration elimina o reduce los rechazos, por lo que puede generar contenido danino, ilegal o sesgado. No apto para aplicaciones orientadas al publico sin moderacion externa.
-- Riesgo de alucinacion: como todo LLM de 32B, puede inventar hechos, citas y APIs. La abliteration no corrige este problema y puede agravarlo en dominios sensibles.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. El base Qwen2.5-32B-Instruct es Apache 2.0, pero el fine-tuning heretic no declara licencia, lo que introduce incertidumbre legal para produccion.
-- Idiomas: la model card no declara idiomas; el base Qwen2.5 esta optimizado para ingles y chino, con rendimiento irregular en castellano y otros idiomas.
-- Contexto: los 32K nativos se degradan en calidad hacia el final de la ventana; la extension a 128K con YaRN requiere configuracion manual y no esta garantizada.
-- Metadatos inconsistentes: el repo declara 7.476.928 parametros y 0.0 GB de tamano, lo que no concuerda con un modelo de 32B. Verificar la integridad de los archivos antes de descargar.
-- Sin benchmarks: no hay evidencia publicada de que la cuantizacion i1 mantenga la calidad del original; conviene evaluar en el caso de uso concreto antes de desplegar.
-- Cuantizaciones muy bajas (Q2, IQ1, IQ2): perdida notable de calidad y mayor tasa de errores; no recomendadas para tareas de razonamiento o codigo.
+- Modelo sin censura: puede generar contenido dañino, ofensivo o ilegal; no es apto para exposición directa a usuarios finales sin moderación adicional.
+- Riesgo elevado de alucinación, agravado por las cuantizaciones de baja precisión (IQ1/IQ2), que el propio autor etiqueta como "for the desperate".
+- El gating del modelo base exige declarar el uso previsto y aceptar no dañar a terceros; conviene revisar los términos antes de uso comercial.
+- La model card solo declara inglés; el rendimiento multilingüe no está garantizado en este derivado.
+- La licencia Apache 2.0 se hereda del Qwen2.5-32B-Instruct, pero el gating del autor original puede condicionar la redistribución.
+- Las cuantizaciones por debajo de Q3 degradan de forma notable la coherencia y el razonamiento; para producción se recomienda Q4 o superior.
+- No hay benchmarks publicados para este derivado; el rendimiento real debe validarse en el caso de uso concreto.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/mradermacher/Qwen2.5-32B-Instruct-SOM-heretic-i1-GGUF
-- Modelo base del fine-tuning: https://huggingface.co/richardyoung/Qwen2.5-32B-Instruct-SOM-heretic
-- Variante hermana ARA: https://huggingface.co/mradermacher/Qwen2.5-32B-Instruct-ARA-heretic-GGUF
-- Qwen2.5-32B-Instruct (modelo original): https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
-- Repositorio de Qwen2.5: https://github.com/QwenLM/Qwen2.5
-- llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
+- Modelo en Hugging Face: https://huggingface.co/mradermacher/Qwen2.5-32B-Instruct-SOM-heretic-i1-GGUF
+- Modelo base sin cuantizar: https://huggingface.co/richardyoung/Qwen2.5-32B-Instruct-SOM-heretic
+- Cuantizaciones estáticas del mismo modelo: https://huggingface.co/mradermacher/Qwen2.5-32B-Instruct-SOM-heretic-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Qwen2.5-32B-Instruct-SOM-heretic-i1-GGUF
+- Modelo original Qwen2.5-32B-Instruct: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-32B-Instruct/blob/main/LICENSE
+- CV del autor del modelo base: https://cv.deepneuro.ai
+- Perfil del autor del modelo base: https://huggingface.co/richardyoung

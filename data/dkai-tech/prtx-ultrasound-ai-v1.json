@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "DKAI-Tech/prtx-ultrasound-ai-v1",
+  "slug": "dkai-tech-prtx-ultrasound-ai-v1",
+  "author": "DKAI-Tech",
+  "url": "https://huggingface.co/DKAI-Tech/prtx-ultrasound-ai-v1",
+  "created_at": "2026-11-29T06:50:50.000Z",
+  "updated_at": "2026-11-29T09:40:25.000Z",
+  "license": "dkai-prtx-commercial-use-v1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "image-segmentation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "image-segmentation",
+    "ultrasound",
+    "medical",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 5,
+  "downloads_30d": 11,
+  "trending_score": 0,
+  "parameters": 46324558,
+  "parameters_human": "46.3M",
+  "storage_bytes": 185761929,
+  "storage_human": "186 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,98 +2,90 @@
 
 ## Resumen
 
-`mradermacher/gemma-4-31B-it-scotoma-2-heretic-i1-GGUF` es una cuantizacion en formato GGUF del modelo `sh0ck0r/gemma-4-31B-it-scotoma-2-heretic`, un derivado afinado de la familia Gemma 4 de Google en su variante instruct de 31B. El autor de la cuantizacion, mradermacher, es un conocido publicador de quants GGUF en Hugging Face que emplea tecnicas de imatrix (importance matrix) para preservar la calidad del modelo original al comprimirlo. El modelo base incorpora las etiquetas `heretic`, `uncensored`, `decensored` y `abliterated`, lo que indica que ha sido sometido a un proceso de eliminacion o atenuacion de los mecanismos de rechazo (refusal) tipicos de los modelos alineados.
+`mradermacher/gemma-4-31B-it-scotoma-2-heretic-i1-GGUF` es una redistribución en formato GGUF del modelo `sh0ck0r/gemma-4-31B-it-scotoma-2-heretic`, un ajuste fino de tipo "heretic/abliterated" sobre una base Gemma 4 de 31B en su variante instruction-tuned. El autor de la cuantización, mradermacher, es un conocido publicador de quants GGUF de la comunidad open source. El modelo base deriva de la familia Gemma 4 de Google, aunque el fine-tuning concreto (scotoma-2-heretic) no está documentado en la información disponible.
 
-El modelo resuelve el problema de ejecutar un modelo de ~30.700 millones de parametros en hardware de consumo o en entornos con VRAM limitada, ofreciendo cuantizaciones desde Q2_K (12 GB) hasta Q4_K_S (17,9 GB), ademas de variantes IQ de mayor eficiencia. Es relevante para desarrolladores que necesitan un modelo conversacional grande, multilingue (aunque el autor declara solo ingles) y sin restricciones de contenido, ejecutable localmente con llama.cpp u Ollama.
+El modelo tiene 30.697.345.596 parámetros (~30,7B) en pesos safetensors y se distribuye en una amplia gama de cuantizaciones imatrix (i1) que van desde IQ1_S (7,3 GB) hasta Q6_K y superiores. Está etiquetado como `uncensored`, `decensored` y `abliterated`, lo que indica que se ha eliminado o reducido el alineamiento de seguridad del modelo original mediante técnicas de abliteración. La model card menciona que es un modelo de visión, con ficheros mmproj disponibles en el repositorio estático.
 
-La arquitectura subyacente es la de Gemma 4 (transformer denso, no MoE), con 30.697.345.596 parametros totales confirmados en los safetensors del modelo base. El contexto, los datos de entrenamiento y los benchmarks no estan documentados en la informacion disponible. La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a los terminos de Gemma 4 de Google, lo que introduce una ambiguedad relevante para uso comercial.
+Es relevante para desarrolladores que necesitan ejecutar localmente un modelo de ~31B con capacidades conversacionales y de visión en hardware de consumo, a costa de asumir los riesgos de un modelo sin alineamiento de seguridad. La licencia declarada es Apache 2.0, aunque el enlace de licencia apunta a la licencia de Gemma 4 de Google, lo que introduce ambigüedad legal.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (familia Gemma 4), segun modelo base |
-| Parametros totales | 30.697.345.596 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (familia Gemma 4, detalles no disponibles) |
+| Parámetros totales | 30.697.345.596 (~30,7B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | en (segun model card) |
-| Licencia | apache-2.0 (con enlace a licencia Gemma 4 de Google) |
-| Formato de pesos | GGUF (imatrix/i1); safetensors en el modelo base |
-| Tamano del repo | 56,2 GB |
-| Vision | si (modelo multimodal; mmproj en repositorio estatico) |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K, entre otras |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de la familia Gemma 4 en variante instruct (31B). La cuantizacion aqui presentada emplea el metodo i1 de mradermacher, que combina cuantizacion por bloques con una importance matrix (imatrix) generada a partir de datos de calibracion para minimizar la perdida de perplejidad en las capas mas sensibles. El repositorio incluye el fichero imatrix para que otros puedan generar sus propias cuantizaciones.
+La información disponible no detalla la arquitectura interna del modelo base más allá de pertenecer a la familia Gemma 4 de Google y ser un transformer de ~30,7B parámetros. No se especifican el número de capas, dimensiones ocultas, mecanismo de atención ni si incorpora innovaciones como atención lineal o decodificación especulativa. El modelo base `sh0ck0r/gemma-4-31B-it-scotoma-2-heretic` es un ajuste fino sobre una variante instruction-tuned de Gemma 4, pero no se documentan en la información proporcionada los datos de entrenamiento, el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
-El modelo base `sh0ck0r/gemma-4-31B-it-scotoma-2-heretic` ha sido sometido a un proceso de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) y afinado adicional, segun indican las etiquetas `heretic`, `uncensored` y `decensored`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se empleo RLHF o DPO en el modelo original. La model card no documenta innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+El aspecto técnico destacable es la metodología de cuantización: mradermacher ha generado cuantizaciones imatrix (i1), que utilizan una matriz de importancia para preservar mejor la calidad en cuantizaciones agresivas. El repositorio incluye también el fichero imatrix (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. El etiquetado `heretic`/`abliterated` indica que el fine-tuning se orientó a eliminar el comportamiento de rechazo del modelo original, presumiblemente mediante técnicas de abliteración de direcciones de activación, aunque no se detalla el procedimiento exacto.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en ingles.
-- Razonamiento y respuesta a instrucciones (variante instruct).
-- Capacidad de vision: el modelo es multimodal y los ficheros mmproj estan en el repositorio estatico del autor.
-- Comportamiento "uncensored"/"abliterated": menor probabilidad de rechazar peticiones que los modelos alineados estandar.
-- Soporte de tool calling / function calling: no documentado en la informacion disponible.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingues: solo se declara ingles; el resto no disponible.
-- Modo thinking explicito: no documentado.
+- Generación de texto conversacional en inglés, con formato instruction-tuned.
+- Capacidades de visión: la model card indica explícitamente que es un modelo de visión, con ficheros mmproj en el repositorio estático.
+- Comportamiento "uncensored": el modelo ha sido modificado para reducir o eliminar rechazos ante peticiones que el modelo original rechazaría.
+- Soporte de conversaciones multi-turno (etiqueta `conversational`).
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- No se documenta soporte explícito de tool calling, function calling, agentes o modo thinking en la información disponible.
+- Capacidades multilingües limitadas al inglés según la etiqueta de idioma.
+- Razonamiento, código y matemáticas: no se documentan explícitamente, aunque al derivar de un modelo instruction-tuned de 31B es razonable esperar capacidades generales, sin datos concretos disponibles.
 
 ## Casos de uso
 
-- **Ejecucion local en estaciones de trabajo con GPU de consumo**: con la cuantizacion Q4_K_S (17,9 GB) el modelo cabe en GPUs con 24 GB de VRAM (RTX 4090, RTX 3090), permitiendo conversaciones privadas sin envio de datos a la nube.
-- **Investigacion sobre alineacion y refusal**: el caracter abliterated permite estudiar como varian las respuestas al eliminar direcciones de rechazo, util en trabajos de interpretabilidad y seguridad.
-- **Generacion de contenido creativo sin filtros**: escritura de ficcion, guiones o narrativa que requiera tematicas que los modelos alineados rechazan, con la advertencia de revision humana.
-- **Prototipado de asistentes conversacionales en ingles**: integracion via llama.cpp u Ollama para iterar rapidamente en prompts y flujos multi-turno con un modelo de 31B.
-- **Procesamiento de imagenes en local (vision)**: uso de los ficheros mmproj para tareas de descripcion de imagenes o VQA en entornos aislados, siempre que se descargue el repositorio estatico.
-- **Benchmarking de cuantizaciones**: comparar la calidad de Q2_K, IQ3_M y Q4_K_S sobre una misma tarea para elegir el compromiso tamano/calidad adecuado.
-- **Despliegue en servidores con multiples GPUs pequenas**: reparto del modelo entre varias GPUs mediante llama.cpp con offloading por capas.
+- Despliegue local de un asistente conversacional de ~31B en inglés: gracias a las cuantizaciones i1-Q4_K_M (18,8 GB) o i1-Q4_K_S (17,9 GB), puede ejecutarse en GPUs de consumo con 24 GB de VRAM, ofreciendo un asistente generalista sin dependencia de la nube.
+- Investigación sobre alineamiento y seguridad: el modelo es útil para estudiar el efecto de la abliteración en el comportamiento de un modelo de 31B, comparando respuestas con el modelo Gemma 4 original.
+- Procesamiento de imágenes con descripción textual: al ser un modelo de visión, puede emplearse para tareas de image captioning o respuesta a preguntas sobre imágenes, cargando el fichero mmproj correspondiente del repositorio estático.
+- Generación de contenido creativo sin restricciones: para proyectos donde se requiere texto sin filtros de contenido (ficción, guiones, roleplay), el modelo ofrece respuestas sin los rechazos típicos de modelos alineados.
+- Fine-tuning posterior o destilación: el fichero imatrix y las cuantizaciones intermedias permiten experimentar con distintas relaciones calidad/tamaño y servir como base para ajustes adicionales en formato GGUF.
+- Evaluación comparativa de cuantizaciones: el amplio rango de quants (desde IQ1_S de 7,3 GB hasta Q6_K) permite medir el impacto de la cuantización en la calidad de un modelo de 31B en tareas concretas.
+- Inferencia en CPU o sistemas con poca VRAM: las cuantizaciones IQ2/IQ3 (8,8–14,5 GB) permiten ejecutar el modelo en equipos con 16 GB de RAM/VRAM, a costa de una pérdida notable de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia** (segun cuantizacion):
-  - i1-Q2_K: ~12,0 GB
-  - i1-IQ3_M: ~14,5 GB
-  - i1-Q4_K_S: ~17,9 GB
-  - Otras variantes (Q5, Q6, IQ4) no listadas con tamano en la model card.
-- **GPU recomendadas**: RTX 4090 / RTX 3090 (24 GB) para Q4_K_S con margen para contexto; A100 40 GB o H100 para cuantizaciones superiores o contexto largo.
-- **Cabe en consumer GPU**: si, en GPUs de 16-24 GB con cuantizaciones Q2_K a Q4_K_S; en GPUs de 12 GB solo con Q2_K ajustando contexto.
-- **Opciones de despliegue**: llama.cpp, Ollama, LM Studio, text-generation-webui; vLLM y TGI no soportan GGUF de forma nativa (requeririan el modelo base en safetensors).
-- **Latencia y throughput**: no disponibles; dependen de la GPU y del backend.
+- VRAM estimada para inferencia: entre ~7,3 GB (i1-IQ1_S) y ~22 GB o más (i1-Q5_K_M en adelante), según la cuantización elegida. La opción recomendada por el autor, i1-Q4_K_M, ocupa 18,8 GB.
+- GPU recomendadas: para las cuantizaciones Q4/Q5, una RTX 4090 (24 GB), RTX 3090 (24 GB) o A100/H100 para despliegues de mayor throughput. Para cuantizaciones IQ2/IQ3, GPUs de 12–16 GB como RTX 4070 Ti o RTX 4080.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 con cuantizaciones Q4_K_M o Q4_K_S; en GPUs de 16 GB con cuantizaciones IQ3 o IQ2.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia estándar. También puede usarse con transformers cargando el modelo base en safetensors.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| gemma-4-31B-it-scotoma-2-heretic-i1-GGUF (este) | 30,7B | no disponible | apache-2.0 (enlace Gemma 4) | GGUF | Abliterated, vision, quants i1 |
-| gemma-4-31B-it-scotoma-2-heretic-GGUF (estatico) | 30,7B | no disponible | apache-2.0 | GGUF | Mismo modelo, quants estaticos |
-| Modelo base sh0ck0r/gemma-4-31B-it-scotoma-2-heretic | 30,7B | no disponible | apache-2.0 | safetensors | Sin cuantizar, requiere mas VRAM |
+| gemma-4-31B-it-scotoma-2-heretic-i1-GGUF (este) | ~30,7B | no disponible | apache-2.0 (ambiguo) | GGUF | Fine-tune abliterated, solo inglés, con visión |
+| Gemma 4 31B IT (original de Google) | ~30,7B | no disponible | licencia Gemma | safetensors | Modelo alineado, multilingüe, sin modificaciones |
+| mradermacher/gemma-4-31B-it-scotoma-2-heretic-GGUF (static) | ~30,7B | no disponible | apache-2.0 | GGUF | Mismo modelo, cuantizaciones estáticas en lugar de imatrix |
 
-No se dispone de datos de benchmarks para establecer comparaciones de rendimiento con alternativas de la misma categoria.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- **Sesgos**: no documentados; al ser un modelo abliterated, la eliminacion de direcciones de rechazo puede aumentar la probabilidad de respuestas sesgadas, toxicas o inseguras.
-- **Alucinacion**: riesgo inherente a modelos de 31B; no hay evaluaciones publicadas de fidelidad factual.
-- **Idioma**: solo se declara ingles; el rendimiento en castellano no esta verificado.
-- **Licencia ambigua**: se declara Apache 2.0 pero el enlace apunta a la licencia de Gemma 4 de Google, que impone restricciones de uso comercial y de redistribucion. Verificar antes de uso en produccion.
-- **Contexto**: no documentado; no asumir ventanas largas sin probar.
-- **Formato GGUF**: requiere backend compatible (llama.cpp/Ollama); no usable directamente con transformers sin conversion.
-- **Vision**: los ficheros mmproj estan en el repositorio estatico, no en este; hay que descargarlos por separado.
-- **Repositorio con 0 descargas y 0 likes**: sin validacion comunitaria; tratar como experimental.
+- Modelo abliterated/uncensored: se ha eliminado o reducido el alineamiento de seguridad, por lo que puede generar contenido dañino, ofensivo o ilegal sin rechazo. No apto para aplicaciones de cara al público sin filtros adicionales.
+- Riesgo elevado de alucinación: no se documentan evaluaciones de fidelidad; los modelos abliterated suelen degradar ligeramente la coherencia y el razonamiento respecto al original.
+- Idiomas: solo se declara inglés; el rendimiento en castellano u otros idiomas no está garantizado.
+- Licencia ambigua: aunque se declara apache-2.0, el enlace de licencia apunta a la licencia de Gemma 4 de Google, que impone restricciones de uso comercial y de redistribución. Es necesario verificar los términos aplicables antes de un uso en producción.
+- Longitud de contexto no documentada: no se puede planificar el uso en tareas de contexto largo sin verificar experimentalmente el límite real.
+- Calidad de las cuantizaciones extremas: las variantes IQ1 e IQ2 (7,3–11 GB) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- Sin benchmarks publicados: no hay evidencia cuantitativa del rendimiento en MMLU, HumanEval, GSM8K ni tareas de visión.
+- Fecha de creación futura (2026-11-27) en los metadatos: inconsistencia que conviene verificar antes de confiar en la procedencia y vigencia del modelo.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/mradermacher/gemma-4-31B-it-scotoma-2-heretic-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma-4-31B-it-scotoma-2-heretic-i1-GGUF
 - Modelo base: https://huggingface.co/sh0ck0r/gemma-4-31B-it-scotoma-2-heretic
-- Quants estaticos: https://huggingface.co/mradermacher/gemma-4-31B-it-scotoma-2-heretic-GGUF
-- Pagina de overview del autor: https://hf.tst.eu/model#gemma-4-31B-it-scotoma-2-heretic-i1-GGUF
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/gemma-4-31B-it-scotoma-2-heretic-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#gemma-4-31B-it-scotoma-2-heretic-i1-GGUF
 - Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- FAQ / peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -2,84 +2,94 @@
 
 ## Resumen
 
-Tenet-26B-A3B-Inkling2-Unslop-v3-i1-GGUF es una cuantización en formato GGUF del modelo Tenet-26B-A3B-Inkling2-Unslop-v3, publicada por mradermacher, un autor habitual en la distribución de cuantizaciones GGUF para llama.cpp. El modelo base procede del usuario mr-andrey-isachenko y, por su nomenclatura, se trata de un modelo de arquitectura MoE (Mezcla de Expertos) con 26.070.385.152 parámetros totales y aproximadamente 3B de parámetros activos por token (el sufijo "A3B").
+Tenet-26B-A3B-Inkling2-Unslop-v3-i1-GGUF es la versión cuantizada en formato GGUF, generada con imatrix, del modelo Tenet-26B-A3B-Inkling2-Unslop-v3 desarrollado por mr-andrey-isachenko. La cuantización corre a cargo de mradermacher, un publicador habitual de pesos GGUF para llama.cpp. El nombre indica una arquitectura de mezcla de expertos (MoE) con 26.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token ("A3B"), lo que lo sitúa en la categoría de modelos eficientes en cómputo de inferencia.
 
-La relevancia de esta ficha radica en que ofrece una versión lista para inferencia local en hardware de consumo mediante cuantizaciones de tipo imatrix (importancia matricial), que reducen el error de cuantización en comparación con las cuantizaciones estándar. El repositorio ocupa 11,0 GB e incluye un conjunto amplio de niveles de cuantización, desde IQ1_S hasta Q6_K, lo que permite ajustar el equilibrio entre calidad y requisitos de memoria.
+El modelo base se presenta como un ajuste orientado a uso agéntico, tool calling y generación de código, con etiquetas que indican un proceso de "abliteration" (eliminación de rechazos) y un pipeline de RL con GRPO sobre datasets propios del autor (Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench, Tenet-Incident-SQL-RLVR). La model card del cuantizador menciona además que se trata de un modelo de visión, con ficheros mmproj en el repositorio estático asociado.
 
-No obstante, la información pública disponible es muy limitada: no se especifica licencia, idiomas soportados, pipeline ni detalles de entrenamiento del modelo base. Esta ficha documenta lo que se puede verificar y marca explícitamente como "no disponible" todo aquello que no figura en la información proporcionada.
+La relevancia práctica de esta ficha reside en que ofrece el modelo en un rango amplio de cuantizaciones (desde IQ1_S de 8,7 GB hasta Q6_K y superiores), lo que permite desplegarlo en hardware de consumo con pérdida controlada de calidad. La licencia Apache 2.0 facilita el uso comercial, aunque las características de "uncensored" y "abliterated" exigen controles adicionales en producción.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mezcla de Expertos), según nomenclatura "A3B"; detalles no disponibles |
-| Parámetros totales | 26.070.385.152 (~26B) |
-| Parámetros activos | ~3B (inferido del sufijo "A3B"; no confirmado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones imatrix/weighted) |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer, según nomenclatura A3B; detalles de capas y atención no disponibles |
+| Parametros totales | 26.070.385.152 (26,07 mil millones) |
+| Parametros activos | Aproximadamente 3 mil millones (según el sufijo A3B del nombre); cifra exacta no disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K, i1-Q2_K_S, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_1, i1-Q4_K_M, i1-Q5_K_S, i1-Q5_K_M (y superiores según el patrón del repositorio); incluye fichero imatrix |
+| Idiomas soportados | Inglés (en), chino (zh), ruso (ru) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base. La nomenclatura "26B-A3B" indica un diseño de Mezcla de Expertos con aproximadamente 26 mil millones de parámetros totales y unos 3 mil millones activos por token, lo que sugiere un modelo eficiente en cómputo de inferencia pese a su tamaño total. No se dispone de información sobre el número de expertos, la estrategia de enrutamiento ni el tipo de atención empleado.
+La información disponible confirma que el modelo base es una arquitectura de mezcla de expertos con 26.070 millones de parámetros totales y un número activo del orden de 3.000 millones por token, deducido del sufijo "A3B". No se detallan en la documentación proporcionada el número de capas, la dimensión oculta, el número de expertos por capa ni el mecanismo de enrutamiento. Las etiquetas del repositorio mencionan fp8, vLLM y OpenRouter, lo que sugiere que el autor publicó también pesos en fp8 para servir con vLLM.
 
-Tampoco se documentan los datos de entrenamiento: no hay cifras de tokens, composición del dataset, ni referencia a fases de RLHF, DPO o ajuste por instrucciones. El nombre "Inkling2-Unslop-v3" sugiere un proceso de ajuste fino orientado a conversación y a la eliminación de estilo redundante ("unslop"), pero se trata de una inferencia a partir del nombre, no de un dato confirmado. Las cuantizaciones publicadas por mradermacher son de tipo "weighted/imatrix", es decir, generadas con una matriz de importancia para preservar mejor los pesos relevantes durante la compresión.
+En cuanto al entrenamiento, las etiquetas y datasets asociados indican un ajuste fino con GRPO (Group Relative Policy Optimization) sobre tres conjuntos propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, este último orientado a consultas SQL. El término "Unslop" y la etiqueta "abliterated"/"uncensored" apuntan a una fase de eliminación de comportamientos de rechazo y de estilo excesivamente genérico. No se especifican en la información disponible el volumen de tokens de preentrenamiento, la composición del corpus base ni si hubo RLHF adicional más allá del GRPO citado. La model card del cuantizador indica que existen ficheros mmproj en el repositorio estático, lo que implica soporte multimodal de visión en el modelo base, aunque no se detalla el codificador visual.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" del repositorio indica uso previsto para diálogo.
-- Compatibilidad con endpoints: la etiqueta "endpoints_compatible" señala que el modelo puede servirse a través de infraestructura compatible con la API de Hugging Face.
-- Razonamiento y código: no confirmado en la información disponible; el tamaño del modelo base lo hace plausible, pero no hay documentación que lo respalde.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generación de texto conversacional multi-turno, con etiqueta "conversational".
+- Razonamiento agéntico y ejecución de tareas multi-paso, con etiquetas "agentic" y "tool-use".
+- Soporte de tool calling / function calling, según las etiquetas del repositorio.
+- Generación y asistencia de código, con etiqueta "coding".
+- Capacidades de visión: la model card del cuantizador indica que es un modelo de visión y remite a ficheros mmproj en el repositorio estático.
+- Multilingüe limitado a inglés, chino y ruso según el campo language.
+- Modo sin censura ("uncensored", "abliterated"): el modelo ha sido ajustado para reducir rechazos, lo que cambia su comportamiento por defecto frente a modelos alineados convencionales.
+- Compatibilidad con endpoints y despliegue en vLLM y OpenRouter, según etiquetas.
 
 ## Casos de uso
 
-- Despliegue local de un modelo conversacional de gran tamaño: gracias a las cuantizaciones IQ1_S a Q6_K, es posible ejecutar el modelo en estaciones de trabajo con VRAM limitada, ajustando el nivel de cuantización al hardware disponible.
-- Experimentación e investigación: útil para estudiar el comportamiento de un MoE de ~26B con ~3B activos en entornos controlados y sin dependencia de APIs externas.
-- Prototipado de asistentes conversacionales: la orientación conversacional del modelo base permite construir demos de chat multi-turno con llama.cpp.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece más de veinte variantes, lo que facilita medir el impacto de la cuantización imatrix en la calidad de salida.
-- Integración en pipelines compatibles con endpoints: la etiqueta "endpoints_compatible" permite servirlo mediante infraestructura estándar de Hugging Face.
-- Fine-tuning posterior sobre la versión cuantizada: aunque limitado, es posible usar técnicas como LoRA sobre versiones de alta precisión (Q6_K) para adaptar el modelo a dominios concretos.
-- Pruebas de inferencia en CPU: las cuantizaciones más agresivas (IQ1_S, IQ2_XXS) permiten ejecución en CPU con llama.cpp, aunque con degradación de calidad esperable.
+- Asistentes de código en IDE: el modelo puede integrarse en extensiones de editor para autocompletado, explicación y refactorización, aprovechando su especialización en coding y su bajo número de parámetros activos, que reduce la latencia por token en comparación con un modelo denso de 26B.
+- Agentes autónomos con tool calling: adecuado para pipelines donde el modelo decide qué función invocar (APIs, bases de datos, shell) en varios pasos, gracias a las etiquetas agentic y tool-use y al ajuste con GRPO sobre tareas de tipo SQL.
+- Generación de consultas SQL y análisis de incidentes: el dataset Tenet-Incident-SQL-RLVR sugiere un ajuste específico para traducir lenguaje natural a SQL y para tareas de diagnóstico, útil en herramientas internas de business intelligence y operaciones.
+- Atención al cliente multilingüe en inglés, chino y ruso: despliegue en un endpoint compatible con OpenAI para gestionar conversaciones multi-turno en esos tres idiomas, con la cautela de que no cubre castellano de forma nativa.
+- Procesamiento de documentos con componente visual: al disponer de mmproj, puede emplearse para extraer información de capturas, formularios o diagramas en flujos de digitalización, combinando entrada de imagen y texto.
+- Experimentación en investigación sobre alineación y censura: al ser un modelo abliterated, sirve como objeto de estudio para comparar comportamientos de rechazo frente a modelos alineados, siempre en entornos controlados y con revisión ética.
+- Despliegue en hardware de consumo para prototipado: las cuantizaciones i1-Q4_K_M (17,6 GB) e i1-IQ4_XS (14,5 GB) permiten ejecutar el modelo en una GPU de 24 GB o en configuraciones con offload parcial a CPU mediante llama.cpp.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: para un modelo de ~26B parámetros, una cuantización Q4_K_M requiere aproximadamente 15-16 GB de VRAM; Q6_K se acerca a 21-22 GB; las cuantizaciones IQ2/IQ1 pueden situarse en torno a 7-10 GB. Estas cifras son estimaciones basadas en el tamaño del repositorio (11,0 GB) y el número de parámetros, no datos oficiales.
-- GPU recomendadas: para Q4_K_M o superiores, una RTX 4090 (24 GB) o A100/H100 resultan adecuadas; para cuantizaciones bajas, GPUs de 12-16 GB como RTX 4070 Ti o RTX 4080 pueden ser suficientes.
-- ¿Cabe en GPU de consumo? Sí, en función de la cuantización: las variantes IQ1/IQ2 y Q3 caben en GPUs de 8-12 GB; Q4_K_M requiere 16 GB o más; Q6_K requiere 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama (previa conversión o importación del GGUF), y servidores compatibles con la API de Hugging Face (etiqueta "endpoints_compatible").
-- Latencia y throughput: no disponibles. Al tratarse de un MoE con ~3B parámetros activos, se espera un throughput superior al de un modelo denso de 26B, pero no hay mediciones publicadas.
+- VRAM estimada según cuantización (tamaño de fichero, más overhead de contexto y caché KV): i1-IQ1_S 8,7 GB; i1-IQ2_M 10,8 GB; i1-IQ3_S 12,7 GB; i1-IQ4_XS 14,5 GB; i1-Q4_K_M 17,6 GB; i1-Q5_K_S 18,7 GB. Los quants de mayor tamaño (Q5_K_M, Q6_K y superiores) requieren más de 20 GB.
+- GPU recomendadas: para i1-Q4_K_M o superiores, una RTX 4090 (24 GB) o A100/H100 de 40-80 GB permiten mantener contexto amplio sin offload. Para i1-IQ3_S o i1-IQ4_XS, una RTX 3090 o 4090 con 24 GB es suficiente.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con cuantizaciones de hasta Q4_K_M y contexto moderado; en GPUs de 12-16 GB solo con cuantizaciones IQ2/IQ3 y contexto reducido.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) para GGUF; vLLM para el modelo base en fp8 o safetensors; el autor cita compatibilidad con OpenRouter y endpoints tipo OpenAI.
+- Latencia y throughput: no disponibles. Al ser MoE con unos 3B parámetros activos, el throughput por token debería ser sustancialmente mayor que el de un modelo denso de 26B, pero no se aportan cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Tenet-26B-A3B-Inkling2-Unslop-v3 (este) | ~26B | ~3B | no disponible | no disponible | GGUF |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Tenet-26B-A3B-Inkling2-Unslop-v3 (esta ficha, GGUF) | 26,07B / ~3B | No disponible | Apache 2.0 | GGUF, safetensors, fp8 | Ajuste agéntico, tool use, abliterated, visión |
+| Modelo base Tenet-26B-A3B-Inkling2-Unslop-v3 | 26,07B / ~3B | No disponible | Apache 2.0 | safetensors, fp8 | Pesos sin cuantizar del mismo autor |
+| Alternativas MoE de tamaño similar | No disponible | No disponible | No disponible | No disponible | No se dispone de datos verificables en la información proporcionada |
 
-No se dispone de información suficiente sobre el modelo base ni sobre alternativas directas de la misma familia para establecer una comparativa rigurosa. Se recomienda consultar el repositorio del modelo original (mr-andrey-isachenko/Tenet-26B-A3B-Inkling2-Unslop-v3) para obtener datos de referencia.
+No se dispone de información suficiente para comparar con modelos de referencia como Mixtral, Qwen MoE u otros, por lo que la comparativa se limita al propio linaje del modelo.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; es imprescindible verificar la licencia del modelo base antes de cualquier despliegue en producción.
-- Idiomas no documentados: se desconoce el soporte multilingüe real y la calidad en castellano.
-- Riesgo de alucinación: inherente a los modelos generativos; no hay evaluaciones publicadas que cuantifiquen este riesgo.
-- Degradación por cuantización: las variantes IQ1_S, IQ2_XXS e IQ2_XS pueden producir pérdidas notables de calidad; se recomienda Q4_K_M o superior para uso serio.
-- Sesgos: no documentados; el modelo base no incluye información sobre evaluación de sesgos.
-- Contexto desconocido: se desconoce la ventana de contexto máxima, lo que limita el diseño de aplicaciones que dependan de contexto largo.
-- Procedencia del modelo base: al no haber model card detallada del modelo original, no se pueden verificar los datos de entrenamiento ni las técnicas de alineación aplicadas.
-- Repositorio sin descargas ni likes: indica que la cuantización es reciente y no ha sido validada por la comunidad.
+- El modelo es "abliterated" y "uncensored": se ha reducido deliberadamente la tendencia a rechazar peticiones, lo que incrementa el riesgo de generar contenido inapropiado, dañino o ilegal sin filtros. En producción requiere una capa de moderación externa.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad factual.
+- Cobertura lingüística limitada a inglés, chino y ruso; no se declara soporte de castellano, por lo que la calidad en español no está garantizada.
+- Longitud de contexto no documentada: no se puede planificar el despliegue para tareas de contexto largo sin verificación empírica.
+- Las cuantizaciones de baja precisión (IQ1, IQ2, Q2_K_S) degradan la calidad de forma notable; la propia model card advierte "very low quality" en i1-Q2_K_S y "for the desperate" en i1-IQ1_S.
+- El repositorio tiene 311,6 GB y aloja múltiples cuantizaciones; conviene descargar solo el fichero necesario para evitar consumo de almacenamiento desproporcionado.
+- Aunque la licencia es Apache 2.0, el uso comercial de un modelo sin censura implica responsabilidad legal y reputacional sobre las salidas; se recomienda auditoría previa.
+- No hay garantías de mantenimiento: el modelo se publicó en noviembre de 2026 y no se documentan versiones posteriores ni soporte del autor.
+- Los detalles de arquitectura y entrenamiento son escasos; la reproducibilidad del ajuste no está garantizada.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Tenet-26B-A3B-Inkling2-Unslop-v3-i1-GGUF
+- Repositorio Hugging Face (esta cuantización): https://huggingface.co/mradermacher/Tenet-26B-A3B-Inkling2-Unslop-v3-i1-GGUF
 - Modelo base: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A3B-Inkling2-Unslop-v3
+- Cuantizaciones estáticas del mismo modelo: https://huggingface.co/mradermacher/Tenet-26B-A3B-Inkling2-Unslop-v3-GGUF
+- Página de descargas del cuantizador: https://hf.tst.eu/model#Tenet-26B-A3B-Inkling2-Unslop-v3-i1-GGUF
+- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
+- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
+- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
+- DOI de referencia: https://doi.org/10.5281/zenodo.24705758
+- Guía de uso de GGUF citada por el autor: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

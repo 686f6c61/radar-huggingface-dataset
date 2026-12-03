@@ -2,98 +2,103 @@
 
 ## Resumen
 
-ZatFung es una familia de cuantizaciones GGUF derivadas de Qwen3.8-Flash-Next, un modelo de mezcla de expertos (MoE) de gran tamano. El autor, NaamFung, no entrena ningun modelo desde cero: parte de dos repositorios intermedios de SC117 (una variante "abliterated" del modelo base, en versiones Swift-1.5 con cuantizacion IQ3_S y Unsloth Dynamic 3.1 con UD-IQ3_XXS) y aplica una reduccion del numero de expertos, de los 512 originales a 192, 256, 288, 320 o 384 segun la variante. Los pesos conservados no se recuantizan, se copian byte a byte, de modo que la perdida de calidad proviene unicamente de los expertos eliminados.
+ZatFung es una familia de cuantizaciones GGUF derivadas de Qwen3.8-Flash-Next, un modelo de mezcla de expertos (MoE) de aproximadamente 101.400 millones de parametros totales, publicada por el usuario NaamFung en Hugging Face. No se trata de un modelo entrenado desde cero, sino de una redistribucion optimizada para inferencia local: toma dos linajes de cuantizacion ya existentes (Swift-1.5 con base IQ3_S y Unsloth Dynamic 3.1 con base UD-IQ3_XXS) y aplica una poda selectiva de expertos, reduciendo los 512 expertos originales a entre 192 y 384 por capa segun la variante. El objetivo declarado es preservar la calidad en cargas de trabajo de chino long-form y codigo real (Zig, Go, Rust, C++), a costa de un tamano de repositorio muy elevado (400,4 GB en total, con variantes individuales de 48 a 66 GiB).
 
-La propuesta de valor del repositorio es el ajuste del compromiso hacia cargas de trabajo de chino y codigo: texto largo en chino (novela) y codigo real en Zig, Go, Rust y C++. El autor declara que, a igual tamano, estas variantes rinden mejor que las reducidas con criterios de corpus general. La familia se distribuye en seis subdirectorios independientes, cada uno con sus propios shards GGUF, y requiere un motor de inferencia que soporte la arquitectura `qwen4exp`.
+La relevancia de esta publicacion es practica: ofrece un abanico de compromisos calidad/tamano medidos con una metrica explicita de "desviacion en conjunto de retencion" (holdout deviation), que cuantifica el porcentaje de rutas de salida alteradas respecto al modelo original de 512 expertos. La variante UD 384E alcanza un 1,44 % de desviacion con 66,12 GiB, mientras que la Swift 192E sube al 8,59 % con 48,39 GiB. El modelo incluye ademas un codificador visual BF16 (0,85 GiB), plantillas de chat con prefijo de razonamiento en chino simplificado y tradicional, y cabezas MTP opcionales para decodificacion especulativa.
 
-El modelo total declarado en safetensors asciende a 101.407.105.920 parametros (unos 101,4 mil millones), aunque el repositorio solo contiene GGUF. El contexto nativo es de 262.144 tokens y el autor recomienda 131.072 en las lineas de ejemplo. La licencia es la de Qwen, heredada de los modelos upstream, con la advertencia de verificar los terminos antes de un uso comercial.
+El contexto, la licencia exacta mas alla de la etiqueta "qwen" y los detalles de entrenamiento original no estan documentados en la informacion disponible; esta ficha se limita a lo que la model card y los metadatos declaran.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con atencion y componentes SSM; arquitectura `qwen4exp` (Qwen3.8-Flash-Next) |
+| Arquitectura | Transformer MoE con componentes SSM y atencion (por los nombres de tensores: attention, SSM, router, expertos) y tabla PLE (per-layer token embedding) |
 | Parametros totales | 101.407.105.920 (dato de safetensors) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens nativos; 131.072 en los ejemplos del autor |
-| Tipos de cuantizacion | IQ3_S (familia Swift), UD-IQ3_XXS con cuantizacion mixta por capa IQ2_S / IQ3_XXS / IQ3_S / IQ4_XS / IQ4_NL / Q2_0 (familia Unsloth Dynamic) |
-| Idiomas soportados | chino (zh), ingles (en) y codigo |
-| Licencia | `other` / `qwen` (heredada del modelo upstream Qwen) |
-| Formato de pesos | GGUF (shards `gguf-split`), mas mmproj BF16 para vision y cabezas MTP opcionales |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ3_S (serie Swift), UD-IQ3_XXS con mezcla por capa IQ2_S / IQ3_XXS / IQ3_S / IQ4_XS / IQ4_NL / Q2_0 (serie Unsloth Dynamic) |
+| Idiomas soportados | chino (zh), ingles (en), codigo |
+| Licencia | "other" con license_name "qwen" |
+| Formato de pesos | GGUF (multi-shard, 2 o 3 ficheros por variante) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.8-Flash-Next, un transformer de mezcla de expertos con 512 expertos y componentes de atencion y SSM (los shards de metadatos incluyen tensores de embedding, atencion, SSM y router). El repositorio no entrena ni hace fine-tuning: la operacion consiste en reducir el numero de expertos a 192, 256, 288, 320 o 384, eliminando el ancho de routing y los bloques de expertos sobrantes, mientras que los bloques conservados se transfieren sin recuantizar. La variante Unsloth Dynamic parte de una cuantizacion dinamica por capa y aplica la misma reduccion a 320 expertos.
+La arquitectura subyacente es un transformer de mezcla de expertos con 48 capas y 512 expertos por capa en el modelo original, segun se deduce de la descripcion de la poda ("48 capas, cada una con 384 expertos distintos"). Los nombres de tensores mencionados en la model card (attention, SSM, router, expertos, PLE) sugieren una topologia hibrida que combina atencion con capas de espacio de estados, aunque no se detalla la proporcion ni el mecanismo exacto. Destaca una tabla de embedding por capa (PLE, `per_layer_token_embd.weight`) de 160 x 320.001.536 elementos, que ocupa 26,82 GiB y es identica en todas las variantes, lo que impone un suelo de ~48 GiB al modelo mas pequeno.
 
-El autor publica una metrica propia, la "desviacion en conjunto reservado": el porcentaje de rutas de salida que cambian respecto al modelo original de 512 expertos sobre un conjunto no usado en la seleccion. Los valores son 0,88 % (384E), 2,27 % (320E), 3,18 % (288E), 4,55 % (256E) y 8,59 % (192E). No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, ya que corresponden al modelo base de Qwen y no a este repositorio. La innovacion tecnica destacable es la preservacion exacta de la precision de los pesos conservados y el uso de una tabla de embeddings por capa (PLE) de 26,82 GiB, identica en todas las variantes.
+No hay informacion sobre el entrenamiento original de Qwen3.8-Flash-Next: no se documentan tokens de entrenamiento, composicion del dataset, ni si hubo RLHF, DPO o fases de alineamiento. La model card indica que el linaje pasa por una variante "abliterated" (SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF), es decir, con las direcciones de rechazo suprimidas mediante ablation, lo que afecta al comportamiento del modelo en dominios sensibles. La innovacion tecnica de esta publicacion es la poda de expertos con preservacion byte a byte de los bloques supervivientes (sin recuantizar) y la medicion de la desviacion resultante en un conjunto de retencion, ademas de la inclusion de cabezas MTP para decodificacion especulativa.
 
 ## Capacidades
 
-- Generacion de texto en chino e ingles, con enfasis declarado en texto largo en chino (novela) y coherencia de estilo a lo largo de contextos extensos.
-- Generacion de codigo en multiples lenguajes, con mencion explicita a Zig, Go, Rust y C++, ademas de tareas de nivel de repositorio y problemas de algoritmia.
-- Razonamiento multi-paso: el repositorio incluye plantillas de chat con prefijo de pensamiento en chino simplificado ("思考过程：") y tradicional ("思考過程：").
-- Entrada de imagenes: se ofrece un codificador visual BF16 (`mmproj-Qwen3.8-Flash-Next-BF16.gguf`, 0,85 GiB) que se empareja con el modelo principal.
-- Decodificacion especulativa: se distribuyen cinco cabezas MTP draft opcionales (0,4 a 3,9 GiB) y una version en formato runtime para el motor STRATA.
-- Conversacional multi-turno (tag `conversational`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno (etiqueta "conversational").
+- Razonamiento con modo de pensamiento: las plantillas incluyen prefijo de razonamiento ("思考过程：" en simplificado, "思考過程：" en tradicional).
+- Generacion de codigo en lenguajes de sistemas: la model card cita explicitamente Zig, Go, Rust y C++ como cargas objetivo.
+- Resolucion de problemas algoritmicos y tareas de nivel de repositorio.
+- Escritura creativa long-form en chino (novela, con enfasis en estabilidad de estilo y coherencia de contexto largo).
+- Entrada de imagenes mediante el codificador visual `mmproj-Qwen3.8-Flash-Next-BF16.gguf` (0,85 GiB), que se empareja con el modelo principal.
+- Decodificacion especulativa opcional mediante cabezas MTP independientes (5 variantes, 0,4-3,9 GiB).
+- Capacidades multilingues limitadas a chino, ingles y codigo segun los metadatos.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo cubre Rust, Go, Zig y C++ y esta pensado para tareas a nivel de repositorio; con 131.072 tokens de contexto puede recibir varios ficheros y el historial de cambios en una sola llamada.
-- Creacion de novela en chino: el ajuste del compromiso favorece el texto largo en chino con estilo estable; la ventana de 262.144 tokens permite mantener arcos narrativos y fichas de personaje dentro del contexto.
-- Resolucion de problemas de algoritmia: el autor menciona explicitamente las "tareas de algoritmos" como carga objetivo, por lo que encaja en asistentes de preparacion de entrevistas o generacion de soluciones con explicacion.
-- Asistente de refactorizacion multi-archivo: combinando el contexto largo con la entrada de imagenes (diagramas de arquitectura) mediante el mmproj BF16, se puede pedir la reescritura de un modulo a partir de su esquema y su codigo.
-- Despliegue en estaciones de trabajo con una sola GPU: la variante de 320 expertos en UD-IQ3_XXS ocupa 60,23 GiB y cabe en una GPU de 80 GB, lo que permite servir el modelo en local sin cluster.
-- Servicio de inferencia acelerada por decodificacion especulativa: las cabezas MTP opcionales permiten reducir la latencia de decodificacion en motores compatibles, util en entornos interactivos de autocompletado de codigo.
-- Procesamiento por lotes de documentacion tecnica bilingue: la combinacion de chino e ingles permite traducir y resumir documentacion de proyectos open source con contexto de repositorio completo.
+- Desarrollo de codigo en lenguajes de sistemas: el modelo esta ajustado en la seleccion de expertos hacia Zig, Go, Rust y C++, por lo que se usaria como asistente de completado y refactorizacion en proyectos con esos lenguajes, donde la preservacion de sintaxis estricta y semantica de ownership (Rust) o gestion manual de memoria (C++, Zig) es critica.
+- Tareas de nivel de repositorio: con una variante de 66 GiB y contexto largo (longitud no documentada), puede mantener coherencia entre multiples ficheros en tareas de migracion o analisis de dependencias, aunque requiere verificar la ventana real de contexto antes de desplegar.
+- Generacion de novelas y ficcion long-form en chino: la model card declara ajuste especifico para "chino long-form, novela, estilo estable y contexto coherente", lo que lo hace adecuado para generacion por capitulos con continuidad de personajes y trama.
+- Resolucion de problemas algoritmicos: uso como generador de soluciones en plataformas de practica o evaluacion interna, con la salvedad de que la variante "abliterated" puede reducir la fiabilidad de los rechazos en enunciados sensibles.
+- Procesamiento de documentos con imagenes: combinando el modelo principal con el mmproj BF16, se pueden extraer y razonar sobre diagramas, capturas de codigo o esquemas tecnicos en flujos de documentacion.
+- Inferencia local en estaciones de trabajo con mucha memoria: las variantes de 48-66 GiB estan pensadas para equipos con 64-96 GB de RAM o VRAM unificada, donde llama.cpp puede cargar los shards y servir un asistente privado sin dependencia de la nube.
+- Aceleracion con decodificacion especulativa: en despliegues con latencia critica, se pueden acoplar las cabezas MTP para reducir el coste por token, a cambio de gestionar ficheros adicionales de 0,4-3,9 GiB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor solo aporta la metrica interna de desviacion en conjunto reservado respecto al modelo de 512 expertos:
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica cuantitativa aportada es la desviacion en conjunto de retencion respecto al modelo original de 512 expertos:
 
-| Variante | Expertos | Desviacion en conjunto reservado | Tamano total |
+| Variante | Expertos | Desviacion holdout | Tamano total |
 |---|---|---|---|
-| Swift-384E-v5 | 384 | 0,88 % | 66,05 GiB |
-| Swift-320E-v5 | 320 | 2,27 % | 60,16 GiB |
-| Swift-288E-v5 | 288 | 3,18 % | 57,22 GiB |
-| Swift-256E-v5 | 256 | 4,55 % | 54,27 GiB |
-| Swift-192E-v5 | 192 | 8,59 % | 48,39 GiB |
-| Unsloth-Dynamic-3.1-IQ3_XXS-320E-v5 | 320 | no disponible | 60,23 GiB |
+| ZatFung-Swift-384E-v5 | 384 | 0,88 % | 66,05 GiB |
+| ZatFung-Swift-320E-v5 | 320 | 2,27 % | 60,16 GiB |
+| ZatFung-Swift-288E-v5 | 288 | 3,18 % | 57,22 GiB |
+| ZatFung-Swift-256E-v5 | 256 | 4,55 % | 54,27 GiB |
+| ZatFung-Swift-192E-v5 | 192 | 8,59 % | 48,39 GiB |
+| ZatFung-Unsloth-Dynamic-3-1-IQ3_XXS-384E-v5 | 384 | 1,44 % | 66,12 GiB |
+| ZatFung-Unsloth-Dynamic-3-1-IQ3_XXS-320E-v5 | 320 | no disponible | 60,23 GiB |
+| ZatFung-Unsloth-Dynamic-3-1-IQ3_XXS-288E-v5 | 288 | no disponible | 57,29 GiB |
 
 ## Requisitos de hardware
 
-- VRAM o memoria estimada: entre 48,39 GiB (192E) y 66,05 GiB (384E) solo para los pesos; el autor advierte que, si falta memoria, hay que reducir el contexto o elegir una variante menor en lugar de recuantizar.
-- La tabla PLE de 26,82 GiB es identica en todas las variantes, por lo que el suelo de memoria es alto incluso en la variante mas pequena.
-- GPU de 80 GB (A100 80GB, H100 80GB) o superior para las variantes de 320E y 384E; la variante de 192E (48,39 GiB) puede intentarse en GPU de 48 GB, aunque sin margen para contexto y cache KV.
-- No cabe en GPU de consumo de 24 GB (RTX 4090) ni de 32 GB; requeriria ejecucion parcial en CPU o memoria unificada.
-- Opciones de despliegue: motores que soporten la arquitectura `qwen4exp` y GGUF con shards `gguf-split`; el autor menciona llama.cpp y STRATA (este ultimo para las cabezas MTP en formato runtime). No se confirma compatibilidad con vLLM, TGI ni Ollama en la informacion disponible.
-- Latencia y throughput: el autor indica cualitativamente que la variante Unsloth Dynamic es mas lenta que la Swift por la fragmentacion de kernels (mezcla de IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, IQ4_NL y Q2_0), pero no publica cifras de tokens por segundo.
+- VRAM/RAM estimada: entre 48,39 GiB (Swift 192E) y 66,12 GiB (UD 384E) solo para pesos; hay que sumar la cache KV, el buffer de prefill y, si se usa vision, 0,85 GiB del mmproj.
+- GPU recomendadas: no hay datos oficiales. Por tamano, requiere GPU con 80 GB (A100 80GB, H100 80GB) o configuraciones multi-GPU; las variantes de 48-57 GiB podrian caber en una unica A100 80GB dejando margen para KV.
+- GPU de consumo: una RTX 4090 (24 GB) no puede alojar ninguna variante completa en VRAM. Es viable el offload parcial a RAM del sistema con llama.cpp, siempre que se disponga de 64-96 GB de RAM y se acepte una penalizacion de latencia.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF, con soporte de shards `-0000N-of-0000M`), y por extension cualquier frontend compatible como Ollama o LM Studio. vLLM y TGI no se mencionan en la informacion disponible para este formato.
+- Latencia y throughput: no disponibles. La model card indica cualitativamente que la serie Unsloth Dynamic es mas lenta que la Swift por la fragmentacion de kernels (mezcla IQ2_S/IQ3_XXS/IQ3_S/IQ4_XS/IQ4_NL/Q2_0), y que la latencia depende del motor, longitud de contexto, configuracion de KV y uso de decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ZatFung (320E) | 101,4 mil millones (512 expertos originales, 320 conservados) | 262.144 | IQ3_S o UD-IQ3_XXS | qwen | Reduccion de expertos sin recuantizar, ajuste a chino y codigo |
-| SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF | no disponible | no disponible | UD (dinamica por capa) | heredada de Qwen | Modelo upstream completo, sin reduccion de expertos; mayor calidad, mayor tamano |
-| SC117/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF | no disponible | no disponible | IQ3_S | heredada de Qwen | Modelo upstream completo de la familia Swift; referencia de la metrica de desviacion |
-| Qwen3.8-Flash-Next original | no disponible | no disponible | no disponible | qwen | Modelo base de Qwen; no se dispone de datos de tamano ni de contexto en la informacion proporcionada |
+| ZatFung (UD 384E) | 101,4 B totales (MoE, 384 expertos) | no disponible | GGUF IQ3_XXS mixto | "other" (qwen) | Hugging Face, 10.678 descargas |
+| SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF (base) | 101,4 B (MoE, 512 expertos) | no disponible | GGUF UD | "other" (qwen) | Hugging Face |
+| SC117/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF (base) | 101,4 B (MoE, 512 expertos) | no disponible | GGUF IQ3_S | "other" (qwen) | Hugging Face |
+| Qwen3.8-Flash-Next original | no disponible | no disponible | safetensors/BF16 | qwen | Hugging Face |
+
+La comparacion relevante es interna: ZatFung sacrifica entre el 25 % y el 62,5 % de los expertos por capa para reducir el peso de 512 expertos a 192-384, con desviaciones medidas de 0,88 % a 8,59 %. Frente a los repositorios base de SC117, la ventaja es el menor tamano y la seleccion de expertos orientada a chino y codigo; la desventaja es la perdida de rutas y la ausencia de benchmarks de calidad absoluta (MMLU, HumanEval, GSM8K) que permitan comparar con otros modelos de 100 B.
 
 ## Limitaciones y advertencias
 
-- La reduccion de expertos degrada la calidad de forma medible: la variante de 192 expertos desvia un 8,59 % de las rutas del modelo original y el propio autor la desaconseja para produccion.
-- El modelo es una variante "abliterated", lo que elimina los rechazos aprendidos del modelo base; no incorpora filtros de seguridad propios y puede generar contenido que el modelo original rechazaria.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de tasas de alucinacion en la informacion disponible.
-- La licencia es `other` con nombre `qwen`; el uso comercial exige revisar los terminos del modelo upstream de Qwen, ya que el repositorio no concede permisos adicionales.
-- El soporte linguistico documentado se limita a chino, ingles y codigo; el rendimiento en castellano no esta evaluado.
-- Requiere motores con soporte especifico de la arquitectura `qwen4exp`; muchos runners habituales pueden no cargar estos GGUF.
-- Los shards deben descargarse completos y emparejados: dar solo la ruta del primer shard hace que el motor busque el resto por nombre, y la falta de un fragmento provoca error.
-- El repositorio pesa 267,9 GB en total por acumular seis variantes; conviene descargar solo el subdirectorio necesario.
-- La metrica de desviacion es interna del autor y no equivale a una evaluacion estandar de calidad; no hay MMLU, HumanEval ni GSM8K publicados.
+- El linaje "abliterated" suprime las direcciones de rechazo del modelo original; esto puede degradar la seguridad en produccion y aumentar la probabilidad de contenido no deseado en dominios sensibles.
+- La poda de expertos es irreversible: la model card advierte explicitamente que los expertos eliminados no se recuperan ajustando contexto o KV, por lo que elegir una variante pequena penaliza permanentemente la calidad.
+- Desviacion medible en las variantes agresivas: 8,59 % en Swift 192E y 3,18 % en 288E, lo que se traduce en degradacion perceptible en uso diario segun el propio autor.
+- La serie Unsloth Dynamic es mas lenta que la Swift por la fragmentacion de kernels; no es adecuada si la latencia es un requisito estricto.
+- El repositorio pesa 400,4 GB en total; descargar todas las variantes es impractical y hay que seleccionar una sola. Ademas, los shards deben descargarse completos: en la variante 384E la tabla PLE (26,82 GiB) esta en el segundo fichero, lo que rompe la intuicion de "el primer shard es el grande".
+- Idiomas: solo chino, ingles y codigo; no hay soporte documentado de castellano ni de otras lenguas.
+- Longitud de contexto no documentada: no se puede planificar un despliegue de contexto largo sin verificarla empiricamente.
+- Licencia "other" con nombre "qwen": no se detallan terminos de uso comercial en la informacion disponible; hay que consultar la licencia Qwen subyacente antes de desplegar en produccion.
+- No hay benchmarks publicados (MMLU, HumanEval, GSM8K) que permitan validar las afirmaciones cualitativas de calidad.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/NaamFung/ZatFung
-- Modelo base Swift-1.5: https://huggingface.co/SC117/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF
 - Modelo base Unsloth Dynamic: https://huggingface.co/SC117/Qwen3.8-Flash-Next-abliterated-UD-GGUF
-- Paper, blog o demo oficial: no disponible en la informacion proporcionada.
+- Modelo base Swift-1.5: https://huggingface.co/SC117/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF
+- Modelo base adicional citado en metadatos: https://huggingface.co/SC117/Swift-1.5-Qwen3.8-Flash-Next-GSQ-RCO-abliterated-GGUF

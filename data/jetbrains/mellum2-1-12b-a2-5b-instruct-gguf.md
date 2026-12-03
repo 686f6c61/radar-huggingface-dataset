@@ -2,59 +2,60 @@
 
 ## Resumen
 
-Mellum2.1-12B-A2.5B-Instruct-GGUF es la distribucion en formato GGUF del modelo Mellum2.1-12B-A2.5B-Instruct desarrollado por JetBrains. Se trata de un modelo de mezcla de expertos (MoE) orientado a tareas de asistencia conversacional e instrucciones, con 12.149.923.072 parametros totales, de los cuales aproximadamente 2.500 millones se activan por token (8 expertos de 64 por token). El modelo base se distribuye bajo licencia Apache 2.0 y esta entrenado principalmente en ingles.
+Mellum2.1-12B-A2.5B-Instruct-GGUF es la distribucion en formato GGUF del modelo Mellum2.1 Instruct desarrollado por JetBrains, un asistente de tipo Mixture-of-Experts con 12.149.923.072 parametros totales y aproximadamente 2.500 millones de parametros activos por token. El modelo emplea 64 expertos con 8 activados en cada paso y una ventana de contexto de 131.072 tokens, y esta disenado para responder de forma directa sin cadena de pensamiento externalizada.
 
-La relevancia de esta publicacion radica en que ofrece el modelo en multiples cuantizaciones listas para ejecutarse con llama.cpp, Ollama, LM Studio y otros runtimes compatibles con GGUF. Ademas, el repositorio incluye la cabeza de prediccion multi-token (MTP), que permite usar decodificacion especulativa en llama.cpp para acelerar la generacion sin alterar la salida.
+Este repositorio concreto no contiene pesos nuevos: es la compilacion cuantizada del modelo base, publicada en cinco variantes (BF16, Q8_0, Q6_K, Q4_K_M y MXFP4_MOE) listas para ejecutarse con llama.cpp, Ollama, LM Studio y otros runtimes compatibles con GGUF. Ademas, incluye la cabeza de prediccion multi-token (MTP) del modelo base, que permite decodificacion especulativa en llama.cpp.
 
-El modelo esta disenado para responder directamente, sin cadena de pensamiento externalizada, y soporta una longitud de contexto de 131.072 tokens. Esta orientado a desarrolladores que necesitan desplegar un asistente de codigo y conversacion en infraestructura propia, con opciones que van desde 7 GB hasta 24,3 GB segun la cuantizacion.
+Su relevancia practica radica en dos factores: la licencia Apache 2.0, que permite uso comercial sin restricciones adicionales, y la posibilidad de ejecutar un MoE de 12B con contexto de 128K en hardware de consumo gracias a las cuantizaciones de 4 bits, que reducen el peso a entre 7 y 8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), 64 expertos, 8 activados por token |
-| Parametros totales | 12.149.923.072 |
-| Parametros activos | Aproximadamente 2.500 millones por token (segun nombre A2.5B) |
+| Arquitectura | Mixture-of-Experts (MoE), 64 expertos, 8 activados por token, transformer con cabeza MTP |
+| Parametros totales | 12.149.923.072 (12,15B) |
+| Parametros activos | Aproximadamente 2.500 millones (A2.5B) |
 | Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M, MXFP4_MOE |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q4_K_M, MXFP4_MOE (y variantes combinadas con la cabeza MTP) |
+| Idiomas soportados | Ingles (unico idioma declarado) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Datos adicionales: tamano del repositorio 130,5 GB; pipeline text-generation; creado el 2026-11-18 y actualizado el 2026-11-26; 23.212 descargas y 19 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-Mellum2.1 Instruct es un modelo de mezcla de expertos con 64 expertos y 8 activados por token, lo que resulta en aproximadamente 2.500 millones de parametros activos sobre un total de 12.149.923.072. La arquitectura es de tipo transformer y esta disenada para responder directamente sin cadena de pensamiento externalizada. El modelo incluye una cabeza de prediccion multi-token (MTP): un bloque transformer adicional con la misma forma de atencion y MoE que una capa del modelo, entrenado conjuntamente con el modelo principal para predecir el token siguiente al recien muestreado.
+Mellum2.1 Instruct es un modelo transformer con capas de mezcla de expertos: 64 expertos por capa y 8 activados por token, lo que da un total de 12,15B parametros con un coste computacional por token equivalente a un modelo denso de unos 2,5B. El modelo base incorpora una cabeza de prediccion multi-token (MTP), un bloque transformer adicional con la misma forma de atencion y MoE que una capa del modelo, entrenado conjuntamente con el modelo principal para predecir el token siguiente al recien muestreado.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card remite a la ficha del modelo base para la descripcion completa, los resultados de evaluacion y los detalles de arquitectura. La innovacion tecnica destacable es la cabeza MTP, que llama.cpp utiliza como borrador especulativo (`--spec-type draft-mtp`), verificando el modelo completo cada token propuesto, de modo que la salida no cambia y la generacion se acelera cuando los borradores se aceptan.
+La model card del repositorio GGUF no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO; esa informacion se remite a la model card del modelo base. La innovacion tecnica destacable es la cabeza MTP, que en llama.cpp se usa como borrador especulativo (`--spec-type draft-mtp`): el modelo completo verifica cada token propuesto, de modo que la salida no cambia y la generacion se acelera cuando los borradores se aceptan. El modelo esta disenado para responder de forma directa, sin cadena de pensamiento externalizada.
 
 ## Capacidades
 
-- Generacion de texto conversacional e instrucciones en ingles.
-- Respuesta directa sin cadena de pensamiento externalizada.
-- Generacion de codigo: la model card incluye ejemplos de funciones Python.
-- Razonamiento y matematicas: no se detallan capacidades especificas en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles con respuestas directas, sin razonamiento externalizado.
+- Razonamiento y generacion de codigo (el modelo esta desarrollado por JetBrains, aunque la model card no enumera benchmarks de codigo).
+- Contexto largo de 131.072 tokens, adecuado para conversaciones multi-turno extensas o documentos largos.
+- Decodificacion especulativa mediante la cabeza MTP incluida en el repositorio, con aceleracion de generacion en llama.cpp.
+- Compatibilidad con API OpenAI a traves de `llama serve` en `http://localhost:9931/v1`.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma.
-- Capacidad especial: cabeza de prediccion multi-token (MTP) para decodificacion especulativa.
-- Compatibilidad con API OpenAI a traves de llama-server.
+- Capacidades multimodales (vision, audio): no disponibles.
+- Capacidades multilingues: solo ingles declarado.
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo puede generar funciones y fragmentos de codigo (por ejemplo, una funcion Python para invertir una cadena) ejecutandose con llama.cpp u Ollama, lo que permite integrarlo en el flujo de trabajo del desarrollador sin depender de servicios en la nube.
-- Servidor de inferencia con API compatible con OpenAI: mediante `llama-server` se expone un endpoint en `http://localhost:8080/v1` que permite integrar el modelo en aplicaciones existentes que ya consumen la API de OpenAI, cambiando solo la URL base.
-- Despliegue en hardware de consumo: la cuantizacion MXFP4_MOE (7,0 GB) y Q4_K_M (8,1 GB) permiten ejecutar el modelo en GPUs consumer con 8-12 GB de VRAM, adecuado para prototipado y uso individual.
-- Procesamiento de documentos largos: con 131.072 tokens de contexto, el modelo puede manejar conversaciones multi-turno extensas o documentos de gran tamano en una sola ventana, util para resumen y analisis de codigo de repositorios.
-- Aceleracion de generacion en produccion: el uso de la cabeza MTP como borrador especulativo en llama.cpp reduce la latencia de generacion cuando los borradores se aceptan, manteniendo la salida identica a la del modelo completo.
-- Evaluacion y experimentacion con cuantizaciones: el repositorio ofrece metricas de divergencia KL y coincidencia de token superior frente a BF16 en Wikitext-2, lo que permite elegir la cuantizacion segun el equilibrio calidad/tamano requerido.
+- Asistente de codigo en local: con la cuantizacion Q4_K_M (8,1 GB) el modelo cabe en GPUs de consumo y puede ofrecer autocompletado y generacion de funciones en entornos de desarrollo sin enviar codigo a servicios externos, algo relevante para equipos con requisitos de confidencialidad.
+- Servidor de chat con API compatible con OpenAI: `llama serve` expone el modelo en un endpoint OpenAI-compatible, lo que permite sustituir llamadas a APIs propietarias en prototipos y herramientas internas sin cambiar el codigo cliente.
+- Procesamiento de documentos largos: la ventana de 131.072 tokens permite resumir, extraer informacion o responder preguntas sobre contratos, informes o bases de codigo extensas en una sola pasada.
+- Despliegue en estaciones de trabajo sin GPU dedicada: la variante MXFP4_MOE (7,0 GB) puede ejecutarse en CPU con llama.cpp u Ollama, habilitando asistentes locales en portatiles de gama media.
+- Generacion acelerada en produccion: el uso de la cabeza MTP como borrador especulativo en llama.cpp reduce la latencia de decodificacion sin alterar la salida, util para servicios interactivos con requisitos de tiempo de respuesta.
+- Evaluacion e investigacion de MoE: al ser Apache 2.0 y estar disponible en multiples cuantizaciones con metricas de divergencia KL publicadas, sirve para estudiar el impacto de la cuantizacion en modelos MoE con contexto largo.
+- Integracion en IDE y herramientas de desarrollo: al proceder de JetBrains y estar orientado a instrucciones, encaja en asistentes de edicion, generacion de tests y explicacion de codigo dentro de flujos de trabajo de desarrollo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card remite a la ficha del modelo base para los resultados de evaluacion.
+La model card del repositorio GGUF no publica resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.); se remite a la model card del modelo base, que no forma parte de la informacion proporcionada. Si se incluyen metricas de fidelidad de cuantizacion medidas contra los logits BF16 en Wikitext-2 con `n_ctx=512`:
 
-La informacion disponible incluye metricas de fidelidad de cuantizacion frente a BF16, medidas sobre Wikitext-2 con `n_ctx=512`:
-
-| Cuantizacion | Tamano | KLD vs BF16 | Coincidencia token superior |
+| Cuantizacion | Tamano | KLD vs BF16 | Coincidencia top-token |
 |---|---|---|---|
 | BF16 | 24,3 GB | referencia | referencia |
 | Q8_0 | 12,9 GB | 0,010 | 96,2% |
@@ -62,33 +63,45 @@ La informacion disponible incluye metricas de fidelidad de cuantizacion frente a
 | Q4_K_M | 8,1 GB | 0,100 | 87,4% |
 | MXFP4_MOE | 7,0 GB | 0,166 | 84,3% |
 
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 7,0 GB (MXFP4_MOE), 8,1 GB (Q4_K_M), 10,9 GB (Q6_K), 12,9 GB (Q8_0) y 24,3 GB (BF16), sin contar el espacio adicional para el contexto KV cache.
-- La cabeza MTP anade 1,8 GB si se descarga como archivo separado; los archivos combinados ocupan 7,3 GB (MXFP4_MOE), 8,4 GB (Q4_K_M), 11,3 GB (Q6_K), 13,4 GB (Q8_0) y 25,2 GB (BF16).
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible. Por tamano, las cuantizaciones de 7-8 GB caben en GPUs consumer con 8-12 GB de VRAM; las de 11-13 GB requieren GPUs con 16 GB o mas; BF16 requiere 24 GB o mas.
-- Cabe en GPU consumer: si, con las cuantizaciones MXFP4_MOE y Q4_K_M en GPUs de 8-12 GB de VRAM.
-- Opciones de despliegue: llama.cpp (llama-server, llama-cli), Ollama, LM Studio y otros runtimes compatibles con GGUF. La API expuesta es compatible con OpenAI.
-- Latencia y throughput estimados: no disponibles. La decodificacion especulativa con la cabeza MTP puede acelerar la generacion cuando los borradores se aceptan, pero no se proporcionan cifras.
+- VRAM estimada para inferencia: entre 7,0 GB (MXFP4_MOE) y 24,3 GB (BF16) solo para los pesos; a esto hay que sumar la memoria de la cache KV, que crece con el contexto y es significativa con ventanas de hasta 131.072 tokens.
+- La cabeza MTP anade 1,8 GB en BF16 si se descarga como archivo separado; las variantes combinadas ocupan entre 7,3 GB (MXFP4_MOE) y 25,2 GB (BF16).
+- GPU recomendadas: no especificadas por el autor. Por tamano, las cuantizaciones de 4 bits caben en GPUs de consumo con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070); Q6_K y Q8_0 requieren 12-16 GB; BF16 requiere GPUs de 24 GB o mas (RTX 4090, A100, H100).
+- Cabe en GPU de consumo: si, con Q4_K_M o MXFP4_MOE en tarjetas de 8 GB o mas, segun el contexto configurado.
+- Opciones de despliegue: llama.cpp (`llama serve`, `llama cli`), Ollama, LM Studio y cualquier runtime compatible con GGUF. El servidor expone una API OpenAI-compatible en `http://localhost:9931/v1`.
+- Parametros de muestreo recomendados por el autor: `--temp 0.6 --top-p 0.95 --top-k 20`.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la decodificacion especulativa con la cabeza MTP puede aumentar la velocidad de generacion cuando los borradores se aceptan.
 
 ## Comparativa con modelos similares
 
-No se dispone en la informacion proporcionada de datos de rendimiento ni de especificaciones de modelos comparables de la misma categoria. La model card remite a la ficha del modelo base para los resultados de evaluacion, pero no se incluyen en el material disponible. Por tanto, la comparativa con alternativas se indica como no disponible.
+La informacion proporcionada no incluye datos de rendimiento de modelos comparables, por lo que la comparacion se limita a caracteristicas estructurales conocidas.
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Mellum2.1-12B-A2.5B-Instruct | 12,15B totales, ~2,5B activos (MoE) | 131.072 | Apache 2.0 | GGUF, safetensors (modelo base) |
+| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni de especificaciones de modelos alternativos en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo esta etiquetado unicamente para ingles; su rendimiento en castellano u otros idiomas no esta documentado.
-- Sesgos conocidos: no se documentan en la informacion disponible.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica; como modelo generativo, el riesgo existe y debe mitigarse en produccion.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de la licencia en la ficha del modelo base.
-- Calidad de cuantizacion: las cuantizaciones de menor tamano (MXFP4_MOE, Q4_K_M) presentan divergencia KL y menor coincidencia de token superior frente a BF16, lo que puede afectar a tareas sensibles a la precision.
-- Contexto: aunque se soportan 131.072 tokens, el uso de contextos muy largos incrementa el consumo de memoria del KV cache y puede reducir el throughput.
-- Respuesta directa sin cadena de pensamiento: el modelo no externaliza razonamiento paso a paso, lo que puede limitar tareas que requieran descomposicion explicita.
-- Tool calling y agentes: no se documenta soporte en la informacion disponible; debe validarse antes de usarlo en pipelines de agentes.
+- Idioma: solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado y previsiblemente sera inferior.
+- Alucinacion: no se han publicado evaluaciones de fiabilidad factual en la informacion disponible; como todo modelo generativo, puede producir contenido incorrecto con aparente seguridad.
+- Sesgos: no se documentan analisis de sesgos en la model card del repositorio GGUF.
+- Cuantizacion: las variantes de 4 bits pierden fidelidad respecto a BF16 (KLD de 0,100 en Q4_K_M y 0,166 en MXFP4_MOE; coincidencia top-token del 87,4% y 84,3% respectivamente), lo que puede degradar tareas sensibles a la precision.
+- Contexto largo: aunque la ventana es de 131.072 tokens, la memoria de la cache KV con contextos muy largos puede exceder la VRAM de GPUs de consumo; las metricas de cuantizacion se midieron con `n_ctx=512`.
+- Licencia: Apache 2.0 permite uso comercial sin restricciones adicionales, pero conviene verificar las condiciones del modelo base y de los componentes de terceros.
+- Modelo sin cadena de pensamiento: al responder directamente, puede ser menos adecuado para tareas que requieran razonamiento paso a paso explicito.
+- Produccion: el repositorio no documenta latencias, throughput ni pruebas de carga; estas deben medirse en el hardware objetivo antes de desplegar.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Instruct-GGUF
 - Modelo base: https://huggingface.co/JetBrains/Mellum2.1-12B-A2.5B-Instruct
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- llama.app: https://llama.app
 - JetBrains: https://www.jetbrains.com/
+- Wikipedia (JetBrains): https://en.wikipedia.org/wiki/JetBrains

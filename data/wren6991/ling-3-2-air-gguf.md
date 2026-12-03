@@ -2,94 +2,94 @@
 
 ## Resumen
 
-Ling-3.2-Air es un modelo multimodal de tipo image-text-to-text desarrollado por inclusionAI, con 127.486.405.600 parámetros totales (aproximadamente 124B) y una arquitectura MoE híbrida con atención lineal. La variante aquí documentada es una cuantización GGUF publicada por wren6991 bajo la etiqueta Q4_K_XL, una receta mixta propia que reduce el peso del checkpoint original en FP8 a unos 79,6 GB, lo que lo hace manejable en entornos con memoria limitada.
+Ling-3.2-Air es un modelo de lenguaje multimodal de tipo mezcla de expertos (MoE) desarrollado por inclusionAI, con 127.486.405.600 parámetros totales y aproximadamente 5.500 millones de parámetros activos por token. Combina capas de atención lineal híbrida con un esquema MoE de 512 expertos enrutados (8 activos) más un experto compartido, y acepta entradas de texto e imagen (pipeline `image-text-to-text`). Esta ficha describe la versión cuantizada publicada por wren6991 en formato GGUF, pensada para inferencia local con `llama.cpp`.
 
-El modelo activa solo 5,5B de parámetros por token gracias a su arquitectura `bailingmoe3` con 512 expertos enrutados (8 activos) más un experto compartido, distribuidos en 43 capas. Es relevante ahora porque combina capacidades de razonamiento, visión y contexto largo en un paquete de licencia MIT, y esta cuantización concreta permite ejecutarlo con llama.cpp en hardware de gama alta de consumo o en servidores de una sola GPU.
+El repositorio contiene dos artefactos: el modelo de lenguaje cuantizado (`Ling-3.2-Air-Q4_K_XL.gguf`, 79,6 GB) y un proyector multimodal separado en BF16 (`mmproj-ling-3.2-air-BF16.gguf`, 878 MB). La receta `Q4_K_XL` es una convención de nombres del autor para una mezcla de tipos (Q4_K en las proyecciones gate/up de los expertos, Q5_K en down, Q8_0 en el resto de matrices y BF16 en embeddings y salida), no un tipo nativo de `llama.cpp`.
 
-La ficha se centra en la versión cuantizada GGUF, pero incluye las especificaciones del modelo base cuando son relevantes para evaluar su despliegue. Los datos de benchmarks y detalles de entrenamiento del modelo original no están disponibles en la información proporcionada.
+Su relevancia práctica radica en que permite ejecutar un modelo multimodal de escala 124B con requisitos de memoria muy inferiores a los del checkpoint original en FP8, manteniendo una perplejidad prácticamente idéntica a la conversión Q8_0 según las mediciones de divergencia KL publicadas por el autor de la cuantización.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | `bailingmoe3` (MoE híbrida con atención lineal), 43 capas |
-| Parámetros totales | 127.486.405.600 (~124B) |
-| Parámetros activos | 5,5B (512 expertos enrutados, 8 activos, 1 compartido) |
+| Arquitectura | `bailingmoe3` (MoE con atención lineal híbrida; 42 capas transformer + 1 bloque MTP) |
+| Parámetros totales | 127.486.405.600 |
+| Parámetros activos | ~5,5B (512 expertos enrutados, 8 activos, 1 experto compartido) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K_XL (receta mixta: Q4_K en `ffn_gate_exps`/`ffn_up_exps`, Q5_K en `ffn_down_exps`, Q8_0 en el resto de matrices derivadas de FP8, BF16 en embeddings/salida/`ssm_beta`/`attn_gate`/`nextn.eh_proj`, F32 en norms/biases/convs/routers) |
+| Tipos de cuantización | GGUF mixta: Q4_K (ffn_gate_exps/ffn_up_exps), Q5_K (ffn_down_exps), Q8_0 (resto de matrices derivadas de FP8), BF16 (embeddings, output, ssm_beta, attn_gate de capas 5–41, nextn.eh_proj), F32 (norms, biases, kernels de convolución, router gates, escalares SSM) |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | GGUF (938 tensores, 79,6 GB) + proyector multimodal `mmproj-ling-3.2-air-F16.gguf` (837 MB) |
+| Formato de pesos | GGUF (modelo de lenguaje) + GGUF BF16 (proyector multimodal) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea la arquitectura `bailingmoe3`, una mezcla de expertos con componentes híbridos que combina atención lineal y mecanismos SSM (indicados por tensores como `ssm_beta`), junto con atención tradicional. Cuenta con 43 capas, 512 expertos enrutados de los que se activan 8 por token, más un experto compartido, lo que da lugar a 5,5B de parámetros activos sobre un total de ~124B. El checkpoint original está almacenado en FP8 (E4M3) con escalas de bloque de 128×128.
+La arquitectura declarada es `bailingmoe3`, con 42 capas transformer más un bloque MTP (multi-token prediction) que suma 43 bloques en el GGUF. El modelo es MoE con 512 expertos enrutados, de los cuales 8 se activan por token, además de un experto compartido. Incorpora atención lineal híbrida y capas gated-MLA (los tensores `attn_gate` de las capas 5, 11, 17, 23, 29, 35 y 41 se conservan en BF16 en esta cuantización). Dispone de un proyector multimodal independiente para entrada de imagen y vídeo.
 
-La cuantización de wren6991 convierte los tensores derivados de FP8 a Q8_0 y después re-cuantiza las capas de expertos a K-quants (Q4_K y Q5_K), manteniendo en BF16 los embeddings, la salida, `ssm_beta`, `attn_gate` y `nextn.eh_proj`, y en F32 las normas, biases, kernels de convolución y routers. El tokenizador, la plantilla de chat, los parámetros de muestreo y el resto de metadatos se heredan del checkpoint base. No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El checkpoint original se distribuye en FP8 (E4M3 con escalas de bloque 128×128), un formato que GGUF no puede representar directamente. El autor de la cuantización lo convirtió primero a GGUF BF16 y después aplicó una única pasada de `llama-quantize` con Q8_0 como tipo base y anulaciones por tensor para los expertos enrutados. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de alineación (RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés y chino.
-- Razonamiento explícito mediante modo thinking (`enable_thinking=true` en la plantilla de chat).
-- Comprensión de imágenes y vídeo a través del proyector multimodal F16 (`mmproj-ling-3.2-air-F16.gguf`).
-- Procesamiento de entradas image-text-to-text (pipeline declarado en Hugging Face).
-- Soporte de plantilla de chat Jinja (`--jinja`) en llama.cpp, lo que habilita tool calling y function calling si la plantilla base lo contempla.
-- Capacidades de agente y razonamiento multi-paso derivadas del modo thinking y del soporte de herramientas.
-- Muestreo recomendado por el autor: `temperature=1.0`, `top_p=0.95`, `top_k=20`.
+- Generación de texto conversacional en inglés y chino.
+- Entrada multimodal de imagen y vídeo mediante el proyector `mmproj` en BF16.
+- Modo de razonamiento activable con `enable_thinking=true`, según la model card del modelo base.
+- Mezcla de expertos con 8 expertos activos por token, orientada a eficiencia de cómputo en inferencia.
+- Bloque MTP (multi-token prediction) presente en la arquitectura, que puede habilitar decodificación especulativa.
+- Compatibilidad con plantilla de chat Jinja (`--jinja`) en `llama-server`.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal: el modelo puede recibir imágenes junto con texto y mantener diálogos multi-turno, adecuado para interfaces de soporte que requieran interpretar capturas, documentos escaneados o fotografías.
-- Análisis de documentos con imágenes: extracción de información de facturas, formularios o gráficos combinando OCR implícito y razonamiento textual, con la ventaja de que el proyector F16 preserva calidad visual.
-- Razonamiento técnico con modo thinking: tareas de matemáticas, lógica o depuración de código donde conviene que el modelo exponga su cadena de razonamiento antes de responder.
-- Despliegue en servidor único con llama.cpp: al ocupar 79,6 GB en Q4_K_XL, puede servirse con `llama-server` en una GPU de 80 GB o en configuraciones multi-GPU, ofreciendo una API compatible con OpenAI (`endpoints_compatible`).
-- Prototipado e investigación en entornos con licencia permisiva: la licencia MIT permite uso comercial, modificación y redistribución sin restricciones adicionales, lo que facilita su integración en productos.
-- Evaluación de cuantizaciones: la receta Q4_K_XL y el barrido KLD publicado sirven como referencia para estudiar el impacto de la cuantización mixta en modelos MoE multimodales.
-- Procesamiento bilingüe inglés-chino: traducción, resumen y generación de contenido en ambos idiomas, con soporte nativo declarado.
+- Asistente conversacional multilingüe inglés-chino: el modelo puede mantener diálogos multi-turno en ambos idiomas con la plantilla de chat incluida y los parámetros de muestreo recomendados (temperatura 1.0, top_p 0.95, top_k 20).
+- Análisis de documentos con imágenes: gracias al proyector multimodal, puede procesar capturas, diagramas o fotografías junto a texto explicativo en un mismo prompt, útil para extracción de información de informes escaneados.
+- Descripción y etiquetado de vídeo e imagen: el pipeline `image-text-to-text` permite generar descripciones textuales de contenido visual para catalogación o accesibilidad.
+- Razonamiento asistido con modo thinking: para tareas que requieren cadenas de razonamiento largas, se puede activar `enable_thinking=true` y beneficiarse del bloque MTP y del contexto extendido del modelo base.
+- Despliegue local en estaciones de trabajo con GPU de gran memoria: la cuantización Q4_K_XL reduce el peso del modelo a 79,6 GB, lo que permite servirlo con `llama-server` en hardware que no podría cargar el checkpoint FP8 original.
+- Evaluación e investigación de arquitecturas MoE híbridas: al ser una cuantización fiel (KLD medido frente a Q8_0), sirve como banco de pruebas para estudiar el comportamiento de atención lineal híbrida y enrutamiento de expertos en entornos con recursos limitados.
+- Integración en pipelines de inferencia compatibles con endpoints: la etiqueta `endpoints_compatible` sugiere su uso tras una API compatible con el servidor de `llama.cpp`.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica un barrido de divergencia KL frente a una conversión Q8_0 del mismo checkpoint, medido con `llama-perplexity --kl-divergence` sobre `wikitext-2-raw/wiki.test.raw` con 16 chunks por longitud de contexto:
+El autor publica una comparación de divergencia KL y perplejidad de esta cuantización frente a una conversión Q8_0 del mismo checkpoint, medida con `llama-perplexity --kl-divergence` sobre `wikitext-2-raw/wiki.test.raw` con 16 fragmentos por longitud de contexto:
 
 | Contexto | KLD media ↓ | KLD mediana | PPL Q4_K_XL | PPL Q8_0 | Ratio PPL | RMS Δp |
 |---:|---:|---:|---:|---:|---:|---:|
-| 512 | 0.0530 ± 0.0019 | 0.0164 | 4.480 | 4.384 | 1.0220 | 7.49% |
-| 1024 | 0.0495 ± 0.0020 | 0.0117 | 4.300 | 4.255 | 1.0105 | 7.18% |
-| 2048 | 0.0699 ± 0.0029 | 0.0156 | 6.374 | 6.391 | 0.9973 | 8.04% |
-| 4096 | 0.0961 ± 0.0037 | 0.0152 | 10.136 | 10.286 | 0.9854 | 7.46% |
+| 512 | 0,0530 ± 0,0019 | 0,0164 | 4,480 | 4,384 | 1,0220 | 7,49% |
+| 1024 | 0,0495 ± 0,0020 | 0,0117 | 4,300 | 4,255 | 1,0105 | 7,18% |
+| 2048 | 0,0699 ± 0,0029 | 0,0156 | 6,374 | 6,391 | 0,9973 | 8,04% |
+| 4096 | 0,0961 ± 0,0037 | 0,0152 | 10,136 | 10,286 | 0,9854 | 7,46% |
 
-La KLD media crece con el contexto por una cola de tokens de alta divergencia (percentil 99,9 de KLD llega a 11,7 en 4096), mientras que la mediana se mantiene entre 0,011 y 0,016. La perplejidad es prácticamente idéntica en 512-2048 y ligeramente inferior a la base Q8_0 en 4096. El propio autor advierte que la muestra es pequeña (16 chunks por contexto) y que el punto de 4096 tiene una cola amplia.
+La KLD media crece con el contexto por una cola de tokens de alta divergencia (percentil 99,9 de KLD llega a 11,7 en 4096), mientras que la mediana se mantiene en 0,011–0,016. El autor advierte que la muestra es pequeña (16 fragmentos por contexto). No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 80 GB para el modelo en Q4_K_XL, más ~1 GB adicional para el proyector multimodal F16.
-- GPU recomendadas: A100 80 GB, H100 80 GB o configuraciones multi-GPU que sumen al menos 80 GB de VRAM.
-- No cabe en GPU de consumo individual (RTX 4090 con 24 GB, RTX 3090 con 24 GB). Sería necesario repartir el modelo entre varias GPU o usar memoria del sistema con offloading, con la penalización de latencia correspondiente.
-- Opciones de despliegue: `llama.cpp` (requiere una build con soporte para la arquitectura `bailingmoe3`, PR ggml-org/llama.cpp#29151 o posterior) mediante `llama-server` con `--jinja`; para visión, añadir `--mmproj mmproj-ling-3.2-air-F16.gguf`. El tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI.
-- Latencia y throughput: no disponibles en la información proporcionada. Al activar solo 5,5B de parámetros por token, el modelo tiene un coste computacional por token bajo en comparación con su tamaño total, pero el ancho de banda de memoria necesario para cargar 79,6 GB de pesos condiciona el rendimiento.
+- Peso del modelo de lenguaje cuantizado: 79,6 GB (938 tensores); proyector multimodal adicional de 878 MB.
+- VRAM estimada para inferencia: superior a 80 GB solo para los pesos, más overhead de contexto KV y buffers de cómputo; no cabe en GPUs de consumo de 24 GB ni de 48 GB.
+- GPU recomendadas: H100 80 GB, A100 80 GB, o configuraciones multi-GPU (por ejemplo, 2× RTX 4090 de 24 GB no son suficientes por sí solas para los pesos; se requiere reparto entre varias GPU de gran memoria o uso de memoria del sistema con `--n-gpu-layers` parcial).
+- Cabe en GPU de consumo: no para el modelo completo; solo mediante descarga parcial de capas a CPU, con la penalización de latencia correspondiente.
+- Opciones de despliegue: `llama.cpp` (`llama-server`) con una build que soporte `bailingmoe3` (PR #29151 o posterior); compatible con `--jinja` y `--mmproj` para visión.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de alternativas comparables en la información proporcionada, por lo que la comparativa se limita a características estructurales.
-
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros totales / activos | Contexto | Licencia | Formato disponible | Notas |
 |---|---|---|---|---|---|
-| Ling-3.2-Air (Q4_K_XL, este) | ~124B | 5,5B | no disponible | MIT | GGUF |
-| Ling-3.2-air (base, FP8) | ~124B | 5,5B | no disponible | MIT | safetensors FP8 |
-| Alternativas MoE multimodales de escala similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han identificado en la información disponible modelos comparables de la misma categoría (MoE multimodal de ~100B con licencia permisiva) con datos verificables de parámetros, contexto y rendimiento.
+| Ling-3.2-Air (esta cuantización) | 127,5B / ~5,5B | no disponible | MIT | GGUF Q4_K_XL + mmproj BF16 | Multimodal, MoE híbrido |
+| Ling-3.2-air (checkpoint original) | 127,5B / ~5,5B | no disponible | MIT | FP8 E4M3 con escalas 128×128 | Requiere hardware con soporte FP8 |
+| Conversión Q8_0 del mismo checkpoint | 127,5B / ~5,5B | no disponible | MIT | GGUF Q8_0 | Referencia de calidad usada por el autor; mayor tamaño |
+| Alternativas de otros fabricantes | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés y chino declarados; el rendimiento en castellano no está garantizado y probablemente sea inferior.
-- Riesgo de alucinación: inherente a los modelos generativos; no se han publicado evaluaciones de fidelidad ni de tasas de alucinación para este checkpoint.
-- Sesgos: no se ha publicado información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento, lo que impide evaluar su impacto.
-- Longitud de contexto: no disponible; el barrido KLD solo llega a 4096 tokens y muestra degradación en la cola de divergencia a esa longitud.
-- Cuantización: la receta Q4_K_XL no es un tipo nativo de llama.cpp, sino una convención de nombres del autor; requiere una build reciente con soporte para `bailingmoe3`. La conversión FP8 → Q8_0 → K-quants introduce pérdida adicional respecto a una cuantización directa.
-- Licencia: MIT, permisiva para uso comercial, pero conviene verificar la licencia del checkpoint base y de los datos de entrenamiento originales.
-- Producción: el modelo ocupa ~80 GB, lo que exige hardware de gama alta; no se han publicado métricas de latencia, throughput ni estabilidad en cargas concurrentes.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación.
+- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está documentado.
+- La cuantización introduce divergencia respecto al checkpoint original: KLD media de hasta 0,0961 en contexto 4096, con cola de tokens de alta divergencia (percentil 99,9 de 11,7).
+- Las mediciones de KLD y perplejidad se basan en solo 16 fragmentos por longitud de contexto; el autor las califica de indicativas.
+- El checkpoint original en FP8 no es representable en GGUF; la conversión pasa por BF16, lo que puede introducir diferencias adicionales respecto al original.
+- Requiere una build reciente de `llama.cpp` con soporte de `bailingmoe3`; versiones anteriores no cargarán el modelo.
+- Riesgo de alucinación: no cuantificado en la información disponible; aplicable el riesgo habitual de los modelos generativos.
+- Sesgos conocidos: no documentados en la información proporcionada.
+- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del checkpoint base y de los datos de entrenamiento originales.
+- El tamaño de 79,6 GB impide el despliegue en GPUs de consumo sin descarga parcial a CPU, lo que degrada la latencia.
 
 ## Enlaces
 

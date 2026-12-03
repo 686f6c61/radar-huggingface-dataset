@@ -2,94 +2,96 @@
 
 ## Resumen
 
-AS3N es un modelo publicado en Hugging Face por el usuario samsungzone, distribuido bajo la librería diffusers y con pesos en safetensors y GGUF. El dato más fiable disponible es su recuento de parámetros reales en safetensors: 25.233.142.046 (aproximadamente 25,2 mil millones). La model card está vacía y no se ha publicado documentación técnica, por lo que la mayor parte de las especificaciones (contexto, licencia, idiomas, datos de entrenamiento) no están disponibles.
+AS3N es un repositorio publicado en Hugging Face por el usuario `samsungzone` mediante la herramienta ComputeBridge GPU Orchestrator, que lo generó automáticamente a partir de una ejecución de inferencia remota en Modal sobre una GPU A10G de 24 GB. El repositorio no es un modelo entrenado por el autor: contiene los pesos de un modelo etiquetado internamente como `DeepSeek-R1-32B`, distribuidos en ocho ficheros safetensors dentro del subdirectorio `DeepSeek-R1-32B/`, junto con su `config.json` y `generation_config.json`. El peso total declarado en safetensors es de 25.233.142.046 parámetros, coherente con un modelo denso de la familia de 32B.
 
-La información de la página de Hugging Face indica que la arquitectura declarada es deepseek_v3 con código personalizado y pesos en fp8. Esto sugiere una arquitectura de mezcla de expertos (MoE) inspirada en DeepSeek-V3, aunque no hay confirmación oficial por parte del autor ni detalles sobre el número de expertos, parámetros activos o estrategia de enrutamiento. El repositorio ocupa 1806,7 GB, un tamaño desproporcionado para 25,2 mil millones de parámetros, lo que apunta a múltiples formatos y cuantizaciones empaquetados en el mismo repositorio más que a un único conjunto de pesos.
+La relevancia de este repositorio es fundamentalmente documental y de trazabilidad, no técnica: la model card no describe arquitectura, datos de entrenamiento, licencia ni idiomas, y se limita a reproducir la salida de un job de inferencia que falló con HTTP 402 (falta de créditos en HF Router). No hay evidencia de que el autor haya entrenado, ajustado o evaluado el modelo; se trata de un espejo de pesos subido por un pipeline automatizado.
 
-La relevancia del modelo es limitada en el estado actual: cuenta con 4132 descargas y 0 likes, no tiene model card, no está desplegado por ningún proveedor de inferencia y no se han publicado benchmarks. Cualquier evaluación seria requiere descargar los pesos y realizar pruebas propias, asumiendo el riesgo de que el modelo no funcione según lo esperado o que su licencia impida el uso comercial.
+Para un desarrollador o investigador, AS3N debe tratarse como un artefacto de procedencia incierta: el nombre del subdirectorio sugiere un origen DeepSeek-R1-32B, pero la licencia, la composición del dataset y las capacidades reales no están verificadas en la información disponible. Cualquier uso en producción exige auditar los pesos y contrastarlos con el modelo original antes de desplegarlos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | deepseek_v3 (según metadatos de Hugging Face), con código personalizado |
-| Parametros totales | 25.233.142.046 (~25,2 B) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (el subdirectorio de pesos se denomina `DeepSeek-R1-32B`; no se confirma en la model card) |
+| Parámetros totales | 25.233.142.046 (según safetensors) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp8 (declarado en metadatos); GGUF disponible en el repo |
+| Tipos de cuantización | no disponible (el repo incluye tags `gguf`, pero no se detallan ficheros GGUF en el listado) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | safetensors, GGUF |
-| Libreria | diffusers |
-| Tamano del repositorio | 1806,7 GB |
-| Descargas | 4132 |
-| Fecha de creacion | 2026-11-02 |
-| Ultima actualizacion | 2026-11-06 |
+| Formato de pesos | safetensors (8 shards en `DeepSeek-R1-32B/`), con tags `onnx` y `gguf` sin ficheros confirmados |
+| Tamaño del repositorio | 1.817,1 GB |
+| Pipeline declarado | no disponible (la librería indicada es `diffusers`, incoherente con un LLM) |
+| Hardware de la ejecución registrada | Modal A10G-24GB |
+| Job ID | `job_2a4f78ce8d` |
 
 ## Arquitectura y entrenamiento
 
-Los metadatos de Hugging Face etiquetan el modelo como deepseek_v3, lo que apunta a una arquitectura transformer con mezcla de expertos (MoE) y atención latente, siguiendo el diseño de DeepSeek-V3. Sin embargo, no hay model card ni documentación que confirme el número de expertos, la dimensión oculta, el número de capas, la estrategia de enrutamiento ni el mecanismo de atención exacto. La presencia de la etiqueta custom_code implica que la carga del modelo requiere código Python específico del repositorio, lo que añade un riesgo de seguridad y de compatibilidad con frameworks estándar.
+No hay información en la model card sobre la arquitectura interna del modelo. El único indicio es el nombre del subdirectorio que contiene los pesos, `DeepSeek-R1-32B`, que apunta a un transformer denso de la familia DeepSeek-R1 con aproximadamente 32B de parámetros; el recuento real de safetensors (25.233.142.046) es inferior a 32B, lo que podría deberse a un recuento parcial de shards o a una variante recortada, pero no se puede confirmar con los datos disponibles.
 
-No se dispone de información sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF, DPO o RL con verificación. Tampoco hay datos sobre innovaciones técnicas como decodificación especulativa, atención lineal o multi-token prediction. El tamaño del repositorio (1806,7 GB) sugiere que contiene varias versiones de los pesos (posiblemente fp8, safetensors completos y varios GGUF), pero no se puede determinar la composición exacta sin inspeccionar los archivos.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF, DPO o entrenamiento con razonamiento explícito (thinking mode). La model card es una plantilla generada por ComputeBridge que solo registra metadatos del job de inferencia remota, no del entrenamiento. Cualquier afirmación sobre decodificación especulativa, atención lineal o innovaciones técnicas del modelo original debe verificarse en la documentación oficial de DeepSeek, no en este repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta "conversational" en Hugging Face indica que el modelo está orientado a diálogo, aunque no se especifica el formato de prompt ni la plantilla de chat.
-- Razonamiento y conocimiento general: presumiblemente hereda las capacidades de la familia DeepSeek-V3, pero no hay evidencia publicada que lo confirme.
-- Soporte de tool calling / function calling: no disponible.
+- Generación de texto conversacional: el tag `conversational` está presente en el repositorio, lo que sugiere uso previsto para diálogo multi-turno.
+- Razonamiento: presumiblemente heredado del modelo base DeepSeek-R1-32B, pero no verificado en la información disponible.
+- Generación de código y matemáticas: no confirmado en la model card.
+- Tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Compatibilidad con endpoints: la etiqueta endpoints_compatible sugiere que puede desplegarse en la infraestructura de Inference Endpoints de Hugging Face, aunque actualmente no está desplegado por ningún proveedor.
+- Capacidades multilingües: no disponible (no se declaran idiomas).
+- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Inferencia remota: el repositorio está etiquetado con `remote_inference`, `computebridge`, `modal` y `endpoints_compatible`, lo que indica que fue preparado para ejecución serverless, aunque el job registrado falló por falta de créditos.
 
 ## Casos de uso
 
-- Evaluación interna de modelos MoE: el modelo puede servir para experimentar con arquitecturas tipo DeepSeek-V3 en un entorno controlado, comparando su comportamiento con el modelo original siempre que se validen los pesos y el código personalizado.
-- Prototipado de asistentes conversacionales: dado que está etiquetado como conversational, puede probarse en chatbots de dominio cerrado, pero requiere validación previa de calidad y seguridad porque no hay benchmarks publicados.
-- Investigación sobre cuantización: la coexistencia de fp8 y GGUF en el repositorio permite estudiar la degradación de calidad entre formatos, aunque el tamaño del repo (1806,7 GB) hace que la descarga sea costosa.
-- Pruebas de despliegue con vLLM o TGI: si la arquitectura deepseek_v3 está correctamente implementada, podría desplegarse en servidores con suficiente VRAM, pero la ausencia de documentación obliga a ingeniería inversa del código personalizado.
-- Fine-tuning experimental: con 25,2 B de parámetros y pesos fp8, el ajuste fino completo requiere hardware de gama alta; el ajuste con LoRA sobre una versión desquantizada sería más viable, pero no hay garantías de que el modelo converja correctamente.
-- Benchmarking comparativo propio: investigadores que quieran medir el rendimiento de un modelo no documentado frente a alternativas consolidadas pueden usarlo como caso de estudio, asumiendo el riesgo de resultados anómalos.
+- Auditoría y forense de pesos: descargar los ocho shards safetensors y comparar hashes y shapes con el modelo DeepSeek-R1-32B oficial para determinar si AS3N es un espejo fiel, una variante cuantizada o un artefacto alterado. Es el uso más realista dada la falta de documentación.
+- Reproducción de pipelines de ComputeBridge: usar el repositorio como caso de estudio de cómo la herramienta publica automáticamente artefactos en Hugging Face desde Modal, incluyendo los mensajes de error HTTP 402 y la estructura de subdirectorios.
+- Despliegue experimental en GPU propia: cargar los pesos con `transformers` o `vLLM` en una GPU de 24 GB o superior (A10G, L4, RTX 4090) para validar que el modelo arranca y responde, siempre que se resuelva antes la ambigüedad de licencia.
+- Evaluación comparativa de espejos no oficiales: medir la perplejidad o la calidad de respuestas frente al DeepSeek-R1-32B canónico para detectar degradación introducida por el pipeline de publicación.
+- Base para fine-tuning interno: si la licencia del modelo original lo permite, usar los pesos como punto de partida para ajuste supervisado en dominios verticales, con la cautela de que la procedencia no está garantizada.
+- Pruebas de integración con endpoints compatibles: el tag `endpoints_compatible` permite ensayar el despliegue en infraestructuras que esperan el esquema de Hugging Face Endpoints, útil para validar tooling de orquestación antes de mover cargas a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp8: aproximadamente 25,2 GB solo para los pesos, más overhead de activaciones y caché KV; en la práctica se necesitan al menos 32-40 GB para contexto corto.
-- VRAM estimada en cuantización GGUF de 4 bits: alrededor de 13-15 GB para los pesos, lo que podría caber en una RTX 4090 (24 GB) con contexto limitado.
-- GPU recomendadas: A100 80 GB, H100 80 GB o múltiples RTX 4090 para fp8; para GGUF Q4, una RTX 4090 o RTX 3090 podría ser suficiente.
-- Cabe en GPU de consumo: probablemente sí en formato GGUF Q4/Q5 con una RTX 4090 o RTX 3090, siempre que la implementación GGUF sea compatible con llama.cpp.
-- Opciones de despliegue: vLLM y TGI si la arquitectura deepseek_v3 está soportada; llama.cpp/Ollama para los GGUF; diffusers está declarado como librería, lo que resulta atípico para un modelo de lenguaje y sugiere que el pipeline puede no ser estándar.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: aproximadamente 50 GB para 25,2B parámetros, lo que exige GPU de clase A100 80GB, H100 80GB o dos A10G/L4 en paralelo.
+- VRAM estimada en cuantización de 8 bits: en torno a 25-28 GB, al límite de una A10G-24GB o una RTX 4090 de 24 GB.
+- VRAM estimada en cuantización de 4 bits: aproximadamente 13-16 GB, apto para RTX 4090, RTX 3090, L4 y A10G.
+- GPU recomendadas: A100 80GB o H100 para FP16 sin cuantizar; A10G-24GB, L4-24GB o RTX 4090 para 8 bits; RTX 3090/4090 para 4 bits.
+- Cabe en GPU de consumo: sí, en RTX 3090 y RTX 4090 con cuantización de 4 u 8 bits, siempre que se generen los ficheros GGUF o AWQ/GPTQ correspondientes (no confirmados en el repo).
+- Opciones de despliegue: `transformers` con `accelerate`, `vLLM` para serving de alto throughput, `llama.cpp`/`Ollama` si se dispone de GGUF, y `TGI` para endpoints compatibles. El tag `endpoints_compatible` sugiere compatibilidad con el esquema de Hugging Face Endpoints.
+- Latencia y throughput: no disponibles. La ejecución registrada en Modal sobre A10G-24GB falló por HTTP 402 antes de completar inferencia, por lo que no hay métricas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| samsungzone/AS3N | ~25,2 B | no disponible | no disponible | Hugging Face, sin model card | Arquitectura declarada deepseek_v3, sin benchmarks |
-| DeepSeek-V3 | 671 B totales / 37 B activos | 128 K | MIT (según versión publicada) | Hugging Face, ampliamente documentado | Modelo de referencia de la arquitectura declarada |
-| Qwen2.5-32B | 32,5 B | 128 K | Apache 2.0 | Hugging Face, documentado | Alternativa densa de tamaño comparable |
-| Mistral-Small-24B | 23,6 B | 32 K | Apache 2.0 | Hugging Face, documentado | Alternativa densa con licencia permisiva |
+| AS3N (`samsungzone/AS3N`) | 25,2B (safetensors) | no disponible | no disponible | Hugging Face, repo de 1,8 TB | Espejo no documentado, sin benchmarks |
+| DeepSeek-R1-32B (original) | ~32B | no disponible en esta ficha | licencia del modelo original (verificar) | Hugging Face y repos oficiales | Modelo de razonamiento con thinking mode; referencia para comparar |
+| Qwen2.5-32B-Instruct | ~32B | 128K (según documentación del modelo) | Apache 2.0 (verificar versión) | Hugging Face, vLLM, Ollama | Alternativa densa de tamaño similar con licencia permisiva |
+| Llama 3.3 70B | 70B | 128K (según documentación del modelo) | Llama Community License | Hugging Face, múltiples proveedores | Mayor tamaño, requiere más VRAM; útil como referencia de calidad |
 
-La comparación es limitada porque AS3N no publica contexto, licencia ni rendimiento. Frente a DeepSeek-V3, el número de parámetros es muy inferior (25,2 B frente a 671 B), por lo que no es un sustituto directo sino, como mucho, una variante reducida o un modelo distinto etiquetado erróneamente. Frente a Qwen2.5-32B y Mistral-Small-24B, la falta de documentación y de licencia clara lo sitúa en desventaja para uso en producción.
+La comparativa es aproximada: los datos de contexto, licencia y benchmarks de los modelos alternativos deben contrastarse con sus model cards oficiales, ya que en la información proporcionada no se detallan.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay información sobre entrenamiento, datos, sesgos, alineación ni evaluación.
-- Licencia no disponible: no se puede asumir uso comercial; en ausencia de licencia explícita, los derechos de uso son inciertos.
-- Código personalizado (custom_code): la carga del modelo requiere ejecutar código del repositorio, lo que supone un riesgo de seguridad y de reproducibilidad.
-- Etiqueta diffusers en un modelo de 25,2 B parámetros: es una combinación atípica que sugiere que el pipeline puede no ser estándar o que las etiquetas son incorrectas.
-- Tamaño del repositorio de 1806,7 GB: la descarga completa es inviable para la mayoría de usuarios; hay que descargar archivos selectivos.
-- Sin benchmarks ni evaluación independiente: no hay evidencia de calidad, y el modelo podría estar roto o ser un experimento sin validar.
-- Riesgo de alucinación y sesgos: desconocido, pero probablemente alto dado que no se documenta alineación.
-- Idiomas no declarados: no se puede garantizar un rendimiento aceptable en castellano ni en otros idiomas.
-- Sin soporte de proveedores de inferencia: no hay endpoints gestionados, lo que obliga a autodespliegue.
-- 0 likes y procedencia de un usuario sin historial verificable: señales de baja madurez del proyecto.
+- Procedencia no verificada: el repositorio fue publicado automáticamente por ComputeBridge desde Modal; no hay evidencia de que el autor haya entrenado o validado los pesos.
+- Licencia ausente: no se declara licencia, lo que impide determinar si el uso comercial está permitido. Tratar como no apto para producción hasta aclararlo.
+- Idiomas no declarados: no se puede garantizar calidad multilingüe ni cobertura de castellano.
+- Contexto desconocido: sin `config.json` legible en la información proporcionada, no se puede planificar el uso con ventanas largas.
+- Riesgo de alucinación: no evaluado; al no haber benchmarks ni evals, no hay garantías de fiabilidad factual.
+- Incoherencia de metadatos: la librería declarada es `diffusers` (propia de modelos de difusión) para un LLM, y el tag `gguf` no se corresponde con ficheros GGUF listados; esto sugiere un pipeline de publicación poco cuidadoso.
+- Tamaño del repositorio: 1,8 TB, lo que encarece la descarga y el almacenamiento; conviene descargar solo los shards necesarios.
+- Fallo de inferencia registrado: el job de Modal devolvió HTTP 402 por falta de créditos, por lo que no hay evidencia de que el modelo haya inferido correctamente en ese entorno.
+- Sesgos: no documentados; al desconocer el dataset de entrenamiento, no se pueden evaluar sesgos de género, idioma o dominio.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/samsungzone/AS3N
-- Perfil del autor: https://huggingface.co/samsungzone/models
-- Repositorio de DeepSeek-V3 (referencia de arquitectura): https://huggingface.co/deepseek-ai/DeepSeek-V3
+- Repositorio en Hugging Face: https://huggingface.co/samsungzone/AS3N
+- Modelo base presumible (DeepSeek-R1): https://huggingface.co/deepseek-ai/DeepSeek-R1
+- Documentación de ComputeBridge: no disponible en la información proporcionada
+- Modal (plataforma de ejecución): https://modal.com
+- Hugging Face Inference Providers (contexto del error HTTP 402): https://huggingface.co/docs/inference-providers

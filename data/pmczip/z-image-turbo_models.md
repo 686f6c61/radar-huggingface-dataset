@@ -2,85 +2,85 @@
 
 ## Resumen
 
-Z-Image-Turbo_Models es una colección de adaptadores LoRA publicada por el usuario pmczip sobre el modelo base de difusión Tongyi-MAI/Z-Image-Turbo. No se trata de un modelo fundacional nuevo, sino de un conjunto de pesos LoRA (formato safetensors, librería diffusers) orientados a texto-a-imagen (t2i) con estética fotorrealista y especializados en la generación de retratos de mujeres con rasgos faciales consistentes. El repositorio ocupa 14,3 GB y acumula 3915 descargas y 13 likes desde su creación en enero de 2026.
+Z-Image-Turbo_Models es una colección de adaptadores LoRA para el modelo de difusión texto-a-imagen Tongyi-MAI/Z-Image-Turbo, publicada por el usuario pmczip en Hugging Face. No se trata de un modelo fundacional, sino de un conjunto de pesos LoRA (14,4 GB de repositorio) entrenados para especializar el modelo base en la generación fotorrealista de retratos femeninos con identidades concretas, empleando disparadores codificados en leetspeak que mapean a nombres de celebridades.
 
-El problema que aborda es el de la consistencia de identidad en generación de imágenes: los LoRA permiten fijar un rostro concreto mediante un token textual corto (por ejemplo, cadenas ofuscadas como "4j133" o "britn3y5p34r5") y reutilizarlo en distintas composiciones, escenas e iluminaciones. Los ejemplos de la model card muestran prompts con atributos controlados (color de pelo, color de ojos, prendas como cazadora vaquera y jersey de cuello alto, localización en un rancho, luz de mañana) que se mantienen estables entre generaciones.
+El repositorio resuelve un problema muy específico: permitir la reproducción consistente de rostros e identidades mediante prompts de texto, algo que el modelo base no garantiza por sí solo. Cada LoRA se activa con un token disparador (por ejemplo, `britn3y5p34r5` o `4nn4k0urnik0v4`) y comparte una plantilla de prompt común con atributos físicos y de vestuario, lo que sugiere un entrenamiento homogéneo orientado a la consistencia de identidad.
 
-Es relevante ahora porque Z-Image-Turbo es una de las bases de difusión rápida más utilizadas en 2026 para generación de imágenes en pocos pasos, y la comunidad está produciendo adaptadores LoRA que amplían sus capacidades sin necesidad de reentrenar el modelo completo. La licencia, sin embargo, es una licencia personalizada (bespoke-lora-trained-license) que condiciona seriamente el uso comercial.
+Es relevante en el ecosistema por dos motivos: demuestra la madurez de Z-Image-Turbo como base para fine-tuning mediante LoRA en el ecosistema diffusers, y plantea de forma directa las tensiones legales y éticas del entrenamiento de identidades reales sin consentimiento explícito, reflejadas en una licencia bespoke derivada de los términos de Civitai.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptadores de bajo rango) sobre modelo de difusión Tongyi-MAI/Z-Image-Turbo |
-| Parametros totales | no disponible (el repo ocupa 14,3 GB; el número de parámetros del LoRA no se especifica) |
-| Parametros activos | no aplica (no es un modelo MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; la longitud de prompt efectiva depende del codificador de texto del modelo base, no disponible) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en (inglés) |
-| Licencia | bespoke-lora-trained-license (licencia personalizada basada en los términos de Civitai) |
-| Formato de pesos | safetensors (compatible con diffusers) |
+| Arquitectura | LoRA (adaptadores de bajo rango) sobre el modelo de difusión texto-a-imagen Tongyi-MAI/Z-Image-Turbo |
+| Parámetros totales | no disponible (el repositorio ocupa 14,4 GB, pero no se desglosa el número de parámetros de los adaptadores) |
+| Parámetros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible (modelo de imagen; la longitud relevante es la del prompt de texto, no especificada) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan variantes GGUF, FP8 ni INT8) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | bespoke-lora-trained-license (licencia personalizada enlazada a los términos de Civitai) |
+| Formato de pesos | safetensors (librería diffusers) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es un conjunto de adaptadores LoRA que se cargan sobre el modelo base de difusión Z-Image-Turbo de Tongyi-MAI. Los LoRA introducen matrices de bajo rango en las capas del modelo base, de modo que el modelo congelado conserva su conocimiento general y los adaptadores aportan la especialización (en este caso, identidades faciales concretas y una estética fotorrealista de retrato). La arquitectura subyacente del modelo base es un modelo de difusión texto-a-imagen; los detalles concretos de su arquitectura (tipo de UNet, transformer de difusión o híbrido, número de parámetros, codificador de texto) no se especifican en la información proporcionada.
+El repositorio contiene adaptadores LoRA destinados a inyectarse sobre el modelo base Z-Image-Turbo, un modelo de difusión texto-a-imagen de Tongyi-MAI. Los LoRA modifican un subconjunto reducido de pesos del modelo base para especializarlo en un dominio concreto sin reentrenar la totalidad de la red. La estructura del repositorio (14,4 GB) sugiere múltiples adaptadores empaquetados, uno por identidad, junto con las imágenes de ejemplo (`ZIT_Images/`) referenciadas en los widgets de la model card.
 
-No se dispone de datos sobre el conjunto de entrenamiento: número de imágenes, resolución, número de pasos, learning rate, técnica de captions o si se emplearon métodos de regularización. La model card únicamente documenta el uso mediante prompts con tokens de identidad ofuscados y una plantilla de atributos (pelo, ojos, ropa, escena, iluminación). No se menciona ningún proceso de RLHF, DPO ni ajuste por preferencias, algo que no aplica a modelos de difusión en el sentido habitual.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF/DPO (no aplicable en un modelo de difusión en el sentido habitual) ni innovaciones técnicas específicas del proceso de entrenamiento. La única señal metodológica es la plantilla de prompt compartida —atributos de pelo, ojos, vestuario y escena— y el uso de disparadores ofuscados, lo que apunta a un pipeline de captions uniforme orientado a la consistencia de identidad. Tampoco se documenta el rango (rank) de los adaptadores ni los hiperparámetros de entrenamiento.
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen (t2i) con estética fotorrealista.
-- Reproducción de identidades faciales consistentes mediante tokens de activación cortos y ofuscados.
-- Control de atributos del retrato a través del prompt: color y estilo de pelo, color de ojos, prendas de vestir, expresión (labios), localización y condiciones de luz.
-- Compatibilidad con el ecosistema diffusers y con el modelo base Z-Image-Turbo, lo que permite combinarlo con otros LoRA y con las herramientas estándar de muestreo.
-- Soporte de prompts en inglés; no se documenta soporte multilingüe.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión inversa, audio ni modo "thinking", por tratarse de un modelo generativo de imagen.
+- Generación de imágenes fotorrealistas de retratos femeninos a partir de prompts de texto.
+- Reproducción de identidades concretas mediante tokens disparadores codificados (leetspeak), con atributos físicos controlables (color de pelo, color de ojos, vestuario, escena).
+- Especialización en escenas y composiciones consistentes: la plantilla de ejemplo describe una escena de exterior en un rancho, con iluminación matinal.
+- Integración con la librería `diffusers` para pipelines de texto-a-imagen.
+- No soporta tool calling, function calling, razonamiento multi-paso ni capacidades de agente (es un modelo de imagen, no de lenguaje).
+- Capacidad multilingüe limitada al inglés según la model card.
+- No dispone de modo de razonamiento (thinking), visión de entrada ni audio.
 
 ## Casos de uso
 
-- Creación de personajes consistentes para narrativa visual: usar un token de identidad fijo junto con variaciones de escena e iluminación para ilustrar cómics, storyboards o novelas gráficas manteniendo el mismo rostro entre viñetas.
-- Pruebas de vestuario y estilismo virtual: fijar una identidad y variar prendas (cazadora vaquera, jersey de cuello alto, vaqueros) para previsualizar combinaciones antes de una sesión de fotografía real.
-- Generación de material para prototipos de aplicaciones: crear avatares fotorrealistas y coherentes para maquetas de apps sociales, perfiles o demos de producto.
-- Exploración de iluminación y localizaciones: el mismo sujeto en un rancho con luz de mañana frente a otros escenarios, útil para directores de arte que comparan opciones rápidamente.
-- Investigación sobre sesgos y representación: al permitir control fino de atributos físicos, sirve para estudiar cómo el modelo base representa distintos fenotipos y cómo los LoRA de identidad afectan a la diversidad de salidas.
-- Pruebas de robustez de pipelines t2i: integrar el LoRA en un pipeline diffusers para evaluar latencia, estabilidad de identidad y sensibilidad al prompt antes de desplegar un sistema de generación de retratos.
-- Docencia y demostraciones técnicas: ilustrar en talleres cómo funciona un LoRA de identidad y cómo se construyen tokens de activación ofuscados.
+- Generación de retratos consistentes para proyectos creativos: usar un token disparador concreto junto con la plantilla de prompt para obtener variaciones de una misma identidad en distintas escenas, útil en storyboards o ilustración editorial.
+- Pruebas de concepto de personajes: mantener la coherencia facial entre múltiples imágenes de un mismo personaje para cómics, novelas visuales o prototipos de videojuego.
+- Investigación sobre LoRA en modelos de difusión: analizar cómo un adaptador de bajo rango modifica la distribución del modelo base Z-Image-Turbo en un dominio acotado.
+- Evaluación de sesgos y riesgos de identidad: estudiar cómo el modelo reproduce rostros reales y qué salvaguardas fallan, como caso de auditoría de seguridad en IA generativa.
+- Prototipado de pipelines de generación con `diffusers`: integrar los adaptadores en un flujo de trabajo que cargue el modelo base y aplique el LoRA para comparar resultados frente al modelo sin adaptar.
+- Demostraciones técnicas de texto-a-imagen: ilustrar el efecto de distintos prompts y tokens sobre la fidelidad de identidad en presentaciones o documentación interna.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma específica; depende del modelo base Z-Image-Turbo y de la precisión de carga (fp16, bf16, fp8). El repo de 14,3 GB sugiere que la carga completa en fp16 requiere del orden de 14-16 GB de VRAM solo para los pesos, más el overhead del pipeline.
-- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del repo, se necesitan GPU con al menos 16-24 GB de VRAM para una carga cómoda; GPU de 8-12 GB probablemente requieran cuantización u offloading.
-- ¿Cabe en GPU de consumo? No confirmado. Tarjetas como RTX 4090 (24 GB) o RTX 3090 (24 GB) serían las candidatas más probables; GPU de 8 GB requerirían cuantización y offloading, sin garantía de funcionamiento fluido.
-- Opciones de despliegue: diffusers (librería declarada), con posibilidad de integración en ComfyUI y otras interfaces basadas en diffusers; no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusión.
-- Latencia y throughput: no disponibles. Z-Image-Turbo está diseñado para generación en pocos pasos, pero no se aportan cifras concretas de tiempo por imagen ni de imágenes por segundo.
+- VRAM estimada para inferencia: no disponible de forma explícita. Al tratarse de LoRA sobre Z-Image-Turbo, los requisitos vienen determinados por el modelo base, no especificados en la información proporcionada.
+- GPU recomendadas: no disponible. El tamaño del repositorio (14,4 GB) sugiere que el conjunto de adaptadores e imágenes requiere espacio en disco considerable, pero no implica que todos los LoRA se carguen simultáneamente en VRAM.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base y de la precisión de carga.
+- Opciones de despliegue: `diffusers` (librería declarada). No se documentan variantes para vLLM, llama.cpp, Ollama ni TGI (herramientas orientadas a modelos de lenguaje, no aplicables directamente).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto/idioma | Licencia | Disponibilidad |
+| Modelo | Tipo | Base | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Z-Image-Turbo_Models (pmczip) | LoRA de identidad t2i | Tongyi-MAI/Z-Image-Turbo | en | bespoke-lora-trained-license | Hugging Face, 3915 descargas |
-| Tongyi-MAI/Z-Image-Turbo | Modelo base de difusión t2i | — | no disponible | no disponible en la información | Hugging Face |
-| LoRA de identidad sobre Flux / SDXL | LoRA de identidad t2i | Flux, SDXL | en (habitual) | variable según autor | Hugging Face, Civitai |
+| pmczip/Z-Image-Turbo_Models | LoRA de identidad | Tongyi-MAI/Z-Image-Turbo | en | bespoke-lora-trained-license | Hugging Face |
+| Tongyi-MAI/Z-Image-Turbo | Modelo de difusión texto-a-imagen | — | no disponible | no disponible | Hugging Face |
+| LoRA de estilo/identidad en Civitai | Adaptadores LoRA | Diversos modelos de difusión | en | Términos de Civitai | Civitai |
 
-La comparación cuantitativa con alternativas no está disponible: no se aportan parámetros, contexto ni métricas de rendimiento del modelo base ni de otros LoRA. La diferencia principal frente a adaptadores genéricos es la especialización en retratos fotorrealistas de mujeres con tokens de identidad ofuscados y la dependencia explícita del modelo base Z-Image-Turbo.
+No se dispone de datos de rendimiento ni de parámetros comparables para establecer una comparación cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor. Al especializarse en retratos de mujeres con atributos físicos concretos, puede heredar y amplificar sesgos de representación del modelo base y del dataset de entrenamiento del LoRA.
-- Riesgo de alucinación visual: como todo modelo generativo de imagen, puede producir anatomía incorrecta, manos deformadas, artefactos en texto y detalles incoherentes, especialmente fuera de la composición de retrato para la que fue entrenado.
-- Limitaciones de idioma: solo se declara inglés; los prompts en castellano pueden degradar la fidelidad de los atributos.
-- Restricciones de licencia: la bespoke-lora-trained-license (vinculada a los términos de Civitai) impone condiciones específicas sobre uso comercial, redistribución y obra derivada. Es imprescindible revisar el enlace de licencia antes de cualquier despliegue en producción.
-- Riesgo legal y ético por likeness: los tokens de identidad parecen corresponder a personas reales (celebridades). Generar imágenes de personas identificables sin consentimiento puede infringir derechos de imagen y normativa aplicable en la UE y España.
-- Dependencia del modelo base: el LoRA no funciona de forma autónoma; requiere cargar Tongyi-MAI/Z-Image-Turbo, cuyas condiciones de uso también aplican.
-- Falta de documentación técnica: no se detallan hiperparámetros de entrenamiento, composición del dataset ni métricas, lo que dificulta evaluar su robustez y reproducibilidad.
-- Mantenimiento incierto: el repositorio se actualizó por última vez en noviembre de 2026 y no se documenta un plan de soporte.
+- El modelo genera imágenes de personas reales identificables a partir de tokens disparadores; el uso sin consentimiento de los retratados plantea riesgos legales y éticos graves (derecho de imagen, suplantación, deepfakes).
+- La licencia `bespoke-lora-trained-license` remite a los términos de Civitai; es imprescindible revisarlos antes de cualquier uso comercial, y no se garantiza permiso de uso comercial.
+- El entrenamiento de identidades reales sin consentimiento puede infringir normativa de protección de datos y derechos de personalidad en la UE.
+- Riesgo de sesgo: la plantilla de prompt fija atributos físicos y de vestuario homogéneos, lo que puede reproducir estereotipos de género y de apariencia.
+- El modelo solo declara soporte de inglés; los prompts en otros idiomas pueden degradar la calidad.
+- No hay información sobre salvaguardas, filtros de contenido ni mecanismos de rechazo de prompts.
+- La ausencia de benchmarks impide evaluar la fidelidad de identidad de forma objetiva.
+- El tamaño del repositorio (14,4 GB) y la inclusión de imágenes de ejemplo pueden complicar su uso en entornos con almacenamiento limitado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/pmczip/Z-Image-Turbo_Models
+- Repositorio en Hugging Face: https://huggingface.co/pmczip/Z-Image-Turbo_Models
 - Modelo base: https://huggingface.co/Tongyi-MAI/Z-Image-Turbo
-- Licencia: https://multimodal.art/civitai-licenses
+- Licencia (términos de Civitai): https://multimodal.art/civitai-licenses

@@ -2,48 +2,55 @@
 
 ## Resumen
 
-H3 Style Transfer LoRA es un adaptador de bajo rango (LoRA) desarrollado por el usuario Ashmotv para el modelo de generación de vídeo MiniMax H3 Ref2VA. Su función es transferir el estilo visual de una referencia (imagen o vídeo) a un nuevo vídeo generado a partir de un prompt de contenido, de modo que el resultado adopte la estética de la referencia sin replicar su sujeto. Se distribuye a través de Hugging Face con la librería diffusers y está pensado para integrarse en flujos de trabajo de ComfyUI.
+H3 Style Transfer LoRA es un adaptador LoRA para el modelo base MiniMaxAI/MiniMax-H3 (variante Ref2VA), orientado a la transferencia de estilo en generación de vídeo. Lo publica el usuario Ashmotv en Hugging Face y su función es tomar una referencia de estilo (una imagen o un vídeo) junto con un prompt de contenido plano, y renderizar un vídeo nuevo del contenido indicado aplicando el estilo de la referencia, sin copiar el sujeto de esta. El adaptador se integra en el ecosistema diffusers y ComfyUI y se distribuye como un repositorio de 0,6 GB.
 
-El adaptador se publica como un repositorio de 0,6 GB, coherente con el tamaño típico de un LoRA sobre un modelo de difusión de vídeo de gran escala. No se dispone de información sobre el número de parámetros del adaptador ni sobre la arquitectura interna del modelo base MiniMax H3 Ref2VA, más allá de su etiqueta como pipeline image-to-video. La licencia es la MiniMax Community License, que impone condiciones específicas de uso.
+El modelo aborda un problema concreto en pipelines de generación de vídeo: separar el contenido (qué se muestra) del estilo (cómo se muestra) en una sola pasada image-to-video / video-to-video, usando una referencia visual en lugar de depender únicamente de descripciones textuales de estilo. Es relevante para flujos de producción creativa donde se necesita consistencia estética entre clips generados a partir de una misma referencia.
 
-Su relevancia radica en que habilita control de estilo sobre un modelo de vídeo sin necesidad de reentrenar el modelo completo, un patrón habitual en el ecosistema de difusión para personalización eficiente. No obstante, el repositorio no incluye datos de rendimiento, benchmarks ni documentación técnica detallada más allá de la model card y los ejemplos en vídeo.
+La información disponible sobre arquitectura interna, número de parámetros o longitud de contexto del modelo base MiniMax-H3 no se detalla en la model card del adaptador; esta ficha se limita a los datos publicados por el autor y a las etiquetas del repositorio.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre modelo de difusión de vídeo (MiniMax H3 Ref2VA); arquitectura del modelo base no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre el modelo base MiniMaxAI/MiniMax-H3 (variante Ref2VA); arquitectura interna del base no disponible |
+| Parametros totales | no disponible (pesos del adaptador en un repo de 0,6 GB) |
+| Parametros activos | no aplica (no es MoE según la información disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | minimax-community-license |
-| Formato de pesos | no disponible (repositorio diffusers; probablemente safetensors, no confirmado) |
+| Licencia | minimax-community-license (license: other) |
+| Formato de pesos | no disponible (repositorio compatible con diffusers; formato de fichero no especificado) |
+| Modelo base | MiniMaxAI/MiniMax-H3 |
+| Relación con el base | adapter |
+| Pipeline | image-to-video |
+| Librería | minimax-h3 |
+| Tamaño del repositorio | 0,6 GB |
+| Prompt de instancia | Styl3_transf3r |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un LoRA, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base MiniMax H3 Ref2VA para modificar su comportamiento generativo. El modelo base es un pipeline image-to-video de MiniMax, según la etiqueta `pipeline_tag` y el campo `base_model` de la model card. No se especifica en la información disponible qué capas del modelo base se adaptan, ni el rango del LoRA, ni el número de parámetros entrenables.
+Se trata de un adaptador LoRA, es decir, un conjunto de pesos de bajo rango que se acoplan al modelo base MiniMax-H3 Ref2VA sin modificar sus pesos originales. El modelo base es un generador de vídeo condicionado por referencia (Ref2VA), y el adaptador añade la capacidad de transferir el estilo visual de una referencia (imagen o vídeo) al contenido descrito en un prompt de texto. La model card no especifica el rango del LoRA, las capas objetivo ni el número de parámetros del adaptador.
 
-Tampoco se documentan los datos de entrenamiento: no se indica el número de pasos, el tamaño o la composición del dataset, ni si se emplearon técnicas como RLHF o DPO (poco habituales en difusión). La model card menciona un `instance_prompt` con el token `Styl3_transf3r`, lo que sugiere un entrenamiento con activación por palabra clave, pero no se detalla la metodología. No hay información sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+No se dispone de información sobre el dataset de entrenamiento, el número de pasos, la composición de los datos ni si se emplearon técnicas de refinamiento como RLHF o DPO. Tampoco se documentan innovaciones técnicas adicionales (decodificación especulativa, atención lineal, etc.) más allá del propio mecanismo de condicionamiento por referencia del modelo base. El prompt de instancia declarado es `Styl3_transf3r`.
 
 ## Capacidades
 
-- Transferencia de estilo visual de una referencia (imagen o vídeo) a un vídeo nuevo generado a partir de un prompt de contenido.
-- Generación de vídeo a partir de imagen (image-to-video) y de vídeo a vídeo (video-to-video), según las etiquetas del repositorio.
-- Separación entre estilo y sujeto: el objetivo declarado es transferir la estética, no el contenido de la referencia.
-- Activación mediante el token de instancia `Styl3_transf3r`.
-- Integración con ComfyUI y con la librería diffusers.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-step, multilingüismo, visión general, audio ni modo de pensamiento, por tratarse de un modelo generativo de vídeo y no de un modelo de lenguaje.
+- Transferencia de estilo image-to-video y video-to-video: recibe una referencia visual de estilo y un prompt de contenido, y genera un vídeo nuevo con el estilo de la referencia.
+- Separación explícita entre estilo y sujeto: el objetivo declarado es transferir el estilo, no el sujeto de la referencia.
+- Condicionamiento por referencia visual (Ref2VA) heredado del modelo base MiniMax-H3.
+- Integración con diffusers y ComfyUI, lo que permite encadenarlo en flujos de generación de vídeo existentes.
+- Generación de vídeo a partir de un prompt de contenido plano, sin necesidad de describir el estilo en texto.
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión general, audio ni modo thinking; se trata de un adaptador de generación de vídeo, no de un modelo de lenguaje.
 
 ## Casos de uso
 
-- Producción de vídeo publicitario con identidad visual consistente: aplicar una referencia de estilo de marca (paleta, textura, iluminación) a distintos clips generados con prompts de contenido, manteniendo coherencia estética entre piezas.
-- Previsualización de storyboards: generar clips rápidos de escenas con el estilo de una referencia aprobada por el cliente antes de la producción final.
-- Contenido para redes sociales: crear variaciones de un mismo contenido con estéticas distintas (por ejemplo, ilustración, acuarela o cine negro) usando referencias de imagen.
-- Estilización de material de archivo: usar la variante video-to-video para aplicar un estilo concreto a metraje existente sin rehacer la grabación.
-- Prototipado en estudios de animación: explorar direcciones visuales para secuencias animadas a partir de una referencia de estilo y un prompt descriptivo.
-- Flujos automatizados en ComfyUI: integrar el LoRA en grafos de generación por lotes para producir múltiples clips con el mismo estilo de forma reproducible mediante el token de activación.
+- Producción de contenido publicitario con identidad visual consistente: dado un fotograma o clip de referencia de la marca, generar variaciones de vídeo de distintos productos o escenas manteniendo la estética corporativa.
+- Previsualización de animación o storyboard: convertir bocetos o clips de referencia de estilo en vídeos de prueba para validar dirección artística antes de la producción final.
+- Estilizado de metraje existente (video-to-video): aplicar el look de una referencia a material grabado para unificar la estética de una secuencia o de un catálogo.
+- Generación de clips para redes sociales: producir vídeos cortos con un estilo visual coherente a partir de una referencia fija y prompts de contenido variables, útil para campañas con múltiples piezas.
+- Prototipado rápido en ComfyUI: integrar el LoRA en un grafo de ComfyUI para iterar sobre estilos y contenidos sin reentrenar el modelo base.
+- Investigación en transferencia de estilo vídeo: servir como punto de partida o comparativa para estudiar la separación estilo/contenido en modelos de difusión de vídeo.
+- Creación de bibliotecas de estilo reutilizables: mantener un conjunto de referencias visuales aprobadas y generar contenido nuevo que las respete, reduciendo la dependencia de prompts de estilo largos y frágiles.
 
 ## Benchmarks y rendimiento
 
@@ -51,29 +58,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al depender del modelo base MiniMax H3 Ref2VA, los requisitos vendrán determinados por este, cuyo tamaño y consumo no se detallan en la información proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base MiniMax-H3, cuyos requisitos no se detallan en la model card del adaptador.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: diffusers y ComfyUI son las vías indicadas por las etiquetas y la model card; no se confirman otras (vLLM, llama.cpp, Ollama o TGI no aplican a un modelo de difusión de vídeo).
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: integración con diffusers y ComfyUI según las etiquetas del repositorio; otros backends (vLLM, llama.cpp, Ollama, TGI) no están indicados y, al tratarse de un modelo de vídeo, no son el entorno habitual.
+- Latencia y throughput: no disponible.
+- Tamaño del adaptador: 0,6 GB, que se suma a los requisitos del modelo base.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye otros LoRA de transferencia de estilo para MiniMax H3 ni datos comparables de parámetros, contexto o rendimiento.
+| Modelo | Tipo | Modelo base | Contexto / modalidad | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| H3-Style-Transfer-LoRA (Ashmotv) | LoRA de transferencia de estilo | MiniMaxAI/MiniMax-H3 (Ref2VA) | image-to-video / video-to-video | minimax-community-license | Hugging Face, diffusers, ComfyUI |
+| MiniMaxAI/MiniMax-H3 | Modelo base de generación de vídeo | — | image-to-video / video-to-video | no disponible en esta ficha | Hugging Face |
+| Otros LoRA de estilo para modelos de vídeo | Adaptadores LoRA | Distintos modelos base | image-to-video / video-to-video | variable | Hugging Face |
+
+No se dispone de datos de rendimiento ni de especificaciones detalladas de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- La licencia MiniMax Community License impone condiciones específicas; es necesario revisar el archivo LICENSE antes de cualquier uso comercial.
-- No se documentan sesgos conocidos, pero al ser un modelo generativo de vídeo existe riesgo de reproducir estereotipos presentes en los datos de entrenamiento del modelo base.
-- Riesgo de que la transferencia de estilo arrastre elementos del sujeto de la referencia en lugar de limitarse a la estética, pese al objetivo declarado.
-- No hay información sobre idiomas soportados ni sobre el comportamiento con prompts en castellano.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta, sin validación comunitaria ni reportes de calidad.
-- No se especifican requisitos de hardware ni formato de pesos, lo que dificulta planificar el despliegue en producción.
-- La fecha de creación del repositorio es posterior a la fecha actual de referencia habitual, lo que conviene verificar antes de citarlo.
+- El adaptador no incluye datos sobre sesgos; al depender de un modelo base de generación de vídeo, puede heredar sesgos visuales y culturales de este.
+- Riesgo de alucinación visual: puede generar contenido que no se corresponde con el prompt o la referencia, especialmente en escenas complejas o prompts ambiguos.
+- La transferencia de estilo puede filtrar elementos del sujeto de la referencia si esta contiene contenido prominente, pese al objetivo declarado de separar estilo y sujeto.
+- No se documentan idiomas soportados ni limitaciones de contexto; el prompt de contenido se procesa presumiblemente en el idioma que entienda el modelo base, sin garantías.
+- Licencia minimax-community-license: es necesario revisar sus términos antes de cualquier uso comercial, ya que no es una licencia permisiva estándar y puede imponer restricciones de atribución o de uso.
+- Requiere descargar y ejecutar el modelo base MiniMax-H3, con los requisitos de hardware y las condiciones de licencia que este imponga.
+- No hay información pública sobre estabilidad, calidad o reproducibilidad de los resultados más allá de los ejemplos de la model card.
+- El repositorio es reciente (creado y actualizado en noviembre de 2026) y no se documenta mantenimiento ni versionado.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Ashmotv/H3-Style-Transfer-LoRA
-- Ejemplos en vídeo: https://huggingface.co/Ashmotv/H3-Style-Transfer-LoRA/tree/main/examples
+- Modelo en Hugging Face: https://huggingface.co/Ashmotv/H3-Style-Transfer-LoRA
+- Modelo base: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Ejemplos de vídeo: https://huggingface.co/Ashmotv/H3-Style-Transfer-LoRA/tree/main/examples
 - Licencia: https://huggingface.co/Ashmotv/H3-Style-Transfer-LoRA/blob/main/LICENSE
-- No se han encontrado en la búsqueda web papers, blogs, repositorios adicionales ni demos distintos de los enlaces anteriores.
+- Diffusers: https://github.com/huggingface/diffusers
+- ComfyUI: https://github.com/comfyanonymous/ComfyUI

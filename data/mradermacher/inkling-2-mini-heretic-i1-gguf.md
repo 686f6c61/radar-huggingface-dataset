@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Inkling-2-Mini-Heretic-i1-GGUF es una cuantizacion en formato GGUF del modelo JoaoZaokk/Inkling-2-Mini-Heretic, publicada por mradermacher. El modelo base es una variante "heretic" (abliterated/uncensored) de Inkling-2-Mini, un modelo de la familia Inkling de Thinking Machines con arquitectura MoE y "looped transformer", disenado para contexto de hasta 1M de tokens y con soporte de decodificacion especulativa mediante MTP (multi-token prediction) y dspark.
+Inkling-2-Mini-Heretic-i1-GGUF es una recuantización en formato GGUF del modelo JoaoZaokk/Inkling-2-Mini-Heretic, publicada por mradermacher. El modelo subyacente pertenece a la familia Inkling 2 de Thinking Machines y se distribuye como un transformer con mezcla de expertos (MoE), arquitectura "looped-transformer" y capacidades multimodales (visión), según las etiquetas de la model card. Esta versión concreta está optimizada para inferencia local en GPUs de consumo, con cuantizaciones que van desde ~8,7 GB (IQ1_S) hasta ~23,6 GB (Q6_K).
 
-El modelo cuenta con 26.070.385.152 parametros totales (segun los safetensors del modelo base) y esta orientado a tareas conversacionales en ingles. La variante "Heretic" implica que se han eliminado o atenuado los mecanismos de rechazo y alineacion de seguridad, lo que lo hace adecuado para escenarios de investigacion donde se requiere generar contenido sin filtros, pero con los riesgos asociados.
+El modelo ha sido sometido a un proceso de "abliteration" (etiquetado como heretic/abliterated/uncensored), lo que implica la eliminación de las capas de rechazo del modelo original, dando como resultado un modelo sin los filtros de seguridad habituales. Está pensado para usuarios que necesitan ejecutar un modelo de ~26 000 millones de parámetros en hardware local, incluyendo GPUs como la RTX 3090 (mencionada explícitamente en las etiquetas), con soporte para decodificación especulativa y arquitecturas MTP (multi-token prediction).
 
-Esta publicacion concreta es una cuantizacion i1 (imatrix) en GGUF, pensada para ejecucion local en hardware de consumo (las etiquetas mencionan RTX 3090 y CUDA). El repositorio ocupa 11,0 GB y de momento solo incluye un quant i1-Q2_K, ademas del fichero imatrix para generar cuantizaciones propias. La licencia es Apache 2.0.
+La relevancia de esta ficha radica en que combina varias técnicas avanzadas (MoE, looped-transformer, contexto de 1M de tokens, decodificación especulativa, visión) en un paquete cuantizado para consumo, aunque con importantes advertencias sobre seguridad y sesgos derivadas del proceso de abliteration.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con looped transformer (segun etiquetas del autor); detalles exactos no disponibles |
-| Parametros totales | 26.070.385.152 (26,07 B) |
+| Arquitectura | Transformer con mezcla de expertos (MoE), looped-transformer, con soporte MTP y decodificación especulativa (según etiquetas) |
+| Parametros totales | 26.070.385.152 (~26,1 mil millones) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 1M tokens (segun etiqueta "1m-context"); valor exacto no confirmado en la model card |
-| Tipos de cuantizacion | i1-Q2_K (incluido); imatrix disponible para generar otros quants i1 (IQ1_S a Q6_K segun lista de tags) |
-| Idiomas soportados | ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizacion i1); el modelo base en safetensors |
+| Longitud de contexto | 1M tokens (según etiqueta "1m-context") |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (cuantizaciones ponderadas/imatrix) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (con fichero imatrix incluido); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-Segun las etiquetas del autor, el modelo base emplea una arquitectura MoE (mixture of experts) combinada con un esquema de "looped transformer", en el que capas se reutilizan en varias pasadas para aumentar la profundidad efectiva sin incrementar proporcionalmente el numero de parametros. Tambien se mencionan MTP (multi-token prediction) y decodificacion especulativa ("dspark"), tecnicas orientadas a acelerar la inferencia generando varios tokens por paso y verificandolos.
+La información disponible indica que el modelo subyacente emplea una arquitectura de transformer con mezcla de expertos (MoE) combinada con un diseño "looped-transformer", es decir, con capas que se reutilizan en múltiples pasadas. Las etiquetas también mencionan MTP (multi-token prediction), decodificación especulativa y "dspark", lo que sugiere optimizaciones para acelerar la generación. El modelo es multimodal (visión), según la nota de la model card sobre ficheros mmproj.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) en la informacion proporcionada. La variante "Heretic" indica que el modelo base ha sido sometido a un proceso de abliteration (eliminacion de direcciones de rechazo en el espacio de activaciones), lo que altera el comportamiento de seguridad respecto al modelo original. Todos estos detalles proceden de las etiquetas y no de una model card tecnica completa.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. El proceso de "abliteration" aplicado para generar la variante Heretic elimina los mecanismos de rechazo, lo que constituye una modificación sustancial respecto al modelo base original de Thinking Machines. Esta recuantización concreta ha sido generada con cuantizaciones ponderadas mediante fichero imatrix, lo que mejora la calidad respecto a cuantizaciones estáticas equivalentes.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento multi-turno con ventanas de contexto muy largas (hasta 1M tokens segun etiquetas).
-- Capacidades multimodales: la model card del cuantizador indica explicitamente que es un modelo de vision y que los ficheros mmproj, si existen, estarian en el repositorio estatico.
-- Generacion sin filtros de seguridad (variante abliterated/uncensored).
-- Soporte potencial de decodificacion especulativa mediante MTP y dspark (segun etiquetas).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente.
-- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Generación de texto conversacional en inglés.
+- Razonamiento y respuesta multi-turno con ventanas de contexto de hasta 1M de tokens.
+- Capacidades de visión (modelo multimodal; los ficheros mmproj se distribuyen en el repositorio estático).
+- Soporte de decodificación especulativa y MTP para acelerar la inferencia.
+- Ejecución local en GPUs de consumo, incluyendo RTX 3090 según las etiquetas.
+- Modelo "uncensored": no aplica filtros de rechazo, lo que permite generar contenido que el modelo original rechazaría.
+- No se especifica soporte explícito de tool calling ni de function calling en la información disponible.
+- Capacidades multilingües limitadas al inglés según el campo `language`.
 
 ## Casos de uso
 
-- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un modelo abliterated frente a su version original, comparando tasas de rechazo, sesgos y calidad en tareas sensibles.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o narrativa que requiera tematicas adultas o controvertidas, donde los filtros de seguridad de modelos alineados resultarian limitantes.
-- Procesamiento de documentos largos: gracias a la ventana de hasta 1M tokens, puede resumir o extraer informacion de libros completos, expedientes o bases de codigo extensas en una sola pasada.
-- Analisis de imagenes en local: al tratarse de un modelo con capacidades de vision, puede emplearse para descripcion de imagenes o extraccion de informacion visual en entornos sin conexion, usando los ficheros mmproj del repositorio estatico.
-- Despliegue en hardware de consumo: la cuantizacion i1-Q2_K (11 GB) permite ejecutar el modelo en una GPU de 24 GB como la RTX 3090 o 4090, habilitando experimentacion local sin infraestructura de datacenter.
-- Red teaming y evaluacion de robustez: util para generar prompts adversarios y estudiar como responde un modelo sin salvaguardas, informando el diseno de filtros en sistemas en produccion.
-- Prototipado de asistentes conversacionales de nicho: en entornos controlados donde el contenido sin censura sea un requisito (por ejemplo, simulacion de personajes), con la debida advertencia a los usuarios.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un modelo sin capas de rechazo, comparándolo con su versión original para analizar qué tipos de contenido se ven afectados por la abliteration.
+- Generación de texto creativo sin restricciones: escritura de ficción, guiones o narrativa que requiera temáticas sensibles que los modelos alineados suelen rechazar, ejecutándose localmente en una RTX 3090 con cuantización Q4_K_M (~17,6 GB).
+- Procesamiento de documentos largos: gracias al contexto de 1M de tokens, puede analizar corpus extensos, contratos o bases de código completas en una sola pasada, aunque con las limitaciones de calidad de las cuantizaciones bajas.
+- Experimentación con arquitecturas MoE y looped-transformer: sirve como banco de pruebas para investigadores que quieran estudiar el comportamiento de estas arquitecturas en inferencia local con llama.cpp.
+- Análisis de imágenes en local: al ser un modelo con visión, puede emplearse para tareas de descripción o extracción de información de imágenes en entornos sin conexión, usando los ficheros mmproj del repositorio estático.
+- Despliegue en estaciones de trabajo con una sola GPU: con cuantizaciones IQ4_XS (~14,5 GB) o Q4_K_S (~16,2 GB) cabe en GPUs de 16-24 GB de VRAM, permitiendo prototipado rápido sin infraestructura en la nube.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 23 variantes de cuantización, lo que permite medir el impacto de la compresión en la calidad para un mismo modelo.
 
 ## Benchmarks y rendimiento
 
@@ -54,41 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 11-12 GB para el quant i1-Q2_K incluido; quants mayores (Q4_K_M, Q5_K_M, Q6_K) requeririan entre 16 y 22 GB aproximadamente, aunque no se proporcionan tamanos exactos en la informacion disponible.
-- GPU recomendadas: RTX 3090 o RTX 4090 (24 GB) para el quant i1-Q2_K con margen para contexto; A100 o H100 para contextos de 1M tokens o quants de mayor calidad.
-- Cabe en GPU de consumo: si, al menos el quant i1-Q2_K en GPUs de 24 GB; en GPUs de 16 GB podria requerir offloading parcial a CPU.
-- Opciones de despliegue: llama.cpp y Ollama son las opciones naturales para GGUF; vLLM y TGI no soportan GGUF de forma nativa (requeririan el modelo base en safetensors).
-- Latencia y throughput: no disponibles. La decodificacion especulativa (MTP/dspark) podria mejorar el throughput, pero no se aportan cifras.
+- VRAM estimada para inferencia: desde ~8,7 GB (IQ1_S, calidad muy degradada) hasta ~23,6 GB (Q6_K). La cuantización recomendada Q4_K_M ocupa ~17,6 GB.
+- GPU recomendadas: RTX 3090 (24 GB) o superior para cuantizaciones Q4_K_M y Q5; GPUs de 16 GB (RTX 4080, RTX 4060 Ti 16GB) para IQ4_XS o Q4_K_S; GPUs de 12 GB solo con cuantizaciones de 1-3 bits, con pérdida notable de calidad.
+- Cabe en GPU de consumo: sí, en RTX 3090, RTX 4090 y GPUs con 16 GB o más para cuantizaciones medias.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, koboldcpp) al ser formato GGUF; también compatible con endpoints según la etiqueta `endpoints_compatible`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Heretic-i1-GGUF (este) | 26,07 B | hasta 1M (segun etiquetas) | Apache 2.0 | GGUF | Variante abliterated, vision, MoE |
-| Inkling-2-Mini-Heretic (base) | 26,07 B | hasta 1M (segun etiquetas) | Apache 2.0 | safetensors | Modelo original sin cuantizar |
-| Inkling-2-Mini-Heretic-GGUF (static) | 26,07 B | hasta 1M (segun etiquetas) | Apache 2.0 | GGUF | Quants estaticos del mismo autor |
-| Alternativas de ~25-30 B abliterated | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos verificables |
+| Inkling-2-Mini-Heretic-i1-GGUF | ~26,1 B (MoE) | 1M | Apache 2.0 | GGUF | Abliterated, visión, cuantizaciones imatrix |
+| Inkling-2-Mini-Heretic (base) | ~26,1 B (MoE) | 1M | Apache 2.0 | Safetensors | Modelo original sin cuantizar del que deriva esta versión |
+| Inkling-2-Mini-Heretic-GGUF (estático) | ~26,1 B (MoE) | 1M | Apache 2.0 | GGUF | Cuantizaciones estáticas del mismo autor, sin imatrix |
 
-No se dispone de informacion suficiente para comparar rendimiento con modelos de la misma categoria.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated: se han eliminado los mecanismos de rechazo, por lo que puede generar contenido danino, ilegal o eticamente problematico sin advertencia. No apto para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo elevado de alucinacion: no se han publicado evaluaciones de fidelidad factual; los modelos abliterated suelen degradar ligeramente la coherencia en tareas de razonamiento.
-- Solo ingles: el campo `language` indica exclusivamente "en"; el rendimiento en castellano no esta garantizado.
-- Contexto de 1M tokens: aunque anunciado en etiquetas, no se confirma en la model card; el rendimiento real en contextos muy largos puede degradarse y el coste de memoria crece de forma cuadratica en atencion.
-- Cuantizacion i1-Q2_K: es un quant de baja calidad (2 bits); se espera una perdida notable de calidad frente al modelo base. El propio autor sugiere que IQ3_XXS seria probablemente mejor.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume toda la responsabilidad legal sobre el contenido generado por un modelo sin salvaguardas.
-- Modelo de vision: los ficheros mmproj no estan en este repositorio, sino en el estatico; sin ellos no funcionara la entrada de imagenes.
-- Repositorio con 0 descargas y 0 likes: sin validacion comunitaria; el modelo base es reciente y poco contrastado.
+- Modelo abliterated/uncensored: no aplica filtros de rechazo, por lo que puede generar contenido dañino, ilegal o éticamente problemático. No apto para aplicaciones de cara al público sin moderación externa.
+- Riesgo elevado de alucinación, especialmente en cuantizaciones de 1-3 bits (IQ1_S, IQ2_XXS, Q2_K), donde la calidad se degrada de forma severa.
+- Idiomas: solo inglés según el campo `language`; el rendimiento en castellano no está garantizado.
+- Contexto de 1M de tokens: aunque la ventana es amplia, no hay datos sobre la calidad de la recuperación de información en contextos largos, y el coste computacional crece con la longitud.
+- Licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada toda la responsabilidad legal y ética al desplegador.
+- El proceso de abliteration puede degradar capacidades generales (razonamiento, instrucciones) respecto al modelo original; no hay benchmarks publicados que lo cuantifiquen.
+- Tamaño del repositorio (311,6 GB) implica que descargar todas las cuantizaciones es inviable para la mayoría de usuarios; conviene descargar solo la variante necesaria.
+- No se especifica soporte de tool calling ni function calling, lo que limita su uso en pipelines de agentes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Inkling-2-Mini-Heretic-i1-GGUF
 - Modelo base: https://huggingface.co/JoaoZaokk/Inkling-2-Mini-Heretic
-- Quants estaticos: https://huggingface.co/mradermacher/Inkling-2-Mini-Heretic-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Inkling-2-Mini-Heretic-i1-GGUF
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafico de perplejidad de quants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre quants: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Ejemplo de README de TheBloke para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Inkling-2-Mini-Heretic-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Inkling-2-Mini-Heretic-i1-GGUF
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

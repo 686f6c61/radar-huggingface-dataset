@@ -13,8 +13,8 @@
   "languages": [],
   "tags": [
     "mlx",
-    "safetensors",
     "coreai",
+    "safetensors",
     "ios",
     "on-device",
     "license:apache-2.0",

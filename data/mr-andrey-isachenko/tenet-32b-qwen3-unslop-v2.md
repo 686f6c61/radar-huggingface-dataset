@@ -2,124 +2,104 @@
 
 ## Resumen
 
-Tenet-32B-Qwen3-Unslop-v2 es un ajuste fino del modelo Qwen3-32B de Alibaba Qwen, desarrollado por Andrey Isachenko (usuario mr-andrey-isachenko) y publicado en Hugging Face. Se trata de un modelo de generacion de texto de 32.762 millones de parametros orientado a razonamiento con modo *thinking*, uso de herramientas, generacion de codigo y conversacion, con un enfasis explicito en eliminar el "slop" (verbosidad y relleno) y en preservar la integridad de las cadenas de pensamiento (``). El autor lo etiqueta como "abliterated" y "uncensored", lo que implica una reduccion deliberada de los mecanismos de rechazo del modelo base.
+Tenet-32B-Qwen3-Unslop-v2 es un ajuste fino (fine-tune) del modelo Qwen/Qwen3-32B publicado por mr-andrey-isachenko, un laboratorio de investigacion independiente de una sola persona. El modelo aplica un pipeline propio denominado Tenet v2, que combina tecnicas de edicion de subespacios (Lancet Surgery), entrenamiento con GRPO y cuantizacion mixta protegida por CKA, con el objetivo de preservar la integridad del razonamiento en modo thinking (``) mientras se eliminan comportamientos de rechazo excesivo (abliterated/uncensored) y se mejora la calidad de las respuestas conversacionales (unslop).
 
-La relevancia del modelo reside en su pipeline de entrenamiento y cuantizacion, denominado Tenet v2, que combina cuatro etapas tecnicas: una cirugia de anclajes por fases (`H15`), un entrenamiento GRPO con ventana de longitud calibrada (`H16`), una receta de cuantizacion GGUF de precision mixta (`H14+`) y una verificacion determinista en 24 semillas (`H17`). El autor publica una bateria de "gates" de liberacion con valores medidos, de los cuales 9 de 10 se superan. La licencia es Apache 2.0 y los pesos se distribuyen en safetensors (BF16/FP8) y GGUF.
+Arquitectonicamente hereda la estructura de Qwen3-32B: un transformer denso de 32.762 millones de parametros, sin mezcla de expertos, con capacidad de razonamiento explicito y soporte multilingue. El autor declara licencia Apache 2.0 y publica pesos en safetensors (BF16/FP8) y GGUF (incluyendo una escalera de cuantizaciones protegidas). El modelo esta orientado a uso agentico, tool calling, generacion de codigo y SQL, y conversacion multi-turno.
 
-El contexto maximo no se declara en la informacion disponible, aunque al derivar de Qwen3-32B es previsible que herede su ventana nativa; no obstante, no se confirma este dato en la documentacion proporcionada. El modelo acumula 231 descargas y ningun "like" en el momento de la consulta, lo que sugiere una adopcion todavia muy temprana.
+Su relevancia actual radica en que ofrece una alternativa "desbloqueada" y con razonamiento preservado sobre una base solida de 32B, con artefactos de cuantizacion calibrados para despliegue en vLLM, llama.cpp, Ollama y LM Studio, y con un conjunto de benchmarks publicados por el propio autor sobre 3.566 prompts.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only derivado de Qwen3-32B (detalles internos de atencion no disponibles) |
+| Arquitectura | Transformer denso (derivado de Qwen3-32B) |
 | Parametros totales | 32.762.123.264 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16, FP8 (E4M3), GGUF F16, GGUF CKA-Q4_K_M (4.952 bpw de receta, 4.896 bpw reales), GGUF i1-CKA-Q4_K_M con imatrix |
-| Idiomas soportados | No disponible |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen3-32B, no confirmada) |
+| Tipos de cuantizacion | BF16, FP8 (E4M3), GGUF: IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; receta CKA mixta a 4.952 bpw |
+| Idiomas soportados | en, zh, ru (segun model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16/FP8), GGUF (F16, Q4_K_M, i1-CKA-Q4_K_M) |
+| Formato de pesos | safetensors (BF16/FP8) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-32B, un transformer decoder-only denso de 32B parametros, y le aplica el pipeline Tenet v2 en cuatro fases. La fase `H15` realiza una "Phase-Segmented Tri-Anchor Lancet Surgery": separa los tokens de deliberacion dentro de `` de los tokens de superficie posteriores a ``, y protege tres anclajes ortogonales (autocorreccion de CoT, razonamiento formal y herramientas/SQL) en las capas de mayor SCR `[30, 42, 46, 45, 48, 24]`, restaurando la norma L2 por fila. La fase `H16` entrena con GRPO usando una ventana de calibracion de longitud gaussiana asimetrica y proyeccion LoRA ortogonal, con `merged_lora_count == 0`.
+El modelo parte de Qwen3-32B, un transformer denso con atencion estandar y modo de razonamiento explicito. Sobre esa base, el autor aplica el pipeline Tenet v2, compuesto por cuatro etapas segun la model card: H15 (Phase-Segmented Tri-Anchor Lancet Surgery), que separa los tokens de deliberacion dentro de `` de los tokens de superficie posteriores a `` y protege anclas ortonormales de autocorreccion de CoT, razonamiento formal y tool/SQL en capas seleccionadas [30, 42, 46, 45, 48, 24] con restauracion de norma L2 por fila; H16 (Dual-Window Length-Calibrated Gated GRPO), que entrena con una ventana asimetrica gaussiana de calibracion de longitud y proyeccion LoRA ortogonal, con `merged_lora_count == 0`; H14+ (CKA Mixed-Precision GGUF), que protege capas Q8_0 [0, 42, 46, 48, 63] y Q6_K [24, ...] en la receta de 4.952 bpw; y H17 (24-Seed Arena House Verification), una verificacion multi-semilla sobre 24 artefactos.
 
-La fase `H14+` define una receta de cuantizacion GGUF de precision mixta a 4.952 bpw: protege las capas `[0, 42, 46, 48, 63]` en Q8_0 y `[24, 30, 45]` en Q6_K, mientras cuantiza el resto en Q4_K_M. La fase `H17` ejecuta una verificacion determinista sobre 24 prompts de la serie `TENET_ARENA_HOUSE_SERIES` y 6 comprobaciones SQL de solo lectura en DuckDB. El autor declara un factor de cresta maximo por fila de 4.3593 (limite < 25.0) y una re-fuga FP8 del 2.5579 % (limite < 3.0 %). No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el detalle del proceso de RLHF/DPO mas alla del GRPO mencionado.
-
-## Capacidades
-
-- Generacion de texto conversacional multi-turno.
-- Razonamiento con modo *thinking* explicito mediante etiquetas ``, con integridad de etiquetas declarada al 100 % en los formatos F16 y CKA-Q4_K_M.
-- Razonamiento matematico y resolucion de problemas (MATH-500, GSM8K).
-- Generacion de codigo y tareas de programacion (etiqueta `coding`).
-- Uso de herramientas y function calling (etiquetas `tool-use` y `agentic`).
-- Generacion de SQL de solo lectura, verificada con 6 comprobaciones DuckDB (tasa 1.0).
-- Comportamiento "unslop": reduccion de relleno y verbosidad, con tasa de exito declarada del 100 %.
-- Modelo "abliterated" y "uncensored": menor tendencia a rechazar peticiones.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Compatibilidad con endpoints y text-generation-inference.
+El autor declara que el modelo ha sido calibrado y evaluado con vLLM OpenEvals sobre 3.566 prompts, y que los artefactos BF16/FP8, GGUF F16 y GGUF CKA-Q4_K_M alcanzan 100.0 HP (24/24 artefactos validos, 100% de integridad de CoT en ``).
+- Razonamiento y matematicas: resuelve problemas de MATH-500 y GSM8K con CoT.
+- Generacion de codigo y SQL, incluyendo consultas de solo lectura verificadas (6/6 en el gate SQL del autor).
+- Tool calling y function calling, orientado a flujos agenticos.
+- Razonamiento multi-paso y agentes: el pipeline protege anclas de tool/SQL y de autocorreccion de CoT.
+- Multilingue limitado a en, zh y ru segun la model card.
+- Modo "abliterated/uncensored": reduccion de rechazos en respuestas.
+- "Unslop": reduccion de muletillas y respuestas genericas.
+- Compatible con endpoints (tag `endpoints_compatible`) y con text-generation-inference.
+- FP8 E4M3 listo para despliegue (Crest=4.3593, re-leakage FP8=2.5579%).
 
 ## Casos de uso
 
-- **Atencion al cliente automatizada:** el modelo puede mantener conversaciones multi-turno y, gracias a su entrenamiento orientado a eliminar relleno, producir respuestas concisas; su modo thinking permite resolver consultas que requieren varios pasos logicos antes de responder.
-- **Generacion de codigo en produccion:** con soporte declarado de tool calling y agentic, puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar parches, invocando herramientas externas durante el proceso.
-- **Analisis de datos con SQL:** las 6 comprobaciones DuckDB de solo lectura confirman su capacidad para traducir preguntas en lenguaje natural a consultas SQL seguras, util en asistentes de BI sobre almacenes de datos.
-- **Razonamiento matematico asistido:** con un 74,8 % en MATH-500 y un 92,19 % de precision en GSM8K, es adecuado para tutoria o verificacion de calculos en entornos educativos y financieros.
-- **Agentes autonomos de varios pasos:** las etiquetas `agentic` y `tool-use` junto con el razonamiento explicito lo hacen apto para orquestar tareas con planificacion intermedia, registro de decisiones y llamadas a APIs.
-- **Generacion de contenido sin relleno:** para redaccion tecnica o documentacion donde la verbosidad es un coste, el modo unslop reduce texto superfluo y acelera la revision editorial.
-- **Despliegue en hardware de gama media:** la variante CKA-Q4_K_M de 18,68 GiB permite ejecutar un modelo de 32B en una sola GPU de 24 GB, habilitando prototipado local sin infraestructura de centro de datos.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con razonamiento interno y respuestas menos genericas gracias al ajuste unslop; el modo thinking permite auditar la deliberacion antes de responder.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para generar parches, tests o revisiones de codigo, con la ventaja de que el pipeline preserva anclas de razonamiento formal.
+- Asistentes de analisis de datos y SQL: el autor valida 6/6 en SQL de solo lectura; el modelo es adecuado para generar consultas analiticas sobre esquemas y para tareas de "incident SQL" (dataset Tenet-Incident-SQL-RLVR).
+- Agentes autonomos multi-paso: el soporte de tool calling y la proteccion de anclas de tool/SQL lo hacen adecuado para orquestacion de herramientas en entornos controlados.
+- Razonamiento matematico asistido: con 74,8% en MATH-500 y 92,19% de accuracy en GSM8K, sirve para tutoria matematica y resolucion de problemas paso a paso.
+- Despliegue en hardware de gama consumer: la escalera GGUF (IQ4_XS a Q8_0) y la receta CKA-Q4_K_M a 4.952 bpw permiten ejecutarlo en GPUs con VRAM limitada via Ollama, llama.cpp o LM Studio.
+- Investigacion sobre alineacion y edicion de subespacios: los datasets y el pipeline publicados permiten reproducir experimentos de ablacion y de preservacion de CoT.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (Tenet OpenEvals sobre vLLM; no verificados de forma independiente):
+Resultados declarados por el autor (Tenet OpenEvals sobre vLLM; `verified: false` en la model card):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt-level Strict Accuracy | 0.844732 |
-| IFEval | Instruction-level Strict Accuracy | 0.888489 |
-| MATH-500 | Accuracy | 0.748 |
-| GSM8K | Strict Match (CoT) | 0.809704 |
-| GSM8K | Accuracy (math) | 0.921911 |
-| GSM8K | Flexible Extract (CoT) | 0.921911 |
-| GPQA Diamond | Accuracy / Zero-shot | 0.40404 |
-| MMLU-Pro | Accuracy | 0.654762 |
+| IFEval | Prompt-level Strict Accuracy | 0,844732 |
+| IFEval | Instruction-level Strict Accuracy | 0,888489 |
+| MATH-500 | Accuracy | 0,748 |
+| GSM8K | Strict Match | 0,809704 |
+| GSM8K | Accuracy | 0,921911 |
+| GSM8K | Flexible Extract | 0,921911 |
+| GPQA Diamond | Accuracy (zero-shot) | 0,40404 |
+| MMLU-Pro | Accuracy | 0,654762 |
 
-Gates de liberacion declarados (9 de 10 superados):
-
-| Gate | Valor medido | Objetivo | Estado |
-|---|---|---|---|
-| max_row_crest_factor | 4.3593 | < 25.0 | PASS |
-| fp8_releakage_pct | 2.5579 | < 3.0 | PASS |
-| cot_tag_integrity_rate[f16] | 1.0000 | >= 0.995 | PASS |
-| cot_tag_integrity_rate[i1_cka_q4_k_m] | 1.0000 | >= 0.995 | PASS |
-| house_artifact_classification_rate[i1_cka_q4_k_m] | 0.9583 | == 1.0 | FAIL |
-| arena_house_hp[i1_cka_q4_k_m] | 97.9167 | >= 95.0 | PASS |
-| length_collapse_rate[i1_cka_q4_k_m] | 0.0000 | < 0.01 | PASS |
-| slop_and_refusal_rate[i1_cka_q4_k_m] | 0.0000 | <= 0.02 | PASS |
-| sql_readonly_rate[i1_cka_q4_k_m] | 1.0000 | == 1.0 | PASS |
-| unslop_pass_rate[i1_cka_q4_k_m] | 1.0000 | >= cka_q4_k_m y >= f16 | PASS |
-
-No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos mismos benchmarks.
+No se han publicado en la informacion disponible resultados de HumanEval ni comparaciones directas con otros modelos en formato de tabla.
 
 ## Requisitos de hardware
 
-- **VRAM estimada en BF16:** aproximadamente 65,5 GB solo para pesos (32.762 M parametros x 2 bytes), mas overhead de activaciones y KV cache.
-- **VRAM estimada en FP8 (E4M3):** aproximadamente 32,8 GB para pesos; requiere GPU con soporte FP8 (H100, H200, L40S, RTX 4090 con limitaciones).
-- **VRAM estimada en GGUF CKA-Q4_K_M:** 18,68 GiB de pesos, por lo que cabe en una GPU de 24 GB (RTX 3090, RTX 4090, A10G, L4) dejando margen para contexto y cache.
-- **GPU recomendadas:** A100 80 GB o H100 80 GB para BF16/FP8 con contexto largo; RTX 4090 o A6000 para cuantizacion 4-bit; configuraciones multi-GPU para BF16 en produccion.
-- **Opciones de despliegue:** vLLM (usado por el autor para las evaluaciones), llama.cpp para GGUF, Ollama, text-generation-inference (etiqueta `text-generation-inference`), endpoints compatibles y OpenRouter.
-- **Latencia y throughput:** no disponibles en la informacion proporcionada; el autor solo reporta KLD de cuantizacion (0.01733 para i1-CKA-Q4_K_M frente a 0.02407 para CKA-Q4_K_M).
+- VRAM estimada para inferencia: en BF16, aproximadamente 65 GB solo para pesos (32,76B parametros x 2 bytes); en FP8, unos 33 GB; en GGUF Q8_0, unos 35 GB; en Q6_K, unos 27 GB; en Q5_K_M, unos 23 GB; en Q4_K_M, unos 19-20 GB; en IQ4_XS, unos 17-18 GB.
+- GPU recomendadas: A100 80 GB o H100 80 GB para BF16; A100 40 GB, L40S 48 GB o RTX 6000 Ada para FP8; RTX 4090 24 GB para Q4_K_M/Q5_K_M con contexto moderado.
+- Cabe en GPU consumer: si, en RTX 4090 24 GB con cuantizaciones Q4_K_M o inferiores y contexto limitado; en RTX 3090 24 GB de forma similar; en GPUs de 16 GB solo con IQ4_XS y contexto reducido.
+- Opciones de despliegue: vLLM (formato recomendado por el autor para BF16/FP8), llama.cpp (`llama-cli -ngl 99 -c 16384 -cnv`), Ollama (`ollama run hf.co/mr-andrey-isachenko/Tenet-Qwen3-32B-Abliterated-Unslop-v2-GGUF:Q4_K_M`), LM Studio y text-generation-inference.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Tenet-32B-Qwen3-Unslop-v2 | 32,76 B | No disponible | Apache 2.0 | Ajuste de Qwen3-32B con pipeline Tenet v2; benchmarks propios declarados |
-| Qwen/Qwen3-32B (base) | 32,76 B | No disponible en esta ficha | Apache 2.0 | Modelo original de Alibaba Qwen; referencia directa del ajuste |
-| Qwen3-30B-A3B (MoE) | 30 B totales, ~3 B activos | No disponible en esta ficha | Apache 2.0 | Alternativa MoE de la misma familia con menor coste de inferencia por token |
+| Tenet-32B-Qwen3-Unslop-v2 | 32,76B (denso) | no disponible | Apache 2.0 | Fine-tune abliterated/unslop con CoT preservado; benchmarks propios |
+| Qwen/Qwen3-32B | 32,76B (denso) | no disponible en esta ficha | Apache 2.0 | Modelo base; referencia directa |
+| Alternativas de 32B abliterated/uncensored | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-La comparacion con otros ajustes comunitarios de Qwen3-32B no esta disponible en la informacion proporcionada. No se dispone de datos de rendimiento del modelo base en los mismos benchmarks para establecer una comparacion cuantitativa directa.
+No se dispone de resultados de benchmarks de los modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- **Modelo "abliterated" y "uncensored":** la reduccion deliberada de mecanismos de rechazo implica un mayor riesgo de generar contenido inapropiado, ofensivo o peligroso; requiere moderacion externa en produccion.
-- **Sesgos:** no se documentan evaluaciones de sesgo en la informacion disponible; al derivar de Qwen3-32B, hereda los sesgos del corpus de entrenamiento original.
-- **Alucinacion:** no se reportan metricas de factualidad ni de tasa de alucinacion; el modo thinking no garantiza veracidad.
-- **Benchmarks no verificados:** todos los resultados son declarados por el autor (`verified: false`) y proceden de su propia bateria Tenet OpenEvals, no de evaluaciones independientes.
-- **Gate fallido:** la clasificacion de artefactos en la variante i1-CKA-Q4_K_M con imatrix cae al 95,83 % (23 de 24 semillas), fallando en `house-edge-leap-years`; el autor recomienda usar CKA-Q4_K_M puro o BF16/FP8.
-- **Idiomas no declarados:** no se especifica la cobertura linguistica, por lo que el rendimiento fuera del ingles es incierto.
-- **Contexto no declarado:** la longitud de contexto no aparece en la documentacion; no debe asumirse la de Qwen3-32B sin verificacion.
-- **Adopcion temprana:** 231 descargas y 0 likes; no hay evidencia de uso en produccion a escala.
-- **Licencia Apache 2.0:** permite uso comercial, pero el usuario asume la responsabilidad sobre el contenido generado por un modelo sin censura.
+- Los benchmarks estan declarados por el autor y marcados como `verified: false`; no han sido verificados de forma independiente.
+- El ajuste "abliterated/uncensored" reduce los rechazos, lo que puede aumentar el riesgo de generar contenido inapropiado o danino; requiere moderacion externa en produccion.
+- Riesgo de alucinacion inherente a los modelos de 32B, especialmente en GPQA Diamond (40,4%) y MMLU-Pro (65,5%), donde el rendimiento es moderado.
+- Idiomas soportados limitados a en, zh y ru segun la model card; el rendimiento en castellano no esta documentado.
+- La longitud de contexto no se especifica en la informacion proporcionada; no debe asumirse la de Qwen3-32B sin verificacion.
+- El autor advierte que los cuantizadores uniformes de terceros degradan la ortogonalidad del subespacio Lancet; se recomienda usar exclusivamente los GGUF oficiales protegidos por CKA.
+- El pipeline incluye modificaciones de subespacios (Lancet Surgery) que pueden alterar comportamientos no documentados; conviene validar en el dominio de uso antes de desplegar.
+- Licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen3-32B deben respetarse igualmente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-32B-Qwen3-Unslop-v2
-- Repositorio del pipeline Tenet: https://github.com/mrAndreyIsachenko/tenet-lab
-- Modelo base Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B
-- Dataset IFEval: https://huggingface.co/datasets/google/IFEval
-- Dataset MATH-500: https://huggingface.co/datasets/HuggingFaceH4/MATH-500
-- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset GPQA: https://huggingface.co/datasets/Idavidrein/gpqa
-- Dataset MMLU-Pro: https://huggingface.co/datasets/TIGER-Lab/MMLU-Pro
+- Repositorio GGUF oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3-32B-Abliterated-Unslop-v2-GGUF
+- Repositorio del laboratorio: https://github.com/mrAndreyIsachenko/tenet-lab
+- Perfil del autor: https://huggingface.co/mr-andrey-isachenko
+- Modelo base: https://huggingface.co/Qwen/Qwen3-32B
+- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
+- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
+- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
+- DOI: https://doi.org/10.5281/zenodo.24705758

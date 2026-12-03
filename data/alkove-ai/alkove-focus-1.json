@@ -61,7 +61,7 @@
       "task": "Voice isolation",
       "dataset": "AMI meetings, headset microphone, 134 windows (VoxLock protocol)",
       "metric": "Word error rate, with a print (Whisper large-v3 turbo)",
-      "value": 16.83
+      "value": 16.38
     },
     {
       "task": "Voice isolation",
@@ -73,13 +73,13 @@
       "task": "Speech enhancement",
       "dataset": "VoiceBank+DEMAND test set, 824 clips",
       "metric": "STOI",
-      "value": 0.892
+      "value": 0.893
     },
     {
       "task": "Speech enhancement",
       "dataset": "VoiceBank+DEMAND test set, 824 clips",
       "metric": "SI-SDR (dB)",
-      "value": 13.26
+      "value": 13.45
     },
     {
       "task": "Speech enhancement",
@@ -91,19 +91,19 @@
       "task": "Speech enhancement",
       "dataset": "VoiceBank+DEMAND test set, 824 clips",
       "metric": "DNSMOS P.808",
-      "value": 3.42
+      "value": 3.43
     },
     {
       "task": "Speech enhancement",
       "dataset": "DNS Challenge 3 blind test set, 600 clips",
       "metric": "DNSMOS P.808",
-      "value": 3.31
+      "value": 3.34
     },
     {
       "task": "Speech enhancement",
       "dataset": "DNS Challenge 3 blind test set, 600 clips",
       "metric": "DNSMOS P.835 overall",
-      "value": 2.7
+      "value": 2.71
     }
   ],
   "sources": []

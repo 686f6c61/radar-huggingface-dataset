@@ -18,7 +18,7 @@
     "apple-silicon",
     "text-generation",
     "base_model:nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16",
-    "base_model:finetune:nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16",
+    "base_model:quantized:nvidia/NVIDIA-Nemotron-3-Nano-4B-BF16",
     "license:other",
     "region:us"
   ],

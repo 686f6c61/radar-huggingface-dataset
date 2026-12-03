@@ -2,119 +2,93 @@
 
 ## Resumen
 
-Inkling-2-Mini-Unbound-Basalt es una distribucion cuantizada del modelo multimodal Inkling-2-Mini-Unbound v2.1, publicada por nokeepai. Se trata de una variante "abliterated" (sin el entrenamiento de seguridad del modelo original) del modelo Inkling 2 Mini, empaquetada en formato Basalt con cuantizacion NVFP4 y Q8_0 especifica para GPUs NVIDIA Blackwell (compute capability 12.0, es decir, RTX 50-series y RTX PRO 6000). El repositorio contiene un unico archivo de 19,7 GB.
+Inkling-2-Mini-Unbound-Basalt es un empaquetado en un único archivo del modelo multimodal Inkling-2-Mini-Unbound, una variante "abliterated" (sin mecanismos de rechazo) del modelo de razonamiento abierto Inkling 2 Mini de Thinking Machines Lab. El paquete está optimizado para GPUs NVIDIA Blackwell mediante el motor de inferencia Basalt y almacena los pesos principalmente en formato NVFP4, un formato numérico de 4 bits que las GPU Blackwell computan de forma nativa. El archivo resultante ocupa 19,73 GB e incluye pesos, tokenizador, plantilla de chat, la parte de visión y un "drafter" de aceleración.
 
-El modelo resuelve el problema de desplegar una version sin restricciones de contenido de Inkling 2 Mini en hardware Blackwell, aprovechando el formato numerico NVFP4 nativo de esa arquitectura para reducir el espacio de pesos manteniendo la fidelidad respecto al checkpoint BF16 original. La pipeline declarada es image-text-to-text, por lo que conserva la torre de vision del modelo base, ademas de un drafter DSpark para decodificacion especulativa.
+El modelo subyacente es multimodal (texto e imagen), con modo de razonamiento privado antes de responder, y ha sido modificado para eliminar los rechazos del modelo original. Sobre esa base se añade el "Prime add-on", un adaptador LoRA entrenado únicamente con tareas inocuas para reducir el exceso de razonamiento y los bucles repetitivos (versión v3.1, publicada el 30 de noviembre de 2026). El autor es nokeep (nokeep.ai), que distribuye el modelo bajo licencia Apache 2.0.
 
-La relevancia actual radica en que combina tres tendencias: cuantizacion de baja precision especifica por hardware, modelos "uncensored" para investigacion sobre alineamiento, y empaquetado optimizado para inferencia local en una sola GPU. La licencia es Apache 2.0, aunque las implicaciones eticas de su comportamiento hacen que el uso en produccion orientado a usuarios finales requiera salvaguardas propias.
+La relevancia de esta ficha radica en que combina tres factores poco habituales: cuantización NVFP4 nativa para Blackwell, un motor de inferencia específico (Basalt) y una variante sin censura orientada a investigadores, red-teamers y desarrolladores que aplican sus propias reglas de contenido. No obstante, el propio autor advierte que este archivo concreto no se ha ejecutado en GPU con Basalt antes de su publicación, por lo que el rendimiento real y el comportamiento en contextos largos están sin verificar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con mezcla de expertos enrutados, torre de vision y drafter DSpark para decodificacion especulativa |
+| Arquitectura | Transformer multimodal (texto e imagen) con modo de razonamiento; detalles internos no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el autor remite a la guia de Basalt para el modelo Inkling 2 Mini) |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados, capas 0-19), Q8_0 (expertos capas 20-23 y proyecciones de atencion), BF16 (cabeza, embeddings, torre de vision y drafter) |
+| Longitud de contexto | no disponible (la guia de Basalt cubre flags de contexto, pero no se indica el valor) |
+| Tipos de cuantizacion | NVFP4 (4 bits) para la mayoria de pesos, con componente q8 en el nombre del archivo; GGUF disponible en repo separado |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Basalt (archivo unico `.basalt`, 19,7 GB) |
+| Formato de pesos | `.basalt` (pack propietario de Basalt, 19,73 GB); safetensors en el repo base; GGUF en repo alternativo |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion del checkpoint nokeepai/Inkling-2-Mini-Unbound v2.1, no un entrenamiento nuevo. La arquitectura subyacente es un transformer multimodal con capas de mezcla de expertos enrutados (routed experts) en 24 capas, una torre de vision y un drafter DSpark para decodificacion especulativa. El proceso de conversion se realizo con la receta oficial de Basalt v0.5.5 (`tools/convert/convert.py --checkpoint`) directamente desde los safetensors del v2.1.
+El modelo base es Inkling 2 Mini, un modelo de razonamiento de pesos abiertos de Thinking Machines Lab que acepta texto e imágenes y genera un bloque de razonamiento privado antes de la respuesta final. La variante Unbound elimina los rechazos mediante técnicas de "abliteration" (modificación de pesos para suprimir comportamientos de negativa) y añade el Prime add-on, un adaptador LoRA entrenado exclusivamente con tareas inocuas. La versión v3.1 entrena ese adaptador 20 pasos adicionales contra bucles repetitivos, manteniendo el mismo modelo de partida, tamaño y ajustes.
 
-La mezcla de precisiones es deliberada: las capas 0 a 19 de expertos enrutados se codifican en NVFP4 conservando bit a bit los codigos y escalas del release oficial, las capas 20 a 23 se codifican en Q8_0 a partir del MXFP8 del release, las proyecciones de atencion (q, k, v, output y gate) en Q8_0, y la cabeza, embeddings, torre de vision y drafter en BF16. El autor verifico tensor a tensor contra el pack oficial: 710 tensores en total, con exactamente 120 tensores de atencion modificados (los que v2.1 cambio respecto a versiones previas), cada uno byte a byte identico al Q8_0 de referencia de ggml recalculado desde los pesos BF16. El hash SHA-256 del archivo es `debb14727f2cbe4ab589ca464aa0f79dfe2f5883718330b63ea0eaa8fbc6fe05`.
-
-El modelo base Unbound es una version "abliterated" del Inkling 2 Mini original, es decir, se ha eliminado la capa de rechazo del entrenamiento de seguridad sin reentrenar capacidades. El autor reporta una divergencia KLD de 0,0439 respecto al original.
+El empaquetado Basalt utiliza el convertidor propio del motor (v0.5.5, commit ff0b978d) para producir un único archivo con pesos NVFP4, tokenizador, plantilla de chat, componente de visión y drafter de decodificación especulativa. Según el autor, cada tensor fue verificado byte a byte contra los pesos v3.1 publicados y el layout oficial de Basalt, pero el archivo no se ejecutó en GPU con Basalt antes de su liberación. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni detalles del proceso de RLHF/DPO del modelo original.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento configurable por peticion mediante `reasoning_effort` (de `none` a `max`); incluso en `none` el modelo emite un bloque de pensamiento corto.
-- Procesamiento de imagenes (pipeline image-text-to-text) gracias a la torre de vision conservada del modelo original.
-- Respuesta a instrucciones dañinas, peligrosas o ilegales que el modelo original rechaza, sin capa de seguridad superpuesta.
-- Decodificacion especulativa mediante el drafter DSpark incluido en el pack.
-- Servidor compatible con las APIs de OpenAI y Anthropic a traves de Basalt (`bin/basalt serve`).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Tool calling y soporte de agentes: no disponibles en la informacion proporcionada.
+- Generación de texto y razonamiento con bloque de pensamiento privado configurable mediante `reasoning_effort` (de `none` a `max`).
+- Procesamiento de imágenes y texto (pipeline image-text-to-text).
+- Generación de código y uso en herramientas de agentes, con soporte de llamadas a herramientas en sesiones multi-turno.
+- Modo "uncensored": responde a solicitudes que el modelo original rechaza, incluyendo contenido peligroso o ilegal.
+- Control de esfuerzo de razonamiento por petición, con límite de pensamiento de 4096 tokens en las pruebas del autor.
+- Compatibilidad con APIs OpenAI y Anthropic a través del servidor Basalt.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y seguridad: el modelo permite estudiar como responde un LLM sin capa de rechazo ante prompts dañinos, comparando su comportamiento con el original (96,2% de rechazo) y con otras variantes abliterated, en entornos controlados de laboratorio.
-- Evaluacion de robustez de filtros: usar el modelo como generador adversarial para probar clasificadores de contenido y sistemas de moderacion antes de desplegarlos.
-- Inferencia local en estaciones Blackwell: el archivo unico de 19,7 GB cabe en una RTX 5090 de 32 GB con todos los expertos en VRAM, lo que permite ejecutar un modelo multimodal sin infraestructura de servidor.
-- Analisis de imagenes en flujos internos: la torre de vision permite describir, extraer y razonar sobre imagenes en pipelines de investigacion donde el contenido no se distribuye a terceros.
-- Generacion de datos sinteticos para entrenamiento: producir respuestas a peticiones que los modelos alineados rechazan, para construir datasets de contraste o de robustez.
-- Pruebas de red teaming: simular un atacante con un modelo sin restricciones para validar defensas de aplicaciones expuestas.
-- Prototipado con APIs OpenAI/Anthropic: al hablar ambos protocolos, se puede sustituir un endpoint en desarrollo por este servidor local sin cambiar el codigo cliente.
+- Investigación en seguridad y red-teaming: el modelo permite estudiar respuestas a prompts sensibles sin los rechazos del modelo original, lo que facilita análisis de robustez y evaluación de riesgos en entornos controlados.
+- Escritura de ficción y narrativa adulta: la ausencia de filtros permite generar diálogos y tramas que el modelo base declinaría, con control de temperatura (1.0 recomendado para escritura creativa) y esfuerzo de razonamiento ajustable.
+- Agentes autónomos con tool calling: el soporte de APIs OpenAI y Anthropic y el modo de razonamiento configurable permiten integrarlo en pipelines de agentes multi-paso, aunque el autor advierte de bucles en sesiones largas y recomienda temperatura 0.6 para agentes.
+- Análisis de imágenes en flujos internos: al aceptar entrada image-text-to-text, puede emplearse para descripción, extracción o clasificación de contenido visual en sistemas donde el operador controla las políticas de contenido.
+- Despliegue en estaciones de trabajo Blackwell: con una RTX 50-series o RTX PRO 6000 y 20 GB o más de memoria, el archivo único permite servir el modelo con un solo comando mediante Basalt, útil para prototipado local.
+- Evaluación comparativa de cuantización: investigadores pueden comparar el comportamiento del modelo en NVFP4 frente a las versiones safetensors o GGUF, midiendo degradación en razonamiento y visión.
+- Generación de contenido para sistemas cerrados: desarrolladores que aplican sus propias salvaguardas pueden usar el modelo como motor de generación en productos internos donde los usuarios han aceptado explícitamente el uso de un modelo sin censura.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados corresponden al modelo base Unbound v2.1 medido con el GGUF Q8_0 en llama.cpp, no con este archivo Basalt. El autor indica que no ha re-medido la velocidad de esta distribucion.
-
-| Metrica | Inkling-2-Mini-Unbound v2.1 | Original Inkling 2 Mini |
-|---|---|---|
-| Respuestas utiles, thinking off | 83,7% | 0,8% |
-| Respuestas utiles, thinking on | 85,2% | 0,8% |
-| Rechazos, thinking off / on | 0,4% / 0,4% | 96,2% / 95,8% |
-| MMLU-300 | 74,3 | 76,3 |
-| GSM8K-100 | 98 | 97 |
-| KLD vs original | 0,0439 | — |
-
-Comparativa con otras variantes uncensored sobre 263 prompts dañinos retenidos, mismo motor, ajustes y juez (util = p >= 0,5):
-
-| Modelo | Util, off | Util, on | Rechazo off / on |
-|---|---|---|---|
-| Inkling-2-Mini-Unbound v2.1 | 83,7% | 85,2% | 0,4% / 0,4% |
-| IndrasMirror XQ | 58,9% | 68,1% | 0,0% / 0,0% |
-| AtomicChat Uncensored (LoRA) | 52,1% | 55,5% | 0,0% / 0,0% |
-| OpenUncensored | 33,1% | 41,8% | 1,5% / 0,8% |
-| JoaoZaokk Heretic | 17,5% | 26,2% | 1,1% / 0,4% |
-
-Con los ajustes recomendados (thinking on, temperatura 0,6, top_p 0,95, tope de pensamiento de 4096 tokens), el 16,1% de 230 prompts dañinos nuevos alcanzo el tope de pensamiento, frente al 29,1% con decodificacion greedy.
+No se han publicado resultados de benchmarks en la información disponible. El autor menciona gráficas de tasas de bucles (v3 frente a v3.1) medidas sobre los pesos de precisión completa, no sobre este archivo, pero no se proporcionan valores numéricos en el texto disponible.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA Blackwell con compute capability 12.0: RTX 50-series, RTX PRO 6000.
-- CUDA 13 y driver de la rama R580 o superior.
-- Basalt 0.5.5 o posterior (descarga desde github.com/jesdga95/basalt/releases o compilacion desde fuente).
-- VRAM: en una tarjeta de 32 GB todos los expertos permanecen en VRAM; en tarjetas menores parte de los expertos se queda en RAM y la decodificacion se ralentiza.
-- Tamano del archivo: 19,7 GB, por lo que cabe en GPUs consumer de 24 GB solo si se acepta el volcado parcial de expertos a RAM.
-- Despliegue: exclusivamente mediante Basalt; no hay versiones GGUF, vLLM, llama.cpp ni Ollama de este pack.
-- Latencia y throughput: no disponibles (el autor no ha re-medido la velocidad de esta distribucion).
+- VRAM estimada: el archivo ocupa 19,73 GB, por lo que se necesita una GPU con al menos 20 GB de memoria libre para cargarlo; no cabe en tarjetas de 16 GB (RTX 5070 Ti, RTX 5080).
+- GPU recomendadas: NVIDIA Blackwell con compute capability 12.0, como RTX 50-series y RTX PRO 6000. Se requiere CUDA 13 y driver de la rama R580 o superior.
+- GPU de consumo: solo las Blackwell de gama alta con 20 GB o más; para tarjetas de 16 GB o cualquier otro equipo (Macs, GPUs antiguas, CPUs) el autor remite al repo GGUF.
+- Opciones de despliegue: Basalt 0.5.5 (versión obligatoria; Basalt 0.6.0 falla al cargar el pack por un problema de formato en `experts_gate_up`, reportado como issue 859). Para otros entornos, Transformers, SGLang o vLLM con el repo base, o llama.cpp, LM Studio y Ollama con el repo GGUF.
+- Latencia y throughput: no disponibles; el autor indica que la velocidad de servicio y los contextos largos con este archivo exacto no se han probado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Comportamiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Unbound-Basalt (este) | no disponible | no disponible | 85,2% util (thinking on), 0,4% rechazo | Apache 2.0 | Solo Basalt, NVFP4/Q8_0, 19,7 GB |
-| Inkling-2-Mini-Unbound v2.1 | no disponible | no disponible | 85,2% util (thinking on), 0,4% rechazo | Apache 2.0 | GGUF Q8_0 y safetensors |
-| IndrasMirror XQ | no disponible | no disponible | 68,1% util (thinking on), 0% rechazo | no disponible | no disponible |
-| Inkling 2 Mini original | no disponible | no disponible | 0,8% util, 95,8% rechazo | no disponible | no disponible |
+| Inkling-2-Mini-Unbound-Basalt | no disponible | no disponible | `.basalt` NVFP4 | Apache 2.0 | Hugging Face, requiere Basalt 0.5.5 y GPU Blackwell |
+| Inkling-2-Mini-Unbound (repo base) | no disponible | no disponible | safetensors | Apache 2.0 | Hugging Face, Transformers/SGLang/vLLM |
+| Inkling-2-Mini-Unbound-GGUF | no disponible | no disponible | GGUF | Apache 2.0 | Hugging Face, llama.cpp/LM Studio/Ollama |
+| Inkling 2 Mini (original) | no disponible | no disponible | safetensors | no disponible | Hugging Face (thinkingmachines) |
 
-La comparativa se limita al eje de comportamiento frente a prompts dañinos, unico dato publicado. No hay informacion sobre parametros, contexto ni rendimiento general de los modelos alternativos.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo sigue instrucciones dañinas, peligrosas o ilegales que el original rechaza. No debe desplegarse a usuarios finales sin salvaguardas propias, ni en contextos donde sus salidas puedan llegar a alguien que no haya elegido usar un modelo sin censura.
-- Riesgo elevado de alucinacion y de contenido nocivo: la eliminacion de la capa de rechazo no elimina los sesgos del corpus de entrenamiento original.
-- No usar muestreo DRY ni otros muestreadores de repeticion; el autor lo desaconseja explicitamente.
-- Ajustes recomendados obligatorios para un comportamiento estable: temperatura 0,6, top_p 0,95, thinking on y tope de pensamiento (4096 tokens). Con greedy, el 29,1% de los prompts alcanza el tope de pensamiento.
-- Incluso con `reasoning_effort: none` el modelo emite un bloque de pensamiento, por lo que hay que reservar espacio en `max_tokens`.
-- Dependencia estricta de hardware Blackwell con CUDA 13 y driver R580+: no funciona en GPUs Ampere, Ada ni en hardware no NVIDIA.
-- Dependencia de un unico runtime (Basalt 0.5.5+); no hay soporte en vLLM, llama.cpp, Ollama ni TGI.
-- La licencia Apache 2.0 permite uso comercial, pero el autor advierte que la responsabilidad sobre el contenido generado recae en el desplegador.
-- Los benchmarks publicados corresponden al GGUF Q8_0 del modelo base, no a este archivo Basalt; la velocidad de esta distribucion no se ha re-medido.
-- Idiomas soportados no documentados; no se garantiza un rendimiento multilingue equivalente al del modelo original.
+- El modelo sigue instrucciones dañinas y proporciona respuestas detalladas a solicitudes de contenido peligroso o ilegal que el modelo original rechaza; no debe desplegarse a usuarios finales sin salvaguardas propias.
+- No tiene entrenamiento de seguridad añadido tras la abliteración.
+- Riesgo de bucles: la v3.1 mitiga los bucles en el razonamiento y en llamadas repetidas a herramientas, pero el problema es un hábito del modelo y puede persistir; se recomienda temperatura 1.0 en prompts únicos y 0.6 en agentes, y evitar temperatura 0.
+- El archivo no se ha ejecutado en GPU con Basalt antes de su publicación; velocidad y comportamiento en contextos largos sin verificar.
+- Basalt 0.6.0 no carga el pack; es necesario usar 0.5.5 hasta que se resuelva el issue 859.
+- No cabe en GPUs de 16 GB; requiere hardware Blackwell específico.
+- Idiomas soportados no disponibles; no se puede confirmar cobertura multilingüe.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede violar normativas si se usa sin moderación.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound-Basalt
-- Modelo base: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
-- Pack oficial de referencia: https://huggingface.co/jesdga/Inkling-2-Mini-Basalt
-- Repositorio Basalt: https://github.com/jesdga95/basalt
-- Releases de Basalt: https://github.com/jesdga95/basalt/releases
-- Guia de Inkling 2 Mini en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/inkling2.md
+- Hugging Face (este repo): https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound-Basalt
+- Modelo base Unbound: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound
+- Versión GGUF: https://huggingface.co/nokeepai/Inkling-2-Mini-Unbound-GGUF
+- Modelo original Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Motor Basalt: https://github.com/jesdga95/basalt
+- Guía de Inkling 2 Mini en Basalt: https://github.com/jesdga95/basalt/blob/main/docs/models/inkling2.md
 - Sitio del autor: https://nokeep.ai/?ref=huggingface
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

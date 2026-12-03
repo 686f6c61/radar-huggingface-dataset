@@ -2,53 +2,62 @@
 
 ## Resumen
 
-Spark-X2.6-4B-DSpark-GGUF es un modelo borrador (draft model) en formato GGUF BF16 diseñado específicamente para decodificación especulativa junto al modelo objetivo XHToken/Spark-X2.6-4B. Lo desarrolla el equipo SparkLLM (cuenta XHToken en Hugging Face) y su función no es generar respuestas de forma autónoma, sino proponer hasta siete tokens por pasada que el modelo objetivo verifica en paralelo, reduciendo el número de pasos secuenciales de decodificación. Con 624 millones de parámetros, es un componente de infraestructura de inferencia, no un modelo conversacional de propósito general.
+Spark-X2.6-4B-DSpark-GGUF es un modelo borrador (draft model) de 624 millones de parametros, publicado por XHToken, disenado especificamente para acelerar la inferencia del modelo objetivo Spark-X2.6-4B mediante decodificacion especulativa. No es un modelo de proposito general: su funcion es proponer hasta siete tokens por pasada que el modelo objetivo verifica en paralelo, reduciendo el numero de pasos de decodificacion secuencial del modelo grande.
 
-La arquitectura del borrador es deliberadamente ligera: cinco capas con atención de ventana deslizante (SWA) de 512 tokens, tamaño oculto de 2560, y consume los estados ocultos de las capas `[2, 10, 18, 25, 33]` del modelo objetivo. Esta configuración permite aceleraciones medidas de entre 1,3× y 2,9× en throughput según hardware, cuantización del objetivo y tipo de tarea, con una longitud media de aceptación que oscila entre 3,05 y 5,18 tokens sobre un máximo de 8.
+El modelo se distribuye en formato GGUF con pesos en BF16 y esta pensado para ejecutarse con llama.cpp, en una build concreta del repositorio del autor que anade el tipo de especulacion `draft-dspark`. La arquitectura del borrador es una red de 5 capas con atencion de ventana deslizante (sliding window attention) de 512 tokens y un tamano oculto de 2560, que consume estados ocultos de las capas 2, 10, 18, 25 y 33 del modelo objetivo.
 
-Su relevancia actual reside en que la decodificación especulativa se ha consolidado como la técnica estándar para mejorar la latencia en despliegues de LLM en dispositivo y en servidor, y este modelo ofrece un borrador empaquetado, con licencia Apache 2.0 y compatible con una bifurcación de llama.cpp que expone una API compatible con OpenAI. El repositorio ocupa 3,2 GB y acumula 4751 descargas y 31 likes desde su publicación el 30 de octubre de 2026.
+Su relevancia practica es alta para despliegues en hardware de consumo: segun los datos del autor, la decodificacion especulativa con este borrador multiplica por 1,98 de media el throughput en una RTX 4090 con objetivo cuantizado a Q4_K_M (de 226 a 447 tok/s) y por 2,50 en un Apple M5 Pro con objetivo en BF16 (de 31 a 77 tok/s). La licencia Apache 2.0 y su reducido tamano (1,25 GB en disco) lo hacen facil de integrar en pipelines existentes.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer borrador con 5 capas SWA (sliding-window attention), ventana de 512, hidden size 2560 |
-| Parámetros totales | 624.416.001 (624M) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible para el borrador; el servidor de ejemplo se lanza con `-c 8192` |
-| Tipos de cuantización | Pesos del borrador en BF16 (GGUF); el modelo objetivo admite BF16 o cuantizado (Q4_K_M, INT4 en las pruebas) |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer borrador para decodificacion especulativa, 5 capas con sliding window attention (ventana de 512) |
+| Parametros totales | 624.416.001 (624M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma explicita; ventana deslizante de 512 tokens por capa |
+| Tipos de cuantizacion | Pesos del borrador en BF16; el modelo objetivo puede ser BF16 o cuantizado (Q4_K_M, INT4) |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (BF16) |
+| Modelo objetivo | XHToken/Spark-X2.6-4B |
+| Tamano del repo | 4,4 GB |
+| Tamano del archivo borrador | 1,25 GB (tamano decimal, segun el autor) |
+| Tokens propuestos por pasada | 7 |
+| Capas del objetivo consumidas | [2, 10, 18, 25, 33] |
+| Tamano oculto | 2560 |
+| Runtime recomendado | XHToken/llama.cpp en commit 22c0ae1 con `--spec-type draft-dspark` |
 
 ## Arquitectura y entrenamiento
 
-El borrador DSpark es un transformer de 5 capas con atención de ventana deslizante de 512 tokens y dimensión oculta de 2560. No procesa el prompt desde cero: toma los estados ocultos de las capas 2, 10, 18, 25 y 33 del modelo objetivo Spark-X2.6-4B y genera hasta 7 tokens candidatos por pasada de borrador. El modelo objetivo verifica esos candidatos en paralelo, de modo que una pasada de verificación puede aceptar varios tokens a la vez y reducir el número de pasos secuenciales.
+El modelo es un borrador de decodificacion especulativa, no un modelo autonomo. Su arquitectura consta de 5 capas con atencion de ventana deslizante de 512 tokens y un tamano oculto de 2560. Para generar sus propuestas, el borrador consume los estados ocultos intermedios de las capas 2, 10, 18, 25 y 33 del modelo objetivo Spark-X2.6-4B, lo que le permite alinearse con las representaciones internas del modelo grande y maximizar la tasa de aceptacion de los tokens propuestos.
 
-La model card no detalla el dataset de entrenamiento, el número de tokens vistos, ni si hubo fases de RLHF o DPO para el borrador. Sí especifica el mecanismo de muestreo: el borrador puede operar en modo probabilístico o greedy (argmax), y las evaluaciones cubren ambos. La innovación técnica central es el esquema de decodificación especulativa con longitud de borrador 7 y verificación paralela, integrado en una bifurcación propia de llama.cpp (rama `master`, commit `22c0ae1871b60123c5afc008a78fe9c6fffa2858`) con la opción `--spec-type draft-dspark`; la integración en el llama.cpp upstream está en curso según el autor.
+El mecanismo de aceleracion funciona asi: el borrador propone hasta 7 tokens por pasada de drafting, y el modelo objetivo verifica esos tokens en paralelo en una sola pasada de decodificacion, de modo que se reducen los pasos secuenciales del objetivo. La longitud media de aceptacion reportada incluye un token adicional del objetivo, con un maximo teorico de 8. No se dispone de informacion sobre el dataset de entrenamiento del borrador, el numero de tokens utilizados ni si se emplearon tecnicas de RLHF o DPO; estos datos no estan disponibles en la informacion proporcionada.
 
 ## Capacidades
 
-- Aceleración de inferencia mediante decodificación especulativa: propone hasta 7 tokens por pasada que el modelo objetivo verifica en paralelo.
-- Compatibilidad con objetivos en BF16 y cuantizados: funciona tanto con pesos BF16 como con GGUF cuantizados del modelo objetivo.
-- Modos de muestreo configurables: borrador probabilístico o greedy (argmax).
-- Integración con API compatible con OpenAI a través de `llama-server` (endpoint `/v1/chat/completions`).
-- Soporte de los modos de pensamiento del modelo objetivo (High / Low / No thinking) en las evaluaciones de aceptación.
-- Idiomas: inglés y chino, heredados del modelo objetivo.
-- No es un modelo generativo autónomo: no debe usarse sin el modelo objetivo Spark-X2.6-4B.
+- Aceleracion de inferencia mediante decodificacion especulativa: propone hasta 7 tokens por pasada que el objetivo verifica en paralelo.
+- Compatibilidad con objetivos en BF16 y cuantizados (Q4_K_M en GPU, INT4 en Apple Silicon).
+- Decodificacion probabilistica (sampling) y greedy (argmax) del borrador, con tasas de aceptacion distintas segun el modo.
+- Soporte de modos de pensamiento del objetivo: los datos de aceptacion se desglosan en modos `High`, `Low` y `No thinking` del modelo objetivo.
+- Integracion con llama.cpp mediante el flag `--spec-type draft-dspark` y control del numero de tokens propuestos con `--spec-draft-n-max`.
+- Soporte de clientes multi-turno: conserva el campo `reasoning_content` en el historial para evitar reevaluaciones masivas del prompt.
+- Idiomas: ingles y chino (heredados del modelo objetivo).
+- No es un modelo de generacion autonoma: no debe usarse sin el modelo objetivo Spark-X2.6-4B.
 
 ## Casos de uso
 
-- Despliegue de agentes en dispositivo: emparejado con Spark-X2.6-4B cuantizado en un portátil con Apple M5 Pro, el borrador eleva el throughput de 31 a 77 tok/s de media (2,50×), lo que hace viables agentes multi-paso en local.
-- Servicio de chat de baja latencia en GPU de consumo: en una RTX 4090 con objetivo Q4_K_M, el throughput pasa de 226 a 447 tok/s de media (1,98×), adecuado para atender múltiples sesiones conversacionales con latencia reducida.
-- Generación de código interactiva: en HumanEval y MBPP el borrador mantiene aceleraciones de 1,56× a 2,41×, útil en asistentes de programación que requieren respuestas rápidas en el editor.
-- Razonamiento matemático en producción: en MATH500 se alcanza la mayor aceleración medida (2,94× en M5 Pro BF16, 2,89× efectiva en RTX 4090 BF16), relevante para pipelines de resolución de problemas con cadenas de razonamiento largas.
-- Reducción de coste de servido: al disminuir los pasos secuenciales del modelo objetivo, se reduce el tiempo de GPU por petición en despliegues con `llama-server` y API compatible con OpenAI, lo que abarata el coste por token generado.
-- Evaluación comparativa de técnicas de decodificación especulativa: sirve como referencia reproducible para medir longitud media de aceptación en distintos modos de pensamiento (High, Low, No thinking) y temperaturas (T=0, T=1).
+- Servicio de chat de baja latencia en GPU de consumo: desplegar Spark-X2.6-4B en Q4_K_M junto con este borrador en una RTX 4090 permite pasar de 226 a 447 tok/s de media, lo que reduce el tiempo de respuesta percibido en conversaciones multi-turno.
+- Inferencia local en portatiles Apple Silicon: con el objetivo en BF16 o INT4 en un M5 Pro, el borrador eleva el throughput de 31 a 77 tok/s (BF16) o de 71 a 115 tok/s (INT4), haciendo viable la generacion de razonamiento largo en local.
+- Generacion de codigo en pipelines de CI/CD: con HumanEval y MBPP entre los benchmarks de aceptacion, el borrador acelera la generacion de parches y tests en herramientas de desarrollo integradas, manteniendo el objetivo cuantizado para caber en una sola GPU.
+- Razonamiento matematico interactivo: en tareas tipo GSM8K y MATH500 el borrador alcanza factores de 2,35 a 2,51 en RTX 4090 con Q4_K_M, adecuado para asistentes de resolucion de problemas con respuesta en streaming.
+- Despliegue en estaciones de trabajo con GTX 1660: con `--spec-draft-n-max 4` la aceptacion sube al 40-47 % y la decodificacion se mantiene en 35-45 tok/s, similar al objetivo solo, por lo que sirve para entornos con VRAM limitada donde se busca no degradar el rendimiento.
+- Evaluacion comparativa de runtimes: permite medir el impacto real de la decodificacion especulativa frente al objetivo solo, fijando cuantizacion, cache, prompt y longitud de salida, util para decidir configuraciones de produccion.
+- Prototipado de agentes con tool calling: al conservar `reasoning_content` en el historial multi-turno, evita reevaluaciones de prompt (de 128 a 5 tokens en la replay del mantenedor) en flujos de agente con llamadas a herramientas.
 
 ## Benchmarks y rendimiento
 
-Longitud media de aceptación con longitud de borrador 7 y salida máxima de 4096 tokens (incluye un token adicional del objetivo, máximo 8):
+Longitud media de aceptacion (draft de 7 tokens, salida maxima de 4096, maximo teorico 8):
 
 | Dataset | T=1, High, Prob. | T=1, Low, Prob. | T=1, No thinking, Prob. | T=0, High, Greedy |
 |---|---:|---:|---:|---:|
@@ -60,56 +69,55 @@ Longitud media de aceptación con longitud de borrador 7 y salida máxima de 409
 | Arena-Hard-v2 | 3,2172 | 3,1772 | 3,0499 | 4,1601 |
 | **Media** | **4,0236** | **4,0676** | **4,4969** | **4,5522** |
 
-Throughput con y sin DSpark (llama.cpp en RTX 4090; MLX en Apple M5 Pro):
+Throughput con y sin DSpark (llama.cpp en RTX 4090, MLX en M5 Pro):
 
 | Dataset | BF16 · RTX 4090 | BF16 · M5 Pro | Q4_K_M · RTX 4090 | INT4 · M5 Pro |
 |---|:---:|:---:|:---:|:---:|
-| AIME25 | 2,22× (95 → 210 tok/s) | 2,62× (31 → 80 tok/s) | 2,00× (226 → 451 tok/s) | 1,69× (71 → 119 tok/s) |
-| GSM8K | 2,49× (95 → 236 tok/s) | 2,57× (31 → 79 tok/s) | 2,35× (226 → 532 tok/s) | 1,66× (71 → 118 tok/s) |
-| MATH500 | 2,51× (95 → 239 tok/s) | 2,94× (31 → 90 tok/s) | 2,33× (226 → 527 tok/s) | 1,89× (71 → 135 tok/s) |
-| HumanEval | 2,06× (95 → 196 tok/s) | 2,41× (31 → 74 tok/s) | 1,72× (226 → 389 tok/s) | 1,56× (71 → 110 tok/s) |
-| MBPP | 1,88× (95 → 178 tok/s) | 2,49× (31 → 77 tok/s) | 1,85× (227 → 420 tok/s) | 1,61× (71 → 115 tok/s) |
-| Arena-Hard-v2 | 1,70× (94 → 160 tok/s) | 2,00× (31 → 61 tok/s) | 1,62× (225 → 365 tok/s) | 1,30× (71 → 92 tok/s) |
-| **Media** | **2,14× (95 → 203 tok/s)** | **2,50× (31 → 77 tok/s)** | **1,98× (226 → 447 tok/s)** | **1,62× (71 → 115 tok/s)** |
+| AIME25 | 2,22x (95 a 210 tok/s) | 2,62x (31 a 80 tok/s) | 2,00x (226 a 451 tok/s) | 1,69x (71 a 119 tok/s) |
+| GSM8K | 2,49x (95 a 236 tok/s) | 2,57x (31 a 79 tok/s) | 2,35x (226 a 532 tok/s) | 1,66x (71 a 118 tok/s) |
+| MATH500 | 2,51x (95 a 239 tok/s) | 2,94x (31 a 90 tok/s) | 2,33x (226 a 527 tok/s) | 1,89x (71 a 135 tok/s) |
+| HumanEval | 2,06x (95 a 196 tok/s) | 2,41x (31 a 74 tok/s) | 1,72x (226 a 389 tok/s) | 1,56x (71 a 110 tok/s) |
+| MBPP | 1,88x (95 a 178 tok/s) | 2,49x (31 a 77 tok/s) | 1,85x (227 a 420 tok/s) | 1,61x (71 a 115 tok/s) |
+| Arena-Hard-v2 | 1,70x (94 a 160 tok/s) | 2,00x (31 a 61 tok/s) | 1,62x (225 a 365 tok/s) | 1,30x (71 a 92 tok/s) |
+| **Media** | **2,14x (95 a 203 tok/s)** | **2,50x (31 a 77 tok/s)** | **1,98x (226 a 447 tok/s)** | **1,62x (71 a 115 tok/s)** |
 
-No se han publicado resultados de benchmarks de calidad del modelo objetivo (MMLU, GSM8K, HumanEval) en la información disponible; los datos anteriores miden aceptación y throughput del esquema especulativo, no la calidad de las respuestas.
+Prueba en GTX 1660 (comunidad, chat): objetivo solo 40-45 tok/s; con `--spec-draft-n-max 7`, 25-30 tok/s con 20-22 % de aceptacion; con `4`, 35-45 tok/s con 40-47 % de aceptacion. Prompt processing estable en 120-140 tok/s en las tres configuraciones.
 
 ## Requisitos de hardware
 
-- VRAM del borrador: 624M parámetros en BF16 equivalen a aproximadamente 1,25 GB de pesos, más caché KV para 5 capas con ventana de 512 y contexto de servidor de 8192.
-- VRAM total: debe sumarse la del modelo objetivo Spark-X2.6-4B (BF16 o cuantizado Q4_K_M / INT4), no incluida en este repositorio.
-- GPU validadas: NVIDIA RTX 4090 (CUDA, llama.cpp) y Apple M5 Pro (MLX). No hay datos publicados para A100, H100 ni otras GPU.
-- GPU de consumo: sí, cabe en RTX 4090 junto al objetivo cuantizado; el borrador por sí solo ocupa poco más de 1 GB en BF16.
-- Opciones de despliegue: `llama-server` de la bifurcación XHToken/llama.cpp con `--spec-type draft-dspark`, `--spec-draft-sampling greedy`, `--spec-draft-n-max 7`; en M5 Pro se empleó MLX. La integración en llama.cpp upstream está en progreso.
-- Throughput medido: 160–239 tok/s en RTX 4090 con objetivo BF16 y 365–532 tok/s con Q4_K_M; 61–90 tok/s en M5 Pro con BF16 y 92–135 tok/s con INT4.
-- Configuración de referencia del servidor: `-ngl 999 -ngld 999`, caché KV en f16 (objetivo y borrador), `-fa on`, `-c 8192`, `-b 2048 -ub 512`.
+- Almacenamiento de pesos: el archivo Q4_K_M oficial del objetivo ocupa 3,54 GB y el borrador DSpark 1,25 GB (4,80 GB combinados). Es una estimacion de almacenamiento, no un minimo universal de VRAM.
+- VRAM: debe caber el objetivo, el borrador, ambas caches KV a la longitud de contexto elegida y los buffers de trabajo. No hay evidencia de un minimo universal de VRAM ni de generacion de GPU para obtener mejora.
+- GPU probadas: NVIDIA RTX 4090 (BF16 y Q4_K_M) y GTX 1660 (prueba de comunidad); Apple M5 Pro con MLX (BF16 e INT4).
+- Cabe en GPU de consumo: si, con objetivo cuantizado; en GTX 1660 la aceleracion depende de limitar `--spec-draft-n-max` a 4.
+- Despliegue: llama.cpp en la build XHToken/llama.cpp commit 22c0ae1 con `--spec-type draft-dspark`; en Apple Silicon, MLX. La build upstream de llama.cpp en `eae11d221` falla al cargar el borrador por falta del tensor `blk.0.attn_q_norm.weight`.
+- Throughput: media de 1,98x en RTX 4090 con Q4_K_M (226 a 447 tok/s) y 2,50x en M5 Pro con BF16 (31 a 77 tok/s); en CPU (6 hilos, llama.cpp 22c0ae1) se midieron 1,27, 1,63 y 0,84 tok/s en la segunda de dos peticiones de 32 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Spark-X2.6-4B-DSpark | Borrador especulativo (SWA, 5 capas) | 624M | ventana SWA 512; servidor a 8192 | Acelerar Spark-X2.6-4B | Apache 2.0 | GGUF en HF; llama.cpp bifurcado |
-| Spark-X2.6-4B | Modelo objetivo | no disponible en esta ficha | no disponible | Generación y agentes | Apache 2.0 | GGUF en HF |
-| Borradores EAGLE / Medusa | Cabezas o borradores especulativos | variable | depende del objetivo | Aceleración genérica | variable | integrados en vLLM, TensorRT-LLM, etc. |
-| Borradores nativos de llama.cpp | Borrador especulativo genérico | variable | depende del objetivo | Aceleración en llama.cpp | MIT (llama.cpp) | upstream |
+| Modelo | Parametros | Funcion | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Spark-X2.6-4B-DSpark | 624M | Borrador especulativo para Spark-X2.6-4B | GGUF BF16 | Apache 2.0 | Hugging Face |
+| Spark-X2.6-4B | no disponible | Modelo objetivo de generacion | GGUF (BF16 y cuantizado) | no disponible en la informacion | Hugging Face |
+| Borradores especulativos genericos (EAGLE, Medusa) | no disponible | Borradores/aceleradores de decodificacion | no disponible | no disponible | no disponible |
 
-La comparación cuantitativa con alternativas no está disponible en la información proporcionada: la model card solo compara DSpark contra el mismo objetivo sin decodificación especulativa, no contra otros borradores.
+No se dispone de datos de benchmarks comparativos frente a otros borradores especulativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autónomo: requiere el modelo objetivo Spark-X2.6-4B; usarlo solo produce tokens de borrador sin verificación.
-- Dependencia de una bifurcación: la integración requiere XHToken/llama.cpp en la rama `master` (commit `22c0ae1871b60123c5afc008a78fe9c6fffa2858`); la compatibilidad con llama.cpp upstream no está garantizada hasta que se complete la integración.
-- Aceleración variable: el rango medido va de 1,30× (INT4 en M5 Pro, Arena-Hard-v2) a 2,94× (BF16 en M5 Pro, MATH500); en tareas conversacionales abiertas (Arena-Hard-v2) el beneficio es el más bajo.
-- Longitud de aceptación dependiente del modo: cae a 3,05 en Arena-Hard-v2 con modo "No thinking" y sube a 5,18 en MATH500, por lo que la ganancia no es uniforme entre dominios.
-- Idiomas limitados a inglés y chino; no hay evidencia de rendimiento en castellano.
-- Sin datos publicados sobre sesgos, tasa de alucinación del objetivo ni composición del dataset de entrenamiento del borrador.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no documenta garantías ni soporte; el modelo objetivo tiene su propia model card que debe revisarse por separado.
-- El contexto del borrador está acotado por la ventana deslizante de 512 tokens; el contexto efectivo lo determina el modelo objetivo y la configuración del servidor.
+- No es un modelo autonomo: requiere el modelo objetivo Spark-X2.6-4B y no genera respuestas por si mismo.
+- Dependencia de build: el borrador solo funciona con la build concreta de llama.cpp (commit 22c0ae1) y el flag `--spec-type draft-dspark`; en upstream `eae11d221` falla la carga por un tensor ausente.
+- La aceleracion no es universal: en GTX 1660 con 7 tokens propuestos el rendimiento cae por debajo del objetivo solo (25-30 frente a 40-45 tok/s); conviene comparar objetivo solo, `--spec-draft-n-max 4` y `7`.
+- En clientes multi-turno, omitir `reasoning_content` en el historial provoca reevaluacion masiva del prompt (de 5 a 128 tokens en la replay del mantenedor; de 11 a 59 en la comprobacion en CPU).
+- Idiomas limitados a ingles y chino; el rendimiento en castellano depende del modelo objetivo y no esta documentado.
+- No hay informacion publica sobre sesgos, riesgo de alucinacion del objetivo ni sobre el dataset de entrenamiento del borrador.
+- La licencia Apache 2.0 cubre el borrador; el uso comercial del modelo objetivo debe verificarse por separado (no disponible en la informacion).
+- Los datos de throughput proceden de pruebas del autor y de una prueba de comunidad; las cifras en CPU son especificas de ese setup y no deben generalizarse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF
-- Modelo objetivo: https://huggingface.co/XHToken/Spark-X2.6-4B
-- Modelo objetivo en GGUF: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF
-- Bifurcación de llama.cpp: https://github.com/XHToken/llama.cpp
-- Licencia: https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF
+- Modelo objetivo: https://huggingface.co/XHToken/Spark-X2.6-4B-GGUF
+- Modelo base: https://huggingface.co/XHToken/Spark-X2.6-4B
+- Repositorio llama.cpp del autor (commit 22c0ae1): https://github.com/XHToken/llama.cpp/tree/22c0ae1871b60123c5afc008a78fe9c6fffa2858
+- Discusion sobre replay de cache y condiciones de prueba: https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF/discussions/4
+- Prueba de comunidad en GTX 1660: https://huggingface.co/XHToken/Spark-X2.6-4B-DSpark-GGUF/discussions/2

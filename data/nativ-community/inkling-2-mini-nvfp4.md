@@ -2,91 +2,93 @@
 
 ## Resumen
 
-Inkling-2-Mini-nvfp4 es una conversión al formato MLX del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por la comunidad nativ-community. Se trata de un transformer de tipo mezcla de expertos (MoE) que acepta entradas de texto e imagen y genera texto, con un total de 26.388.641.280 parámetros. La conversión preserva la precisión mixta nativa del checkpoint original: las primeras 20 capas MoE mantienen pesos de expertos en NVFP4 y las cuatro últimas en MXFP8, mientras el resto de parámetros conservan sus dtypes originales BF16/FP32.
+Inkling-2-Mini-nvfp4 es una conversión al formato MLX del modelo multimodal thinkingmachines/Inkling-2-Mini, publicada por el colectivo nativ-community para su ejecución en Apple Silicon. El modelo original, desarrollado por Thinking Machines, acepta entradas de texto e imagen y genera texto, y emplea una arquitectura Mixture of Experts (MoE) con un bucle de tres pasadas sobre 24 capas físicas de decodificador. Esta conversión preserva la precisión mixta nativa del modelo fuente: pesos NVFP4 (4 bits, grupo de 16) en las 20 primeras capas MoE y MXFP8 (8 bits, grupo de 32) en las cuatro últimas.
 
-El modelo destaca por una arquitectura poco convencional: 24 capas físicas de decoder que ejecutan 48 visitas de capa mediante un bucle intermedio de tres pasadas (`inkling2_loop`). Incorpora además un borrador de decodificación especulativa DSpark empaquetado como `mtp.safetensors`, lo que permite acelerar la generación. La conversión está pensada para ejecutarse en Apple Silicon con 32 GB de memoria o más, según recomienda el modelo upstream.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de 26.388 millones de parámetros totales en hardware de consumo de Apple, algo imposible con los pesos originales en BF16. La conversión no recuantiza: el modelo fuente ya contenía expertos cuantizados, y esta versión solo reorganiza el layout para MLX, manteniendo las consultas FP32 protegidas, el sesgo de routing y las escalas externas. Los pesos suman 19,526 GB en cuatro shards, más 0,636 GB del borrador especulativo DSpark incluido, para un total de 20,162 GB.
 
-La relevancia de esta ficha radica en que es una de las pocas distribuciones del Inkling-2-Mini lista para MLX-VLM, con un runtime parcheado que añade soporte para el bucle `inkling2_loop`. El repositorio incluye validación de integridad de la conversión (1.271 tensores verificados) y pruebas de humo sobre hardware Apple M3 Ultra, aunque no se han publicado resultados de benchmarks de precisión.
+La licencia Apache 2.0 del modelo original se mantiene, lo que facilita su uso comercial. No obstante, la model card advierte que las validaciones realizadas son de integridad de conversión y pruebas de humo de inferencia, no benchmarks completos de calidad ni pruebas de contexto largo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucle intermedio de tres pasadas (inkling2_loop); 24 capas físicas, 48 visitas de capa |
-| Parámetros totales | 26.388.641.280 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | hasta 1M tokens (ventana anunciada por el modelo upstream; no ejercitada en la validación) |
-| Tipos de cuantización | NVFP4 (primeras 20 capas MoE), MXFP8 (últimas 4 capas MoE), BF16/FP32 en el resto de parámetros |
+| Arquitectura | Transformer MoE con bucle de tres pasadas (Inkling 2 loop) y torre de visión |
+| Parametros totales | 26.388.641.280 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (4 bits, grupo 16) en 20 capas MoE; MXFP8 (8 bits, grupo 32) en 4 capas MoE; BF16/FP32 en el resto |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), 4 shards; borrador especulativo en `mtp.safetensors` |
+| Formato de pesos | safetensors (MLX), con borrador especulativo en mtp.safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con una estructura de bucle poco habitual: 24 capas físicas de decoder que se recorren 48 veces mediante un bucle intermedio de tres pasadas. La conversión a MLX preserva la precisión mixta del checkpoint original: las primeras 20 capas MoE retienen pesos de expertos en NVFP4 y las cuatro últimas en MXFP8, mientras que el resto de parámetros mantienen BF16/FP32. El checkpoint incluye un borrador de decodificación especulativa DSpark (`mtp.safetensors`, 0,64 GB) que permite generar varios tokens por paso con un modelo auxiliar.
+El modelo emplea una arquitectura Mixture of Experts con 24 capas físicas de decodificador que se ejecutan en 48 visitas mediante un bucle intermedio de tres pasadas. La conversión conserva la precisión mixta del modelo fuente: las 20 primeras capas MoE mantienen expertos en NVFP4 y las cuatro últimas en MXFP8, mientras que el resto de parámetros, incluida la torre de visión, conservan BF16/FP32. Se preservan las consultas FP32, el sesgo de routing y las escalas externas. La configuración de cuantización contiene 60 proyecciones de expertos NVFP4 y 12 MXFP8.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card de esta conversión remite a la model card upstream para esos detalles. La innovación técnica destacable es el soporte del bucle `inkling2_loop` en MLX-VLM mediante un runtime parcheado (basado en el commit 392052b4439c), que incluye cachés de bucle, atención de mensajes y compuertas de mensaje. La conversión no recuantiza los expertos del modelo fuente.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo fuente incluye un borrador especulativo DSpark empaquetado como mtp.safetensors, que permite decodificación especulativa. La conversión fue validada el 30 de noviembre de 2026: los 1.271 tensores objetivo coinciden exactamente con la fuente tras la sanitización de MLX, con igualdad de forma, dtype y bytes, y la recarga estricta del checkpoint pasó con 48 entradas de caché.
 
 ## Capacidades
 
 - Generación de texto conversacional multi-turno.
-- Entrada de imágenes y descripción o razonamiento sobre ellas (pipeline image-text-to-text).
-- Razonamiento con modo configurable (`reasoning_effort`), que distingue tokens de razonamiento y respuesta final.
-- Decodificación especulativa mediante el borrador DSpark empaquetado.
-- Soporte de contexto largo (hasta 1M tokens anunciados, no verificado en la validación).
-- Ejecución en Apple Silicon mediante MLX-VLM.
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+- Entrada de imagen y generación de texto (image-text-to-text), con torre de visión en BF16/FP32.
+- Razonamiento explícito: el modelo puede emitir razonamiento incluso con reasoning_effort="none"; los tokens de mensaje separan el razonamiento de la respuesta final.
+- Decodificación especulativa mediante el borrador DSpark incluido.
+- Capacidades matemáticas básicas verificadas en las pruebas de humo (17 × 19 = 323).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Audio: no soportado en esta implementación MLX.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en local: el modelo puede mantener diálogos multi-turno con texto e imágenes en equipos Apple Silicon con 32 GB o más, gracias a su ventana de contexto larga y a la conversión MLX optimizada para memoria unificada.
-- Descripción y análisis de imágenes en flujos de accesibilidad: se puede usar para generar descripciones textuales de imágenes en pipelines que requieran procesamiento local sin enviar datos a la nube.
-- Prototipado de razonamiento con modo thinking: el parámetro `reasoning_effort` permite alternar entre respuestas directas y cadenas de razonamiento, útil para experimentar con técnicas de razonamiento en investigación.
-- Aceleración de inferencia con decodificación especulativa: el borrador DSpark incluido permite comparar latencia y throughput frente a generación estándar en el mismo hardware, útil para estudios de optimización.
-- Evaluación de cuantización mixta NVFP4/MXFP8: el checkpoint sirve para medir el impacto de precisiones reducidas en capas MoE sobre calidad y velocidad en MLX.
-- Desarrollo de aplicaciones de visión-lenguaje en macOS: integrable mediante la librería mlx-vlm en aplicaciones de escritorio que requieran inferencia local de un modelo de 26B parámetros.
+- Asistente multimodal local en Mac: el modelo acepta imágenes y texto, por lo que puede emplearse para describir capturas, diagramas o fotografías en un flujo local sin conexión, aprovechando los 20,162 GB de pesos que caben en memoria unificada de Apple Silicon de gama alta.
+- Razonamiento matemático asistido: con reasoning_effort configurable y verificación de aritmética básica, es adecuado para resolver operaciones paso a paso en entornos educativos o de validación rápida.
+- Prototipado de pipelines VLM: al integrarse con MLX-VLM 0.8.1, sirve para desarrollar y depurar aplicaciones de visión-lenguaje en Apple Silicon antes de migrar a un runtime de referencia.
+- Generación de texto con decodificación especulativa: el borrador DSpark incluido permite acelerar la generación en escenarios de baja latencia, como autocompletado o respuestas cortas en asistentes.
+- Conversación multi-turno con contexto visual: útil para atención al cliente técnica donde el usuario adjunta capturas de pantalla y el modelo debe interpretarlas y responder.
+- Investigación en eficiencia de cuantización: al preservar NVFP4 y MXFP8 nativos, sirve como banco de pruebas para estudiar el impacto de la precisión mixta en calidad y velocidad en hardware Apple.
+- Evaluación de conversiones MLX: los ficheros conversion.json, validation.json y checksums.json permiten reproducir y auditar la conversión, útil para equipos que validan pipelines de cuantización.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta validaciones de integridad de la conversión: recarga estricta del checkpoint con 1.271 tensores idénticos a los originales, 67 tests dirigidos superados (carga nativa y convertida, precisión mixta, cachés de bucle, entradas de imagen, generación especulativa), y errores absolutos máximos inferiores a 4e-7 en compuertas de mensaje y atención de mensaje frente a la implementación upstream en FP32. Las pruebas de humo reales se realizaron en un Apple M3 Ultra y produjeron los mismos 45 tokens greedy con y sin borrador especulativo en una tarea aritmética.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las pruebas realizadas son de integridad de conversión y de humo de inferencia (aritmética 17 × 19 = 323 e identificación de un círculo rojo en una imagen), no benchmarks completos de calidad ni pruebas de contexto largo. Tampoco se ha establecido paridad numérica completa con el runtime de referencia, ya que MLX-VLM usa activaciones en coma flotante en lugar de la cuantización de activaciones del runtime original.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: pesos objetivo de 19,53 GB en cuatro shards más 0,64 GB del borrador; el modelo upstream recomienda Apple Silicon con 32 GB o más, y contextos largos requieren memoria adicional.
-- GPU recomendadas: Apple Silicon (probado en M3 Ultra); no se documenta soporte para GPU NVIDIA o AMD en esta conversión MLX.
-- Cabe en GPU consumer: sí, en equipos Apple con memoria unificada de 32 GB o superior; no se indica compatibilidad con GPUs de consumo NVIDIA.
-- Opciones de despliegue: MLX-VLM con el wheel parcheado `mlx_vlm-0.8.0+inkling2mini-py3-none-any.whl`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles; la model card solo confirma que la generación estándar y la especulativa produjeron los mismos 45 tokens greedy en la prueba de humo.
+- Pesos totales: 20,162 GB (19,526 GB en cuatro shards más 0,636 GB del borrador DSpark).
+- Memoria adicional necesaria para ejecución y cachés; la model card no especifica la cifra exacta.
+- Hardware validado: Apple M5 Max con MLX 0.32.4, MLX-VLM 0.8.1 y Transformers 5.16.1.
+- Requiere Apple Silicon y un runtime con soporte para Inkling 2 loop.
+- No está pensado para GPU NVIDIA; el formato es MLX y no se distribuye en GGUF.
+- Opciones de despliegue: MLX-VLM (instalación desde el commit 91b37cd5c5d02282d1101e6d1fcfd199636a912c del repositorio Neywa-Labs/mlx-vlm). Se conserva un wheel parcheado antiguo en runtime/ por compatibilidad.
+- Latencia y throughput: no disponibles. La decodificación especulativa con el borrador DSpark está pensada para reducir latencia, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros totales | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-nvfp4 (esta ficha) | 26,39B | hasta 1M (anunciado) | Apache 2.0 | safetensors MLX (NVFP4/MXFP8) | Hugging Face, MLX-VLM |
-| thinkingmachines/Inkling-2-Mini (upstream) | no disponible en la información | hasta 1M (anunciado) | Apache 2.0 | no disponible | Hugging Face |
-| Alternativas de 26B MoE multimodal | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-nvfp4 (esta ficha) | 26.388.641.280 | no disponible | Apache 2.0 | safetensors MLX | Hugging Face |
+| thinkingmachines/Inkling-2-Mini (fuente) | no disponible | no disponible | Apache 2.0 | safetensors | Hugging Face |
+| Alternativas de tamaño similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La validación de la conversión no establece paridad numérica completa con el runtime original ni precisión en benchmarks; solo verifica integridad de conversión y comportamiento básico de inferencia.
-- MLX-VLM usa activaciones en coma flotante en lugar de la cuantización de activaciones del runtime de referencia, lo que puede introducir diferencias numéricas.
-- La ventana de contexto de 1M tokens anunciada no fue ejercitada en las comprobaciones de validación.
-- El modelo puede emitir razonamiento incluso con `reasoning_effort="none"`; eliminar todos los tokens especiales concatena las secciones de razonamiento y respuesta final.
-- Requiere un runtime MLX-VLM parcheado específico; la revisión upstream no soporta `inkling2_loop`, lo que limita la portabilidad a otros frameworks.
-- Solo se documenta ejecución en Apple Silicon; no hay soporte verificado para CUDA, ROCm ni otros backends.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero se debe conservar la licencia y avisos del runtime MLX-VLM incluido en el wheel.
+- Solo funciona en Apple Silicon con MLX; no es portable a CUDA ni a otros runtimes sin reconversión.
+- La entrada de audio no está soportada en esta implementación MLX.
+- No se ha establecido paridad numérica completa con el runtime de referencia, porque MLX-VLM usa activaciones en coma flotante en lugar de la cuantización de activaciones del original.
+- Las validaciones son de integridad de conversión y pruebas de humo; no hay benchmarks de calidad ni pruebas de contexto largo.
+- El modelo puede emitir razonamiento incluso cuando se solicita reasoning_effort="none"; si se eliminan todos los tokens especiales, el razonamiento y la respuesta final se concatenan.
+- No se incluye el original en precisión completa en esta release; el modelo fuente ya contenía expertos cuantizados.
+- Riesgo de alucinación y sesgos: no documentados en la información disponible.
+- Idiomas soportados: no disponibles; conviene validar el comportamiento multilingüe antes de usarlo en producción.
+- Aunque la licencia es Apache 2.0, deben respetarse las condiciones del modelo fuente y conservar los ficheros de licencia y la model card upstream.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nativ-community/Inkling-2-Mini-nvfp4
-- Modelo base upstream: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Revisión del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/6e7c8248f75265bdd4fbab5273304243b5d8c2cb
-- Repositorio MLX-VLM (commit base): https://github.com/Blaizzy/mlx-vlm/tree/392052b4439cf027ab42674d9977f62bb3dfa056
-- Parche del runtime: https://huggingface.co/nativ-community/Inkling-2-Mini-nvfp4/blob/main/runtime/inkling2-mini.patch
-- Wheel del runtime: https://huggingface.co/nativ-community/Inkling-2-Mini-nvfp4/resolve/main/runtime/mlx_vlm-0.8.0+inkling2mini-py3-none-any.whl
-- Metadatos de conversión: https://huggingface.co/nativ-community/Inkling-2-Mini-nvfp4/blob/main/conversion.json
-- Validación: https://huggingface.co/nativ-community/Inkling-2-Mini-nvfp4/blob/main/validation.json
-- Model card upstream: https://huggingface.co/nativ-community/Inkling-2-Mini-nvfp4/blob/main/UPSTREAM_README.md
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Revisión del modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/tree/c9d028302cd0f035fdf8e7e91f089a4ce94d2195
+- Repositorio MLX-VLM (fork Neywa-Labs): https://github.com/Neywa-Labs/mlx-vlm/tree/91b37cd5c5d02282d1101e6d1fcfd199636a912c
+- Ficheros de validación de la conversión: conversion.json, validation.json y checksums.json en el repositorio del modelo.

@@ -2,105 +2,105 @@
 
 ## Resumen
 
-Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS es una cuantización de 4 bits (NVFP4) del modelo Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16, publicado por AEON-7. Se trata de una variante "abliterated" (con los mecanismos de rechazo eliminados) del modelo Qwen3.8-Flash-Next de Qwen, una arquitectura de mezcla de expertos (MoE) que constituye la vista previa abierta de la arquitectura subyacente a Qwen4. El paquete reduce un modelo de aproximadamente 360 GB en precisión completa a unos 98 GiB, lo que permite ejecutarlo en hardware de escritorio como una DGX Spark.
+Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS es una cuantizacion de 4 bits en formato NVFP4 del modelo Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16, publicado por el usuario AEON-7 sobre la arquitectura abierta Qwen3.8-Flash-Next de Alibaba. Se trata de una variante "abliterated" (refusals eliminados mediante tecnicas de abliteracion) de un modelo MoE multimodal de 180.000 millones de parametros, con 512 expertos por capa y 10 activos por token, mas una tabla n-grama de 51.000 millones de parametros. El objetivo declarado es reducir el peso desde 360 GB en BF16 hasta 98 GiB para que quepa en una unica NVIDIA DGX Spark (GB10) manteniendo contexto largo e entrada de imagen.
 
-La relevancia de esta ficha radica en su propuesta de despliegue: un modelo de gran escala (descrito por el autor como de 180.000 millones de parámetros) comprimido hasta caber en una única máquina con 131K tokens de contexto y entrada de imágenes. El autor reporta métricas medidas en su propio hardware, incluyendo velocidad de decodificación, recuperación de hechos en contextos largos y tasas de rechazo reducidas a cero. No obstante, debe advertirse que el repositorio no incluye resultados de benchmarks estándar ampliamente reconocidos (MMLU, HumanEval, GSM8K) y que muchas de las afirmaciones provienen exclusivamente de la model card del autor.
+La relevancia practica del artefacto es la ingenieria de despliegue: incluye recetas validadas para servir el modelo con Strata o con una build propia de vLLM ("AEON vLLM Ultimate"), soporte de decodificacion especulativa DFlash2 y MTP, y una API compatible con OpenAI. El autor reporta 60,6 tok/s en un solo Spark y 748 tok/s agregados en cuatro Sparks, con contexto de 131K a 256K tokens segun la configuracion.
 
-El modelo se distribuye con licencia qwen-community-1.0 (etiquetada como "other" en Hugging Face) y con pesos en dos formatos: un paquete Strata en la raíz del repositorio y una build de safetensors para vLLM en el subdirectorio `vllm/`. El tamaño total del repositorio es de 214,1 GB, aunque solo es necesario descargar la variante correspondiente al hardware de destino.
+Conviene tratar las cifras y capacidades de la model card con cautela: el repositorio mezcla metadatos contradictorios (los safetensors declaran 4.947.698.560 parametros reales frente a los 180B anunciados, y el tag `180b` no se corresponde con el tamano del repo de 214,1 GB). Ademas, los identificadores "Qwen3.8-Flash-Next" y "Qwen4" no corresponden a ninguna familia publica verificable de Qwen, por lo que la trazabilidad del modelo base es dudosa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, con 512 expertos por capa y 10 consultados por token; incluye una tabla n-grama de 51.000 millones de parámetros |
-| Parametros totales | 180.000 millones (según model card); el campo de safetensors del repo indica 4.947.698.560 para el artefacto XS |
-| Parametros activos | 10 de 512 expertos por token (el autor no especifica el recuento exacto de parámetros activos) |
-| Longitud de contexto | 131K tokens (256K en la configuración de dos Sparks con razonamiento largo) |
-| Tipos de cuantizacion | NVFP4 (4 bits), GPTQ, GGUF; cuantización de 4 bits con formato Strata y safetensors para vLLM |
-| Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como "other") |
-| Formato de pesos | safetensors y GGUF; paquete Strata (98 GiB) y build vLLM en `vllm/` (108 GB) |
+| Arquitectura | Transformer MoE multimodal (image-text-to-text), 512 expertos por capa, 10 activos por token, mas tabla n-grama de 51B parametros |
+| Parametros totales | 180B segun la model card; 4.947.698.560 segun los safetensors del repo (dato contradictorio) |
+| Parametros activos | 10 de 512 expertos por token (numero exacto de parametros activos no disponible) |
+| Longitud de contexto | 131K tokens (configuraciones 1, 2, 3 y 5); 256K tokens (configuracion 4) |
+| Tipos de cuantizacion | NVFP4 (4 bits, formato NVIDIA), GPTQ; el repo incluye tambien safetensors y GGUF |
+| Idiomas soportados | en, zh, multilingual (segun la model card); lista detallada no disponible |
+| Licencia | qwen-community-1.0 (declarada como `other` en los metadatos) |
+| Formato de pesos | safetensors y GGUF; cuantizacion NVFP4 y GPTQ |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una mezcla de expertos (MoE) en la que cada capa aloja 512 expertos y consulta diez de ellos por token. Junto a los expertos, el modelo incorpora una tabla n-grama de 51.000 millones de parámetros que actúa como memoria de búsqueda para secuencias cortas de tokens. El autor describe el modelo base Qwen3.8-Flash-Next como la vista previa abierta de la arquitectura de Qwen4. La cuantización NVFP4 reduce el peso de precisión completa (aproximadamente 360 GB) hasta los 98 GiB del paquete Strata, manteniendo, según el autor, la entrada de imágenes y el contexto de 131K tokens.
+La arquitectura es un transformer de mezcla de expertos (MoE) con 512 expertos por capa y enrutamiento a 10 expertos por token, acompanado de una tabla n-grama de 51.000 millones de parametros que actua como memoria de consulta para secuencias cortas de tokens. El modelo base es multimodal (procesa imagen y texto) y esta disenado para contexto largo. El pipeline declarado en Hugging Face es `image-text-to-text`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La variante "uncensored" y "abliterated" implica la eliminación de los mecanismos de rechazo mediante técnicas de edición de pesos, aunque el autor no detalla el procedimiento exacto. Entre las innovaciones técnicas destacadas en la model card figuran el uso de decodificación especulativa mediante DFlash2 y una cabeza MTP (multi-token prediction) integrada, además del soporte para despliegue con vLLM y el motor Strata.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF, DPO o etapas de alineacion posteriores. La unica intervencion documentada sobre el modelo base es la abliteracion (eliminacion de comportamientos de rechazo) y la cuantizacion a 4 bits NVFP4. El artefacto incorpora decodificacion especulativa mediante DFlash2 y MTP (multi-token prediction), y el autor publica una build propia de vLLM optimizada para DGX Spark. No se detalla la metodologia exacta de abliteracion ni el impacto medido sobre capacidades distintas del rechazo.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno con contexto largo de hasta 131K tokens (256K en configuración de dos Sparks).
-- Razonamiento complejo: el autor reporta la resolución de 26 de 28 problemas de razonamiento difíciles, equiparable al modelo sin cuantizar.
-- Entrada de imágenes (pipeline image-text-to-text): lectura de facturas, gráficos y diagramas.
-- Recuperación de hechos en documentos largos: 28 de 28 hechos ocultos recuperados en documentos de hasta 128K tokens.
-- Modo de razonamiento (thinking mode) con advertencia del autor sobre bucles en modo pensamiento a ciertas temperaturas.
-- Decodificación especulativa con DFlash2 y cabeza MTP para acelerar la inferencia.
-- Capacidades multilingües: el autor menciona que la cabeza MTP integrada rinde mejor en texto multilingüe, aunque no se detallan los idiomas soportados.
-- Eliminación de rechazos: 0 de 56 solicitudes rechazadas frente a 29 del modelo original, según mediciones del autor.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: la model card incluye instrucciones para agentes en `AGENTS.md`, lo que sugiere compatibilidad con flujos agénticos, aunque no se detallan capacidades específicas.
+- Generacion de texto conversacional y razonamiento multi-paso, con modo "thinking" configurable (activado o desactivado en las mediciones).
+- Entrada de imagen (VLM): lectura de facturas, graficos y diagramas segun la model card.
+- Tool calling y function calling, con soporte declarado para agentes.
+- Contexto largo: recuperacion de hechos en documentos de hasta 128K tokens (28 de 28 hechos ocultos recuperados, segun el autor).
+- Multilingue: ingles, chino y otros idiomas (lista completa no disponible).
+- API compatible con OpenAI mediante Strata o vLLM.
+- Comportamiento sin rechazos: 0 de 56 peticiones rechazadas frente a 29 de 56 del modelo stock, segun el autor.
 
 ## Casos de uso
 
-- Estación de trabajo personal de IA: con una única DGX Spark y el motor Strata + DFlash2 se obtienen 60,6 tok/s para un solo usuario, lo que permite usar el modelo como asistente local con contexto de 131K tokens e imágenes.
-- Servidor de equipo para varios agentes: con dos DGX Sparks enlazados y AEON vLLM Ultimate en tensor-parallel se alcanzan 359 tok/s repartidos entre 16 usuarios, adecuado para un equipo que ejecuta varios agentes simultáneos.
-- Procesamiento de documentos largos: el contexto de 256K tokens en la configuración de dos Sparks permite introducir libros completos o expedientes extensos y realizar razonamiento sobre ellos.
-- Análisis de facturas, gráficos y diagramas: la entrada de imágenes permite extraer información de documentos escaneados y figuras dentro de un pipeline de automatización documental.
-- Despliegue a escala departamental: con cuatro DGX Sparks y dos réplicas más un balanceador se alcanzan 748 tok/s para 32 usuarios, útil para un departamento o un enjambre de agentes grande.
-- Investigación sobre alineación y rechazos: la variante abliterated permite estudiar el comportamiento del modelo sin mecanismos de rechazo, comparando las respuestas con las del modelo original (29 de 56 rechazos).
-- Generación de código y matemáticas con decodificación especulativa: el autor señala que DFlash2 rinde mejor en salidas predecibles como matemáticas, código y texto repetido, lo que lo hace adecuado para pipelines de generación de código.
+- Asistente personal en estacion de trabajo: desplegado en un unico DGX Spark con Strata, ofrece 60,6 tok/s en un solo stream, adecuado para un desarrollador que necesita un modelo grande local sin depender de la nube.
+- Servidor de equipo para agentes: con dos Sparks en tensor-parallel y vLLM se alcanzan 359 tok/s agregados en 16 streams, util para varios agentes concurrentes sobre el mismo backend compatible con OpenAI.
+- Procesamiento de documentos largos: con 256K de contexto en la configuracion de dos Sparks, permite introducir libros completos o expedientes extensos y hacer preguntas sobre ellos, apoyandose en la recuperacion de hechos medida hasta 128K.
+- Extraccion de datos de facturas y formularios: la entrada de imagen permite pasar documentos escaneados y obtener campos estructurados mediante tool calling hacia sistemas de contabilidad.
+- Analisis de graficos y diagramas tecnicos: el modelo puede describir o interpretar figuras en informes, util en pipelines de documentacion tecnica o auditoria.
+- Razonamiento sin restricciones de contenido para investigacion: la variante abliterated esta pensada para escenarios de red teaming, evaluacion de seguridad y generacion de contenido que el modelo stock rechaza; requiere supervision y cumplimiento normativo.
+- Despliegue por departamentos: cuatro Sparks con dos replicas y balanceador alcanzan 748 tok/s en 32 streams, una opcion para servir a un equipo grande con hardware local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor únicamente reporta métricas propias medidas en su hardware entre el 21 y el 25 de noviembre de 2026:
+Los datos disponibles son mediciones propias del autor (21-25 de noviembre de 2026), no benchmarks estandarizados.
 
-| Metrica | Resultado reportado |
+| Metrica | Resultado declarado |
 |---|---|
-| Rechazos | 0 de 56 (modelo original: 29 de 56) |
-| Recuperación de hechos ocultos (documentos hasta 128K) | 28 de 28 |
-| Problemas de razonamiento difíciles | 26 de 28 (igual que el modelo sin cuantizar) |
-| Velocidad, 1 DGX Spark, Strata + DFlash2 | 60,6 tok/s (un usuario); 73 tok/s en 4 flujos |
-| Velocidad, 1 DGX Spark, AEON vLLM Ultimate | 38,9 tok/s (un usuario); 97,5 tok/s en 4 flujos |
-| Velocidad, 2 DGX Sparks, tensor-parallel | 58-65 tok/s (un usuario); 359 tok/s en 16 flujos |
-| Velocidad, 2 DGX Sparks, contexto 256K | 51 tok/s (un usuario); 145 tok/s en 4 flujos |
-| Velocidad, 4 DGX Sparks | 58-65 tok/s (un usuario); 748 tok/s en 32 flujos |
+| Throughput, 1 Spark, 1 usuario (Strata + DFlash2) | 60,6 tok/s |
+| Throughput, 1 Spark, 4 streams (Strata) | 73 tok/s agregados |
+| Throughput, 1 Spark, 4 streams (vLLM Ultimate) | 97,5 tok/s agregados |
+| Throughput, 2 Sparks, 16 streams | 359 tok/s agregados |
+| Throughput, 4 Sparks, 32 streams | 748 tok/s agregados |
+| Recuperacion en contexto largo | 28 de 28 hechos ocultos hasta 128K tokens |
+| Razonamiento dificil | 26 de 28 problemas resueltos (igual que el modelo stock sin cuantizar) |
+| Rechazos | 0 de 56 peticiones (stock: 29 de 56) |
+| Tamano en disco | 98 GiB |
+
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandarizados en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete Strata ocupa 98 GiB en disco y la build vLLM 108 GB; se requiere hardware con al menos esa capacidad de memoria unificada o VRAM.
-- GPU recomendadas: DGX Spark (GB10) como plataforma validada por el autor; no se mencionan A100, H100 ni RTX 4090 en la información disponible.
-- Compatibilidad con GPU de consumo: no disponible; el modelo no cabe en GPUs de consumo convencionales según los tamaños indicados.
-- Opciones de despliegue: Strata + DFlash2, AEON vLLM Ultimate (build propia de vLLM para DGX Spark) con tensor-parallel, y formatos GGUF (motor no especificado); también se menciona GPTQ.
-- Latencia y throughput: 60,6 tok/s con un solo usuario en una DGX Spark con Strata; 38,9 tok/s con vLLM Ultimate; hasta 748 tok/s agregados con cuatro Sparks y 32 flujos.
-- Nota del autor: la build de vLLM Ultimate para una Spark requiere una imagen que aún no es pública.
+- VRAM/disco: 98 GiB de pesos en NVFP4; cabe en una unica DGX Spark (GB10) con contexto de 131K y margen de memoria.
+- GPU validadas: NVIDIA DGX Spark (GB10) en configuraciones de 1, 2 y 4 unidades. No se documenta soporte en A100, H100 ni RTX 4090.
+- Consumer GPU: no cabe en GPUs de consumo convencionales por el tamano de los pesos; el hardware objetivo es el DGX Spark.
+- Motores de despliegue: Strata + DFlash2 (mejor single-stream) y AEON vLLM Ultimate (mejor concurrencia), este ultimo con tensor-parallel para multiples Sparks. Tambien hay pesos GGUF en el repo, aunque no se detallan recetas con llama.cpp u Ollama.
+- Latencia y throughput: 60,6 tok/s por usuario en un Spark; 38,9 tok/s en la configuracion vLLM de un Spark; hasta 748 tok/s agregados en cuatro Sparks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS | 180B (MoE, 10 de 512 expertos) | 131K (256K en 2 Sparks) | qwen-community-1.0 | Hugging Face, pesos NVFP4/GGUF/safetensors |
-| Qwen3.8-Flash-Next (modelo base) | 180B (MoE) | no disponible | qwen-community-1.0 | Hugging Face |
-| Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16 (base de la cuantización) | 180B (MoE) | no disponible | qwen-community-1.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS | 180B declarados (4,95B en safetensors) | 131K-256K | 60,6 tok/s en 1 Spark; 26/28 razonamiento | qwen-community-1.0 | Hugging Face, 9.371 descargas |
+| Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16 (base) | 180B | 131K-256K | Referencia sin cuantizar; 26/28 razonamiento | qwen-community-1.0 | Hugging Face |
+| Qwen3.8-Flash-Next (stock) | 180B | 131K-256K | 29/56 rechazos; mismas cifras de razonamiento que la version abliterated | qwen-community-1.0 | Hugging Face (referenciado en la model card) |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría (mismo tamaño o misma tarea) en la documentación proporcionada, ni de datos de rendimiento comparativo más allá de las métricas propias del autor.
+No se dispone de datos verificables de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; la eliminación de rechazos puede aumentar la probabilidad de respuestas sesgadas o inapropiadas en producción.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de alucinación; las métricas del autor se limitan a recuperación de hechos y razonamiento.
-- Limitaciones de contexto o idioma: el contexto máximo validado es de 131K tokens (256K en configuración de dos Sparks); los idiomas soportados no están disponibles.
-- Restricciones de licencia: licencia qwen-community-1.0 (etiquetada como "other"); deben revisarse los términos para uso comercial.
-- Caveats para producción: la build de vLLM Ultimate para una sola Spark requiere una imagen no pública; el autor advierte de bucles en modo pensamiento a ciertas temperaturas y recomienda ajustes de muestreo específicos.
-- Ausencia de benchmarks estándar: no hay resultados de MMLU, HumanEval o GSM8K, lo que dificulta la comparación objetiva con otros modelos.
-- Discrepancia en el recuento de parámetros: el campo de safetensors del repositorio indica 4.947.698.560 parámetros para el artefacto XS, mientras que la model card describe 180.000 millones; esta discrepancia debe tenerse en cuenta.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una validación comunitaria aún inexistente.
+- Metadatos contradictorios: la model card anuncia 180B parametros, pero los safetensors declaran 4.947.698.560 parametros reales; el tag `180b` no cuadra con el tamano del repo (214,1 GB). Verificar antes de planificar hardware.
+- Trazabilidad dudosa: los identificadores "Qwen3.8-Flash-Next" y "Qwen4" no corresponden a familias publicas verificables de Qwen; el modelo base podria no existir como se describe.
+- Abliteracion: la eliminacion de rechazos puede degradar la utilidad en dominios sensibles y aumenta el riesgo de generar contenido danino; requiere filtros externos en produccion.
+- Alucinacion: no hay datos publicados sobre tasas de alucinacion; un modelo sin alineacion de rechazos no implica mayor veracidad.
+- Idiomas: la lista detallada no esta disponible; solo se confirman en, zh y "multilingual".
+- Licencia: qwen-community-1.0 con terminos adicionales; revisar el archivo LICENSE antes de uso comercial, especialmente por la clausula de la variante abliterated.
+- Benchmarks no estandarizados: todas las cifras provienen del autor y no se han replicado de forma independiente.
+- Hardware especifico: las recetas estan validadas solo para DGX Spark; el rendimiento en otras GPUs no esta documentado.
+- Fecha de publicacion (2026) y cifras de descargas (9.371): verificar la vigencia del artefacto antes de integrarlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS
-- Modelo base (BF16): https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16
-- Modelo original Qwen3.8-Flash-Next: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio GitHub de recetas y agentes: https://github.com/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored
+- Modelo en Hugging Face: https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS
+- Modelo base: https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored-BF16
+- Qwen3.8-Flash-Next (referenciado): https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Repositorio GitHub de recetas: https://github.com/AEON-7/Aeon3.8-Flash-Next-Ultimate-Uncensored
 - Build de vLLM para DGX Spark: https://github.com/AEON-7/vllm-ultimate-dgx-spark
 - Instrucciones para agentes (AGENTS.md): https://huggingface.co/AEON-7/Aeon3.8-Flash-Next-ULTIMATE-UNCENSORED-NVFP4-XS/blob/main/AGENTS.md
-- Paper referenciado (arxiv:2210.17323): https://arxiv.org/abs/2210.17323
+- Paper referenciado en tags (arXiv:2210.17323): https://arxiv.org/abs/2210.17323

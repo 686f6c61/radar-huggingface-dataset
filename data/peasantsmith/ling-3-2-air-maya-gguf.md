@@ -2,93 +2,106 @@
 
 ## Resumen
 
-Ling-3.2-air-Maya-GGUF es una cuantización en formato GGUF del modelo Ling-3.2-air desarrollado por inclusionAI, publicada por el usuario peasantsmith como parte del denominado Project Maya. Se trata de una subida temprana: el motor de Project Maya para Ling-3.2-air aún no se ha publicado, por lo que los ficheros pueden cambiar antes del lanzamiento oficial. La model card es extremadamente escueta y no aporta información sobre arquitectura, datos de entrenamiento ni capacidades del modelo base.
+Ling-3.2-air-Maya-GGUF es una distribucion de cuantizaciones GGUF del modelo Ling-3.2-air, desarrollado originalmente por inclusionAI y publicado en Hugging Face por el usuario peasantsmith bajo el nombre "Maya". El modelo base es un transformer de gran escala con 127.486.405.600 parametros totales (segun los safetensors del repositorio base), orientado a generacion de texto conversacional, razonamiento, codigo y uso de herramientas. Esta distribucion no aporta pesos nuevos, sino versiones comprimidas en formato GGUF para ejecucion local en hardware de consumo y estaciones de trabajo con multiples GPU.
 
-La única variante publicada hasta la fecha es Maya-S, un fichero IQ2_XXS de 38,4 GB que, según el autor, mantiene el mismo siguiente token que el modelo original en el 88,1 % de los casos. Esta métrica de fidelidad de cuantización es el único dato de rendimiento disponible.
+La relevancia de esta ficha reside en que el autor publica una metodologia de cuantizacion con metricas objetivas (divergencia KL y porcentaje de coincidencia de siguiente token frente al modelo original), algo poco habitual en el ecosistema GGUF. Las tres variantes disponibles (Maya-S en IQ2_XXS, Maya-M en IQ2_S y Maya-L en IQ3_S) permiten elegir un compromiso entre tamano en disco y fidelidad al modelo de referencia, con tamanos que van de 36,9 GB a 59,2 GB.
 
-La relevancia de esta ficha es limitada: se trata de un artefacto derivado, sin documentación propia, sin benchmarks y sin información sobre el modelo subyacente. Para evaluar Ling-3.2-air conviene consultar la model card original de inclusionAI.
+El repositorio incluye tambien el codificador de imagenes del modelo en formato GGUF (mmproj en BF16, 0,87 GB), lo que indica que el modelo base es multimodal (texto e imagen). La licencia es MIT, igual que la del modelo original, lo que facilita su uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer (detalles de atencion y capas no disponibles en la informacion proporcionada) |
+| Parametros totales | 127.486.405.600 (127,49 mil millones) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS (unica variante publicada: Maya-S) |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | IQ2_XXS (Maya-S), IQ2_S (Maya-M), IQ3_S (Maya-L, en 2 ficheros); mmproj en BF16 |
+| Idiomas soportados | no disponible (la model card menciona evaluacion sobre texto multilingue, sin listar idiomas) |
 | Licencia | MIT |
-| Formato de pesos | GGUF |
-| Modelo base | inclusionAI/Ling-3.2-air |
-| Tamano del fichero | 38,4 GB (Maya-S-IQ2_XXS) |
-| Fidelidad de cuantizacion | 88,1 % mismo siguiente token que el original |
-| Checksums | SHA256SUMS incluido |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-No hay información disponible sobre la arquitectura del modelo base Ling-3.2-air en la documentación proporcionada. Tampoco se detallan datos de entrenamiento, composición del dataset ni técnicas de alineación (RLHF, DPO u otras).
+La informacion disponible no detalla la arquitectura interna del modelo base Ling-3.2-air: no se especifica si emplea atencion completa, atencion lineal, mezcla de expertos (MoE), capas recurrentes o una combinacion hibrida. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Lo unico confirmado es que se trata de un modelo de 127,49 mil millones de parametros con capacidad multimodal, dado que el repositorio incluye un codificador de imagenes (`vision/Ling-3.2-air-mmproj-BF16.gguf`).
 
-Respecto al proceso de cuantización, el autor indica que Maya-S emplea cuantización IQ2_XXS, un esquema de la familia de cuantizaciones con importancia (importance-aware) de llama.cpp que combina cuantización por bloques con matrices de importancia para preservar los pesos más relevantes a muy baja precisión. El autor reporta una tasa de coincidencia del 88,1 % en el siguiente token respecto al modelo original, métrica que debe interpretarse con cautela dado que no se especifica el conjunto de evaluación ni la metodología exacta.
+La innovacion tecnica destacable de esta distribucion es el proceso de cuantizacion "Maya", que el autor evalua con dos metricas: el porcentaje de tokens siguientes identicos a los del modelo original y la divergencia KL media, calculadas sobre un conjunto mixto de conversaciones de chat, codigo, razonamiento, llamadas a herramientas, texto largo y multilingue. La model card incluye una comparativa grafica con las cuantizaciones de bartowski evaluadas con la misma metodologia, lo que permite contextualizar la perdida de calidad relativa.
 
 ## Capacidades
 
-- Generación de texto: el pipeline declarado es text-generation.
-- No se dispone de información sobre razonamiento, código, matemáticas, visión, audio ni otras capacidades específicas del modelo base.
-- No se documenta soporte de tool calling o function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidades multilingües: no disponibles.
-- Modos especiales (thinking mode, visión, audio): no disponibles.
+- Generacion de texto conversacional multi-turno, segun el pipeline declarado (`text-generation`) y la etiqueta `conversational`.
+- Razonamiento y cadenas de pensamiento: el conjunto de evaluacion de la cuantizacion incluye conversaciones de razonamiento, lo que sugiere que el modelo base esta entrenado para ello.
+- Generacion de codigo: el conjunto de evaluacion incluye tareas de codigo.
+- Llamada a herramientas (tool calling / function calling): el conjunto de evaluacion incluye conversaciones de tool-call, lo que indica soporte en el modelo base.
+- Procesamiento de imagenes: el repositorio distribuye el codificador visual en GGUF, por lo que el modelo puede recibir entradas de imagen ademas de texto.
+- Capacidades multilingues: el conjunto de evaluacion incluye texto multilingue, aunque no se enumeran los idiomas concretos.
+- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integracion con infraestructuras de inferencia estandar.
 
 ## Casos de uso
 
-- Despliegue en entornos con memoria limitada: al ser una cuantización IQ2_XXS de 38,4 GB, permite ejecutar el modelo base en hardware donde los pesos originales en mayor precisión no caben, a costa de una pérdida de fidelidad medida del 11,9 % en el siguiente token.
-- Experimentación con llama.cpp: el formato GGUF es directamente compatible con llama.cpp y derivados, lo que facilita pruebas locales del modelo base sin necesidad de infraestructura de GPU de gran capacidad.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir el impacto de IQ2_XXS frente a otras cuantizaciones del mismo modelo base, usando la métrica de coincidencia de siguiente token reportada por el autor.
-- Integración futura en Project Maya: el autor indica que estos ficheros están destinados al motor de Project Maya, aún no publicado, por lo que su uso previsto es servir como pesos de ese motor cuando se libere.
-- Pruebas de pipeline de generación de texto: al declarar el pipeline text-generation, puede usarse para validar cadenas de inferencia estándar en herramientas compatibles con GGUF.
-- Reproducción de artefactos con verificación de integridad: la inclusión de SHA256SUMS permite verificar la descarga y comparar ficheros entre réplicas.
+- Asistente conversacional local con privacidad de datos: las cuantizaciones Maya-M y Maya-L permiten desplegar un modelo de 127 mil millones de parametros en estaciones de trabajo con 2-3 GPU, manteniendo las conversaciones dentro de la infraestructura propia. Es adecuado para sectores con requisitos de confidencialidad (legal, salud, banca).
+- Generacion de codigo en entornos sin conectividad: al ejecutarse con llama.cpp u otros runners GGUF, el modelo puede asistir en autocompletado y explicacion de codigo en maquinas aisladas, sin depender de APIs externas.
+- Automatizacion de agentes con tool calling: el modelo base soporta llamadas a funciones, por lo que puede integrarse en flujos de agente que consulten APIs, bases de datos o sistemas internos, orquestados con frameworks como LangChain o similares.
+- Analisis de documentos con imagenes: gracias al codificador visual incluido, puede procesar capturas, diagramas o documentos escaneados junto con instrucciones de texto, util para extraccion de informacion en pipelines de digitalizacion.
+- Razonamiento sobre contexto largo en tareas de investigacion: la evaluacion incluye texto largo, lo que sugiere capacidad para resumir y razonar sobre documentos extensos, aunque la longitud exacta de contexto no esta confirmada.
+- Despliegue en laboratorios con GPU de generacion anterior: las pruebas de velocidad publicadas sobre Tesla V100-PCIE-32GB demuestran que el modelo es viable en hardware no puntero, lo que reduce el coste de experimentacion academica.
+- Evaluacion comparativa de tecnicas de cuantizacion: investigadores pueden usar las metricas publicadas (KL y coincidencia de token) como referencia para estudiar el impacto de IQ2/IQ3 en modelos de gran escala.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es la fidelidad de cuantización reportada por el autor:
+La model card no publica resultados de benchmarks de calidad del modelo base (MMLU, HumanEval, GSM8K u otros). Lo que si se documenta es la fidelidad de cada cuantizacion respecto al modelo original y su velocidad de inferencia.
 
-| Metrica | Valor |
-|---|---|
-| Coincidencia de siguiente token vs. original (Maya-S, IQ2_XXS) | 88,1 % |
-| Tamano del fichero | 38,4 GB |
+| Variante | Cuantizacion | Tamano | Coincidencia siguiente token | Divergencia KL media |
+|---|---|---:|---:|---:|
+| Maya-S | IQ2_XXS | 36,9 GB | 88,1 % | 0,150 |
+| Maya-M | IQ2_S | 46,0 GB | 91,1 % | 0,081 |
+| Maya-L | IQ3_S | 59,2 GB | 93,8 % | 0,039 |
+
+Velocidad medida con Project Maya (`./maya.sh --bench`) sobre Tesla V100-PCIE-32GB (2x Xeon Gold 6138, PCIe 3.0), decodificacion especulativa activada, mediana de 3 ejecuciones:
+
+| Variante | GPUs | Decodificacion | Prefill 2K / 8K |
+|---|---:|---:|---:|
+| Maya-S IQ2_XXS | 1 | 107,8 tok/s | 1.875 / 1.823 tok/s |
+| Maya-S IQ2_XXS | 3 | 124,7 tok/s | 1.908 / 3.561 tok/s |
+| Maya-M IQ2_S | 2 | 125,5 tok/s | 1.888 / 2.834 tok/s |
+| Maya-M IQ2_S | 3 | 124,1 tok/s | 1.893 / 3.498 tok/s |
+| Maya-L IQ3_S | 3 | 127,8 tok/s | 1.810 / 3.383 tok/s |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; un fichero de 38,4 GB en IQ2_XXS requiere al menos unos 38,4 GB de memoria para los pesos, más overhead de contexto y caché KV, por lo que en la práctica se necesitan del orden de 40-48 GB según la ventana de contexto configurada (estimación orientativa, no confirmada por el autor).
-- GPU recomendadas: no especificadas por el autor. Por tamaño, encajaría en A100 80 GB, H100, o configuraciones multi-GPU con GPUs de 24 GB.
-- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en GPUs de 16 GB en una sola unidad; requeriría reparto entre varias GPUs o uso de memoria del sistema (offloading).
-- Opciones de despliegue: llama.cpp y herramientas compatibles con GGUF (Ollama, LM Studio, entre otras). No se documenta compatibilidad con vLLM ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: el tamano del fichero GGUF es una cota inferior. Maya-S (36,9 GB) requiere al menos 40 GB de VRAM para residir completo en GPU; Maya-M (46,0 GB) unos 48 GB; Maya-L (59,2 GB) unos 64 GB. Con offloading parcial a RAM se puede ejecutar con menos VRAM a costa de latencia.
+- GPU recomendadas: segun las mediciones del autor, funciona en Tesla V100-PCIE-32GB (1 a 3 unidades). Por capacidad de memoria, son adecuadas A100 40/80 GB, H100, L40S y RTX 6000 Ada. En consumer, una RTX 4090 (24 GB) no puede alojar ninguna variante completa; requeriria offloading a RAM o ejecucion en CPU.
+- Cabe en consumer GPU: no de forma completa. Solo con offloading parcial (por ejemplo, expertos en RAM) o en configuraciones multi-GPU de gama alta.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio, koboldcpp), runners compatibles con GGUF; el autor usa Project Maya (`maya.sh`). La etiqueta `endpoints_compatible` sugiere compatibilidad con servidores de inferencia estandar.
+- Latencia y throughput: decodificacion de 107,8 a 127,8 tok/s y prefill de 1.810 a 3.561 tok/s segun variante y numero de GPU, medidos en V100. En hardware mas moderno (A100/H100) el throughput deberia ser superior, aunque no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos sobre el modelo base Ling-3.2-air (parámetros, contexto, rendimiento) ni sobre cuantizaciones alternativas del mismo modelo, por lo que no es posible establecer una comparación rigurosa.
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Ling-3.2-air-Maya-GGUF (Maya-S) | no disponible | no disponible | MIT | GGUF IQ2_XXS | Cuantización de 38,4 GB, fidelidad 88,1 % |
-| Ling-3.2-air (original) | no disponible | no disponible | MIT | no disponible | Modelo base de inclusionAI |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | Sin datos para comparar |
+|---|---:|---|---|---|---|
+| Ling-3.2-air (Maya GGUF) | 127,49 mil M | no disponible | MIT | GGUF | Distribucion evaluada; metricas de fidelidad publicadas |
+| Ling-3.2-air (original, inclusionAI) | 127,49 mil M | no disponible | MIT | safetensors | Modelo de referencia; sin datos de benchmarks en la informacion disponible |
+| Cuantizaciones de bartowski del mismo base | 127,49 mil M | no disponible | MIT | GGUF | Mencionadas en la model card como comparacion grafica; sin cifras detalladas |
+
+No se dispone de informacion sobre otros modelos comparables de la misma categoria (mismo tamano o misma tarea) en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Subida temprana: el autor advierte explícitamente de que el motor de Project Maya no está publicado y que los ficheros pueden cambiar antes del lanzamiento.
-- Fidelidad de cuantización limitada: IQ2_XXS es una cuantización muy agresiva; la coincidencia del 88,1 % en el siguiente token implica que aproximadamente una de cada nueve predicciones difiere del modelo original, lo que puede degradar tareas sensibles a la precisión (código, matemáticas, razonamiento largo).
-- Ausencia total de documentación: no hay información sobre arquitectura, entrenamiento, sesgos, alucinación ni idiomas del modelo base en esta ficha.
-- Sin datos de benchmarks ni evaluaciones independientes.
-- Sin información sobre el conjunto de evaluación usado para la métrica de fidelidad, lo que impide verificar su representatividad.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del modelo base original de inclusionAI, ya que esta ficha solo cubre la cuantización.
-- Sin descargas ni likes en el momento de la consulta, lo que sugiere ausencia de validación por parte de la comunidad.
-- Idiomas soportados no documentados; no debe asumirse un rendimiento multilingüe sin verificación.
+- Perdida de calidad por cuantizacion: incluso la variante mas fiel (Maya-L, IQ3_S) diverge del original en un 6,2 % de tokens siguientes y presenta KL media de 0,039; Maya-S (IQ2_XXS) alcanza una KL de 0,150, lo que puede degradar tareas sensibles como razonamiento complejo o generacion de codigo.
+- Riesgo de alucinacion: no se documentan evaluaciones de factualidad ni de tasa de alucinacion en la informacion disponible.
+- Sesgos: no se publica ninguna evaluacion de sesgos del modelo base ni de las cuantizaciones.
+- Idiomas: no se especifica la lista de idiomas soportados; la evaluacion menciona texto multilingue sin detallar cobertura ni calidad por idioma.
+- Contexto: se desconoce la longitud maxima de contexto, lo que impide garantizar el rendimiento en tareas de contexto largo mas alla de lo que sugiere el conjunto de evaluacion.
+- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
+- Caveat de produccion: el rendimiento medido corresponde a V100 con decodificacion especulativa activada y un runner concreto (Project Maya); los resultados con otras herramientas (llama.cpp estandar, Ollama) pueden diferir.
+- La fecha de creacion del repositorio (2026-11-26) y el numero de descargas (34.027) deben interpretarse con cautela; no se dispone de informacion adicional sobre el mantenimiento del repositorio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/peasantsmith/Ling-3.2-air-Maya-GGUF
 - Modelo base: https://huggingface.co/inclusionAI/Ling-3.2-air
-- Project Maya (GitHub): https://github.com/mw00/project-maya
+- Grafico comparativo de divergencia KL: https://huggingface.co/peasantsmith/Ling-3.2-air-Maya-GGUF/resolve/main/images/ling-kld.png
+- Fichero de checksums: `SHA256SUMS` (incluido en el repositorio)
+- Codificador visual: `vision/Ling-3.2-air-mmproj-BF16.gguf` (incluido en el repositorio)

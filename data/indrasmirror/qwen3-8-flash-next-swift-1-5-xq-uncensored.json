@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 14,
-  "downloads_30d": 6911,
+  "downloads_30d": 5499,
   "trending_score": 0,
   "parameters": 17920,
   "parameters_human": "17920",
@@ -58,11 +58,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "React (software) - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/React_(software)",
-      "snippet": "React can be used to develop single-page, mobile, or server-rendered applications with frameworks like Next.js and React Router."
-    }
-  ]
+  "sources": []
 }

@@ -2,91 +2,111 @@
 
 ## Resumen
 
-Qlaude-full-i1-GGUF es una cuantizacion en formato GGUF del modelo Qlaude-full, publicada por mradermacher. El modelo original es un fine-tuning mediante LoRA sobre una base Gemma, orientado a tareas de programacion y conversacion, con soporte declarado para ingles, ruso y chino. Esta version concreta emplea cuantizaciones ponderadas con fichero imatrix (metodo i1), lo que permite reducir el peso del modelo manteniendo la mayor parte de la calidad del original.
+Qlaude-full-i1-GGUF es una colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo lahyk/Qlaude-full, un fine-tuning LoRA sobre una base Gemma (según las etiquetas de la model card) orientado a tareas de programación y conversación. El paquete incluye cuantizaciones con imatrix (prefijo i1) en un rango que va desde IQ1_S (7,3 GB) hasta Q6_K (25,3 GB), lo que permite desplegar el modelo en hardware muy diverso, desde estaciones de trabajo con poca VRAM hasta servidores con GPU de datacenter.
 
-El modelo cuenta con aproximadamente 30.700 millones de parametros (30,7B) en precision completa, lo que lo situa en la gama de modelos densos de tamano medio-grande. El repositorio ocupa 11,9 GB, correspondiente a la cuantizacion i1-Q2_K disponible, que reduce el modelo a unos 2 bits por peso. La model card indica que el modelo es multimodal (vision), aunque los ficheros mmproj se alojan en el repositorio estatico hermano.
+El modelo subyacente cuenta con 30.697.345.596 parámetros (aproximadamente 30,7 mil millones) según los pesos en safetensors del repositorio base. Esto lo sitúa en la categoría de modelos de tamaño medio-grande, comparable a Gemma 2 27B o Qwen2.5 32B en orden de magnitud. La model card del cuantizador indica que se trata de un modelo de visión, con archivos mmproj disponibles en el repositorio estático hermano, y menciona capacidades de coding y conversación, además de etiquetas de idioma ruso, inglés y chino.
 
-Es relevante ahora porque permite ejecutar un modelo de 30B en hardware mas modesto mediante llama.cpp y variantes GGUF, aunque la cuantizacion disponible en este repositorio es agresiva (Q2_K) y la informacion publicada sobre arquitectura, entrenamiento y benchmarks es muy limitada. La licencia figura como "other", lo que obliga a revisar los terminos del modelo base antes de cualquier uso comercial.
+La relevancia de esta ficha radica en que el repositorio original lahyk/Qlaude-full no proporciona información detallada sobre arquitectura, contexto, datos de entrenamiento ni benchmarks, por lo que la ficha se limita a documentar lo que sí está disponible: el tamaño real de parámetros, las cuantizaciones ofrecidas, el formato y las advertencias de licencia. Es, por tanto, un artefacto de despliegue más que una ficha de modelo con garantías de rendimiento verificadas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma, segun tags); detalles no disponibles |
-| Parametros totales | 30.697.345.596 (30,7B) |
-| Parametros activos | no disponible (no es MoE segun la informacion) |
+| Arquitectura | Transformer (base Gemma, según etiquetas de la model card); detalles no disponibles |
+| Parámetros totales | 30.697.345.596 (≈30,7 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K (unico quant publicado en este repo); lista completa de quants previstos en comentarios: Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | en (declarado en la ficha); tags adicionales: russian, english, chinese |
-| Licencia | other |
-| Formato de pesos | GGUF (tambien imatrix GGUF para generar cuantizaciones propias) |
+| Tipos de cuantización | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-IQ3_S, i1-Q3_K_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K; además de un archivo imatrix para generar cuantizaciones propias |
+| Idiomas soportados | inglés (declarado en la model card); etiquetas adicionales de ruso y chino, sin garantía de calidad |
+| Licencia | other (no se especifican términos concretos; ver limitaciones) |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
+| Tamaño del repositorio | 334,8 GB (incluye todas las cuantizaciones) |
+| Rango de tamaños de cuantización | 7,3 GB (IQ1_S) a 25,3 GB (Q6_K) |
+| Modelo base | lahyk/Qlaude-full |
+| Descargas | 4.360 |
+| Creado / actualizado | 2026-11-28 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que Qlaude-full se construye como un LoRA sobre una base Gemma (tag "gemma" y "lora" en la model card), con especial enfasis en programacion ("coding" en tags). No se detallan en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La información disponible no detalla la arquitectura interna del modelo base lahyk/Qlaude-full. Las etiquetas de la model card indican que se trata de un fine-tuning LoRA sobre una base Gemma, lo que sugiere una arquitectura transformer decoder-only con las innovaciones propias de la familia Gemma (atención con RoPE, normalización RMSNorm, activaciones GeGLU, etc.), pero no se confirma ni el número de capas, ni la dimensión oculta, ni el número de cabezas de atención. El recuento de parámetros (30,7 B) es el único dato estructural verificable.
 
-Esta version concreta ha sido cuantizada por mradermacher usando cuantizacion ponderada con fichero imatrix (metodo i1), que ajusta la precision de cada tensor segun su importancia para reducir la perplejidad. El autor indica que la cuantizacion i1-Q2_K publicada tiene un tamano de 12,0 GB y sugiere que IQ3_XXS probablemente ofrece mejor calidad. No se dispone de informacion sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+Tampoco se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card del cuantizador no incluye esta información, y la del modelo base no se ha proporcionado. Las etiquetas mencionan "coding", "lora", "conversational" y los idiomas ruso, inglés y chino, lo que sugiere un entrenamiento orientado a código y conversación multilingüe, pero sin datos cuantitativos. El proceso de cuantización sí está documentado: se han generado cuantizaciones con imatrix (i1), que emplean una matriz de importancia calculada sobre un corpus de calibración para mejorar la calidad de las cuantizaciones de baja precisión, un método habitual en el ecosistema llama.cpp.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag "conversational").
-- Programacion y generacion de codigo (tag "coding").
-- Capacidades multilingues segun tags: ingles, ruso y chino (la ficha oficial solo declara "en").
-- Capacidad multimodal (vision) segun la model card: "This is a vision model - mmproj files (if any) will be in the static repository".
-- Soporte de tool calling / function calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Modo thinking u otras capacidades especiales: no disponible en la informacion.
+- Generación de texto conversacional: el modelo está etiquetado como "conversational" y se presenta como adecuado para diálogo multi-turno.
+- Generación de código: la etiqueta "coding" indica un fine-tuning orientado a programación, aunque no se especifican lenguajes ni benchmarks.
+- Capacidades de visión: la model card del cuantizador indica explícitamente "This is a vision model", con archivos mmproj disponibles en el repositorio estático. No se detalla el tipo de tareas visuales soportadas.
+- Multilingüismo: inglés declarado oficialmente; ruso y chino aparecen como etiquetas, sin garantía de calidad ni cobertura.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo "thinking" o razonamiento extendido: no disponible en la información proporcionada.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Asistencia a la programacion en local: al ser un GGUF de 30B ejecutable con llama.cpp, puede usarse como asistente de codigo en estaciones de trabajo sin GPU de datacenter, aprovechando el enfasis del modelo en tareas de coding.
-- Prototipado de chatbots conversacionales: el tag "conversational" y su naturaleza de fine-tuning LoRA lo hacen adecuado para experimentar con dialogos multi-turno en entornos de desarrollo.
-- Despliegue en hardware de consumo: la cuantizacion i1-Q2_K (12 GB) permite probar el modelo en GPUs consumer de gama alta o en configuraciones CPU+GPU, util para evaluaciones rapidas.
-- Generacion de codigo en pipelines internos: puede integrarse en herramientas de desarrollo locales para autocompletado o generacion de fragmentos, siempre que se valide la calidad de la cuantizacion Q2_K.
-- Experimentacion multilingue (ingles, ruso, chino): util para pruebas de generacion de texto en esos idiomas segun los tags del modelo.
-- Investigacion sobre cuantizacion: el repositorio incluye el fichero imatrix, lo que permite a investigadores generar sus propias cuantizaciones y estudiar el impacto de la precision en la calidad.
-- Evaluacion de modelos multimodales: si se obtienen los ficheros mmproj del repositorio estatico, puede probarse la capacidad de vision en tareas sencillas.
+- Asistente de programación en local: con la cuantización i1-Q4_K_M (18,8 GB) el modelo puede ejecutarse en una GPU de 24 GB (RTX 4090, A10G) y emplearse como asistente de código en el IDE mediante un servidor compatible con la API de OpenAI, aprovechando la etiqueta "coding" del fine-tuning.
+- Chat conversacional multi-turno en estaciones de trabajo: las cuantizaciones i1-Q4_K_S (17,9 GB) o i1-IQ4_XS (16,8 GB) permiten desplegar un chatbot local con contexto conversacional, adecuado para prototipos y entornos con requisitos de privacidad.
+- Procesamiento de documentos con componente visual: al ser un modelo de visión con archivos mmproj, puede emplearse para tareas de comprensión de imágenes o documentos escaneados, siempre que se valide la calidad real del componente visual, no documentada.
+- Despliegue en servidores con GPU de datacenter: las cuantizaciones Q5_K_M (21,9 GB) y Q6_K (25,3 GB) caben en una A100 40 GB o H100 y ofrecen la máxima calidad dentro del paquete GGUF para inferencia con llama.cpp o vLLM (si soporta el formato).
+- Experimentación e investigación: el archivo imatrix incluido permite generar cuantizaciones propias con calibración específica para un dominio concreto, útil para investigadores que quieran adaptar la precisión a su corpus.
+- Evaluación comparativa de cuantizaciones: el amplio rango de cuantizaciones (23 variantes) permite estudiar el impacto de la precisión en tareas de código y conversación, desde IQ1_S hasta Q6_K, en un mismo modelo.
+- Inferencia en CPU o hardware modesto: las cuantizaciones IQ2 e IQ3 (8,8-16,7 GB) permiten ejecución en CPU con llama.cpp, aunque con degradación de calidad notable en los niveles más bajos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card del cuantizador no incluye métricas de MMLU, HumanEval, GSM8K ni similares, y la del modelo base no se ha proporcionado. No se deben asumir rendimientos concretos sin datos verificados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: la cuantizacion i1-Q2_K ocupa 12,0 GB, por lo que requiere al menos ~12-14 GB de VRAM para cargarse completamente en GPU (mas overhead de contexto).
-- GPU recomendadas: RTX 4090 (24 GB) o A100/H100 para mayor margen y velocidad; tambien posible en RTX 3090 (24 GB).
-- Cabe en GPU consumer: si, en GPUs con 16-24 GB de VRAM usando la cuantizacion Q2_K; cuantizaciones mayores (Q4, Q5, Q6) requeririan mas memoria y no estan publicadas en este repositorio.
-- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, llama-cpp-python); el formato GGUF es compatible con estas herramientas. vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (aproximada, según tamaño de cuantización más overhead de contexto y KV cache):
+  - IQ1_S (7,3 GB): ~8-9 GB de VRAM.
+  - IQ2_M (11,0 GB): ~12-13 GB.
+  - IQ3_M (14,5 GB): ~16-17 GB.
+  - IQ4_XS (16,8 GB): ~18-19 GB.
+  - Q4_K_M (18,8 GB): ~20-21 GB.
+  - Q5_K_M (21,9 GB): ~23-24 GB.
+  - Q6_K (25,3 GB): ~27-28 GB.
+- GPU recomendadas:
+  - RTX 4090 (24 GB): IQ4_XS, Q4_K_S, Q4_K_M y Q5_K_S con contexto moderado; Q5_K_M y Q6_K requieren reducir contexto o usar offloading parcial.
+  - A100 40 GB / H100 80 GB: todas las cuantizaciones, incluidas Q6_K, con contexto amplio.
+  - RTX 3090 (24 GB): mismo perfil que la 4090, con menor throughput.
+  - GPU de 16 GB (RTX 4080, A4000): IQ3_M o IQ4_XS con contexto reducido.
+- ¿Cabe en consumer GPU? Sí: las cuantizaciones IQ1 a Q4 caben en GPUs de 16-24 GB; las IQ1/IQ2 también en GPUs de 12 GB con contexto corto.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (importando el GGUF), LM Studio, y servidores compatibles con la API de OpenAI mediante llama.cpp server. vLLM y TGI no soportan GGUF de forma nativa para este modelo sin conversión; no disponible confirmación de soporte.
+- Latencia y throughput estimados: no disponibles. Dependen fuertemente del hardware, la cuantización y la longitud de contexto; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qlaude-full-i1-GGUF | 30,7B | no disponible | other | GGUF | Cuantizacion i1-Q2_K; base Gemma con LoRA |
-| Modelo base lahyk/Qlaude-full | 30,7B | no disponible | other | safetensors (presumiblemente) | Modelo original sin cuantizar |
-| Gemma (base) | no disponible | no disponible | other | safetensors | Base del fine-tuning segun tags |
+| Qlaude-full-i1-GGUF (este) | 30,7 B | no disponible | other | GGUF | Fine-tuning LoRA sobre base Gemma; cuantizaciones imatrix; visión según model card |
+| Gemma 2 27B (Google) | 27 B | 8.192 tokens | Gemma Terms of Use | safetensors, GGUF | Modelo base oficial; benchmarks publicados; sin fine-tuning de código específico |
+| Qwen2.5 32B (Alibaba) | 32,5 B | 131.072 tokens | Apache 2.0 (mayoría de variantes) | safetensors, GGUF | Fuerte en código y multilingüismo; benchmarks publicados |
+| Llama 3.3 70B (Meta) | 70 B | 128.000 tokens | Llama 3.3 Community License | safetensors, GGUF | Mayor tamaño y contexto; requiere hardware superior |
 
-No se dispone de datos de benchmarks ni de comparativas de rendimiento con alternativas de la misma categoria en la informacion proporcionada.
+La comparación es aproximada: no se dispone de benchmarks de Qlaude-full que permitan una comparación de rendimiento rigurosa con estos modelos. La principal diferencia es la licencia "other" sin términos claros, frente a licencias conocidas como Apache 2.0 o Llama Community License, lo que supone un riesgo adicional para uso comercial.
 
 ## Limitaciones y advertencias
 
-- La unica cuantizacion publicada en este repositorio es i1-Q2_K (2 bits por peso), lo que implica una perdida de calidad notable frente al modelo original; el propio autor sugiere que IQ3_XXS seria preferible.
-- No se dispone de informacion sobre sesgos conocidos del modelo.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no cuantificado en la informacion disponible.
-- La ficha oficial declara solo ingles como idioma, aunque los tags mencionan ruso y chino; la cobertura real de estos idiomas no esta verificada.
-- Licencia "other": es imprescindible revisar los terminos del modelo base (lahyk/Qlaude-full) y de Gemma antes de cualquier uso comercial, ya que las licencias de Gemma imponen restricciones especificas.
-- La model card indica que es un modelo de vision, pero los ficheros mmproj no estan en este repositorio sino en el estatico; sin ellos, la funcionalidad multimodal no esta disponible.
-- Informacion muy escasa sobre arquitectura, contexto y entrenamiento: no se recomienda su uso en produccion sin una evaluacion propia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validacion por parte de la comunidad.
+- Licencia "other" sin términos especificados: no se puede confirmar si el uso comercial está permitido. Es imprescindible contactar con el autor del modelo base (lahyk) antes de cualquier despliegue en producción.
+- Ausencia de benchmarks: no hay datos verificados de rendimiento en código, matemáticas o conversación; la calidad real del fine-tuning es desconocida.
+- Idiomas: solo el inglés está declarado oficialmente; ruso y chino aparecen como etiquetas sin garantía. El castellano no está declarado, por lo que su rendimiento es incierto.
+- Riesgo de alucinación: inherente a los modelos de 30 B sin datos de alineación documentados; no se dispone de información sobre RLHF/DPO.
+- Contexto desconocido: no se ha publicado la longitud de contexto, lo que impide planificar aplicaciones que dependan de ventanas largas.
+- Cuantizaciones de muy baja precisión (IQ1, IQ2): la propia model card advierte de calidad degradada ("for the desperate", "mostly desperate", "very low quality"); no son adecuadas para producción.
+- Componente visual no verificado: la model card indica que es un modelo de visión, pero no se documentan tareas, resolución ni calidad; los archivos mmproj están en el repositorio estático, no en este.
+- Repositorio de 334,8 GB: la descarga completa es costosa; conviene descargar solo la cuantización necesaria.
+- Fecha de creación futura (2026-11-28): metadato anómalo que sugiere posibles inconsistencias en la publicación; conviene verificar la integridad de los archivos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qlaude-full-i1-GGUF
-- Repositorio estatico de cuantizaciones: https://huggingface.co/mradermacher/Qlaude-full-GGUF
+- Repositorio Hugging Face (este modelo): https://huggingface.co/mradermacher/Qlaude-full-i1-GGUF
 - Modelo base: https://huggingface.co/lahyk/Qlaude-full
-- Pagina de resumen del modelo: https://hf.tst.eu/model#Qlaude-full-i1-GGUF
-- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
-- Grafico de comparacion de quants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Cuantizaciones estáticas (incluye mmproj): https://huggingface.co/mradermacher/Qlaude-full-GGUF
+- Página de descarga del cuantizador: https://hf.tst.eu/model#Qlaude-full-i1-GGUF
+- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

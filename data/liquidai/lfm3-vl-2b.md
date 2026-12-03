@@ -2,57 +2,51 @@
 
 ## Resumen
 
-LFM3-VL-2B es un modelo vision-lenguaje (VLM) desarrollado por Liquid AI, disenado especificamente para inferencia en dispositivo (edge) con un total de 1.918 millones de parametros. Combina el modelo de lenguaje LFM3-1.7B (1.730 millones de parametros) con un codificador visual propio de 164 millones de parametros y un proyector de 25 millones, permitiendo entrada conjunta de texto, imagen y video. Se distribuye bajo licencia LFM Open License v1.0 y soporta 16 idiomas, incluido el castellano.
+LFM3-VL-2B es un modelo vision-lenguaje (VLM) desarrollado por Liquid AI, disenado especificamente para comprension visual en dispositivos edge. Combina el modelo de lenguaje LFM3-1.7B (una arquitectura hibrida con convoluciones y atencion) con un codificador visual propio de 164M de parametros y un proyector de 25M, sumando un total de 1.920 millones de parametros. El modelo acepta texto, imagenes y video como entrada, y genera texto.
 
-El modelo destaca por ser el primer miembro de la familia LFM con capacidad de comprension de video, ademas de incorporar un modo de razonamiento por pasos (thinking) que mejora el rendimiento en preguntas visuales complejas como matematicas, graficos y problemas de varios pasos. Tambien incluye razonamiento espacial y encarnado (embodied), orientado a aplicaciones roboticas donde es necesario localizar objetos y razonar sobre sus relaciones espaciales.
+La relevancia de este modelo radica en su enfoque hacia la eficiencia computacional: al mantener un tamano reducido (1.92B parametros) y una arquitectura optimizada para inferencia en hardware limitado, permite desplegar capacidades multimodales en entornos donde modelos mas grandes no caben. Incorpora novedades respecto a generaciones anteriores de la familia LFM, como la comprension de video y un modo de razonamiento paso a paso ("thinking") que mejora el rendimiento en tareas visuales complejas como matematicas con graficos o problemas de multiples pasos.
 
-Su relevancia actual reside en la combinacion de un tamano reducido (apto para GPUs de consumo e incluso despliegue en dispositivo), capacidades multimodales (texto, imagen y video), modo thinking y una ventana de contexto que, segun la informacion disponible, no se especifica en la model card. La fecha de creacion del repositorio es octubre de 2026 y la ultima actualizacion noviembre de 2026, con 26.890 descargas y 289 likes en Hugging Face.
+El modelo soporta 16 idiomas (incluido el espanol) y esta publicado bajo licencia LFM 1.0, con acceso abierto en Hugging Face. Su enfoque en razonamiento espacial y embodied lo posiciona como una base para aplicaciones roboticas y de analisis visual en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido con convoluciones y atencion (LFM3) + codificador visual propio |
-| Parametros totales | 1.918.181.888 (1,92B) |
+| Arquitectura | Transformer hibrido (convoluciones + atencion) con codificador visual |
+| Parametros totales | 1.918.181.888 (1.73B LM + 164M vision encoder + 25M proyector) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16 idiomas) |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | safetensors |
-
-Desglose de parametros segun la model card: 1,73B corresponden al modelo de lenguaje, 164M al codificador visual y 25M al proyector. El modelo de lenguaje consta de 24 capas: 13 convoluciones cortas con compuerta (gated short convolutions), 5 capas de atencion de ventana deslizante y 6 capas de atencion global. El codificador visual consta de 14 capas (la model card se trunca en "8 gated d...", por lo que el detalle completo de su composicion no esta disponible).
+| Idiomas soportados | Ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, espanol, vietnamita, tailandes, indonesio, hindi, ruso, polaco |
+| Licencia | LFM 1.0 (lfm1.0) |
+| Formato de pesos | Safetensors (transformers, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-LFM3-VL-2B emplea una arquitectura hibrida para el componente de lenguaje: en lugar de un transformer convencional con atencion completa en todas las capas, combina 13 capas de convolucion corta con compuerta, 5 capas de atencion de ventana deslizante y 6 capas de atencion global. Este diseno reduce el coste computacional y de memoria en secuencias largas, lo que resulta coherente con su orientacion a inferencia en dispositivo. El codificador visual es de desarrollo propio (in-house) y consta de 14 capas, conectado al modelo de lenguaje mediante un proyector de 25M de parametros.
+El modelo de lenguaje LFM3 subyacente emplea una arquitectura hibrida de 24 capas que combina 13 convoluciones cortas con compuerta (gated short convolutions), 5 capas de atencion de ventana deslizante (sliding-window attention) y 6 capas de atencion global. Esta mezcla busca reducir el coste computacional de la atencion tradicional manteniendo la capacidad de modelar dependencias de largo alcance. El codificador visual, de nueva creacion por Liquid AI, consta de 14 capas con convoluciones con compuerta, y se conecta al modelo de lenguaje mediante un proyector de 25M de parametros.
 
-El modelo parte del checkpoint base LiquidAI/LFM3-1.7B-Base y se ha sometido a un post-entrenamiento para convertirse en un modelo vision-lenguaje conversacional. La model card menciona explicitamente la incorporacion de un modo de razonamiento paso a paso (thinking) que el modelo activa antes de responder, lo que sugiere tecnicas de entrenamiento orientadas a razonamiento (posiblemente RL o SFT con cadenas de pensamiento, aunque el detalle no se especifica). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
-
-La innovacion tecnica mas destacable es la incorporacion de video como modalidad de entrada, algo nuevo en la familia LFM, junto con el razonamiento espacial y encarnado orientado a robotica. No se mencionan tecnicas como decodificacion especulativa o atencion lineal en la informacion disponible.
+El modelo parte del checkpoint LiquidAI/LFM3-1.7B-Base y ha sido post-entrenado para tareas vision-lenguaje. La model card menciona que incorpora capacidades de razonamiento paso a paso ("thinking") y comprension de video, aunque no se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El tag `arxiv:2612.00514` sugiere la existencia de un articulo tecnico asociado, pero su contenido no esta incluido en la informacion proporcionada.
 
 ## Capacidades
 
-- Comprension de imagenes: el modelo acepta imagenes como entrada y responde preguntas sobre su contenido.
-- Comprension de video: primera incorporacion de video en la familia LFM; permite formular preguntas sobre grabaciones, clases, recorridos filmados o clips de camaras.
-- Modo thinking: razonamiento paso a paso antes de responder, con mejora en preguntas visuales dificiles (matematicas, graficos, problemas multi-paso).
-- Razonamiento espacial y encarnado: localizacion de objetos y razonamiento sobre sus relaciones espaciales, orientado a robotica.
-- Generacion de texto conversacional multi-turno.
-- Capacidades multilingues en 16 idiomas: ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, espanol, vietnamita, tailandes, indonesio, hindi, ruso y polaco.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: el modo thinking habilita razonamiento multi-paso, pero no se detalla soporte de agentes.
-- Capacidades de audio: no disponibles en este modelo (la familia LFM incluye modelos de audio y omni por separado).
+- Generacion de texto y razonamiento multimodal: procesa entradas de texto e imagen para responder preguntas, describir escenas y razonar sobre contenido visual.
+- Comprension de video: primer modelo de la familia LFM que acepta video como entrada, permitiendo formular preguntas sobre grabaciones, clases o clips de camara.
+- Modo de razonamiento ("thinking"): razona paso a paso antes de responder, lo que mejora el rendimiento en preguntas visuales complejas como matematicas, graficos y problemas de multiples pasos.
+- Razonamiento espacial y embodied: localiza objetos y razona sobre sus relaciones espaciales, orientado a aplicaciones roboticas.
+- Soporte multilingue: 16 idiomas, incluidos espanol, ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, vietnamita, tailandes, indonesio, hindi, ruso y polaco.
+- Conversacion multi-turno: etiquetado como "conversational", adecuado para dialogos con historial.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: el modo thinking habilita razonamiento multi-paso, aunque no se detalla soporte especifico para agentes.
 
 ## Casos de uso
 
-- Asistencia visual en dispositivo: el modelo puede procesar imagenes capturadas por la camara de un movil o dispositivo embebido y responder preguntas sobre ellas, gracias a sus 1,92B de parametros que permiten inferencia local sin depender de la nube.
-- Analisis de video para vigilancia o monitorizacion: permite formular preguntas sobre clips de camaras de seguridad o grabaciones, aprovechando la nueva capacidad de entrada de video para detectar eventos o describir escenas.
-- Robotica y navegacion: el razonamiento espacial y encarnado permite localizar objetos y razonar sobre su disposicion relativa, lo que sirve como base para tareas de manipulacion o navegacion en entornos fisicos.
-- Educacion y tutoria visual: un estudiante puede subir una foto de un problema de matematicas o un grafico y el modelo, con modo thinking, razona paso a paso para explicar la solucion.
-- Accesibilidad: descripcion de imagenes y videos para personas con discapacidad visual, ejecutandose localmente en el dispositivo para preservar la privacidad.
-- Analisis de documentos y graficos: interpretacion de tablas, diagramas y figuras en informes, con razonamiento multi-paso para extraer conclusiones.
-- Asistencia en campo: tecnicos que fotografian equipos o grabaciones de procedimientos y consultan al modelo sobre el estado o los pasos a seguir, sin conexion a internet.
-- Atencion al cliente multimodal: gestion de conversaciones donde el usuario adjunta capturas de pantalla o fotos de productos, con soporte en 16 idiomas incluido el espanol.
+- Asistencia visual en dispositivos moviles: el modelo puede analizar fotos tomadas con el movil y responder preguntas sobre ellas directamente en el dispositivo, sin depender de la nube, gracias a su tamano de 1.92B parametros y su orientacion edge.
+- Analisis de video para educacion: un estudiante puede subir una grabacion de una clase o tutorial y formular preguntas sobre el contenido, aprovechando la capacidad de comprension de video del modelo.
+- Robotica y navegacion asistida: el razonamiento espacial y embodied permite al modelo identificar objetos y sus relaciones posicionales en imagenes de camaras, sirviendo como componente de percepcion en sistemas roboticos.
+- Accesibilidad para personas con discapacidad visual: descripcion de escenas, lectura de graficos y respuesta a preguntas sobre el entorno capturado por la camara del dispositivo.
+- Verificacion de documentos y graficos: el modo thinking mejora la interpretacion de tablas, diagramas y problemas matematicos presentes en imagenes, util en tareas de auditoria o analisis financiero.
+- Atencion al cliente con soporte visual: integracion en chats donde el usuario envia capturas de pantalla o fotos de productos para resolver incidencias, con conversaciones multi-turno en espanol u otros idiomas soportados.
+- Inspeccion visual en campo: tecnicos que fotografian equipos o instalaciones y consultan al modelo sobre posibles fallos o elementos visibles, en entornos con conectividad limitada.
 
 ## Benchmarks y rendimiento
 
@@ -60,38 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa por tamano, un modelo de 1,92B en FP16 requiere aproximadamente 3,8 GB de pesos, mas overhead de activaciones y cache KV; en cuantizacion de 8 bits rondaria los 2 GB y en 4 bits alrededor de 1 GB, aunque estos valores no estan confirmados por el autor.
-- GPU recomendadas: no especificadas en la informacion disponible. Por tamano, el modelo es apto para GPUs de consumo como RTX 3060, RTX 4060, RTX 4090, asi como para GPUs de datacenter (A100, H100) si se busca mayor throughput.
-- Cabe en GPU de consumo: si, por su tamano de 1,92B es probable que quepa en la mayoria de GPUs de consumo actuales, aunque la VRAM exacta depende de la cuantizacion y del procesamiento de video (que incrementa el coste de activaciones).
-- Opciones de despliegue: la model card indica compatibilidad con transformers y con endpoints. No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: al tratarse de un modelo de 1.92B parametros, en precision FP16 requiere aproximadamente 3.8 GB de VRAM; en cuantizacion de 8 bits, unos 2 GB; en 4 bits, alrededor de 1 GB (estimaciones teoricas basadas en el numero de parametros, no confirmadas en la informacion disponible).
+- GPU recomendadas: el modelo esta disenado para edge, por lo que deberia ejecutarse en GPUs de consumo como RTX 3060, RTX 4060, RTX 4090, asi como en hardware integrado o movil. Para servidor, A100 o H100 no serian necesarias pero podrian usarse.
+- Cabe en GPU de consumo: si, previsiblemente en cualquier GPU con al menos 4 GB de VRAM en FP16, y en configuraciones de 2-3 GB con cuantizacion.
+- Opciones de despliegue: transformers (libreria nativa), con posibilidad de vLLM, llama.cpp u Ollama si se generan pesos GGUF, aunque no se confirma en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| LFM3-VL-2B | 1,92B | No disponible | Texto, imagen, video | LFM Open License v1.0 | Hugging Face, API y playground de Liquid AI |
-| LFM3-1.7B (texto) | 1,73B | No disponible | Texto | LFM Open License v1.0 | Hugging Face |
-| Otros VLM de ~2B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Vision | Video | Licencia | Idiomas |
+|---|---|---|---|---|---|---|
+| LFM3-VL-2B | 1.92B | No disponible | Si | Si | LFM 1.0 | 16 |
+| Modelos comparables de 2B con vision | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-La informacion proporcionada no incluye datos de rendimiento ni especificaciones de modelos competidores de la misma categoria, por lo que no es posible establecer una comparativa cuantitativa fiable. El unico comparable directo documentado es el modelo de lenguaje LFM3-1.7B, del que este VLM deriva y al que anade el codificador visual y el proyector.
+No se dispone de informacion sobre modelos directamente comparables en la documentacion proporcionada. La comparativa con alternativas como PaliGemma, Qwen2-VL-2B o SmolVLM requeriria datos que no estan incluidos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; como todo modelo entrenado con datos web, es probable que herede sesgos de esos datos, pero no hay confirmacion oficial.
-- Riesgo de alucinacion: no cuantificado en la model card; el modo thinking puede reducir errores en tareas visuales complejas, pero no elimina el riesgo de respuestas incorrectas, especialmente en texto dentro de imagenes o videos de baja calidad.
-- Limitaciones de contexto o idioma: la longitud de contexto no se especifica, lo que impide evaluar el limite para conversaciones largas o videos extensos. Aunque soporta 16 idiomas, el rendimiento relativo por idioma no esta documentado.
-- Restricciones de licencia: la licencia LFM Open License v1.0 es una licencia "other" con terminos propios; es imprescindible revisar el archivo LICENSE antes de un uso comercial, ya que puede incluir restricciones de uso, requisitos de atribucion o limitaciones de despliegue.
-- Caveats para produccion: el modelo usa codigo personalizado (tag custom_code), lo que puede requerir versiones especificas de transformers y complicar el despliegue estandar. La model card esta truncada en la descripcion del codificador visual, por lo que faltan detalles tecnicos. No se confirma soporte de motores de inferencia populares como vLLM o llama.cpp, lo que puede limitar el throughput en produccion.
-- Procesamiento de video: al ser una capacidad nueva, el coste computacional y de memoria del procesamiento de video puede ser significativamente mayor que el de imagen unica, aunque no se aportan cifras.
+- Sesgos conocidos: no se detallan en la informacion disponible, pero al ser un modelo entrenado con datos web es probable que herede sesgos presentes en ellos.
+- Riesgo de alucinacion: como todo modelo generativo, puede producir respuestas plausibles pero incorrectas, especialmente en tareas visuales ambiguas o con imagenes de baja calidad.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta especificada; aunque soporta 16 idiomas, el rendimiento puede variar entre ellos y el ingles suele ser el idioma mejor representado.
+- Restricciones de licencia: la licencia LFM 1.0 es una licencia "other" que puede imponer condiciones para uso comercial; es necesario revisar el archivo LICENSE del repositorio antes de desplegar en produccion.
+- Caveats para produccion: el modelo requiere `trust_remote_code=True` en transformers debido a su `custom_code`; la comprension de video puede implicar un coste computacional adicional significativo; no se han publicado benchmarks que permitan validar su rendimiento frente a alternativas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LiquidAI/LFM3-VL-2B
+- Hugging Face: https://huggingface.co/LiquidAI/LFM3-VL-2B
 - Modelo base: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
-- Modelo de lenguaje LFM3-1.7B: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Blog de lanzamiento de LFM3: https://www.liquid.ai/blog/lfm3
-- Documentacion de LFM: https://docs.liquid.ai/lfm/getting-started/welcome
+- Blog de lanzamiento: https://www.liquid.ai/blog/lfm3
+- Documentacion: https://docs.liquid.ai/lfm/getting-started/welcome
+- Consola API: https://console.liquid.ai/dashboard
 - Playground: https://playground.liquid.ai/
-- Consola / API: https://console.liquid.ai/dashboard
-- Coleccion LFM3 en Hugging Face: https://huggingface.co/collections/LiquidAI/lfm3
+- Articulo (referencia arXiv): arxiv:2612.00514
+- Coleccion LFM3: https://huggingface.co/collections/LiquidAI/lfm3

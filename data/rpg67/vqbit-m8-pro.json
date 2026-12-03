@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "rpg67/vqbit-m8-pro",
+  "slug": "rpg67-vqbit-m8-pro",
+  "author": "rpg67",
+  "url": "https://huggingface.co/rpg67/vqbit-m8-pro",
+  "created_at": "2026-12-03T12:00:53.000Z",
+  "updated_at": "2026-12-03T12:00:57.000Z",
+  "license": "affine-earth-sovereign-v1",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "affine-earth",
+    "vqbit",
+    "uum-8d",
+    "zero-float",
+    "openrouter",
+    "openai-compatible",
+    "zdr",
+    "formal-verification",
+    "math-500",
+    "bigcodebench",
+    "mcp",
+    "text-generation",
+    "en",
+    "dataset:rpg67/Affine.Earth-Benchmarks",
+    "license:other",
+    "model-index",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "MATH-500",
+      "dataset": "MATH-500",
+      "metric": "Exact Match (wrong == 0)",
+      "value": 100
+    },
+    {
+      "task": "BigCodeBench-Hard",
+      "dataset": "BigCodeBench-Hard",
+      "metric": "Pass@1 (wrong == 0)",
+      "value": 99.32
+    },
+    {
+      "task": "LiveBench-2026 Coding",
+      "dataset": "LiveBench-2026 Coding",
+      "metric": "Exact Match (wrong == 0)",
+      "value": 97.66
+    },
+    {
+      "task": "SWE-bench Verified",
+      "dataset": "SWE-bench Verified",
+      "metric": "Resolved (500/500)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

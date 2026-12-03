@@ -2,99 +2,106 @@
 
 ## Resumen
 
-qwen-it-run-doom es un artefacto de investigación publicado por millrace-ai que explora las capacidades de cómputo de un checkpoint Bonsai 2 4B dentro del runtime Prism. El modelo se emplea para ejecutar los tics de juego de DOOM y renderizar fotogramas indexados de 80×50 píxeles usando los recursos de Freedoom, comparando el estado del juego y la salida con el emulador de referencia PrBoom+. No se trata de un modelo conversacional al uso, sino de una prueba de concepto sobre hasta qué punto un modelo de lenguaje ternario de 4B parámetros puede sostener lógica de juego determinista.
+qwen-it-run-doom es un artefacto de investigación publicado por millrace-ai que demuestra un uso poco convencional de pesos de red neuronal: partes de una partida de DOOM se ejecutan dentro de los pesos de un modelo de lenguaje cuantizado. El modelo base es Prism Ternary Bonsai 2 4B, derivado de Qwen3.5-4B, y el autor lo ha modificado para que ciertos checkpoints ejecuten rutinas de juego y muestreen píxeles de fotogramas de 80x50, mientras un runner en CPU gestiona la geometría del mapa, la proyección y parte de la lógica de juego.
 
-El proyecto parte del checkpoint ternario `prism-ml/Ternary-Bonsai-2-4B-gguf` y lo adapta mediante fine-tuning para tareas de gameplay. La model card distingue entre resultados verificados (gameplay preparado, navegación en vivo y giros guiados por visión) y trabajo pendiente (pesos de gameplay modificados y un paquete portátil en vivo). El estado declarado es explícitamente de investigación, con rutas y menús de acción acotados, y la divergencia de rutas dependiente de objetivos y el combate autónomo siguen en investigación.
+El resultado reportado es de 359 decisiones de juego aceptadas en dos partidas, cada una produciendo un fotograma que coincide píxel a píxel con una repetición independiente del motor DOOM (PrBoom+ con recursos de Freedoom). No se trata de un modelo de propósito general ni de un chatbot: es una pieza de investigación sobre representación de cómputo en pesos cuantizados, empaquetada como 21 archivos GGUF con formato ternario empaquetado de 2 bits (PQ2_0).
 
-La relevancia actual del proyecto es doble: por un lado, documenta con evidencias reproducibles (receipts en JSON) el comportamiento de un modelo ternario pequeño en un dominio de cómputo secuencial estricto; por otro, muestra una arquitectura híbrida en la que el host calcula geometría y genera descriptores de dibujo mientras el modelo realiza el muestreo indexado. La información pública disponible es escasa en cuanto a especificaciones formales del modelo (licencia, idiomas, parámetros exactos), por lo que esta ficha marca esos campos como no disponibles.
+La relevancia es doble. Por un lado, explora los límites de la cuantización extrema (2 bits ternarios) como sustrato de cómputo, no solo de inferencia. Por otro, ofrece un fixture reproducible con manifiesto, hashes SHA-256 y un runtime concreto (Prism b12128 sobre llama.cpp) para verificar las afirmaciones. La licencia de los pesos modificados es Apache-2.0, aunque los recursos derivados de Freedoom conservan sus términos originales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base ternario Bonsai 2 4B; runtime Prism, fork de llama.cpp) |
-| Parametros totales | no disponible (el nombre del modelo base indica 4B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | ternaria (según el modelo base `Ternary-Bonsai-2-4B-gguf`); formatos adicionales no disponibles |
+| Arquitectura | Transformer derivado de Qwen3.5-4B (declara `qwen35`, 33 bloques) |
+| Parametros totales | 4.205.751.296 (recuento del Hub, solo shard compartido); ~4,96 mil millones de elementos de tensor por worker ensamblado |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 posiciones (contexto fijo del puente de feedback en el fixture) |
+| Tipos de cuantizacion | PQ2_0 (ternario empaquetado de 2 bits, ~97,5% de los elementos), F32, Q4_0, I32; sin tensores F16 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Licencia | Apache-2.0 (pesos modificados); recursos Freedoom bajo sus términos upstream; cabeceras Prism bajo MIT |
+| Formato de pesos | GGUF (21 archivos de gameplay + 1 companion compartido `language-shared.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del checkpoint base más allá de su naturaleza ternaria y su empaquetado en GGUF para el runtime Prism (un fork de llama.cpp mantenido por PrismML-Eng). El modelo se presenta como un fine-tuning del checkpoint `prism-ml/Ternary-Bonsai-2-4B-gguf`, orientado a ejecutar tics de DOOM y producir fotogramas indexados. No se especifican el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
+El modelo parte de Prism Ternary Bonsai 2 4B, una variante ternaria de Qwen3.5-4B con 33 bloques transformer. Sobre ese checkpoint ya cuantizado, millrace-ai ha modificado pesos concretos para codificar rutinas de gameplay seleccionadas: ticker de arranque, ticker de giro inicial y sampler indexado, entre otros. El formato dominante es PQ2_0, un empaquetado ternario de 2 bits que cubre aproximadamente el 97,5% de los elementos de tensor de cada worker ensamblado; el resto son F32, Q4_0 e I32.
 
-La innovación técnica destacable no está en el entrenamiento sino en el reparto de cómputo: el host calcula la geometría BSP, la proyección de paredes y la planificación de dibujo, genera descriptores de draw y ejecuta algunas callbacks de gameplay desde el código fuente, mientras que el modelo realiza el muestreo indexado de los fotogramas. En el experimento de visión, un checkpoint Bonsai 2 4B con capacidades visuales lee la última imagen aceptada y un checkpoint modificado separado ejecuta el gameplay, con una consola independiente que verifica los turnos y admite un único comando cada vez.
+No se documenta en la información disponible el proceso de entrenamiento (número de tokens, composición del dataset, RLHF/DPO). Lo que sí se describe es el mecanismo de ejecución: un checkpoint de visión Bonsai sin modificar observa el último fotograma y elige un movimiento entre los controles ofrecidos por el runner de CPU; checkpoints modificados ejecutan rutinas de juego y muestrean píxeles para fotogramas de 80x50 a través de Prism estándar. El runner de CPU gestiona geometría, proyección, planificación de dibujado y parte de la lógica, predice cada paso y valida las salidas de los checkpoints contra esa predicción. La decodificación usa un puente de feedback con contexto fijo de 2.048 posiciones.
 
 ## Capacidades
 
-- Ejecución de tics de juego de DOOM sobre el runtime Prism, con estado de juego tipado y comparación contra PrBoom+.
-- Renderizado de fotogramas indexados de 80×50 píxeles empleando recursos de Freedoom.
-- Gameplay preparado: se verificaron 149 displays consecutivos del E1M4 (del 1024 al 1172), cubriendo una puerta, un ascensor, recogidas de objetos y un combate contra un imp, con coincidencia pixel a pixel de las secuencias de escritura.
-- Navegación en vivo: las transiciones Forward → Turn y Backward → Turn avanzaron desde el mismo display aceptado 1020, conservando el estado del primer movimiento en el giro y coincidiendo en estado tipado, orden de thinker y RNG, y framebuffer completo.
-- Giros guiados por visión: un checkpoint visual lee la imagen aceptada más reciente y otro checkpoint modificado ejecuta el gameplay; se verificaron tres turnos a través de una secuencia de puertas.
-- Menús de acción acotados: en el experimento de 20 turnos se ofrecieron dos opciones preparadas por turno y se comparó con una repetición fresca de PrBoom+ hasta el display 1134.
-- No se documentan capacidades de tool calling, function calling, agentes multi-paso, multilingüismo, modo thinking, audio ni otras funciones conversacionales.
+- Ejecución de rutinas de gameplay de DOOM codificadas en pesos (tickers de arranque, giro y sampler indexado).
+- Muestreo de píxeles para fotogramas de 80x50 verificados contra replay independiente.
+- Selección de acciones de visión: el checkpoint de visión sin modificar elige entre 8 y 11 controles por decisión.
+- Predicción y validación de estado de juego por parte del runner de CPU (estado tipado y RNG ordenado).
+- Reproducción determinista de partidas mediante fixture con manifiesto y hashes SHA-256.
+- No se documentan capacidades de generación de texto libre, tool calling, agentes, multilingüismo ni matemáticas en la información disponible.
 
 ## Casos de uso
 
-- Investigación sobre cómputo determinista en modelos ternarios: el proyecto permite evaluar si un modelo de 4B parámetros puede reproducir la lógica de un motor de juego clásico, comparando cada fotograma y cada secuencia de escritura por píxel contra PrBoom+.
-- Validación de runtimes de inferencia: sirve como banco de pruebas para el runtime Prism (fork de llama.cpp) en escenarios de latencia y fidelidad estricta, con receipts en JSON que documentan cada ejecución.
-- Estudio de arquitecturas híbridas host-modelo: el reparto entre geometría calculada en el host y muestreo indexado en el modelo es un caso concreto para investigar qué partes de un pipeline conviene delegar al modelo y cuáles al código determinista.
-- Experimentos de percepción visual aplicada a control: el flujo de visión que lee la imagen aceptada y decide el siguiente comando acotado es un ejemplo de bucle percepción-acción con verificación externa.
-- Reproducibilidad de resultados en investigación: los enlaces a evidencias (rutas E1M4, navegación, visión) permiten a otros grupos replicar las condiciones exactas de hardware (GTX 1080, Prism b12128) y comparar.
-- Docencia y divulgación técnica: el proyecto ilustra de forma tangible las limitaciones y posibilidades de los modelos ternarios pequeños en tareas de cómputo secuencial, con métricas de tiempo concretas (hasta 82,45 segundos por display en gameplay preparado; 121–218 segundos por turno en el experimento de visión).
+- Investigación sobre cuantización extrema: usar los pesos PQ2_0 como banco de pruebas para estudiar qué cómputo puede codificarse en representaciones ternarias de 2 bits y cómo se degrada la fidelidad.
+- Verificación de reproducibilidad: el fixture con manifiesto, archivo `repro/e1m4-opening-l4-b12128.tar.gz` y SHA-256 permite auditar las afirmaciones del autor en un entorno Linux x86-64 con CUDA 12.8.
+- Estudio de híbridos modelo-CPU: analizar el reparto de responsabilidades entre el runner de CPU (geometría, proyección) y los checkpoints (rutinas y píxeles) como patrón de diseño para sistemas neuro-simbólicos.
+- Docencia en sistemas de emulación: ilustrar cómo se representa estado de juego y RNG en pesos y cómo se valida contra un motor de referencia como PrBoom+.
+- Benchmarking de runtimes de cuantización: comparar Prism b12128 frente a otras implementaciones de llama.cpp sobre los mismos GGUF y medir latencia por decisión (hasta 171,11 segundos en la publicación más larga documentada).
+- Reproducción de resultados académicos: ejecutar las rutas A y B del Colab en una NVIDIA L4 y contrastar los 1.241 tics simulados y los 4.000 píxeles indexados por publicación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible (MMLU, HumanEval, GSM8K u otros). Los únicos datos de rendimiento son operativos y se refieren a las ejecuciones del proyecto:
-
-| Métrica operativa | Valor |
+| Metrica | Resultado reportado |
 |---|---|
-| Displays consecutivos verificados (E1M4, gameplay preparado) | 149 (del 1024 al 1172) |
-| Posiciones máximas usadas en la ruta preparada | hasta 5.948 |
-| Tiempo máximo de liberación de comando a publicación indexada (ruta preparada) | hasta 82,45 segundos |
-| Turnos verificados en el experimento de visión | 3 (secuencia de puertas) y 20 (menú acotado) |
-| Tiempo por turno en el experimento de visión | 121–218 segundos (incluye decisión visual) |
-| Display alcanzado en el experimento de 20 turnos | 1134 |
-| Hardware de referencia | GTX 1080, Prism b12128 |
+| Decisiones aceptadas (dos rutas) | 359 |
+| Tics simulados verificados | 1.241 (coincidencia total con PrBoom+) |
+| Pixeles indexados por publicacion | 4.000 (coincidencia total) |
+| Ruta A (Colab, L4) | tic 764 tras 224 decisiones de vision |
+| Ruta B (Colab, L4) | tic 479 tras 135 decisiones; apertura y reverso de puerta; sectores 18 y 19 |
+| Contexto maximo usado en una publicacion | 6.360 posiciones |
+| Latencia maxima por decision | 171,11 segundos (desde inicio de decision hasta aceptacion del host) |
+| Controles ofrecidos por decision | 8-11 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el modelo base es de 4B parámetros en formato ternario GGUF, lo que sugiere requisitos moderados, pero no se publican cifras.
-- GPU recomendadas: la única GPU documentada en las evidencias es una GTX 1080, con la que se completaron las ejecuciones verificadas.
-- Compatibilidad con GPU de consumo: sí, según la evidencia disponible (GTX 1080); no se detallan otras tarjetas.
-- Opciones de despliegue: runtime Prism (fork de llama.cpp de PrismML-Eng), build b12128 fijada en los experimentos. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: en gameplay preparado, hasta 82,45 segundos desde la liberación del comando hasta la publicación indexada; en el experimento de visión, 121–218 segundos por turno desde el inicio de la preparación de menú hasta la publicación indexada, incluida la decisión visual.
+- VRAM estimada: no disponible de forma explícita; el tamaño combinado de un worker (primario de ~662 MB + companion de 1.135 MB, ~1,80 GB) sugiere que cabe holgadamente en GPUs de consumo, aunque el runtime añade el proyector de visión Q8_0 y el modelo de visión upstream por separado.
+- GPU recomendadas: NVIDIA L4 es la plataforma verificada en el fixture; no se documentan otras.
+- Cabe en GPU de consumo: probablemente sí por tamaño de pesos, pero no está verificado en la información disponible.
+- Opciones de despliegue: Prism b12128 sobre llama.cpp (revisión `d7b28968306207fd176e7ff10796ccb6be607865`), Linux x86-64 con CUDA 12.8. No se documenta vLLM, Ollama ni TGI.
+- Latencia: hasta 171,11 segundos por decisión en el peor caso reportado; no se ofrece throughput agregado.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones formales suficientes para establecer una comparativa rigurosa con otros modelos. La única referencia directa es el checkpoint base del que deriva:
-
-| Modelo | Parámetros | Contexto | Formato | Licencia | Relación |
+| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| millrace-ai/qwen-it-run-doom | no disponible (base 4B) | no disponible | GGUF | no disponible | Fine-tuning para gameplay de DOOM |
-| prism-ml/Ternary-Bonsai-2-4B-gguf | 4B (según nombre) | no disponible | GGUF | no disponible | Modelo base |
-| Otros modelos comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| qwen-it-run-doom | 4,2B (recuento Hub) | 2.048 | GGUF PQ2_0 | Apache-2.0 | Ejecucion de gameplay en pesos |
+| Prism Ternary Bonsai 2 4B | ~4B | no disponible | GGUF PQ2_0 | no disponible | Modelo ternario base de proposito general |
+| Qwen3.5-4B | ~4B | no disponible | safetensors | no disponible | LLM denso de proposito general |
+
+La comparación con modelos de la misma categoría (ejecución de juego en pesos) no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Estado de investigación: la model card declara explícitamente que los pesos de gameplay modificados y el paquete portátil en vivo están pendientes; los resultados cubren gameplay preparado y menús de acción acotados.
-- Alcance limitado: la divergencia de rutas dependiente de objetivos y el combate autónomo siguen en investigación; no hay evidencia de autonomía general.
-- Dependencia de hardware y runtime: los resultados están ligados a una build concreta de Prism (b12128) y a una GTX 1080; no se documenta comportamiento en otras configuraciones.
-- Dependencia de código del host: parte del cómputo (geometría BSP, proyección de paredes, planificación de dibujo y algunas callbacks de gameplay) se ejecuta desde el código fuente del host, no en el modelo.
-- Licencia no disponible: no se especifica la licencia, por lo que no puede confirmarse el uso comercial ni las restricciones de redistribución.
-- Idiomas no disponibles: no se documentan capacidades multilingües ni de lenguaje natural.
-- Sin datos de sesgos ni de alucinación: al no ser un modelo conversacional y carecer de benchmarks publicados, no hay información sobre sesgos conocidos ni tasas de alucinación.
-- Ausencia de benchmarks estándar: no se han publicado resultados en MMLU, HumanEval, GSM8K u otras pruebas convencionales, lo que impide comparar su calidad general frente a otros modelos.
+- No es un modelo de propósito general: no se documentan capacidades de texto, código, matemáticas ni tool calling.
+- Las dos rutas terminaron antes de la intermisión; el juego libre completo de entrada a salida permanece sin verificar según el propio autor.
+- El recuento de parámetros del Hub (~4,2 mil millones) describe solo el shard compartido; el worker ensamblado contiene ~4,96 mil millones de elementos de tensor.
+- La etiqueta automática F16 del Hub es incorrecta según el autor; el release no contiene tensores F16.
+- Reproducir la campaña extendida requiere herramientas de host y cintas de comandos fuera del fixture de apertura.
+- Los recursos derivados de Freedoom, incluidos los codificados en modelos o paquetes de replay, conservan los términos upstream de Freedoom, no Apache-2.0.
+- El arnés original del proyecto se suministra para ejecutar el fixture y no tiene licencia de código fuente separada.
+- Riesgo de alucinación y sesgos: no evaluados en la información disponible; el dominio está acotado a la validación contra PrBoom+.
+- Para un snapshot fijo debe descargarse desde una revisión de commit concreta; el manifiesto del fixture tiene SHA-256 `0ac5f63bb1a774da087016929065b01919db4c12b319ffed5a63e7ba78f583a9`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/millrace-ai/qwen-it-run-doom
-- Modelo base (Upstream Bonsai 2 4B): https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf
-- Repositorio GitHub del proyecto: https://github.com/tim-osterhus/qwen-it-run-doom
-- Runtime Prism: https://github.com/PrismML-Eng/llama.cpp
-- Evidencias de hardware, ruta E1M4: https://github.com/tim-osterhus/qwen-it-run-doom/blob/main/evidence/stock-hardware/e1m4-route-opening.json
-- Evidencias de navegación E1M4: https://github.com/tim-osterhus/qwen-it-run-doom/blob/main/evidence/stock-hardware/e1m4-navigation.json
-- Sección de visión del proyecto: https://github.com/tim-osterhus/qwen-it-run-doom#bonsai-vision
+- Modelo base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf
+- Revisión fijada del base: https://huggingface.co/prism-ml/Ternary-Bonsai-2-4B-gguf/tree/50ebba61be85e5be07e8083db468ace0fc1bac43
+- Repositorio del proyecto: https://github.com/tim-osterhus/qwen-it-run-doom
+- Runtime Prism (llama.cpp): https://github.com/PrismML-Eng/llama.cpp/tree/d7b28968306207fd176e7ff10796ccb6be607865
+- Instrucciones de replay: https://huggingface.co/millrace-ai/qwen-it-run-doom/blob/main/repro/README.md
+- Manifiesto del fixture: https://huggingface.co/millrace-ai/qwen-it-run-doom/blob/main/repro/manifest.json
+- Archivo del fixture: https://huggingface.co/millrace-ai/qwen-it-run-doom/resolve/main/repro/e1m4-opening-l4-b12128.tar.gz
+- Inventario de workers de ruta: https://huggingface.co/millrace-ai/qwen-it-run-doom/blob/main/repro/route-workers.json
+- Atribución y cambios: https://huggingface.co/millrace-ai/qwen-it-run-doom/blob/main/CHANGES.md
+- Aviso Bonsai: https://huggingface.co/millrace-ai/qwen-it-run-doom/blob/main/NOTICE.txt
+- Licencia Freedoom: https://huggingface.co/millrace-ai/qwen-it-run-doom/blob/main/licenses/Freedoom-COPYING.adoc
+- Resultados Colab: https://github.com/tim-osterhus/qwen-it-run-doom/blob/main/docs/e1m4-colab.md

@@ -2,50 +2,49 @@
 
 ## Resumen
 
-WellLogLLM-3.7B-GGUF es la distribucion en formato GGUF del modelo WellLogLLM-3.7B, desarrollado originalmente por el usuario sambal y cuantizado por mradermacher. Se trata de un modelo de lenguaje especializado en petrofisica y registros de pozo (well logs), orientado al dominio de la industria petrolera y la interpretacion de datos de subsuelo. El modelo base ha sido ajustado mediante GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo, lo que sugiere un entrenamiento orientado a tareas de razonamiento dentro del dominio.
+WellLogLLM-3.7B-GGUF es la versión cuantizada en formato GGUF del modelo WellLogLLM-3.7B, desarrollado originalmente por el usuario sambal y cuantizado por mradermacher. Se trata de un modelo de lenguaje especializado en petrofísica y registros de pozo (well logs), un dominio tecnico muy concreto dentro de la ingenieria de petroleo y la geologia. El modelo parte de una arquitectura transformer de aproximadamente 3.700 millones de parametros (aunque el recuento real en safetensors asciende a 5.058.255.360 parametros, probablemente por incluir embeddings y cabezas adicionales) y ha sido afinado mediante GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo.
 
-La relevancia de esta ficha radica en que se trata de una cuantizacion estatica de un modelo de nicho: un LLM de aproximadamente 5.058 millones de parametros reales (etiquetado comercialmente como "3.7B") que puede ejecutarse en hardware de consumo gracias a la disponibilidad de cuantizaciones desde Q2_K hasta f16. El repositorio ocupa 46 GB e incluye once variantes GGUF, lo que facilita el despliegue local en entornos con recursos limitados.
+La relevancia de este lanzamiento radica en su especializacion: frente a modelos generalistas, WellLogLLM esta disenado para interpretar y razonar sobre datos de registros geofisicos de pozos, una tarea que tradicionalmente requiere expertos humanos y software especializado. La cuantizacion GGUF realizada por mradermacher permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles, democratizando el acceso a un modelo de dominio especifico.
 
-La licencia Apache 2.0 permite uso comercial sin restricciones significativas, lo que resulta poco habitual en modelos de dominio especializado. El modelo esta pensado para consultas conversacionales en ingles sobre interpretacion de registros de pozo, petrofisica y dominios relacionados (etiquetas k2-horizon, petrophysics, welllogllm).
+El repositorio ofrece un amplio abanico de cuantizaciones estaticas (desde Q2_K hasta f16), lo que facilita el despliegue en entornos con recursos limitados. La licencia CC-BY-4.0 permite uso comercial con atribucion, lo que lo hace atractivo para integraciones en productos de software industrial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada del modelo base sambal/WellLogLLM-3.7B); detalles de atencion no disponibles |
-| Parametros totales | 5.058.255.360 (segun safetensors); etiquetado comercial como 3.7B |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Arquitectura | Transformer (decoder-only, inferido del formato transformers/GGUF) |
+| Parametros totales | 5.058.255.360 (segun safetensors); denominado comercialmente como 3.7B |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | GGUF (safetensors disponible en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de que se trata de un transformer y que fue ajustado con GRPO (Group Relative Policy Optimization), una variante de aprendizaje por refuerzo con retroalimentacion que optimiza grupos de respuestas relativas entre si. El ajuste GRPO sugiere un entrenamiento posterior orientado a mejorar el razonamiento en tareas del dominio petrofisico, aunque no se especifican los datos de entrenamiento, el numero de tokens utilizados, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO.
+El modelo base WellLogLLM-3.7B emplea una arquitectura transformer decoder-only estandar, segun se desprende de su compatibilidad con la libreria transformers y su conversion a GGUF. El tag "grpo" en la model card indica que el afinamiento se realizo mediante Group Relative Policy Optimization, una variante de aprendizaje por refuerzo con retroalimentacion que optimiza las respuestas del modelo frente a un grupo de referencia. Este tipo de entrenamiento se asocia habitualmente a la mejora de capacidades de razonamiento y adherencia a instrucciones.
 
-No se dispone de informacion sobre innovaciones tecnicas especificas como decodificacion especulativa, attention linear o arquitecturas hibridas. La cuantizacion fue realizada por mradermacher mediante cuantizacion estatica (quantize_version 2, output_tensor_quantised 1), sin que se hayan generado cuantizaciones ponderadas o con imatrix para este modelo. El repositorio incluye las variantes GGUF generadas a partir del modelo base en safetensors.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de RLHF o DPO mas alla del mencionado GRPO. El tag "petrophysics" y "welllogllm" sugiere que el corpus de entrenamiento o afinamiento incluye documentacion tecnica, datos de registros de pozo y literatura del dominio petrolifero. La cuantizacion realizada por mradermacher es de tipo estatico (sin imatrix), con la nota de que las cuantizaciones ponderadas no estan disponibles por el momento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientada a consultas sobre petrofisica y registros de pozo.
-- Razonamiento de dominio especializado: interpretacion de datos de well logs y conceptos de la industria (etiquetas welllogllm, k2-horizon, petrophysics).
-- Ajuste mediante GRPO, lo que indica capacidad de razonamiento multi-paso en tareas del dominio.
-- Soporte de conversacion multi-turno (tag conversational).
-- Compatibilidad con endpoints (tag endpoints_compatible), lo que permite su integracion en servicios de inferencia.
-- Capacidades multilingues limitadas al ingles segun la model card.
-- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
+- Generacion de texto especializada en el dominio de petrofisica y registros de pozo (well logs).
+- Razonamiento tecnico sobre datos geofisicos y de ingenieria de yacimientos.
+- Conversacion multi-turno (tag "conversational").
+- Afinamiento mediante GRPO orientado a mejorar la calidad de las respuestas en tareas de dominio.
+- Capacidades multilingues limitadas al ingles.
+- No se ha documentado soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking explicito.
 
 ## Casos de uso
 
-- Interpretacion de registros de pozo: el modelo puede responder consultas tecnicas sobre curvas de registro (gamma ray, resistividad, porosidad, densidad) y ayudar a interpretar respuestas petrofisicas en ingles, aprovechando su ajuste especifico de dominio.
-- Asistencia a ingenieros de petrofisica: consultas conversacionales sobre calculo de saturacion de agua, porosidad efectiva o identificacion de horizontes (k2-horizon), con la ventaja de ejecutarse localmente gracias a las cuantizaciones GGUF.
-- Formacion tecnica interna: despliegue en portatiles o estaciones de trabajo con GPU de consumo para entrenar a personal en conceptos de interpretacion de registros, usando la variante Q4_K_M (3,3 GB) por su equilibrio velocidad/calidad.
-- Prototipado de asistentes de dominio en industria energetica: integracion en pipelines internos mediante endpoints compatibles, con la licencia Apache 2.0 permitiendo uso comercial sin friccion legal.
-- Analisis documental asistido: resumen y explicacion de informes de pozo en ingles, apoyandose en la ventana de contexto (no documentada) y en el ajuste GRPO para respuestas razonadas.
-- Despliegue en entornos con recursos limitados: la variante Q2_K (2,2 GB) permite ejecutar el modelo en hardware modesto para pruebas de concepto o demos, aunque con menor calidad.
-- Investigacion en LLM de dominio cientifico: servir como caso de estudio de ajuste GRPO aplicado a un dominio tecnico vertical, replicable en otros campos de la geociencia.
+- Interpretacion asistida de registros de pozo: el modelo puede ayudar a analizar curvas de resistividad, porosidad y densidad, generando explicaciones en lenguaje natural sobre posibles interpretaciones litologicas, adecuado por su especializacion en petrofisica.
+- Formacion de ingenieros junior: servir como tutor conversacional que responde preguntas sobre conceptos de registros geofisicos y practicas de evaluacion de formaciones, aprovechando el afinamiento GRPO para respuestas coherentes.
+- Redaccion de informes tecnicos: generar borradores de secciones descriptivas en informes de evaluacion de pozos a partir de datos estructurados, reduciendo el tiempo de documentacion.
+- Asistencia en control de calidad de datos: revisar y comentar anomalias en conjuntos de datos de well logs, sugiriendo posibles causas y verificaciones, gracias a su conocimiento del dominio.
+- Chatbot interno para equipos de geociencias: desplegado en infraestructura local mediante llama.cpp u Ollama, ofrece respuestas sobre terminologia y procedimientos sin depender de servicios en la nube, relevante por la confidencialidad de los datos de yacimientos.
+- Prototipado rapido de herramientas de analisis: integrado en pipelines de Python via llama-cpp-python para enriquecer datos de pozos con anotaciones textuales automaticas, facilitando la experimentacion en entornos de investigacion.
+- Soporte a la docencia universitaria: como ejemplo practico de modelo de dominio especializado en cursos de ingenieria de petroleo o ciencia de datos aplicada.
 
 ## Benchmarks y rendimiento
 
@@ -53,40 +52,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun cuantizacion): Q2_K ~2,2 GB; Q4_K_M ~3,3 GB; Q8_0 ~5,5 GB; f16 ~10,2 GB. Anadir overhead de contexto y runtime (tipicamente 1-2 GB adicionales).
-- GPU recomendadas: para f16, una GPU con 16 GB o mas (RTX 4080/4090, A100, H100). Para Q4_K_M, cualquier GPU consumer con 6-8 GB (RTX 3060, RTX 4060, RTX 2070) es suficiente.
-- Cabe en GPU de consumo: si, en todas las variantes hasta Q8_0 con 8 GB de VRAM; la variante f16 requiere 12-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, y servidores compatibles con GGUF. El modelo base en safetensors puede servirse con vLLM o TGI, aunque la informacion no confirma compatibilidad explicita.
+- VRAM estimada para inferencia (segun cuantizacion):
+  - Q2_K (2.2 GB): ~3 GB de VRAM incluyendo overhead.
+  - Q4_K_M (3.3 GB): ~4-4.5 GB de VRAM.
+  - Q8_0 (5.5 GB): ~6.5 GB de VRAM.
+  - f16 (10.2 GB): ~11-12 GB de VRAM.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100, H100 para despliegues de mayor throughput.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU con 6 GB o mas puede ejecutar cuantizaciones Q4/Q5; las Q2/Q3 caben en GPUs de 4 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, y servidores compatibles con GGUF (endpoints_compatible segun tags). vLLM y TGI requeririan el modelo base en safetensors.
 - Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Dominio | Licencia | Formato |
 |---|---|---|---|---|---|
-| WellLogLLM-3.7B (este) | 5.058 M reales | no disponible | Apache 2.0 | GGUF, safetensors | Especializado en petrofisica, ajuste GRPO, solo ingles |
-| Modelos generalistas de ~3-4B (p. ej. familia Llama 3.2 3B, Qwen2.5 3B) | ~3-4B | 8K-128K segun modelo | licencias variables | GGUF, safetensors | Proposito general, multilingues, sin especializacion de dominio |
-| Modelos cientificos de dominio (p. ej. adaptaciones de Mistral/Llama a geociencia) | variable | variable | variable | variable | Especializacion similar pero ecosistema de cuantizaciones menor |
+| WellLogLLM-3.7B-GGUF | ~5.06B (nominal 3.7B) | no disponible | Petrofisica / well logs | cc-by-4.0 | GGUF |
+| Modelos generalistas ~3-4B (p. ej. Llama 3.2 3B, Qwen2.5 3B) | 3-4B | 8K-128K | General | licencias variables | safetensors, GGUF |
+| Modelos cientificos de dominio (p. ej. variantes ScienceBERT) | variables | variables | Ciencia general | variables | safetensors |
 
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada; la comparativa se limita a parametros, licencia y formato.
+No se dispone de datos de rendimiento comparativo entre WellLogLLM y alternativas generalistas en tareas de petrofisica, por lo que la comparacion cuantitativa no esta disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado unicamente en ingles; su uso en castellano u otros idiomas producira respuestas de baja calidad.
-- Dominio muy restringido (petrofisica y well logs): fuera de ese ambito, el rendimiento sera previsiblemente inferior al de modelos generalistas del mismo tamano.
-- Riesgo de alucinacion en datos tecnicos: al ser un modelo de lenguaje, puede generar valores numericos, interpretaciones o referencias petrofisicas plausibles pero incorrectas; requiere validacion por expertos antes de uso en decisiones operativas.
-- No se documentan sesgos especificos, pero al entrenarse sobre datos de una industria concreta puede heredar sesgos de las fuentes (terminologia, supuestos geologicos regionales).
-- Longitud de contexto no documentada: limita la planificacion de casos de uso con documentos largos.
-- No se confirma soporte de tool calling ni function calling; no asumir su disponibilidad en produccion.
-- Las cuantizaciones Q2_K y Q3_K degradan la calidad; para uso serio se recomienda Q4_K_M o superior.
-- Aunque la licencia Apache 2.0 permite uso comercial, el modelo base y los datos de entrenamiento originales no estan documentados en detalle, lo que puede afectar a la trazabilidad para auditorias.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: ecosistema de validacion practicamente inexistente, sin evidencia de uso en produccion.
+- Modelo entrenado exclusivamente en ingles; el rendimiento en castellano u otros idiomas sera limitado o degradado.
+- Riesgo de alucinacion en la interpretacion de datos tecnicos: las respuestas deben ser validadas por expertos en petrofisica antes de cualquier decision operativa.
+- No se ha documentado la longitud de contexto, lo que impide planificar tareas con documentos largos sin pruebas previas.
+- Las cuantizaciones de baja calidad (Q2_K, Q3_K_M) pueden degradar notablemente la coherencia en tareas de razonamiento tecnico; se recomienda Q4_K_M o superior.
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero requiere cumplir las condiciones de la licencia.
+- No hay informacion sobre sesgos especificos del modelo ni sobre su robustez frente a entradas fuera de dominio.
+- El modelo es una cuantizacion estatica; no hay versiones ponderadas (imatrix) que podrian ofrecer mejor relacion calidad/tamano.
+- El tamano real de parametros (5.06B) difiere del nominal (3.7B), lo que puede afectar a estimaciones de recursos.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/WellLogLLM-3.7B-GGUF
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/WellLogLLM-3.7B-GGUF
 - Modelo base: https://huggingface.co/sambal/WellLogLLM-3.7B
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#WellLogLLM-3.7B-GGUF
-- FAQ y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Pagina de descargas convenientes: https://hf.tst.eu/model#WellLogLLM-3.7B-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

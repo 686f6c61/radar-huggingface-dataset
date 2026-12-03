@@ -2,90 +2,100 @@
 
 ## Resumen
 
-El repositorio `ManniX-ITA/Qwen3.8-27B-Omnimerge-v6-MTP-GGUF` contiene cuantizaciones GGUF del modelo `ManniX-ITA/Qwen3.8-27B-Omnimerge-v6`, un merge por *task arithmetic* de tres fine-tunes de Qwen3.6 sobre la base **Qwen3.8-27B**. El autor, ManniX-ITA, publica 19 niveles de cuantización (desde Q8_0 hasta IQ2_S) con el **cabezal MTP** (multi-token prediction) conservado, lo que permite decodificación especulativa auto-especulativa en llama.cpp, alcanzando un aumento de rendimiento medido de aproximadamente 2× en una RTX PRO 6000 Blackwell.
+Qwen3.8-27B-Omnimerge-v6-MTP-GGUF es una colección de cuantizaciones GGUF del modelo ManniX-ITA/Qwen3.8-27B-Omnimerge-v6, un merge por aritmética de tareas de tres fine-tunes de Qwen3.6 sobre la base Qwen3.8-27B. Lo publica el usuario independiente ManniX-ITA y su interés principal reside en que conserva la cabeza MTP (multi-token prediction) del modelo original, lo que habilita decodificación especulativa nativa, y en que incluye el proyector de visión en F16 junto al resto de pesos, por lo que el pipeline es image-text-to-text y no solo texto.
 
-El modelo es multimodal (pipeline `image-text-to-text`) e incluye un proyector de visión F16 publicado junto a las cuantizaciones. Está diseñado para desplegarse en GPUs de consumo (desde 12 GB con IQ2_S hasta 24 GB con Q4_K_M) y es compatible con llama.cpp, llama-server y Ollama. Su licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
+El modelo base tiene 27.320.697.856 parámetros según safetensors (27,78B según la model card), arquitectura Qwen3.5 con atención completa y atención lineal, y una licencia Apache 2.0. El repositorio ocupa 1.626,2 GB porque alberga 23 niveles de cuantización distintos, desde F16 hasta IQ2_XXS, todos ellos redondeados con K-FAC (redondeo de las proyecciones MLP y de atención consciente del Hessiano) y con la matriz de importancia `imatrix.dat` archivada para que los niveles sean reproducibles y auditables.
 
-La relevancia de este lanzamiento radica en dos aspectos: primero, ofrece una amplia gama de cuantizaciones calibradas con una política medida sobre el uso de imatrix (solo en tiers Q3 y menores), y segundo, incorpora el cabezal MTP original de Qwen3.8, que acelera la inferencia sin degradar la calidad algorítmica. El repositorio incluye el archivo `imatrix.dat` para reproducibilidad y auditoría.
+La relevancia actual del modelo es doble: por un lado, ofrece un abanico de cuantizaciones con métricas de divergencia KL explícitas frente al modelo BF16, algo poco habitual en repositorios GGUF de la comunidad; por otro, el nivel IQ2_XS (9,75 GB) permite ejecutar un modelo de 27B con capacidades de visión y razonamiento en GPUs de 12 GB de VRAM, y Q4_K_M (17,01 GB) lo hace en tarjetas de 24 GB.
 
 ## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (denso) con cabezal MTP para decodificación especulativa |
-| Parametros totales | 27.320.697.856 (27,3 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible (los ejemplos usan 16.384 tokens) |
-| Tipos de cuantizacion | Q8_0, Q6_K_L, Q6_K, Q5_K_L, Q5_K_M, Q4_K_L, Q4_K_M, IQ4_NL, IQ4_XS, Q3_K_XL, Q3_K_L, Q3_K_M, IQ3_M, Q3_K_S, IQ3_XS, IQ3_XXS, Q2_K, IQ2_M, IQ2_S |
-| Idiomas soportados | Inglés (tag `en`) |
+| Arquitectura | Qwen3.5 (transformer híbrido con atención completa y atención lineal, cabeza MTP) |
+| Parámetros totales | 27.320.697.856 (safetensors); 27,78B según model card |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantización | F16, Q8_0, Q6_K, Q6_K_L, Q5_K_L, Q5_K_M, Q5_K_S, Q4_K_L, Q4_K_M, Q4_K_S, IQ4_NL, IQ4_XS, Q3_K_L, Q3_K_XL, Q3_K_M, Q3_K_S, IQ3_M, IQ3_XS, IQ3_XXS, Q2_K, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS |
+| Idiomas soportados | en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (texto y visión), safetensors para el modelo base |
+| Formato de pesos | GGUF (incluye proyector de visión en F16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `ManniX-ITA/Qwen3.8-27B-Omnimerge-v6` es un merge de tres fine-tunes de Qwen3.6 sobre la arquitectura Qwen3.8-27B, combinados mediante *task arithmetic*. El cabezal MTP (multi-token prediction) se conserva íntegro del Qwen3.8 original, excluido deliberadamente del merge, porque aplicar el delta de un cabezal entrenado en 3.6 degradaría la tasa de aceptación de los borradores. El proyector de visión (333 tensores `model.visual.*`) es bit-idéntico al de la base Qwen3.8, por lo que es el tower estándar.
+El modelo base es un merge por aritmética de tareas de tres fine-tunes de Qwen3.6 sobre la base Qwen3.8-27B, con arquitectura etiquetada como Qwen3.5 en la model card. Esta arquitectura combina capas de atención completa con capas de atención lineal y tensores propios de estado recurrente (`ssm_alpha`, `ssm_beta`, `ssm_out`), además de una cabeza MTP que se conserva en los GGUF publicados (`blk.64.*`, 866 tensores). La presencia de la cabeza MTP permite decodificación especulativa nativa, es decir, el modelo predice varios tokens por paso y un verificador los valida, lo que reduce la latencia de generación sin necesidad de un modelo borrador externo.
 
-El entrenamiento de los fine-tunes subyacentes no se detalla en la información proporcionada; no hay datos sobre número de tokens, composición del dataset ni uso de RLHF/DPO. El repositorio GGUF incluye el archivo `imatrix.dat` para reproducir las cuantizaciones con importancia ponderada.
-
-La política de cuantización es explícita: los tiers Q4 y superiores se construyen sin imatrix porque la calibración sesga más que la ponderación por importancia; los tiers Q3 y menores (incluidos los IQ) sí usan imatrix, donde marca la diferencia entre una cuantización buena y una defectuosa. Q8_0 no necesita imatrix.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La innovación técnica documentada está en el proceso de cuantización: los 23 niveles se han redondeado con K-FAC, un método de redondeo consciente del Hessiano aplicado tanto a las proyecciones MLP como a todas las proyecciones de atención (completa y lineal), con factores recogidos sobre la misma caché, ventanas, semilla y corte que el conjunto MLP. La model card reporta la mejora en KL frente a una cuantización plana con `llama-quantize` + imatrix para cada nivel; por ejemplo, Q4_K_M baja de 0,00412 a 0,00311 (−24,4 %) y Q3_K_S de 0,03003 a 0,01409 (−53,1 %). Además, varios niveles incorporan una plantilla de atención que mantiene más anchos los tensores sensibles al error (qkv/gate de atención lineal en IQ3_XXS, ssm_out y q/k/v de atención completa en Q4_K, ssm_alpha/beta en Q8_0).
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-step, con soporte de *reasoning budget* configurable (en los ejemplos se usa `--reasoning-budget 8192`).
-- Visión multimodal: acepta imágenes como entrada (pipeline `image-text-to-text`) mediante el proyector F16 publicado.
-- Decodificación especulativa MTP: el cabezal MTP permite que llama.cpp genere borradores de tokens y los verifique en lote, logrando un aumento de throughput de hasta 2,02× en las pruebas del autor.
-- Compatibilidad con cuantización GGUF en 19 niveles, desde Q8_0 (casi sin pérdida) hasta IQ2_S (9,6 GB).
-- Integración con Ollama mediante tags específicos (`:latest` = Q4_K_M, `Q6_K`, `IQ2_S`, etc.) y con llama-server vía `--spec-type draft-mtp`.
+- Generación de texto conversacional y razonamiento, con modo de razonamiento declarado entre las características del modelo.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) gracias al proyector de visión en F16 incluido en el repositorio.
+- Decodificación especulativa nativa mediante la cabeza MTP conservada.
+- Capacidades de fusión de modelos (merge) heredadas del proceso de construcción, orientadas a combinar habilidades de tres fine-tunes.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
+- Capacidad especial destacada: cuantizaciones auditables y reproducibles gracias a la matriz de importancia archivada.
 
 ## Casos de uso
 
-- **Asistente conversacional con razonamiento profundo**: el modelo puede generar respuestas con cadenas de pensamiento explícitas (reasoning channel) y un presupuesto de tokens configurable, adecuado para chatbots que necesitan justificar sus respuestas o resolver problemas complejos.
-- **Análisis de imágenes y documentos visuales**: gracias al proyector de visión, se puede usar para extraer información de capturas, diagramas o documentos escaneados, combinando comprensión visual con razonamiento textual.
-- **Generación de código en entornos con recursos limitados**: las cuantizaciones Q4_K_M (16,8 GB) o IQ2_S (9,6 GB) permiten ejecutar un modelo de 27B en GPUs de 24 GB o 12 GB respectivamente, útil para autocompletado o generación de código en estaciones de trabajo sin GPUs de datacenter.
-- **Despliegue en producción con baja latencia**: la decodificación especulativa MTP duplica el throughput (140 tok/s en RTX PRO 6000 Blackwell con Q4_K_M), reduciendo el tiempo de respuesta en servicios de generación de texto.
-- **Investigación en decodificación especulativa**: el repositorio incluye mediciones detalladas de tasa de aceptación y longitud media de borrador, lo que lo convierte en un banco de pruebas para estudiar el comportamiento de MTP en modelos de 27B.
-- **Procesamiento de documentos con contexto largo**: con una ventana de 16K tokens (según los ejemplos), puede resumir o analizar documentos extensos, como informes técnicos o artículos, manteniendo coherencia en conversaciones multi-turno.
+- Despliegue de un modelo de 27B con visión en GPUs de consumo: el nivel IQ2_XS (9,75 GB) cabe en tarjetas de 12 GB y permite procesar imágenes y texto en local, útil para prototipos de asistentes multimodales sin infraestructura de centro de datos.
+- Inferencia de baja latencia en tarjetas de 24 GB: Q4_K_M (17,01 GB) es el nivel marcado como `:latest` en Ollama y está pensado para GPUs de 24 GB; la cabeza MTP permite decodificación especulativa y reduce el tiempo por token en cargas interactivas.
+- Servicio de chat con contexto conversacional: el pipeline `conversational` y el formato GGUF permiten servirlo con llama.cpp u Ollama en entornos de atención al cliente, siempre que el tráfico sea en inglés.
+- Evaluación de cuantizaciones en investigación: la tabla de KL por nivel, junto con `imatrix.dat` archivado, permite reproducir y auditar el impacto del redondeo K-FAC en cada nivel, un caso de uso metodológico para quienes estudian cuantización.
+- Procesamiento de documentos con componente visual: al conservar el proyector de visión, el modelo puede emplearse en tareas de descripción de imágenes o extracción de información de capturas y figuras en pipelines locales.
+- Experimentación con decodificación especulativa: la cabeza MTP incluida permite probar técnicas de aceleración de inferencia sin depender de un modelo borrador separado, útil en entornos de investigación sobre eficiencia.
+- Despliegue en entornos con requisitos de licencia permisiva: la licencia Apache 2.0 facilita la integración en productos comerciales, sujeto a las obligaciones de atribución correspondientes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona que el tier Q6_K es la referencia de evaluación ("every benchmark below"), pero no se incluyen los valores numéricos. El único dato de rendimiento medido es el del MTP: en una RTX PRO 6000 Blackwell con llama.cpp b9700, Q4_K_M, contexto 8192 y `--parallel 1`, se obtuvo:
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de divergencia KL frente al modelo BF16 para cada nivel de cuantización, que se recogen en la tabla siguiente (columna K-FAC, la publicada en el repositorio):
 
-| Configuración | mediana tok/s | speedup | tasa aceptación | longitud media aceptada |
-|---|---|---|---|---|
-| MTP off | 69,4 | 1,00× | — | — |
-| `--spec-draft-n-max 2` | 130,3 | 1,88× | 0,81 | 2,62 |
-| `--spec-draft-n-max 3` | 140,4 | 2,02× | 0,73 | 3,19 |
-| `--spec-draft-n-max 4` | 134,0 | 1,93× | 0,61 | 3,43 |
-
-Estos datos provienen de las pruebas del autor y no son comparables con benchmarks estándar como MMLU o HumanEval.
+| Nivel | Tamaño | KL (K-FAC) | Notas |
+|---|---|---|---|
+| Q8_0 | 29,05 GB | 0,00041 | casi sin pérdida |
+| Q6_K | 22,43 GB | 0,00067 | nivel de referencia de las evaluaciones |
+| Q5_K_M | 19,64 GB | 0,00115 | |
+| Q4_K_M | 17,01 GB | 0,00311 | `:latest` en Ollama, GPUs de 24 GB |
+| IQ4_XS | 15,64 GB | 0,00366 | 4 bits más pequeño |
+| Q3_K_M | 14,07 GB | 0,00834 | |
+| IQ2_XS | 9,75 GB | 0,05049 | el más pequeño recomendado, GPUs de 12 GB |
+| IQ2_XXS | 9,22 GB | 0,06870 | requiere muestreo anti-repetición |
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: según el tamaño de archivo de cada cuantización, añadiendo overhead de KV cache y runtime. Para contexto 16K y batch 1, se recomienda al menos 2-4 GB adicionales sobre el tamaño del GGUF.
-- **GPU recomendadas**:
-  - Q8_0 (29,1 GB): requiere GPU de 32 GB o más (p. ej. A100 40GB, RTX A6000).
-  - Q6_K (22,4 GB): cabe en RTX 3090/4090 (24 GB) con margen para KV cache.
-  - Q4_K_M (16,8 GB): recomendado para RTX 4090 (24 GB) o RTX 4080 (16 GB) con contexto reducido.
-  - IQ2_S (9,6 GB): cabe en RTX 3060 12 GB o similar.
-- **Opciones de despliegue**: llama.cpp (incluido llama-server), Ollama (tags `mannix/omnimerge-v6`), y cualquier framework compatible con GGUF (p. ej. LM Studio).
-- **Latencia y throughput**: con MTP activado y `--spec-draft-n-max 3`, se alcanzan ~140 tok/s en RTX PRO 6000 Blackwell; sin MTP, ~69 tok/s. En GPUs consumer el rendimiento será menor, pero la ganancia relativa de MTP se mantiene.
+- VRAM estimada para inferencia: aproximadamente el tamaño del archivo más el overhead de contexto y caché KV; el nivel IQ2_XS (9,75 GB) está indicado para GPUs de 12 GB y Q4_K_M (17,01 GB) para GPUs de 24 GB.
+- GPUs recomendadas: RTX 4090 / RTX 3090 (24 GB) para Q4_K_M; tarjetas de 12 GB para IQ2_XS; A100 y H100 para los niveles superiores (Q6_K, Q8_0, F16) o para servir varias réplicas.
+- Cabe en GPU de consumo: sí, en tarjetas de 12 GB con IQ2_XS y en tarjetas de 24 GB con Q4_K_M.
+- Opciones de despliegue: llama.cpp (los archivos se construyen con la build b12386), Ollama (etiquetas `:latest`, `:IQ2_XXS`, `:vision-IQ2_XXS`), y cualquier runtime compatible con GGUF; vLLM y TGI no están confirmados en la información disponible.
+- Latencia y throughput estimados: no disponibles. La cabeza MTP está pensada para reducir la latencia mediante decodificación especulativa, pero no se publican cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos con otros modelos en la información proporcionada. El modelo base Qwen3.8-27B es un punto de referencia natural, pero no se ofrecen cifras de rendimiento relativas. Se puede afirmar que, al ser un merge de fine-tunes de Qwen3.6 sobre Qwen3.8, hereda las capacidades de dicha familia, pero sin datos cuantitativos no es posible establecer una comparación rigurosa.
+No se dispone de información sobre modelos comparables en la documentación proporcionada, por lo que la comparativa se limita a los datos del propio repositorio frente a sus alternativas internas de cuantización.
+
+| Alternativa | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen3.8-27B-Omnimerge-v6 (BF16) | 27,32B | no disponible | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B-Omnimerge-v6-MTP-GGUF (Q4_K_M) | 27,32B | no disponible | Apache 2.0 | Hugging Face, Ollama |
+| Qwen3.8-27B-Omnimerge-v6-MTP-GGUF (IQ2_XS) | 27,32B | no disponible | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- **Idioma**: la model card solo declara inglés (`en`). No se garantiza soporte multilingüe, aunque el modelo base Qwen3.8 podría tener capacidades adicionales no documentadas aquí.
-- **Razonamiento**: el autor advierte que 6 de 198 preguntas de GPQA puntuaron cero por agotar el presupuesto de razonamiento de ~8192 tokens. Para problemas complejos se debe aumentar `--reasoning-budget`.
-- **MTP no es bit-idéntico**: la decodificación especulativa puede producir salidas diferentes a la decodificación estándar en casos de empate cercano. El autor no ha medido la equivalencia de calidad, por lo que en aplicaciones donde se requiera reproducibilidad exacta se debe desactivar MTP.
-- **Cuantizaciones sin imatrix**: los tiers Q4 y superiores se generan sin imatrix; aunque es una decisión medida, la calidad puede variar respecto a cuantizaciones con imatrix en esos niveles.
-- **Licencia**: Apache 2.0 permite uso comercial sin restricciones, pero el modelo base y los fine-tunes subyacentes pueden tener condiciones adicionales no reflejadas en este repositorio.
-- **Contexto**: la longitud máxima de contexto no está especificada; los ejemplos usan 16K, pero excederla puede causar degradación o errores.
+- El único idioma declarado es el inglés; el rendimiento en castellano u otros idiomas no está documentado y puede degradarse.
+- El nivel IQ2_XXS tiende a entrar en bucles sin penalización de repetición; la model card recomienda `repeat_last_n 128` y `repeat_penalty 1.043`. El nivel más pequeño que no exige muestreo adicional es IQ2_XS.
+- Los archivos se construyeron con llama.cpp b12386 y usan nombres de tensor (`attn_qkv_gate`, `ssm_beta_alpha`) que los cargadores antiguos no reconocen y rechazan con error de carga; es necesario actualizar el runtime.
+- Los niveles por debajo de 4 bits presentan divergencias KL notables (Q2_K 0,03107, IQ2_M 0,03301) que pueden afectar a tareas sensibles a la precisión, como matemáticas o código.
+- No hay información sobre sesgos, riesgo de alucinación ni evaluaciones de seguridad del modelo base ni del merge.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo es un merge comunitario de terceros sobre una base Qwen; conviene verificar las condiciones de los modelos originales antes de un despliegue en producción.
+- No se especifica la longitud de contexto soportada, lo que impide planificar cargas con ventanas largas.
+- El repositorio ocupa 1.626,2 GB; descargar el conjunto completo no es necesario, pero conviene seleccionar el nivel concreto.
 
 ## Enlaces
 
-- [Repositorio GGUF en Hugging Face](https://huggingface.co/ManniX-ITA/Qwen3.8-27B-Omnimerge-v6-MTP-GGUF)
-- [Modelo base (safetensors)](https://huggingface.co/ManniX-ITA/Qwen3.8-27B-Omnimerge-v6)
-- [PR de llama.cpp #22673 (soporte MTP)](https://github.com/ggml-org/llama.cpp/pull/22673)
-- [Modelo en Ollama](https://ollama.com/mannix/omnimerge-v6)
+- Repositorio GGUF: https://huggingface.co/ManniX-ITA/Qwen3.8-27B-Omnimerge-v6-MTP-GGUF
+- Modelo base: https://huggingface.co/ManniX-ITA/Qwen3.8-27B-Omnimerge-v6
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Ollama: https://ollama.com
+- Papers, blogs y demos adicionales: no disponibles en la información proporcionada.

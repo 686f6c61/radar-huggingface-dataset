@@ -2,92 +2,104 @@
 
 ## Resumen
 
-Este modelo es una cuantización NVFP4 en formato GGUF del modelo `llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved`, una versión desensurada del modelo Qwen3.8-27B de Alibaba. El autor, llmfan46, aplica una técnica de abliteration denominada Heretic (v2.0.0.dev0) con una variante del método Magnitude-Preserving Orthogonal Ablation (MPOA) para eliminar los mecanismos de rechazo y censura del modelo original, reduciendo las negativas en un 97 % (de 91/100 a 3/100) y manteniendo una divergencia KL de 0,0244 respecto al modelo base.
+Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved-NVFP4-GGUF es una cuantización NVFP4 en formato GGUF del modelo decensurado llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved-v1, a su vez derivado de Qwen/Qwen3.8-27B. El autor, llmfan46, es un contribuidor independiente que publica versiones "abliterated" y decensuradas de modelos abiertos. El objetivo del modelo es reducir drásticamente los rechazos y respuestas de evasión del modelo original (de 91/100 a 3/100 en su propia evaluación) manteniendo la calidad base, con una divergencia KL de 0,0244 respecto al original.
 
-El modelo conserva los 15 módulos de Multi-Token Prediction (MTP) originales, lo que permite una generación más rápida al predecir varios tokens a la vez. Con 27 320 698 256 parámetros (27,3 B), es un modelo denso multimodal que acepta entradas de imagen y texto, y está diseñado para ejecutarse en hardware local con cuantización de 4 bits. Su licencia Apache 2.0 permite uso comercial, aunque el contenido desensurado puede generar respuestas que no se ajustan a las políticas de seguridad habituales.
+La relevancia práctica está en que conserva los 15 tensores MTP (Multi-Token Prediction) del modelo original, algo que muchas ablaciones descuidan y que degrada la decodificación especulativa nativa de Qwen. Además, esta variante NVFP4 en GGUF permite ejecutar un modelo de 27.320.698.256 parámetros en hardware con memoria limitada, manteniendo el pipeline image-text-to-text (multimodal) del modelo base.
+
+El modelo está pensado para desarrolladores que necesitan un modelo conversacional multimodal sin las restricciones de alineación del original, en entornos de investigación o generación creativa, y que quieren aprovechar la eficiencia de NVFP4 junto con la aceleración MTP. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal denso (basado en Qwen3.8-27B) |
-| Parametros totales | 27 320 698 256 (27,3 B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 (GGUF) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer denso (familia Qwen3.5), con cabezas MTP (Multi-Token Prediction) nativas; multimodal image-text-to-text |
+| Parametros totales | 27.320.698.256 |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (cuantizacion de 4 bits en formato NVFP4), empaquetada en GGUF |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (derivado de safetensors del modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3.8-27B, un transformer multimodal denso de Alibaba que acepta entradas de imagen y texto. La modificación principal consiste en un proceso de abliteration realizado con Heretic v2.0.0.dev0, que aplica una variante del método MPOA sobre los componentes `attn.o_proj`, `attn.out_proj` y `mlp.down_proj`. El objetivo es eliminar los vectores de direccion que provocan rechazos y respuestas evasivas, manteniendo la calidad general del modelo.
+El modelo base es un transformer denso de la familia Qwen3.5 con aproximadamente 27.300 millones de parámetros. Incluye un módulo MTP (Multi-Token Prediction) con 15 tensores: `mtp.fc`, `mtp.norm`, `mtp.pre_fc_norm_embedding`, `mtp.pre_fc_norm_hidden` y una capa `mtp.layers.0` con atención (q/k/v/o_proj, q_norm, k_norm), MLP (gate/up/down_proj) y layer norms. Este módulo permite decodificación especulativa nativa con múltiples tokens por paso. El pipeline declarado es `image-text-to-text`, lo que implica capacidades multimodales de entrada de imagen.
 
-El proceso preserva íntegramente los 15 módulos de Multi-Token Prediction (MTP), lo que permite la predicción simultánea de varios tokens y acelera la inferencia. No se dispone de información sobre el dataset de entrenamiento original ni sobre el proceso de ajuste posterior, más allá de los parámetros de abliteration indicados en la model card (direction_index 34,80, pesos máximos y mínimos para cada componente). La divergencia KL de 0,0244 respecto al modelo original indica que la modificación apenas altera la distribución de salida.
+El proceso de decensurado se realizó con Heretic v2.0.0.dev0 aplicando una variante del método Magnitude-Preserving Orthogonal Ablation (MPOA), una técnica de abliteración que proyecta fuera las direcciones de rechazo preservando la magnitud de los pesos. Los componentes objetivo fueron `attn.o_proj`, `attn.out_proj` y `mlp.down_proj`, con parámetros de peso por capa (max_weight entre 1,36 y 1,95, min_weight entre 1,36 y 1,68, direction_index 34,80). El autor reporta que los 15 tensores MTP se conservan intactos tras la ablación, lo que diferencia esta versión de otras ablaciones que los eliminan.
+
+No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en el modelo original. La cuantización NVFP4 se aplicó posteriormente sobre el modelo decensurado en safetensors.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: mantiene las capacidades del modelo base Qwen3.8-27B, incluida la comprensión de instrucciones complejas y el razonamiento multi-paso.
-- Multimodal: acepta entradas de imagen y texto (pipeline `image-text-to-text`), lo que permite responder a preguntas sobre imágenes, analizar diagramas o procesar documentos escaneados.
-- Generación de código: el modelo base destaca en tareas de programación, y esta variante conserva esa capacidad al no alterar los pesos principales.
-- Agentes y tool calling: compatible con flujos de trabajo agénticos, aunque no se especifican detalles concretos de la implementación.
-- Multi-Token Prediction (MTP): la preservación de los 15 módulos MTP permite una decodificación más rápida al predecir varios tokens a la vez, reduciendo la latencia en generación larga.
-- Menor censura: el modelo responde a solicitudes que el original rechazaría (por ejemplo, contenido sensible o temas controvertidos), con una tasa de rechazo de 3/100 frente a 91/100 del original.
+- Generación de texto conversacional multi-turno.
+- Procesamiento de imagen y texto (pipeline image-text-to-text): entrada de imágenes junto con prompts textuales.
+- Razonamiento y conocimiento general (MMLU 83,42 % en el original, según el autor).
+- Decodificación especulativa nativa mediante MTP, con 15 tensores preservados.
+- Reducción drástica de rechazos: 3/100 frente a 91/100 del original en la evaluación del autor.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Tool calling / function calling: no confirmado en la información disponible.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente.
+- Modo "thinking": no confirmado.
 
 ## Casos de uso
 
-- Generación de código en entornos locales: el modelo puede integrarse en IDEs o pipelines de CI/CD para autocompletar código, generar funciones o revisar fragmentos, gracias a su capacidad de razonamiento y a la baja latencia que proporciona el MTP.
-- Automatización de oficina: procesamiento de documentos, redacción de correos, resumen de informes o extracción de datos de tablas y gráficos, aprovechando la entrada multimodal.
-- Análisis de imágenes técnicas: el modelo puede interpretar capturas de pantalla, diagramas de flujo o esquemas de arquitectura, y generar explicaciones o código asociado.
-- Investigación en seguridad de IA: al eliminar los mecanismos de rechazo, resulta útil para estudiar comportamientos de modelos sin restricciones, evaluar sesgos o analizar límites de seguridad.
-- Chatbots de nicho sin censura: para comunidades que requieren respuestas directas sobre temas médicos, legales o filosóficos sin evasivas, siempre que se respeten las normativas locales.
-- Prototipado rápido de agentes conversacionales: su compatibilidad con tool calling y razonamiento multi-paso permite construir asistentes que consultan APIs o bases de datos, ejecutan acciones y explican los resultados.
+- Investigación sobre alineación y abliteración: permite estudiar el comportamiento de un modelo con las direcciones de rechazo ablacionadas manteniendo una divergencia KL baja (0,0244), útil para analizar qué se pierde y qué se conserva tras el decensurado.
+- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa que el modelo original rechazaría por contenido sensible, con la ventaja de que el modelo conserva el 83,42 % de MMLU del original.
+- Evaluación comparativa de cuantizaciones NVFP4: sirve como banco de pruebas para medir la degradación de calidad de NVFP4 frente a FP16/BF16 en un modelo de 27B con MTP.
+- Despliegue en hardware con VRAM limitada: al ser GGUF NVFP4 de 37,5 GB de repo, puede ejecutarse en GPUs de consumo alto o en configuraciones multi-GPU donde el modelo en BF16 no cabría.
+- Procesamiento multimodal de documentos: al soportar image-text-to-text, puede extraer y razonar sobre información de imágenes y texto combinados en pipelines de análisis documental.
+- Benchmarking de decodificación especulativa: los 15 tensores MTP intactos permiten medir la aceleración real de MTP en inferencia GGUF frente a variantes sin MTP.
+- Prototipado de asistentes conversacionales de dominio abierto donde las respuestas de evasión del modelo alineado resultan contraproducentes.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye resultados de benchmarks específicos para esta versión desensurada. Sin embargo, proporciona datos comparativos con el modelo original:
+Datos publicados por el autor en la model card (evaluación propia, no verificación independiente):
 
-| Metrica | Modelo desensurado | Qwen3.8-27B original |
+| Metrica | Este modelo | Modelo original (Qwen/Qwen3.8-27B) |
 |---|---|---|
-| Tasa de rechazo (sobre 100 prompts) | 3/100 | 91/100 |
-| Divergencia KL | 0,0244 | 0 (por definicion) |
-| MMLU (accuracy) | No medido | 83,42 % (5857/7021 correctas) |
+| Divergencia KL | 0,0244 | 0 (por definición) |
+| Rechazos | 3/100 | 91/100 |
+| MMLU (accuracy global) | no disponible para esta variante | 0,8342 (5857/7021) |
 
-El valor de MMLU corresponde al modelo original, no a esta variante, por lo que no se puede afirmar que el rendimiento en conocimiento general se mantenga exactamente. La baja divergencia KL sugiere que la degradación es mínima, pero no hay datos propios.
+Desglose MMLU del original reportado por el autor (parcial): professional_law 0,7261; moral_scenarios 0,7127; miscellaneous 0,9008; professional_psychology 0,8956; high_school_psychology 0,9667; high_school_macroeconomics 0,9036; elementary_mathematics 0,8152; moral_disputes 0,8391; prehistory 0,8837; philosophy 0,8553; high_school_biology 0,9539; professional_accounting 0,7133; clinical_knowledge 0,9000; high_school_microeconomics 0,9485; nutrition 0,8815; professional_medicine 0,8881; conceptual_physics 0,8906.
+
+No se han publicado resultados de benchmarks de esta variante NVFP4 GGUF en la información disponible. No hay datos de HumanEval, GSM8K ni de rendimiento de throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con cuantización NVFP4 (4 bits), los pesos ocupan aproximadamente 13,7 GB (27,3 B × 0,5 bytes). Añadiendo overhead de contexto y activaciones, se recomienda al menos 16 GB de VRAM para inferencia básica.
-- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB), A100 (40 GB) o H100 (80 GB). En GPUs con 16 GB puede funcionar con contexto reducido.
-- Compatibilidad con consumer GPU: sí, una RTX 4090 o 4080 puede ejecutar el modelo sin problemas.
-- Opciones de despliegue: al ser formato GGUF, es compatible con llama.cpp, Ollama, LM Studio y otros motores que soporten GGUF. También se puede usar con vLLM si se convierte a safetensors (aunque el repo solo ofrece GGUF).
-- Latencia y throughput: no se dispone de datos medidos. El MTP preservado debería reducir la latencia de decodificación, pero no hay cifras oficiales.
+- VRAM estimada: el repo ocupa 37,5 GB, por lo que la inferencia NVFP4 requiere aproximadamente 38-42 GB de VRAM considerando overhead de contexto y caché KV.
+- GPU recomendadas: A100 80 GB, H100 80 GB, RTX 6000 Ada (48 GB), L40S (48 GB) o configuraciones multi-GPU.
+- Consumer GPU: no cabe en una RTX 4090 (24 GB) ni en una RTX 5090 (32 GB) en una sola unidad; requiere offload a RAM o multi-GPU.
+- Opciones de despliegue: llama.cpp y sus derivados (Ollama, LM Studio) para GGUF; el soporte de NVFP4 depende de la versión de llama.cpp y del backend CUDA. vLLM y TGI no soportan NVFP4 GGUF de forma nativa según la información disponible.
+- Latencia y throughput: no disponibles. La presencia de MTP puede mejorar el throughput en decodificación especulativa, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.8-27B (original) | 27,3 B | No disponible | Apache 2.0 | safetensors | Modelo base con censura estandar |
-| Este modelo (desensurado NVFP4) | 27,3 B | No disponible | Apache 2.0 | GGUF (NVFP4) | 97 % menos rechazos, MTP preservado |
-| Qwen3.8-27B-Uncensored-GGUF (orcrouter) | 27,3 B | 262 K (segun blog) | Apache 2.0 | GGUF (F16 y 12 cuantizaciones) | Otra variante desensurada, no relacionada con llmfan46 |
+| Este modelo (NVFP4 GGUF) | 27,3B | no disponible | Apache 2.0 | GGUF NVFP4 | Decensurado, MTP preservado, multimodal |
+| Qwen/Qwen3.8-27B | 27,3B | no disponible | Apache 2.0 | safetensors | Original alineado, MMLU 83,42 % |
+| llmfan46/Qwen3.8-27B-Uncensored-Heretic-Native-MTP-Preserved-v1 | 27,3B | no disponible | Apache 2.0 | safetensors | Modelo base decensurado en BF16/FP16 |
 
-No se dispone de datos de rendimiento comparativos entre estas variantes. La principal diferencia es la técnica de abliteration utilizada y el formato de distribución.
+No se dispone de información sobre otros modelos comparables de la misma categoría (abliterated de 27B) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos y alucinaciones: al eliminar la censura, el modelo puede generar contenido sesgado, ofensivo o factualmente incorrecto con mayor facilidad, ya que no tiene mecanismos de rechazo que mitiguen respuestas problemáticas.
-- Riesgo de contenido inapropiado: la ausencia de filtros puede producir salidas que violen normativas locales o políticas de uso, especialmente en entornos comerciales o públicos.
-- Sin datos de rendimiento propios: no hay benchmarks de MMLU, HumanEval u otros para esta variante, solo la divergencia KL y la tasa de rechazo. La calidad real en tareas específicas no está verificada.
-- Contexto limitado: no se especifica la longitud de contexto soportada en esta cuantización; puede ser menor que la del modelo original.
-- Dependencia del hardware: la cuantización NVFP4 requiere soporte de hardware NVIDIA (Ampere o posterior) para aprovechar al máximo la aceleración; en otras GPUs puede funcionar con menor eficiencia.
-- Licencia Apache 2.0: permite uso comercial, pero el contenido generado puede no ser apto para todos los públicos; el usuario es responsable del uso que haga del modelo.
+- Modelo decensurado: elimina deliberadamente las direcciones de rechazo, por lo que puede generar contenido sensible, ofensivo o inapropiado. No es apto para aplicaciones de cara al público sin filtros externos.
+- La evaluación de rechazos (3/100) y KL (0,0244) es del autor, sin verificación independiente.
+- La cuantización NVFP4 introduce pérdida de precisión adicional respecto al modelo decensurado en BF16; no se han publicado mediciones de degradación para esta variante.
+- Idiomas soportados no documentados; el comportamiento multilingüe puede diferir del original.
+- Longitud de contexto no documentada en la información disponible.
+- Soporte de tool calling y agentes no confirmado.
+- Licencia Apache 2.0 permite uso comercial, pero el contenido generado puede violar políticas de plataformas o legislación según el caso de uso.
+- El autor advierte que ha alcanzado el límite de almacenamiento gratuito de Hugging Face y que la disponibilidad futura de sus modelos no está garantizada.
+- Riesgo de alucinación inherente a modelos de 27B; la ablación puede alterar comportamientos de calibración no medidos.
 
 ## Enlaces
 
-- [Modelo en Hugging Face (este repo)](https://huggingface.co/llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved-NVFP4-GGUF)
-- [Modelo base desensurado (safetensors)](https://huggingface.co/llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved)
-- [Modelo original Qwen3.8-27B](https://huggingface.co/Qwen/Qwen3.8-27B)
-- [Proyecto Heretic](https://heretic-project.org/)
-- [Blog sobre Magnitude-Preserving Orthogonal Ablation (MPOA)](https://huggingface.co/blog/grimjim/norm-preserving-biprojected-abliteration)
-- [Blog de orcarouter sobre una variante uncensored de Qwen3.8-27B](https://www.orcarouter.ai/blog/qwen-3-8-27b-uncensored-gguf)
-- [Repositorio oficial de Qwen3.8-27B en GitHub](https://github.com/AlibabaCloud-Official/Qwen3.8-27B)
+- Modelo en Hugging Face: https://huggingface.co/llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved-NVFP4-GGUF
+- Modelo base decensurado: https://huggingface.co/llmfan46/Qwen3.8-27B-Ultra-Uncensored-Heretic-Native-MTP-Preserved
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Proyecto Heretic: https://heretic-project.org/
+- Blog sobre MPOA (Norm-Preserving Biprojected Abliteration): https://huggingface.co/blog/grimjim/norm-preserving-biprojected-abliteration
+- Apoyo al autor (Ko-fi): https://ko-fi.com/llmfan46

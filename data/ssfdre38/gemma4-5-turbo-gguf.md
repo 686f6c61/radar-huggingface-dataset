@@ -2,111 +2,109 @@
 
 ## Resumen
 
-Gemma 4.5 Turbo es una familia de modelos derivados de Google Gemma 4, publicada por el usuario ssfdre38 en Hugging Face bajo licencia Apache 2.0. No se trata de un modelo entrenado desde cero, sino de una reoptimización algebraica de los pesos BF16 originales de cuatro variantes de Gemma 4 (E2B, E4B, 26B-A4B y 31B) antes de su cuantización a IQ4_XS. El objetivo es reducir la perplejidad, el tamaño en disco y los requisitos de memoria, preservando la multimodalidad (visión) y el modo de razonamiento (thinking) del modelo base.
+Gemma 4.5 Turbo es una familia de modelos cuantizados en formato GGUF derivada de los Gemma 4 de Google (referencias `gemma-4-E2B-it`, `gemma-4-E4B-it`, `gemma-4-26B-A4B-it` y `gemma-4-31B-it`), publicada por el usuario `ssfdre38` bajo licencia Apache 2.0. No es un modelo entrenado desde cero: es una reempaquetado y optimización algebraica de los pesos originales en BF16 antes de aplicar la cuantización `IQ4_XS`, mediante la herramienta propia `haven-bake` (C++20, AVX2). El objetivo es reducir el peso en disco, eliminar tensores muertos y mitigar los "acantilados" de cuantización a 4 bits que afectan a Gemma 4 cuando se cuantiza de forma ingenua.
 
-El autor emplea una herramienta propia en C++20 con kernels AVX2, `haven-bake`, que elimina tensores muertos de KV compartida, pliega escalas del router MoE e incrusta rotaciones de Hadamard (QuaRot R2 y FWHT por bloques) directamente en los pesos, sin reentrenamiento. El resultado son ficheros GGUF compatibles con Ollama y llama.cpp, además de una edición "Turbo" nativa que requiere el runtime haven-cpp para explotar las transformaciones adicionales.
+La familia cubre cuatro escalas: dos modelos pequeños densos (E2B y E4B), un modelo MoE de 26B con 4B activos (26B-A4B) y un denso de 31B. Todos preservan el codificador de visión multimodal (`mmproj`) y el modo "thinking". El modelo base más grande listado tiene 25.233.142.046 parámetros reales en safetensors (25,2B), coherente con el 26B-A4B MoE.
 
-Los modelos cubren desde un E2B de aproximadamente 4 GiB hasta un 31B denso de 16,82 GiB, pasando por un MoE de 26B con 4B activos. El repo completo ocupa 105,3 GB e incluye pesos multimodales (mmproj) para todos los tamaños. La propuesta es relevante para despliegues en CPU sin GPU, donde la reducción de perplejidad y de huella de memoria a igual cuantización tiene impacto directo en coste y latencia.
+La relevancia actual radica en que ofrece inferencia multimodal en CPU y GPU de gama media con pesos que caben desde 3,99 GiB (E2B) hasta 16,82 GiB (31B), con mejoras de perplejidad verificadas frente a la cuantización estándar (hasta -0,882 PPL en el 26B-A4B) y compatibilidad directa con Ollama, llama.cpp y haven-cpp. Es una opción práctica para desplegar modelos tipo Gemma 4 en hardware limitado sin renunciar a visión ni a razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4 (variantes densas E2B, E4B y 31B; MoE en 26B-A4B), con encoder de visión multimodal |
-| Parametros totales | 25.233.142.046 (dato del repo safetensors; corresponde a la variante 26B-A4B) |
-| Parametros activos | Aproximadamente 4B en la variante 26B-A4B (MoE); no disponible para el resto |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ4_XS (principal); pesos fuente en BF16 |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer (Gemma 4), variantes densas y MoE; atención con SWA y capas shared-KV en E2B/E4B |
+| Parametros totales | 25.233.142.046 (modelo base 26B-A4B); familia: E2B, E4B, 26B-A4B, 31B |
+| Parametros activos | 4B en la variante 26B-A4B (MoE); no disponible para el resto |
+| Longitud de contexto | no disponible (los benchmarks usan `n_ctx=512` y `num_ctx=2048`) |
+| Tipos de cuantizacion | IQ4_XS (4 bits); pesos fuente en BF16 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (texto y mmproj multimodal); fuente BF16 |
+| Formato de pesos | GGUF (texto + `mmproj` multimodal); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La familia se construye sobre los pesos BF16 sin cuantizar de cuatro modelos Gemma 4: E2B, E4B, 26B-A4B (MoE con aproximadamente 4B activos) y 31B denso. No hay entrenamiento nuevo: todas las modificaciones son transformaciones lineales exactas aplicadas antes de la cuantización IQ4_XS. Gemma 4 introduce particularidades que degradan la cuantización ingenua a 4 bits: tensores placeholder de KV compartida sin uso (60 en E2B, 54 en E4B), escalas separadas del router MoE (`ffn_gate_inp.scale` y `ffn_down_exps.scale`) y gammas de RMSNorm con valores de hasta 450x–900x que provocan clipping severo en bloques de 4 bits.
+La familia sigue la arquitectura Gemma 4 de Google, con variantes densas (E2B, E4B, 31B) y una variante Mixture-of-Experts (26B-A4B con 4B activos). Gemma 4 introduce particularidades que complican la cuantización: tensores placeholder shared-KV muertos en E2B (20 capas, 60 tensores) y E4B (18 capas, 54 tensores), escalas separadas de router y expertos en el MoE (`ffn_gate_inp.scale`, `ffn_down_exps.scale`), y gammas de RMSNorm aprendidas que alcanzan valores de 450x a 900x, generando outliers que degradan la cuantización a 4 bits.
 
-`haven-bake` resuelve estos problemas en tres frentes. Primero, elimina los tensores muertos de KV compartida. Segundo, pliega las escalas del router MoE en los pesos. Tercero, incrusta una rotación de Hadamard QuaRot R2 sobre la dimensión de cabeza (V → O) en las capas SWA de E4B (24/24), 26B-A4B (25/30, omitiendo 5 capas `k_eq_v`) y 31B (50/60, omitiendo 10 capas `k_eq_v`); como el V-RMSNorm de Gemma 4 no tiene parámetros y H es ortogonal, la rotación se cancela en tiempo de ejecución con coste cero. En E2B se optó por `--no-r2` por geometría de una sola cabeza KV. La edición Turbo nativa añade además una FWHT ortogonal por bloques de 256/64 en Q/K/V, FFN y proyecciones MoE, despachada por kernels AVX2 de haven-cpp, que reduce los crest factors y los cliffs de activación en un factor de 16.
+El autor no entrena el modelo: aplica una optimización algebraica exacta sobre los pesos BF16 originales con `haven-bake` antes de cuantizar a `IQ4_XS`. Las transformaciones incluyen eliminación de tensores muertos, plegado de escalas MoE en los pesos, y una rotación de Hadamard QuaRot R2 sobre la dimensión de cabeza (`V → O`) en las capas SWA (24/24 en E4B, 25/30 en 26B-A4B, 50/60 en 31B, saltando capas `k_eq_v`). Como la V-RMSNorm de Gemma 4 no tiene parámetros y la matriz de Hadamard es ortogonal, la rotación se cancela en tiempo de ejecución con coste cero. La edición "Turbo" nativa añade además una transformada rápida de Walsh-Hadamard (FWHT) por bloques de 256/64 sobre proyecciones Q/K/V, FFN y MoE, que aplana los crest factors y reduce la divergencia KL frente a BF16 entre un 19% y un 44%. No se documentan datos de entrenamiento (tokens, composición, RLHF/DPO) porque el modelo hereda los del Gemma 4 original, no disponibles en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Razonamiento con modo thinking preservado (según la model card).
-- Comprensión de imágenes mediante encoder de visión multimodal incluido en todos los tamaños.
-- Inferencia en CPU sin GPU mediante kernels AVX2.
-- Compatibilidad con Ollama, llama.cpp y haven-cpp en la edición Stock.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponibles en la información proporcionada.
-- Cobertura multilingüe: no disponible.
+- Generación de texto conversacional y razonamiento con modo "thinking" preservado.
+- Comprensión de imágenes (visión multimodal) mediante el codificador `mmproj` incluido en todos los tags de Ollama.
+- Inferencia en CPU pura (verificada en Intel Xeon E-2236 sin GPU) y en GPU NVIDIA (L4 24 GB, 100% residente en VRAM para las cuatro tallas).
+- Aceleración en TPU Google Cloud v6e Trillium (hasta 18.512 tok/s reportados).
+- Compatibilidad con tool calling / function calling: no disponible explícitamente en la información.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente.
+- Capacidades multilingües: no disponible.
+- Despliegue out-of-the-box en Ollama, llama.cpp y haven-cpp con el modo `--mode stock`.
 
 ## Casos de uso
 
-- Inferencia en CPU sin GPU: los cuatro tamaños están verificados en un Intel Xeon E-2236 de 6 núcleos sin GPU, con throughput de decodificación entre 1,80 y 18,89 tok/s según tamaño, lo que permite desplegar en servidores sin acelerador.
-- Asistentes conversacionales en local: la variante E4B (5,63 GiB) ofrece un equilibrio entre calidad (PPL 5,9685) y huella de memoria, adecuada para escritorios con 10 GB de RAM o más.
-- Procesamiento de documentos con imagen: el encoder multimodal incluido permite tareas de descripción y análisis de imágenes directamente con `ollama run ... "describe this image" /ruta/imagen.jpg`.
-- Despliegue en entornos con restricciones de memoria: la variante 26B-A4B MoE ocupa 14,21 GiB y activa solo aproximadamente 4B parámetros, lo que reduce el coste por token frente a un denso de tamaño comparable.
-- Prototipado e investigación sobre cuantización: los pesos permiten reproducir y comparar las transformaciones de Hadamard y el plegado de escalas frente al modelo base, útil para estudiar el impacto de QuaRot y FWHT en perplejidad.
-- Servicio de razonamiento de mayor calidad en CPU: la variante 31B densa (16,82 GiB, PPL 10,9936) es la de mayor calidad de la familia, aunque su decodificación cae a 1,80 tok/s en el hardware de referencia, por lo que se orienta a cargas por lotes o de baja concurrencia.
-- Integración en pipelines con Ollama: los tags publicados permiten sustituir directamente el modelo base en flujos existentes sin cambios de runtime, manteniendo compatibilidad con la API de Ollama.
+- Asistente multimodal en local: usar `ollama run ssfdre38/gemma4.5-turbo "describe this image" /ruta/imagen.jpg` para describir o analizar imágenes en un portátil o servidor sin GPU, gracias a los 3,99-5,63 GiB de los modelos E2B/E4B.
+- Procesamiento de documentos con OCR semántico: el codificador de visión permite extraer información de capturas, facturas o diagramas en pipelines por lotes ejecutados en CPU, donde el 26B-A4B ofrece mayor calidad con 14,21 GiB.
+- Chat de atención al cliente en entornos con recursos limitados: los modelos E4B (9,93 tok/s de decode en CPU) permiten servir conversaciones multi-turno en servidores modestos sin GPU dedicada.
+- Prototipado rápido en estaciones de trabajo: el tag `:latest` (E4B) arranca en Ollama con un solo comando, ideal para validar ideas de producto antes de escalar a modelos mayores.
+- Inferencia en GPU de gama media: el 31B denso (16,82 GiB) cabe en una NVIDIA L4 de 24 GB y permite ejecutar el modelo insignia con visión y thinking en una sola tarjeta.
+- Despliegue en TPU para serving de alto throughput: la edición Turbo nativa con FWHT se alinea con la cuantización W8A8 INT8 de TPU v6e, alcanzando hasta 18.512 tok/s en escenarios de alto volumen.
+- Investigación en cuantización: los scripts `haven-bake` y `merge_g45_mmproj.py` permiten reproducir y auditar las transformaciones algebraicas sobre los pesos BF16 de Gemma 4.
 
 ## Benchmarks y rendimiento
 
-Perplejidad medida con `llama-perplexity` en CPU (Intel Xeon E-2236, 6C/12T, AVX2), `n_ctx=512`, `t=12`:
+Perplejidad en CPU (llama-perplexity, `n_ctx=512`, Intel Xeon E-2236, 6C/12T, AVX2):
 
 | Modelo | PPL original gemma4-turbo | PPL Gemma 4.5 Stock | Mejora | GGUF texto | GGUF multimodal |
 |---|---|---|---|---|---|
-| E2B | 8,6825 | 8,6825 | 0,0000 (solo eliminación de KV muerta) | 3,07 GiB | 3,99 GiB |
+| E2B | 8,6825 | 8,6825 | 0,0000 (60 KV muertos eliminados) | 3,07 GiB | 3,99 GiB |
 | E4B | 6,2341 | 5,9685 | -0,266 | 4,71 GiB | 5,63 GiB |
 | 26B-A4B MoE | 33,9742 | 33,0918 | -0,882 | 13,10 GiB | 14,21 GiB |
-| 31B denso | 11,7080 | 10,9936 | -0,714 | 15,70 GiB | 16,82 GiB |
+| 31B Dense | 11,7080 | 10,9936 | -0,714 | 15,70 GiB | 16,82 GiB |
 
-Throughput en Ollama sobre CPU (Xeon E-2236, `think: false`, `num_ctx: 2048`):
+Throughput en Ollama CPU (`POST /api/chat`, `think: false`, `num_ctx: 2048`):
 
-| Tag | Tamaño | Prefill (tok/s) | Decode (tok/s) |
+| Tag Ollama | Tamano | Prefill (tok/s) | Decode (tok/s) |
 |---|---|---|---|
-| e2b | 4,3 GB | 116,91 | 18,89 |
-| e4b (latest) | 6,0 GB | 61,65 | 9,93 |
-| 26b | 15 GB | 55,29 | 11,63 |
-| 31b | 18 GB | 8,81 | 1,80 |
+| `:e2b` | 4,3 GB | 116,91 | 18,89 |
+| `:e4b` (`:latest`) | 6,0 GB | 61,65 | 9,93 |
+| `:26b` | 15 GB | 55,29 | 11,63 |
+| `:31b` | 18 GB | 8,81 | 1,80 |
 
-La edición Turbo nativa (haven-cpp) reporta, frente a los maestros BF16 sin cuantizar, una reducción de la divergencia KL del 19% al 44%, aunque la tabla completa de resultados está truncada en la información disponible. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks de capacidad en la información proporcionada.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia (IQ4_XS): E2B 3,99 GiB; E4B 5,63 GiB; 26B-A4B 14,21 GiB; 31B 16,82 GiB (todos con mmproj multimodal).
-- RAM mínima recomendada por el autor: 8 GB+ para E2B, 10 GB+ para E4B. Para 26B y 31B no se indica cifra explícita, pero el tamaño de fichero marca un mínimo práctico de 16 y 18 GB respectivamente.
-- GPU recomendadas: no disponible. El autor valida exclusivamente en CPU (Intel Xeon E-2236, AVX2) y no publica cifras para A100, H100 o RTX 4090.
-- Compatibilidad con GPU de consumo: no verificada en la información disponible; el foco del proyecto es inferencia en CPU.
-- Opciones de despliegue: Ollama (tags oficiales), llama.cpp (edición Stock), haven-cpp (edición Turbo nativa con kernels AVX2).
-- Latencia y throughput: ver tabla de la sección anterior; en el hardware de referencia, la decodificación va de 18,89 tok/s (E2B) a 1,80 tok/s (31B).
+- VRAM/RAM estimada: E2B 3,99 GiB (8 GB+ RAM), E4B 5,63 GiB (10 GB+ RAM), 26B-A4B 14,21 GiB, 31B 16,82 GiB.
+- GPU recomendadas: NVIDIA L4 24 GB verificada con las cuatro tallas al 100% en VRAM; GPUs consumer de 8-16 GB pueden alojar E2B, E4B y potencialmente el 26B-A4B con offload parcial.
+- Cabe en GPU consumer: sí para E2B y E4B en tarjetas de 8 GB o más; el 31B requiere 24 GB para residencia completa.
+- Opciones de despliegue: Ollama, llama.cpp, haven-cpp (AVX2 CPU y OpenXLA PJRT TPU) y endpoints compatibles.
+- Latencia/throughput: verificado en CPU con 116,91 tok/s de prefill y 18,89 tok/s de decode en E2B; en TPU v6e Trillium hasta 18.512 tok/s (condiciones no detalladas).
+- Aceleración TPU: Google Cloud TPU v6e Trillium soportada por la edición Turbo nativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PPL (referencia) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Gemma 4.5 Turbo E4B (este repo) | ~4B denso | No disponible | 5,9685 | Apache 2.0 | GGUF en HF, Ollama |
-| Gemma 4 E4B original (base) | ~4B denso | No disponible | 6,2341 (IQ4_XS naive) | Apache 2.0 | Pesos originales de Google |
-| Gemma 4.5 Turbo 26B-A4B (este repo) | 26B totales / ~4B activos | No disponible | 33,0918 | Apache 2.0 | GGUF en HF, Ollama |
-| Gemma 4.5 Turbo 31B (este repo) | 31B densos | No disponible | 10,9936 | Apache 2.0 | GGUF en HF, Ollama |
+| Gemma 4.5 Turbo (este) | 25,2B (26B-A4B MoE) | no disponible | Apache 2.0 | GGUF IQ4_XS | Optimización algebraica, multimodal, CPU/GPU/TPU |
+| Gemma 4 original (Google) | E2B, E4B, 26B-A4B, 31B | no disponible | Apache 2.0 | BF16 safetensors | Pesos sin optimizar; mayor huella y PPL superior en 4 bits |
+| gemma4-turbo (cuantización estándar) | mismas tallas | no disponible | Apache 2.0 | GGUF IQ4_XS | Referencia de PPL; peor rendimiento en E4B/26B/31B |
 
-No se dispone de datos de benchmarks de capacidad que permitan comparar con alternativas de otros fabricantes (Llama, Qwen, Mistral) en la información proporcionada.
+No se dispone de datos de benchmarks estándar para comparar con alternativas de otros fabricantes (Llama, Qwen, Mistral) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El proyecto no entrena ni ajusta el modelo: cualquier sesgo, alucinación o limitación de conocimiento de Gemma 4 se hereda íntegramente.
-- La model card no documenta sesgos específicos, comportamiento multilingüe ni tasas de alucinación; no disponible.
-- La longitud de contexto no se especifica en la información proporcionada, lo que impide planificar cargas con ventanas largas.
-- Los benchmarks publicados son de perplejidad sobre un conjunto de calibración propio (`calibration_data.txt`) y de throughput en un único hardware; no son comparables con evaluaciones estándar de capacidad.
-- La edición Turbo nativa requiere el runtime haven-cpp con kernels AVX2; no funciona en llama.cpp ni Ollama estándar. La edición Stock sí es compatible con ambos.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay validación independiente de la comunidad.
-- El repo ocupa 105,3 GB al incluir las cuatro variantes en formato texto y multimodal; conviene descargar solo el tag necesario.
-- Aunque la licencia declarada es Apache 2.0, los pesos derivan de Gemma 4 de Google; conviene verificar los términos del modelo base antes de un uso comercial a gran escala.
-- La información de la model card está truncada en la sección de benchmarks de haven-cpp, por lo que los datos de reducción de KL no se pueden reproducir completamente.
+- Es una cuantización, no un modelo nuevo: hereda los sesgos y limitaciones del Gemma 4 original de Google, no documentados aquí.
+- Riesgo de alucinación inherente a los modelos de lenguaje; el modo "thinking" no elimina este riesgo.
+- La ventana de contexto real no está documentada; los benchmarks usan 512 y 2048 tokens, por lo que no se garantiza un contexto largo.
+- Idiomas soportados no disponibles; no se puede confirmar cobertura multilingüe más allá de la del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar los términos del Gemma 4 original de Google para el modelo base.
+- La edición Turbo nativa requiere `haven-cpp` para aprovechar las transformaciones FWHT; en Ollama/llama.cpp solo funciona la edición Stock.
+- El tag `:31b` muestra un decode de solo 1,80 tok/s en CPU, lo que lo hace poco práctico para uso interactivo sin GPU.
+- El repositorio tiene 122,2 GB y 0 likes, con 5.110 descargas; la madurez y el soporte de la comunidad son limitados.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ssfdre38/gemma4.5-turbo-gguf
-- Repositorio haven-cpp: https://github.com/Haven-AI-Companion/haven-cpp
-- Modelo base Gemma 4 26B-A4B: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Modelo base Gemma 4 E2B: https://huggingface.co/google/gemma-4-E2B-it
-- Modelo base Gemma 4 E4B: https://huggingface.co/google/gemma-4-E4B-it
-- Modelo base Gemma 4 31B: https://huggingface.co/google/gemma-4-31B-it
+- Hugging Face: https://huggingface.co/ssfdre38/gemma4.5-turbo-gguf
+- Repositorio haven-cpp: https://github.com/ssfdre38/haven-cpp
+- Modelo base (26B-A4B): https://huggingface.co/google/gemma-4-26B-A4B-it
+- Modelo base (E2B): https://huggingface.co/google/gemma-4-E2B-it
+- Modelo base (E4B): https://huggingface.co/google/gemma-4-E4B-it
+- Modelo base (31B): https://huggingface.co/google/gemma-4-31B-it

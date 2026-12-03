@@ -5,7 +5,7 @@
   "author": "OneScience-Group",
   "url": "https://huggingface.co/OneScience-Group/NOTS-DarcyFlowRate",
   "created_at": "2026-10-29T16:29:18.000Z",
-  "updated_at": "2026-10-29T16:29:34.000Z",
+  "updated_at": "2026-12-02T07:51:02.000Z",
   "license": "other",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 27,
+  "downloads_30d": 21,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

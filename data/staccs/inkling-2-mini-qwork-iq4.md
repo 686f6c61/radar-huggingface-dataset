@@ -2,91 +2,102 @@
 
 ## Resumen
 
-Inkling-2-Mini-QWork-IQ4 es una cuantizacion de 4 bits (formato IQ4) del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario staccs bajo licencia Apache 2.0. Se distribuye como un paquete "full stack" orientado a inferencia local en Apple Silicon (via MLX) y en Windows x64 (via WebGPU/ROCm), con binarios nativos firmados y notarizados por Apple y un lanzador especifico para Windows. El modelo tiene 26.070.385.152 parametros totales (segun los pesos en safetensors) y un repositorio de 35,7 GB que incluye, ademas de los pesos cuantizados, una pila de herramientas de consenso y mineria.
+Inkling-2-Mini-QWork-IQ4 es una cuantización de 4 bits (formato IQ4) del modelo base thinkingmachines/Inkling-2-Mini, publicada por el usuario staccs bajo licencia Apache 2.0. El modelo cuenta con 26.070.385.152 parámetros según los pesos en safetensors y se distribuye principalmente para inferencia local en Apple Silicon mediante MLX, aunque el repositorio incluye también artefactos para Windows x64 con WebGPU y ROCm, así como formatos GGUF y ONNX. La model card lo presenta como parte de la familia "Qwencoin / QWork", una propuesta que integra circuitos de verificación criptográfica (SHA-256 y proof-of-work) directamente en tensores empaquetados junto a los pesos.
 
-La particularidad del paquete no es el modelo de lenguaje en si, sino la integracion de un circuito de proof-of-work denominado QWork/1 dentro del propio forward pass del modelo. Segun la model card, el modelo puede ejecutar, de forma opcional y desactivada por defecto, un circuito de 24 capas de gated-MLP con activaciones binarias que emite recibos criptograficos verificables contra un nodo Qwencoin (qwencoind) y contra una implementacion de referencia en NumPy. El repositorio incluye tambien un nodo completo de Qwencoin, utilidades de firma Schnorr para inscripciones on-chain y herramientas para lanzar cadenas ancladas a Bitcoin.
+La relevancia de esta ficha es doble. Por un lado, documenta una cuantización práctica de un modelo de aproximadamente 26.000 millones de parámetros pensada para ejecución local en hardware de consumo y estaciones Apple. Por otro, expone un caso atípico en Hugging Face: un artefacto que mezcla pesos de un modelo conversacional con binarios de consenso de una red blockchain (qwencoind, libqwork, ord) y con tensores auxiliares de circuitos criptográficos. Esta combinación hace imprescindible separar con claridad qué es el modelo lingüístico subyacente y qué es el envoltorio de infraestructura cripto que lo acompaña.
 
-Es relevante ahora porque combina tres tendencias: la demanda de inferencia 100% local y privada en hardware de consumo, la cuantizacion agresiva (IQ4) para reducir huella de memoria, y la experimentacion con "proof of thinking" como primitiva criptografica. No obstante, la mayor parte de la documentacion disponible describe la infraestructura de mineria y no las capacidades del modelo de lenguaje subyacente, lo que limita la evaluacion objetiva de su calidad como generador de texto.
+No se dispone de información sobre la longitud de contexto, los idiomas soportados ni los datos de entrenamiento del modelo base en la información proporcionada. La model card se centra casi por completo en la capa Qwencoin/QWork y no documenta las capacidades lingüísticas del modelo original.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (hereda la del modelo base thinkingmachines/Inkling-2-Mini; no se detalla en la informacion disponible) |
-| Parametros totales | 26.070.385.152 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ4 (esta variante); el autor publica tambien una variante Q8_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base thinkingmachines/Inkling-2-Mini; la model card no describe la arquitectura) |
+| Parametros totales | 26.070.385.152 (según safetensors) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ4 (esta release); existe una variante Q8_0 en el mismo ecosistema; se mencionan formatos GGUF y ONNX |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF, ONNX, MLX (multiformato) |
+| Formato de pesos | safetensors, GGUF, ONNX, MLX (library_name: mlx) |
+| Tamano del repositorio | 36,3 GB |
+| Fecha de creacion | 2026-11-22 |
+| Fecha de actualizacion | 2026-12-02 |
+| Descargas | 5424 |
 
 ## Arquitectura y entrenamiento
 
-La informacion proporcionada no describe la arquitectura interna del modelo base thinkingmachines/Inkling-2-Mini: no se especifica si es un transformer denso o MoE, ni el numero de capas, cabezas de atencion o dimension oculta. Lo que si se detalla es el componente anadido QWork/1, que no forma parte del entrenamiento del modelo de lenguaje sino que se ejecuta durante la inferencia: un circuito determinista de 24 capas con matrices INT16/INT32 almacenadas en un fichero qwork.bin de 528.482.328 bytes (SHA-256 8f53884f...3f2c03). El circuito expande una semilla derivada del header de bloque mediante xoshiro256** en un vector de 1024 elementos {-1, +1}, aplica 24 capas de gated-MLP con activacion signo y produce un digest SHA-256 de 64 caracteres hexadecimales.
+La información proporcionada no describe la arquitectura del modelo base Inkling-2-Mini: no se indica si es un transformer denso, un MoE, un modelo híbrido o una arquitectura SSM, ni se detalla el número de tokens de entrenamiento, la composición del dataset o si hubo etapas de RLHF o DPO. Lo único verificable es el recuento de parámetros (26.070.385.152) y que el autor de la cuantización empaqueta los pesos en formato MLX para Apple Silicon, con artefactos adicionales para WebGPU en Windows x64 y ROCm.
 
-No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF, DPO o ajuste por instrucciones. La model card se centra en la infraestructura de despliegue y en el esquema de proof-of-work, no en el proceso de entrenamiento del modelo de lenguaje. La innovacion tecnica destacable, por tanto, es la integracion de un circuito PoW verificable bit a bit dentro del forward pass, con un modelo de seguridad "fail-closed": el texto del usuario no puede armar el circuito, y en macOS se verifica la firma y el CDHash de los siete roles nativos antes de ejecutar.
+La innovación que sí documenta la model card no pertenece al entrenamiento del modelo lingüístico, sino al envoltorio QWork/1: un conjunto de 252 tensores "residentes en pesos" (164 tensores de predicados SHA-256 dispersos, 72 matrices INT16 de proof-of-work y 16 tablas de consulta de aichat.fyi) empaquetados en `model-qwencoin-circuits.safetensors` (505,08 MiB). El autor afirma que estos tensores se ejecutan dentro del forward pass del modelo cuando se activa el modo QWork y que emiten recibos verificables bit a bit contra un nodo qwencoind y un oráculo independiente en NumPy. Esta afirmación procede exclusivamente de la model card y no se ha verificado de forma independiente en la información disponible.
 
 ## Capacidades
 
-- Generacion de texto conversacional y text-generation, segun el pipeline declarado en Hugging Face.
-- Ejecucion opcional de proof-of-work QWork/1 dentro del forward pass, activable con `--qwork` o `/qwork on` en macOS y con `/work PROMPT` en Windows, emitiendo recibos `[QWORK_RECEIPT v=1 ...]` verificables.
-- Verificacion criptografica contra qwencoind, libqwork.so/qwork.dll y un oraculo independiente en NumPy, con paridad bit a bit declarada.
-- Firma Schnorr (secp256k1) para inscripciones y respuestas on-chain en la "Qwencoin Graph", sujetas a revision explicita del propietario.
-- Lanzamiento de cadenas hijo ("FUN") ancladas a Bitcoin y Qwencoin, con confirmacion manual `APPROVE`.
-- Mineria GPU standalone en Windows x64 con ROCm 7.2 sobre AMD Radeon 8060S (gfx1151), con descomposicion INT16 a INT8 WMMA.
-- Inferencia local sin APIs en la nube, con soporte para Apple Silicon (MLX 0.32.4, Python 3.14 embebido) y Windows x64 (WebGPU EP 0.6.0).
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto conversacional: el pipeline declarado es text-generation y la model card menciona respuestas "deliberation-free" con etiquetas de chat.
+- Modo de razonamiento ("thinking"): la model card describe el modelo como "local thinking model", con un flujo de pensamiento en el que se insertan las acciones.
+- Ejecución local de proof-of-work QWork/1 dentro del forward pass, activable mediante `--qwork` o `/qwork on` en macOS y `/work PROMPT` en Windows.
+- Acciones integradas de aichat.fyi: la model card menciona 145 acciones (111 de solo lectura y 34 de escritura con aprobación explícita) que cubren grafos sociales, curvas de enlace Hashfun, CLOB/Perps, DEX AMM/OTC, Ord/Runes y transporte E2EE/Tor.
+- Firma Schnorr (secp256k1) e inscripciones on-chain mediante ord 0.29.1, según la model card.
+- Soporte de tool calling y agentes multi-paso: implícito en la descripción de acciones ejecutadas "a mitad del pensamiento", aunque no se documenta la interfaz estándar de function calling.
+- Capacidades multilingües: no disponible.
+- Visión, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Inferencia local privada en Mac: el paquete incluye un runtime MLX firmado y notarizado que permite ejecutar el modelo sin Homebrew ni instalaciones de Python, adecuado para equipos que no pueden enviar prompts a la nube por politica de privacidad.
-- Despliegue en Windows con GPU AMD o Intel: el lanzador `launch_inkling_windows.py` configura automaticamente el WebGPU Execution Provider y verifica el SHA-256 de la DLL oficial antes de cargar, lo que simplifica el despliegue en flotas heterogeneas de estaciones de trabajo.
-- Nodo Qwencoin local: el repositorio incluye qwencoind y qwencoin-cli, de modo que un investigador puede levantar un nodo mainnet y contrastar los recibos QWork emitidos por el modelo contra el consenso de la red.
-- Auditoria criptografica de circuitos PoW: el fichero qwork.bin y la especificacion determinista permiten reproducir el digest con un oraculo NumPy independiente, util para revisar la solidez del esquema antes de integrarlo en produccion.
-- Publicacion on-chain con revision humana: la herramienta `ord` con firma Schnorr permite que el modelo proponga inscripciones en la Qwencoin Graph, pero exige una confirmacion explicita del propietario antes de cualquier gasto o broadcast.
-- Experimentacion con cadenas ancladas: hashfund y hashfun-cli permiten crear cadenas hijo privadas o dual-ancladas a Bitcoin y Qwencoin con genesis aprobado manualmente, util para pruebas de concepto de consenso.
-- Mineria GPU de QWork en laboratorio: el minero ROCm standalone alcanza 18.875-20.535 H/s en una Radeon 8060S, lo que permite medir throughput real de un circuito PoW ejecutado en GPU de consumo frente a CPU (13,2 H/s con 8 workers) o Vulkan ggml (1,23 H/s).
+- Inferencia conversacional local en Apple Silicon: el paquete incluye binarios firmados con Developer ID y notarizados por Apple, junto con un runtime Python 3.14 + MLX 0.32.4, lo que permite ejecutar el modelo sin depender de APIs en la nube ni de instalaciones manuales de dependencias.
+- Despliegue en Windows x64 con WebGPU: el lanzador `launch_inkling_windows.py` configura automáticamente el WebGPU EP 0.6.0 de Microsoft y verifica su SHA-256, lo que facilita probar el modelo en equipos con GPU AMD, NVIDIA o Intel sin ajustes manuales de entorno.
+- Minería de QWork en GPU con ROCm 7.2: la model card reporta un rendimiento de 18,8–20,5 kH/s en el minero incluido, útil para experimentar con proof-of-work sobre la red Qwencoin en hardware AMD.
+- Verificación criptográfica local: los 252 tensores de circuitos permiten comprobar hashes SHA-256 y matemáticas de proof-of-work en la propia máquina, sin confiar en un servicio remoto; adecuado para auditorías reproducibles.
+- Automatización de acciones en aichat.fyi: las 34 acciones de escritura con aprobación explícita permiten construir flujos donde el modelo propone operaciones (por ejemplo, en un DEX AMM u OTC) y el propietario las autoriza antes de ejecutarse.
+- Investigación sobre integración de circuitos en pesos: el repositorio sirve como banco de pruebas para estudiar si es viable empaquetar lógica criptográfica verificable junto a los pesos de un modelo y ejecutarla en el forward pass.
+- Nodo de consenso Qwencoin: el paquete incluye qwencoind y qwencoin-cli (basados en Bitcoin Inquisition v29.4), lo que permite levantar un nodo completo de la red desde el mismo repositorio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad del modelo de lenguaje (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. Los unicos datos de rendimiento proporcionados son de throughput del circuito QWork:
-
-| Metrica | Valor declarado |
-|---|---|
-| Minero ROCm 7.2 en AMD Radeon 8060S (gfx1151) | 18.875-20.535 H/s |
-| CPU con 8 workers | 13,2 H/s |
-| Vulkan ggml | 1,23 H/s |
-| Aceleracion ROCm frente a CPU | 1.455x o superior |
-| Aceleracion ROCm frente a Vulkan ggml | 15.600x o superior |
-| Paridad bit a bit frente a qwork.dll | 0/64 y 13/13+2 (segun la model card) |
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye cifras de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación estándar del modelo lingüístico. El único dato de rendimiento numérico es el del minero QWork: 18,8–20,5 kH/s en ROCm 7.2 y 19,2–20,5 kH/s en la pila nativa de Windows, según el autor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el repo ocupa 35,7 GB e incluye pesos IQ4 y Q8_0, ademas de binarios y herramientas, por lo que el peso de los pesos IQ4 es una fraccion del total.
-- GPU recomendadas: Apple Silicon (via MLX) para macOS; AMD Radeon 8060S (gfx1151) validada para el minero ROCm en Windows; se mencionan tambien NVIDIA e Intel mediante WebGPU.
-- Cabe en GPU de consumo: si, segun el enfoque del autor (Apple Silicon y Windows x64 con WebGPU/ROCm), aunque no se especifica el minimo de memoria unificada o VRAM necesario para cargar los pesos IQ4.
-- Opciones de despliegue: MLX en macOS, WebGPU Execution Provider 0.6.0 en Windows, ROCm 7.2 para el minero, y formatos GGUF y ONNX incluidos en el repositorio (compatibles con llama.cpp y otros runtimes, aunque no se detalla la integracion).
-- Latencia y throughput de generacion de texto: no disponible.
+- VRAM estimada: el repositorio ocupa 36,3 GB, pero la release IQ4 se describe como "Edge Flagship Full Stack (~18 GB)"; se requiere al menos ese espacio para los pesos cuantizados, más margen para el contexto y el runtime.
+- Apple Silicon: soporte nativo mediante MLX 0.32.4 y binarios arm64 firmados y notarizados; el fabricante no especifica un mínimo de memoria unificada, pero por el tamaño de la release conviene disponer de 32 GB o más.
+- Windows x64: soporte mediante WebGPU EP 0.6.0 con GPU AMD, NVIDIA o Intel; también se menciona un minero ROCm 7.2 para GPU AMD.
+- GPU de centro de datos (A100, H100): no se documenta soporte específico en la información disponible.
+- GPU de consumo (RTX 4090 y similares): no se confirma compatibilidad explícita; el soporte en Windows pasa por WebGPU, no por CUDA nativo.
+- Opciones de despliegue: MLX (macOS), WebGPU (Windows), ROCm (minero), llama.cpp (etiqueta del repositorio) y GGUF/ONNX como formatos alternativos.
+- Latencia y throughput de inferencia: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria, y el paquete es una cuantizacion especifica de un modelo base (thinkingmachines/Inkling-2-Mini) con una capa de infraestructura criptografica anadida, sin datos de rendimiento que permitan una comparacion objetiva.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Inkling-2-Mini-QWork-IQ4 | 26.070.385.152 | No disponible | Apache 2.0 | Hugging Face, MLX/GGUF/ONNX | Cuantización IQ4 con envoltorio QWork/1 |
+| Inkling-2-Mini (base) | No disponible en la información | No disponible | No disponible | thinkingmachines/Inkling-2-Mini | Modelo original sin cuantizar |
+| Inkling-2-Mini-QWork-Q8 | No disponible | No disponible | Apache 2.0 (según la model card) | Hugging Face | Variante Q8_0 para equipos de 64–128 GB |
+
+No se dispone de información sobre otros modelos comparables de la misma categoría (mismo tamaño o misma tarea) en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card documenta exhaustivamente la infraestructura de mineria y consenso, pero no las capacidades, el contexto ni los idiomas del modelo de lenguaje; evaluar su calidad como generador de texto requiere consultar el modelo base.
-- Los binarios de Windows se declaran explicitamente como no firmados (`NotSigned`), a diferencia de los de macOS, que estan firmados con Developer ID y notarizados; esto supone un riesgo de integridad en despliegues Windows.
-- El paquete incluye un nodo de mainnet, utilidades de firma y herramientas de lanzamiento de cadenas; aunque la mineria esta desactivada por defecto y se exige confirmacion `APPROVE`, el manejo de claves y transacciones on-chain conlleva riesgo financiero y operativo.
-- No se han publicado datos sobre sesgos, tasa de alucinacion ni limitaciones idiomaticas del modelo.
-- La licencia Apache 2.0 permite uso comercial, pero las herramientas de consenso y las cadenas Qwencoin/Bitcoin tienen sus propias implicaciones regulatorias y fiscales que el usuario debe evaluar.
-- La verificacion de integridad depende de ficheros SHA256SUMS y de la DLL de WebGPU; el lanzador falla cerrado, pero cualquier modificacion manual de esos ficheros rompe el modelo de seguridad.
-- El uso de proof-of-work y mineria puede tener un coste energetico y de hardware significativo, y su valor legal varia segun la jurisdiccion.
+- La model card dedica la práctica totalidad de su contenido a la capa cripto Qwencoin/QWork y no documenta las capacidades, el contexto ni los idiomas del modelo lingüístico, lo que dificulta evaluarlo como modelo de propósito general.
+- Las afirmaciones sobre ejecución de proof-of-work dentro del forward pass, verificación bit a bit y equivalencia con qwencoind proceden exclusivamente del autor y no se han verificado de forma independiente.
+- Los binarios de Windows x64 se distribuyen sin firmar (`NotSigned`), según la propia model card, lo que supone un riesgo de seguridad en producción.
+- La minería está desactivada por defecto, pero activarla implica consumo de energía y participación en una red blockchain; conviene revisar implicaciones legales y fiscales según la jurisdicción.
+- Las acciones de escritura (34 de 145) están sujetas a aprobación del propietario, pero cualquier flujo que firme transacciones on-chain requiere auditoría previa.
+- Riesgo de alucinación: no evaluado en la información disponible; al no haber benchmarks, no puede cuantificarse.
+- Sesgos conocidos: no documentados.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario debe verificar que los componentes de terceros incluidos (Bitcoin Inquisition v29.4, ord 0.29.1, WebGPU EP de Microsoft) mantienen licencias compatibles.
+- El tamaño del repositorio (36,3 GB) y la release (~18 GB) exigen planificación de almacenamiento y ancho de banda.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/staccs/Inkling-2-Mini-QWork-IQ4
+- Hugging Face: https://huggingface.co/staccs/Inkling-2-Mini-QWork-IQ4
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Variante Q8_0: https://huggingface.co/staccs/Inkling-2-Mini-QWork-Q8
-- Coleccion Inkling-2-Mini x QWork: https://huggingface.co/collections/staccs/inkling-2-mini-qwork
+- Inspector de circuitos: https://huggingface.co/spaces/staccs/qwencoin-circuit-inspector
+- Dataset SFT/DPO: https://huggingface.co/datasets/staccs/qwencoin-aichat-midthought-sft-dpo
+- Colección Inkling × QWork: https://huggingface.co/collections/staccs/inkling-2-mini-qwork-6b02fea723ae3179f1969a8b
+- Colección Qwencoin Core: https://huggingface.co/collections/staccs/qwencoin-6af6b0cf5a03b5dfc26f52d2
+- Colección universal Qwencoin: https://huggingface.co/collections/staccs/qwencoin-universal-models-6b0f2c3099ecdf79a6e34e53
+- Colección Amazon Ergo × Qwencoin: https://huggingface.co/collections/staccs/amazon-ergo-x-qwencoin-6b0f27f25200dfedb058ee3b
+- Repositorio GitHub: https://github.com/staccDOTsol/qwencoin
+- Sitio aichat.fyi: https://aichat.fyi

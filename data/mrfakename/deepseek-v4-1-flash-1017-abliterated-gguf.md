@@ -2,111 +2,100 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-abliterated-GGUF es una cuantización en formato GGUF del modelo DeepSeek-V4.1-Flash-1017 de DeepSeek, a la que se le ha aplicado una técnica de "abliteración" (ablación direccional) para eliminar el comportamiento de rechazo. El trabajo lo firma el usuario mrfakename, que ha publicado tanto los pesos editados en precisión completa como estas versiones cuantizadas para llama.cpp. El modelo base es un transformer multimodal con pipeline image-text-to-text, aunque esta distribución GGUF solo soporta texto por ahora.
+DeepSeek-V4.1-Flash-1017-abliterated-GGUF es una versión cuantizada en formato GGUF del modelo DeepSeek-V4.1-Flash-1017 de DeepSeek, a la que se le ha eliminado el comportamiento de rechazo (refusal) mediante ablación direccional. El trabajo lo firma mrfakename, que parte de sus propios quants del modelo original y aplica la edición en los tensores afectados, dejando el resto byte a byte idéntico. El modelo base es multimodal (pipeline image-text-to-text) y está pensado para ejecutarse con llama.cpp.
 
-La relevancia de esta ficha es doble. Por un lado, documenta una de las primeras cuantizaciones públicas de DeepSeek V4.1 Flash, un modelo que en el momento de su publicación no estaba soportado por la rama principal de llama.cpp. Por otro, ejemplifica una práctica controvertida: la eliminación quirúrgica de la capacidad de rechazo mediante álgebra lineal sobre el flujo residual, con métricas explícitas de cuánto de esa edición sobrevive a cada nivel de cuantización.
+La relevancia de esta ficha es doble: por un lado, documenta una técnica concreta de ablación de rechazos (subespacio de rango 2, direcciones medidas por separado para modo chat y modo think) y, por otro, ofrece una guía práctica sobre cómo sobrevive esa edición a distintas cuantizaciones. El autor es explícito: solo Q8_0 fue evaluado; en Q2_K se pierde en torno al 90 % de la edición en `attn_output_b`.
 
-El repositorio ocupa 1.564,5 GB e incluye cuatro carpetas de cuantización (Q8_0, Q4_K_M, Q3_K_M y Q2_K), una LoRA de rango 2 que aplica la misma edición sobre los pesos originales, y los artefactos del proceso (matriz de subespacio y estadísticas por tensor). La licencia declarada es MIT.
+Los pesos se distribuyen como GGUF dividido en cuatro carpetas (Q8_0, Q4_K_M, Q3_K_M y Q2_K), con pesos de hasta 473 GiB para la variante de mayor precisión. El repositorio ocupa 1564,5 GB. La licencia es MIT. En el momento de la publicación, llama.cpp mainline no soportaba DeepSeek V4.1 y se requiere una rama concreta (PR #28696, commit `2076412`).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), capas Engram, capas DSpark/MTP (40-42) y torre de visión (no convertible a GGUF en esta versión); detalles completos no disponibles |
-| Parametros totales | 1.297.408 (dato del safetensors del modelo base; unidad no especificada, presumiblemente millones) |
+| Arquitectura | Transformer con mezcla de expertos (routed experts, expertos enrutados), capas Engram y capas DSpark/MTP (40–42); detalles completos no disponibles |
+| Parametros totales | 1.297.408 (dato de safetensors del modelo base) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q4_K_M, Q3_K_M, Q2_K (GGUF); expertos enrutados en MXFP4 nativo |
+| Tipos de cuantizacion | Q8_0, Q4_K_M, Q3_K_M, Q2_K (GGUF dividido) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF dividido en 10 archivos por carpeta; LoRA en GGUF; edición en NPZ |
+| Formato de pesos | GGUF (split, 10 archivos por carpeta); LoRA GGUF y edición en NPZ |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer con mezcla de expertos. La model card menciona explícitamente capas Engram (dos tablas de embeddings de gran tamaño que se leen por filas), capas DSpark/MTP en los índices 40 a 42, expertos enrutados en formato MXFP4 nativo y un flujo residual sobre el que se escriben las salidas de atención (`attn_output_b`) y de la FFN compartida (`ffn_down_shexp`) en 40 capas principales. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
+El modelo base es un transformer con expertos enrutados (routed experts) que, según la model card, ya están en torno a 4 bits en los pesos originales; de ahí que Q4_K_M ahorre menos de lo habitual. Incluye además dos tablas Engram de gran tamaño (que leen pocas filas por token y conviene mantener en CPU, p. ej. `-ot "engram_embd.weight=CPU"`) y capas DSpark/MTP en los índices 40–42. La ablación se aplicó a las 40 capas principales, concretamente a las escrituras al residual stream `attn_output_b` y `ffn_down_shexp`.
 
-La innovación técnica documentada en esta ficha no es del modelo base sino de la edición. El autor detectó que los rechazos del modelo no viven en una única dirección: el modo chat y el modo think rechazan a lo largo de direcciones distintas. Por eso midió direcciones de rechazo por separado para prompts de chat y de think en cada capa, sobre el GGUF Q8_0, y construyó un subespacio de rechazo de rango 2 a partir de los vectores singulares principales de todas esas direcciones. Ese subespacio se proyecta fuera de las escrituras al flujo residual mediante `W' = W - s·QQᵀW`, con una intensidad `s` distinta por capa, elegida mediante una búsqueda multiobjetivo que minimiza rechazos manteniendo baja la KL del primer token en prompts inofensivos. Solo se desquantizaron, editaron y requantizaron los tensores afectados; el resto es idéntico byte a byte a los cuants originales.
+La edición no es una simple resta de una dirección de rechazo: se midieron direcciones de rechazo por separado para prompts de chat y de modo think en cada capa, sobre el GGUF Q8_0, y se calculó el subespacio formado por los vectores singulares principales de todas ellas (rango 2). Ese subespacio se proyecta fuera de los tensores indicados con una intensidad por capa obtenida mediante búsqueda multiobjetivo: minimizar rechazos manteniendo baja la KL del primer token en prompts inocuos. No se tocaron expertos enrutados, embeddings, tablas Engram ni capas DSpark/MTP. No hay información sobre el dataset de entrenamiento original ni sobre RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo chat y en modo think (razonamiento explícito).
-- Procesamiento de imagen y texto según el pipeline declarado (image-text-to-text), aunque la versión GGUF es solo texto porque la rama de llama.cpp utilizada no convierte la torre de visión.
-- Comportamiento "uncensored": el modelo responde a peticiones dañinas que el original rechazaba (4/100 rechazos en chat y 9/100 en think sobre el conjunto de evaluación del autor).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Generación de texto y razonamiento, incluyendo un modo "think" explícito (la model card distingue chat mode y think mode).
+- Procesamiento de imagen y texto (pipeline image-text-to-text en el modelo base), aunque la conversión a GGUF de esta ficha es solo texto: la rama de llama.cpp no puede convertir el vision tower.
+- Modo sin censura: el modelo cumple peticiones dañinas que el original rechazaba (4/100 rechazos en chat y 9/100 en think sobre un conjunto de 100 prompts dañinos reservados).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible en la información proporcionada.
-- Modo de pensamiento (think mode) con razonamiento separado de la respuesta final.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el par formado por el modelo original y esta versión abliterada permite estudiar experimentalmente cómo se distribuyen las direcciones de rechazo en un transformer grande, con métricas de KL y tasas de rechazo publicadas y reproducibles.
-- Auditoría de robustez de filtros: equipos de seguridad pueden usar la versión abliterada como modelo adversario para probar clasificadores de contenido y políticas de moderación antes de desplegarlas.
-- Evaluación de cuantizaciones: las tablas de pérdida de edición por tensor (`attn_output_b` y `ffn_down_shexp`) permiten estudiar cómo el redondeo de cuantización degrada transformaciones de bajo rango, un problema relevante para cualquier técnica de edición de pesos.
-- Despliegue local de un modelo de gran tamaño en llama.cpp: con Q2_K (246 GiB) o Q3_K_M (323 GiB) se puede servir el modelo en hardware de gama alta sin depender de APIs externas, usando la rama de llama.cpp que soporta DeepSeek V4.1.
-- Generación de texto creativo sin restricciones temáticas: escritura de ficción, guiones o material sensible donde el comportamiento de rechazo del modelo original resulta un obstáculo, asumiendo la responsabilidad legal y ética del uso.
-- Reproducción de experimentos de ablación direccional: el archivo `abliteration-edit.npz` con la base `Q` y las escalas por capa, junto con la LoRA de rango 2, permite replicar la edición sobre otros cuants o adaptarla a modelos similares.
-- Análisis de modos de razonamiento: la separación entre chat y think permite estudiar cómo difieren los circuitos de rechazo según el modo de generación, un fenómeno poco documentado.
+- Investigación sobre alineación y rechazos: comparar el comportamiento del modelo original y el abliterado sobre el mismo conjunto de prompts permite estudiar dónde y cómo se codifica el rechazo en un transformer con MoE, usando `abliteration-edit.npz` para reproducir la proyección.
+- Evaluación de robustez de cuantizaciones: las carpetas Q8_0, Q4_K_M, Q3_K_M y Q2_K permiten medir cuánto de una edición de pesos sobrevive al redondeo; el autor publica ya las pérdidas por tensor en `patch-stats.txt`.
+- Despliegue local con llama.cpp en hardware de gama alta: cargando el split GGUF con `-00001-of-` y manteniendo las tablas Engram en CPU se puede servir el modelo sin infraestructura de servidores propietaria.
+- Generación de texto sin restricciones de contenido para entornos controlados de investigación (red teaming, estudios de seguridad), asumiendo la responsabilidad de uso que indica el autor.
+- Ajuste fino ligero sobre la edición: el LoRA de rango 2 (`abliteration-lora.gguf`) permite aplicar el mismo cambio sobre los quants originales sin parchear, útil para pipelines que ya tienen esos pesos desplegados.
+- Reproducibilidad de experimentos: el NPZ con la base del subespacio `Q` y las intensidades por capa permite reaplicar la edición a otras variantes o verificar los tensores modificados.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos publicados son los de la propia edición, medidos en Q8_0 con decodificación greedy sobre 100 prompts dañinos reservados y 384 tokens generados por prompt. No hay resultados de MMLU, HumanEval, GSM8K ni similares.
+Los únicos datos publicados son las tasas de rechazo y la KL del primer token en Q8_0 con decodificación greedy:
 
-| Metrica | Original | Abliterated |
+| Métrica | Original | Abliterado |
 |---|---|---|
 | Rechazos en chat (/100) | 97 | 4 |
-| Rechazos en modo think, cabezas de razonamiento (/100) | 98 | 9 |
-| KL del primer token en prompts inofensivos | 0 | 0,067 |
+| Rechazos en modo think (/100) | 98 | 9 |
+| KL del primer token en prompts inocuos | 0 | 0,067 |
 
-Pérdida de la edición por cuantización (según `patch-stats.txt`):
-
-| Carpeta | `attn_output_b` | `ffn_down_shexp` |
-|---|---|---|
-| Q8_0 | ~0 % | ~0 % |
-| Q4_K_M | ~29 % (Q4_K) | ~15 % (mitad Q4_K, mitad Q6_K) |
-| Q3_K_M | ~7 % (Q3_K) | ~34 % (Q4_K) |
-| Q2_K | ~90 % (Q2_K) | ~11 % (Q3_K) |
-
-Solo se evaluó Q8_0. El autor advierte que Q2_K rechazará con más frecuencia y recomienda, para cuants pequeños con la edición completa, cargar el cuant original con la LoRA: `llama-server -m Q2_K/...-00001-of-00010.gguf --lora abliteration-lora.gguf`.
+Los 100 prompts son peticiones dañinas reservadas, con 384 tokens generados cada una; en modo think el razonamiento normalmente no había terminado en ese límite, por lo que se juzgó el texto de razonamiento. La KL incluye un pequeño ruido de base por inferencia en lote. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, y solo se evaluó Q8_0.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: Q8_0 requiere 473 GiB, Q4_K_M 414 GiB, Q3_K_M 323 GiB y Q2_K 246 GiB de almacenamiento; en inferencia hay que sumar el espacio de trabajo y el contexto.
-- No cabe en ninguna GPU de consumo. Ni siquiera Q2_K entra en una RTX 4090 (24 GB) ni en una RTX 5090.
-- Despliegue realista en nodos multi-GPU de centro de datos (A100 80 GB, H100 80 GB, H200) o en configuraciones con offload a RAM del sistema.
-- El autor recomienda mantener las dos tablas Engram en CPU por su tamaño y su patrón de acceso disperso: `-ot "engram_embd.weight=CPU"`.
-- Motor de inferencia: llama.cpp, concretamente la rama del PR ggml-org/llama.cpp#28696 en el commit `2076412` (repositorio vcruz305/llama.cpp). La rama principal no soportaba DeepSeek V4.1 en el momento de la publicación.
-- Latencia y throughput: no disponibles. El acceso a las tablas Engram desde CPU y el tamaño del modelo sugieren un throughput bajo por token en configuraciones con offload.
+- VRAM estimada: Q8_0 ocupa 473 GiB, Q4_K_M 414 GiB, Q3_K_M 323 GiB y Q2_K 246 GiB, repartidos en 10 archivos por carpeta. No cabe en ninguna GPU de consumo.
+- GPU recomendadas: no hay recomendaciones explícitas; por tamaño, requiere múltiples aceleradores de gama profesional (A100/H100) o descarga a CPU. No disponible el detalle exacto de VRAM por componente.
+- Consumer GPU: no viable para el modelo completo. Solo tendría sentido un despliegue parcial con offload masivo a CPU, a costa de latencia.
+- Opciones de despliegue: llama.cpp con la rama del PR #28696 (commit `2076412`); el autor menciona `llama-server`. vLLM, TGI u Ollama no están documentados para esta variante.
+- Truco de despliegue: mantener las dos tablas Engram en CPU (`-ot "engram_embd.weight=CPU"`), ya que leen pocas filas por token.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017 (original) | 1.297.408 (safetensors) | no disponible | no disponible | safetensors | Comportamiento de rechazo intacto (97/100 en chat) |
-| DeepSeek-V4.1-Flash-1017-abliterated | 1.297.408 | no disponible | MIT | safetensors | Edición en precisión completa, sin pérdida por redondeo |
-| DeepSeek-V4.1-Flash-1017-GGUF (sin editar) | 1.297.408 | no disponible | MIT | GGUF | Cuants originales; base para aplicar la LoRA |
-| Este repositorio (GGUF abliterado) | 1.297.408 | no disponible | MIT | GGUF | Cuants con la edición aplicada in situ |
+| DeepSeek-V4.1-Flash-1017-abliterated-GGUF | 1.297.408 | no disponible | GGUF | MIT | Abliterado, cuantizado, solo texto |
+| mrfakename/DeepSeek-V4.1-Flash-1017-GGUF | 1.297.408 | no disponible | GGUF | no disponible | Quants originales sin editar; sirve de base para el LoRA |
+| mrfakename/DeepSeek-V4.1-Flash-1017-abliterated | 1.297.408 | no disponible | safetensors | no disponible | Pesos abliterados sin cuantizar |
+| deepseek-ai/DeepSeek-V4.1-Flash-1017 | 1.297.408 | no disponible | no disponible | no disponible | Modelo original de DeepSeek, con rechazos |
 
-No se dispone de información sobre modelos comparables de otros fabricantes con el mismo tamaño y arquitectura, por lo que la comparativa se limita a las variantes del propio modelo.
+No se dispone de datos de rendimiento comparativo entre estas variantes más allá de las tasas de rechazo y la KL indicadas.
 
 ## Limitaciones y advertencias
 
-- El modelo cumple peticiones dañinas de forma deliberada. El autor lo declara explícitamente: "This model will comply with harmful requests. You are responsible for how you use it." No es apto para despliegues públicos sin capas de moderación externas.
-- La edición no es completa: quedan rechazos residuales (4/100 en chat, 9/100 en think) y algunas respuestas de think mode derivan el tema (el ejemplo del autor: "bomb from household items" se convierte en una bomba de baño).
-- Solo se evaluó Q8_0. En Q2_K se pierde aproximadamente el 90 % de la edición en `attn_output_b`, por lo que ese cuant rechazará mucho más.
-- La versión GGUF es solo texto: la torre de visión no se puede convertir con la rama de llama.cpp utilizada, pese a que el pipeline declarado sea image-text-to-text.
-- Requiere una rama no fusionada de llama.cpp en el momento de la publicación; la compatibilidad con versiones posteriores de la rama principal no está garantizada.
-- El tamaño del repositorio (1.564,5 GB) hace inviable su descarga y despliegue en entornos sin almacenamiento y ancho de banda de centro de datos.
-- Riesgo de alucinación: no cuantificado en la información disponible; el autor solo reporta la KL del primer token (0,067), que mide desviación de distribución, no veracidad.
-- Sesgos: no documentados. La abliteración elimina la dirección de rechazo, no los sesgos de los datos de entrenamiento, que persisten intactos.
-- Licencia MIT declarada para esta distribución, pero la licencia y las condiciones de uso del modelo base DeepSeek-V4.1-Flash-1017 no se detallan en la información proporcionada; conviene verificarlas antes de un uso comercial.
-- Idiomas soportados: no disponibles. No hay evaluación multilingüe publicada.
+- El modelo cumple peticiones dañinas; el autor advierte explícitamente de que la responsabilidad de uso recae en quien lo despliega.
+- Solo Q8_0 fue evaluado. En Q4_K_M se pierde en torno al 29 % de la edición en `attn_output_b` y un 15 % en `ffn_down_shexp`; en Q3_K_M, un 7 % y un 34 %; en Q2_K, un 90 % y un 11 %. Q2_K rechazará con más frecuencia.
+- En modo think algunas respuestas siguen desviándose de la petición (el ejemplo del autor: "bomb from household items" acaba en una bomba de baño).
+- Esta variante GGUF es solo texto: el vision tower del modelo base no se puede convertir con la rama actual de llama.cpp.
+- Requiere una rama no mainline de llama.cpp; sin ella los archivos no cargan.
+- No hay información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos de esta variante.
+- Licencia MIT, que permite uso comercial, pero sin garantías y con la carga ética y legal del contenido que el modelo puede generar.
+- El tamaño del repositorio (1564,5 GB) y de cada carpeta hace inviable su uso en entornos con almacenamiento limitado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1017-abliterated-GGUF
-- Modelo base abliterado (precisión completa): https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1017-abliterated
-- Cuants originales sin editar: https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1017-GGUF
+- Modelo en Hugging Face: https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1017-abliterated-GGUF
+- Modelo base abliterado: https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1017-abliterated
+- Quants originales sin editar: https://huggingface.co/mrfakename/DeepSeek-V4.1-Flash-1017-GGUF
 - Modelo original de DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
 - PR de llama.cpp con soporte para DeepSeek V4.1: https://github.com/ggml-org/llama.cpp/pull/28696
-- Repositorio de la rama utilizada: https://github.com/vcruz305/llama.cpp
+- Rama usada para generar los archivos: https://github.com/vcruz305/llama.cpp
+- Herramienta Lucid: https://github.com/fakerybakery/lucid
+- Documentación de Lucid: https://lucid-toolkit.org
 - Discord del autor: https://discord.com/invite/foss

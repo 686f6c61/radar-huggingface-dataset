@@ -59,8 +59,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "OpenRAL/rskill-topreward_qwen3vl_4b-any-general",
+  "renamed_at": "2026-12-03T10:24:28.052Z",
   "benchmarks": [],
   "sources": [
     {

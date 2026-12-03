@@ -2,93 +2,96 @@
 
 ## Resumen
 
-LFM3-1.7B-Base es el checkpoint preentrenado de la familia LFM3 de Liquid AI, un modelo de lenguaje de 1,73 mil millones de parámetros disenado especificamente para despliegue en el borde (edge): telefonos moviles, portatiles y dispositivos con recursos limitados. Se trata del modelo base sobre el que se construye LFM3-1.7B, la variante conversacional e instruida, y esta pensado como punto de partida para preentrenamiento continuado y postentrenamiento propio.
+LFM3-1.7B-Base es el checkpoint preentrenado de la familia LFM3 de Liquid AI, un modelo de lenguaje de 1.730 millones de parámetros (1,73B) disenado específicamente para despliegue en el borde (edge): teléfonos, portátiles y dispositivos con recursos limitados. Emplea una arquitectura tri-híbrida propietaria que combina convoluciones cortas con compuerta, atención de ventana deslizante y atención global en 24 capas, lo que reduce el coste computacional frente a un transformer denso equivalente.
 
-La innovacion principal es su arquitectura tri-hibrida: de las 24 capas totales, 13 son convoluciones cortas con compuertas (gated short convolutions), 5 son atencion de ventana deslizante y 6 son atencion global. Esta mezcla reduce el coste computacional y de memoria frente a un transformer clasico de atencion completa, manteniendo una ventana de contexto de 256.000 tokens (entrada mas salida) que resulta notable para su tamano.
+El modelo se ha preentrenado sobre 22 billones (22T) de tokens, de los cuales los últimos 3,5T corresponden a datos de mid-training curados con trazas agénticas y llamadas a herramientas, y se extiende la ventana de contexto hasta 256K tokens. A 4 bits ocupa aproximadamente 1 GB de memoria, lo que lo hace viable en cualquier teléfono o portátil moderno.
 
-El modelo se ha preentrenado sobre 22 billones de tokens, de los cuales los ultimos 3,5 billones corresponden a datos de mid-training curados con trazas agenticas y llamadas a herramientas. A 4 bits ocupa aproximadamente 1 GB de memoria, lo que lo hace viable en practicamente cualquier dispositivo moderno. Soporta 16 idiomas y se distribuye bajo licencia LFM 1.0.
+Su relevancia actual radica en que es una base pensada para especialización: sirve como punto de partida para preentrenamiento continuado y post-entrenamiento propio (SFT, DPO, RLHF), y forma parte de un ecosistema más amplio (texto, visión, audio, omni y modelos de decisión). No es un modelo conversacional listo para usar; para eso existe el checkpoint instruct LFM3-1.7B.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Tri-hibrida: 24 capas (13 convoluciones cortas con compuertas, 5 atencion de ventana deslizante, 6 atencion global) |
-| Parametros totales | 1.728.801.536 (1,73B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Tri-híbrida: 24 capas (13 convoluciones cortas con compuerta, 5 atención de ventana deslizante, 6 atención global) |
+| Parámetros totales | 1.728.801.536 (1,73B) |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 256K tokens (entrada + salida) |
-| Tipos de cuantizacion | 4 bits mencionado por el autor (aproximadamente 1 GB); otros formatos no disponibles |
-| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (16 idiomas) |
-| Licencia | LFM 1.0 (license: other) |
+| Tipos de cuantización | 4 bits mencionado por el autor (aprox. 1 GB); no se detallan otros formatos en la información disponible |
+| Idiomas soportados | en, ar, zh, fr, de, it, ja, ko, pt, es, vi, th, id, hi, ru, pl (17 idiomas) |
+| Licencia | lfm1.0 (license: other) |
 | Formato de pesos | safetensors (transformers, custom_code) |
 | Vocabulario | 128.000 tokens |
-| Tamano del repositorio | 3,5 GB |
-| Tipo de checkpoint | Preentrenado, solo texto (base) |
+| Tipo de checkpoint | Base preentrenado, solo texto |
+| Tamaño del repo | 3,5 GB |
 
 ## Arquitectura y entrenamiento
 
-LFM3-1.7B-Base emplea una arquitectura tri-hibrida que combina tres tipos de capas en un unico transformer: convoluciones cortas con compuertas (gated short convolutions), atencion de ventana deslizante y atencion global. De las 24 capas, 13 son convolucionales, 5 usan atencion de ventana deslizante y 6 emplean atencion global. Este diseno busca reducir el coste de atencion cuadratica en secuencias largas manteniendo capacidad de modelado global, algo critico para un modelo que aspira a operar con 256K tokens de contexto en hardware de borde. El vocabulario es de 128.000 tokens.
+LFM3-1.7B-Base abandona el transformer denso convencional en favor de una arquitectura tri-híbrida de 24 capas que intercala tres tipos de bloques: 13 capas de convolución corta con compuerta (gated short convolutions), 5 capas de atención de ventana deslizante y 6 capas de atención global. Esta mezcla busca combinar la eficiencia lineal de las convoluciones para el modelado local con la capacidad de recuperación de largo alcance de la atención global, reduciendo el coste de memoria y cómputo del mecanismo de atención en contextos largos. El vocabulario es de 128.000 tokens.
 
-El entrenamiento cubre 22 billones de tokens en total. Los ultimos 3,5 billones corresponden a una fase de mid-training con datos curados que incluyen trazas agenticas y llamadas a herramientas, y es en esta fase donde se extiende la ventana de contexto hasta los 256K tokens. Al ser un checkpoint base, no se ha aplicado postentrenamiento de tipo RLHF o DPO; el autor lo presenta explicitamente como material de partida para preentrenamiento continuado y postentrenamiento propio. La model card no detalla la composicion exacta del dataset ni innovaciones adicionales como decodificacion especulativa.
+El preentrenamiento cubre 22 billones de tokens. Los últimos 3,5T tokens constituyen una fase de mid-training con datos curados que incluyen trazas agénticas y llamadas a herramientas, y es en esa fase donde se extiende la ventana de contexto hasta 256K tokens. La información disponible no detalla la composición exacta del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO en este checkpoint base (por definición, un base no las incorpora). El modelo requiere `custom_code` en transformers, lo que implica que la arquitectura no es estándar y necesita confiar en código remoto del repositorio para cargarse.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: al ser un modelo base, la capacidad principal es la continuacion y generacion de texto, sin alineacion conversacional.
-- Razonamiento y conocimiento general: preentrenado sobre 22T tokens, con capacidad de razonamiento basico y conocimiento factual propio de su escala.
-- Codigo y matematicas: capacidad derivada del preentrenamiento; no se publican resultados especificos en la model card.
-- Trazas agenticas y llamadas a herramientas: el mid-training incluye datos de agentic traces y tool calls, por lo que el modelo base ya ha visto patrones de uso de herramientas, aunque sin postentrenamiento especifico de tool calling.
-- Multilingue: 16 idiomas declarados (ingles, arabe, chino, frances, aleman, italiano, japones, coreano, portugues, espanol, vietnamita, tailandes, indonesio, hindi, ruso y polaco).
-- Contexto largo: ventana de 256K tokens de entrada mas salida, adecuada para documentos extensos y conversaciones multi-turno largas.
-- Base para especializacion: pensado para fine-tuning, preentrenamiento continuado y postentrenamiento por parte del usuario.
-- No incluye vision, audio ni modo thinking (segun la informacion disponible; la familia LFM3 tiene variantes de vision, audio, omni y decision, pero este checkpoint es solo texto).
+- Generación de texto autoregresiva como modelo base; no está afinado para seguir instrucciones ni para formato conversacional.
+- Razonamiento y conocimiento factual derivados del preentrenamiento, sin alineación específica.
+- Capacidad de continuación de texto, few-shot prompting y completado de plantillas.
+- Exposición a trazas agénticas y llamadas a herramientas durante el mid-training, lo que facilita el post-entrenamiento para uso con tool calling.
+- Soporte multilingüe en 17 idiomas: inglés, árabe, chino, francés, alemán, italiano, japonés, coreano, portugués, español, vietnamita, tailandés, indonesio, hindi, ruso y polaco.
+- Ventana de contexto de 256K tokens, adecuada para tareas de recuperación y razonamiento sobre documentos largos.
+- Punto de partida para preentrenamiento continuado y especialización por dominio.
+- No incluye visión, audio ni modo thinking en este checkpoint (existen variantes separadas en la familia LFM3).
 
 ## Casos de uso
 
-- Preentrenamiento continuado en dominio: el modelo sirve como inicializacion para adaptar el conocimiento a un dominio vertical (legal, medico, financiero) con corpus propios, aprovechando su contexto de 256K tokens para documentos largos.
-- Postentrenamiento y alineacion propios: equipos que quieran construir su propio modelo instruido o conversacional pueden partir de este checkpoint y aplicar SFT, DPO o RLHF segun sus necesidades, en lugar de depender de la variante ya alineada.
-- Agentes locales en dispositivos: gracias a sus aproximadamente 1 GB a 4 bits, puede ejecutarse en telefonos y portatiles para tareas de agente ligero (resumen, extraccion, clasificacion) sin conexion a la nube, con los datos permaneciendo en el dispositivo.
-- Procesamiento de documentos largos en el borde: con 256K tokens de contexto, puede resumir o extraer informacion de contratos, informes o transcripciones extensas directamente en un portatil, sin enviar el contenido a un servidor.
-- Generacion de codigo asistida en local: integrable en editores o herramientas de desarrollo que necesiten autocompletado o generacion de fragmentos sin latencia de red, aprovechando su capacidad de codigo derivada del preentrenamiento.
-- Investigacion en arquitecturas hibridas: su combinacion de convoluciones y atencion lo convierte en una base util para estudiar eficiencia, extrapolacion de contexto y comportamiento de capas hibridas en modelos pequenos.
-- Clasificacion y etiquetado a gran escala: al ser un modelo base, puede adaptarse con cabezas de clasificacion o fine-tuning ligero para tareas de moderacion, enrutamiento o etiquetado multilingue en 16 idiomas.
+- Preentrenamiento continuado en dominio específico: al ser un base de 1,73B con 22T tokens de preentrenamiento, es un punto de partida económico para adaptar el modelo a jerga legal, médica o técnica mediante continued pre-training en una GPU única.
+- Post-entrenamiento propio (SFT/DPO): permite construir un asistente especializado con datos propios, aprovechando la base agéntica del mid-training para tareas con llamadas a herramientas.
+- Procesamiento de documentos largos en el dispositivo: con 256K tokens de contexto, puede resumir o extraer información de contratos, informes o expedientes completos sin dividir en fragmentos.
+- Aplicaciones de escritura y autocompletado local: integrable en editores o IDE en portátil o teléfono, ya que a 4 bits ocupa aproximadamente 1 GB y cabe en memoria de dispositivo.
+- Generación de datos sintéticos: útil como modelo generador para crear corpus de entrenamiento o aumentación de datos en pipelines de ML.
+- Investigación en arquitecturas híbridas: su mezcla de convoluciones y atención lo convierte en un banco de pruebas para estudiar eficiencia y calidad en contextos largos.
+- Clasificación y etiquetado de texto a gran escala: el bajo coste de inferencia permite procesar grandes volúmenes en local o en servidores modestos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1 GB a 4 bits segun el autor; en precision completa (fp16/bf16) el checkpoint de 1,73B requiere del orden de 3,5 GB de pesos mas overhead de activaciones y cache KV.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 en adelante, RTX 4090) puede ejecutarlo con holgura; en entornos de servidor, A100 o H100 no son necesarios para inferencia, aunque pueden usarse para fine-tuning.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer con al menos 4-6 GB de VRAM en cuantizacion, y en CPU con suficiente RAM.
-- Despliegue en movil y portatil: el autor indica que a 4 bits ocupa aproximadamente 1 GB y cabe en cualquier telefono o portatil.
-- Opciones de despliegue: transformers (libreria declarada, con custom_code); vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible, por lo que su compatibilidad no esta confirmada.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada: aproximadamente 1 GB a 4 bits según el autor; en FP16/BF16 el peso ronda los 3,5 GB, por lo que la inferencia completa requiere en torno a 4-5 GB de memoria incluyendo overhead.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060 12 GB, RTX 4060, RTX 4090) puede ejecutarlo en precisión completa; a 4 bits cabe en iGPU y en memoria unificada de portátiles y teléfonos.
+- Cabe en GPU consumer: sí, en todas las gamas actuales; también en dispositivos móviles a 4 bits.
+- Opciones de despliegue: transformers con `custom_code` (requiere confiar en código remoto); no se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la información disponible, y la arquitectura híbrida no estándar puede limitar la compatibilidad con estos motores.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Arquitectura | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Arquitectura | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| LFM3-1.7B-Base | 1,73B | 256K | Tri-hibrida (conv + atencion) | LFM 1.0 | Base preentrenado, 16 idiomas, orientado a edge |
-| LFM3-1.7B | 1,73B | 256K | Tri-hibrida | LFM 1.0 | Variante instruida/conversacional del mismo checkpoint |
-| Alternativas de ~1-2B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada para comparar con modelos de la competencia |
+| LFM3-1.7B-Base | 1,73B | 256K | Tri-híbrida (conv + atención) | lfm1.0 | Hugging Face |
+| Qwen2.5-1.5B | 1,5B | 32K | Transformer denso | Apache 2.0 | Hugging Face |
+| SmolLM2-1.7B | 1,7B | 8K | Transformer denso | Apache 2.0 | Hugging Face |
+| Gemma 2 2B | 2,6B | 8K | Transformer denso | Gemma License | Hugging Face |
+
+La comparativa se limita a parámetros, contexto y licencia; no hay datos de benchmarks publicados para LFM3-1.7B-Base en la información disponible que permitan comparar rendimiento. Destaca frente a sus alternativas por la ventana de 256K tokens y por la arquitectura híbrida orientada a eficiencia en el borde, mientras que los competidores ofrecen licencias más permisivas (Apache 2.0) y ecosistemas de despliegue más maduros.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint base, no un modelo instruido: no esta alineado para conversacion, no sigue instrucciones de forma fiable y puede generar contenido inapropiado o divagante sin postentrenamiento.
-- Riesgo de alucinacion: como todo modelo de lenguaje preentrenado, puede producir afirmaciones factualmente incorrectas con aparente seguridad.
-- Sesgos: no se documentan evaluaciones de sesgo en la model card; al entrenarse sobre datos web a gran escala, es probable que herede sesgos de esos datos.
-- Licencia LFM 1.0 (license: other): no es una licencia open source estandar; es necesario revisar el archivo LICENSE del repositorio para conocer las restricciones exactas de uso comercial antes de desplegarlo en produccion.
-- Idiomas: aunque declara 16 idiomas, el rendimiento relativo por idioma no se documenta; el espanol esta incluido pero sin metricas publicadas.
-- Contexto: los 256K tokens son la ventana nominal; el rendimiento real en contextos muy largos no se ha verificado con benchmarks publicados en la informacion disponible.
-- Compatibilidad de despliegue: al requerir custom_code en transformers, puede no funcionar directamente en todos los runners de inferencia sin adaptaciones.
-- Sin datos de benchmarks: no hay resultados publicados que permitan validar el rendimiento frente a alternativas.
+- Al ser un checkpoint base, no sigue instrucciones de forma fiable ni mantiene formato conversacional; requiere post-entrenamiento para uso como asistente.
+- Riesgo de alucinación y de generar contenido sesgado o incorrecto, sin mitigaciones de alineación aplicadas.
+- La licencia lfm1.0 (license: other) impone restricciones que deben revisarse antes de uso comercial; no es una licencia permisiva tipo Apache 2.0.
+- La arquitectura requiere `custom_code` en transformers, lo que implica ejecutar código del repositorio y puede complicar auditorías de seguridad y despliegues en entornos restringidos.
+- Compatibilidad limitada con motores de inferencia estándar (vLLM, llama.cpp, TGI) no confirmada; la naturaleza híbrida puede requerir kernels específicos.
+- El rendimiento multilingüe es desigual entre los 17 idiomas declarados; el inglés domina en la mayoría de corpus de preentrenamiento de este tipo.
+- La ventana de 256K no garantiza recuperación perfecta en el extremo superior del contexto; el rendimiento efectivo en contextos muy largos no está documentado con benchmarks.
+- No dispone de visión, audio ni modo thinking en este checkpoint.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
-- Variante instruida LFM3-1.7B: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Coleccion LFM3: https://huggingface.co/collections/LiquidAI/lfm3
+- Hugging Face: https://huggingface.co/LiquidAI/LFM3-1.7B-Base
+- Checkpoint instruct: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Colección LFM3: https://huggingface.co/collections/LiquidAI/lfm3
 - Blog de lanzamiento: https://www.liquid.ai/blog/lfm3
-- Documentacion: https://docs.liquid.ai/lfm/getting-started/welcome
-- Consola / API: https://console.liquid.ai/dashboard
+- Documentación: https://docs.liquid.ai/lfm/getting-started/welcome
 - Playground: https://playground.liquid.ai/
+- Consola/API: https://console.liquid.ai/dashboard
+- Paper (arXiv): arxiv:2612.00514

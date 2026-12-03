@@ -5,7 +5,7 @@
   "author": "MagistrTheOne",
   "url": "https://huggingface.co/MagistrTheOne/NULLXES-KLAREN-4E",
   "created_at": "2026-10-29T21:17:04.000Z",
-  "updated_at": "2026-12-01T09:41:01.000Z",
+  "updated_at": "2026-12-02T07:11:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 994,
+  "downloads_30d": 1229,
   "trending_score": 0,
   "parameters": 22367909440,
   "parameters_human": "22.37B",

@@ -50,16 +50,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Qwen2.5-32B-Instruct-SOM-heretic-GGUF - Hugging Face",
-      "url": "https://huggingface.co/mradermacher/Qwen2.5-32B-Instruct-SOM-heretic-GGUF",
-      "snippet": "Instructions to use mradermacher/Qwen2.5-32B-Instruct-SOM-heretic-GGUF with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    },
-    {
-      "title": "Qwen2.5-32B-Instruct-ARA-heretic-GGUF - Hugging Face",
-      "url": "https://huggingface.co/mradermacher/Qwen2.5-32B-Instruct-ARA-heretic-GGUF",
-      "snippet": "Instructions to use mradermacher/Qwen2.5-32B-Instruct-ARA-heretic-GGUF with libraries, inference providers, notebooks, and local apps. Follow these links to get started."
-    }
-  ]
+  "sources": []
 }

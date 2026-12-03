@@ -31,8 +31,8 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 91,
-  "downloads_30d": 30653,
+  "likes": 54,
+  "downloads_30d": 33965,
   "trending_score": 37,
   "parameters": 26070385152,
   "parameters_human": "26.07B",
@@ -52,5 +52,31 @@
   "renamed_to": "Lucebox/LuceLoop-26B-Fast-GGUF",
   "renamed_at": "2026-11-29T04:37:03.860Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Lucebox: your local AI workstation for private inference",
+      "url": "https://www.lucebox.com/",
+      "snippet": "Lucebox runs Ubuntu Server with AMD ROCm and gives you full root access, so you can install other open source inference engines …"
+    },
+    {
+      "title": "GitHub - Luce-Org/lucebox: Lucebox inference engine for …",
+      "url": "https://github.com/Luce-Org/lucebox",
+      "snippet": "Lucebox is an open-source inference engine for AMD's R9700 and Ryzen AI MAX+, on their own or together in one machine. It runs …"
+    },
+    {
+      "title": "Lucebox: Your local inference AI workstation",
+      "url": "https://shop.lucebox.com/",
+      "snippet": "Buying for a team? Lucebox Business is for teams and companies: any number of machines, installed on your network, with your …"
+    },
+    {
+      "title": "Apps, continual learning and self-repair | Lucebox",
+      "url": "https://www.lucebox.com/platform",
+      "snippet": "A box that fixes and tunes itself. Your Lucebox watches its own silicon, proves fixes for runtime faults in an offline sandbox, and …"
+    },
+    {
+      "title": "Lucebox AI - GitHub",
+      "url": "https://github.com/Luce-Org",
+      "snippet": "lucebox is the open source inference engine behind it: speculative decoding, speculative prefill and custom kernels, tuned for each …"
+    }
+  ]
 }

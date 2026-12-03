@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "Softsasi/Store-1-Search-GGUF",
+  "slug": "softsasi-store-1-search-gguf",
+  "author": "Softsasi",
+  "url": "https://huggingface.co/Softsasi/Store-1-Search-GGUF",
+  "created_at": "2026-12-01T09:57:31.000Z",
+  "updated_at": "2026-12-02T15:40:51.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en",
+    "bn"
+  ],
+  "tags": [
+    "gguf",
+    "qwen3_5",
+    "llama.cpp",
+    "ollama",
+    "unsloth",
+    "semantic-search",
+    "reranker",
+    "query-expansion",
+    "json",
+    "softsasi",
+    "softsasi-store",
+    "bangla",
+    "banglish",
+    "bangladesh",
+    "open-weight",
+    "text-generation",
+    "en",
+    "bn",
+    "dataset:Softsasi/Store-1-Search-Dataset",
+    "base_model:Softsasi/Store-1-Search",
+    "base_model:quantized:Softsasi/Store-1-Search",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 1504,
+  "trending_score": 0,
+  "parameters": 772845888,
+  "parameters_human": "772.8M",
+  "storage_bytes": 1585885440,
+  "storage_human": "1.6 GB",
+  "context_length": 262144,
+  "base_model": "Softsasi/Store-1-Search, unsloth/Qwen3.5-0.8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Multilingual Store Search & Reranking",
+      "dataset": "Store-1-Search-Dataset (Validation 50-Case)",
+      "metric": "Valid JSON Schema Adherence (%)",
+      "value": 100
+    },
+    {
+      "task": "Multilingual Store Search & Reranking",
+      "dataset": "Store-1-Search-Dataset (Validation 50-Case)",
+      "metric": "EN/BN/Banglish Task Accuracy (%)",
+      "value": 86
+    },
+    {
+      "task": "Multilingual Store Search & Reranking",
+      "dataset": "Store-1-Search-Dataset (Validation 50-Case)",
+      "metric": "Validation Loss (checkpoint-40)",
+      "value": 0.1889
+    }
+  ],
+  "sources": []
+}

@@ -2,91 +2,98 @@
 
 ## Resumen
 
-Inkling-2-Mini-Derisked-i1-GGUF es una coleccion de cuantizaciones GGUF, generadas con imatrix, del modelo Blackfrost-AI/Inkling-2-Mini-Derisked. El trabajo de cuantizacion lo firma mradermacher, un publicador habitual de versiones GGUF de modelos open source, y esta pensado para ejecutar el modelo en llama.cpp y entornos compatibles con GGUF, no como un modelo original. El repositorio incluye el fichero imatrix y un conjunto amplio de cuantizaciones que van desde IQ1_S hasta Q6_K, lo que permite ajustar el modelo a distintos niveles de VRAM.
+Inkling-2-Mini-Derisked-i1-GGUF es una colección de cuantizaciones GGUF con calibración imatrix del modelo base Blackfrost-AI/Inkling-2-Mini-Derisked, publicada por el usuario mradermacher. El modelo base es un transformer conversacional de aproximadamente 26.070 millones de parámetros (dato real obtenido de los pesos en safetensors) que, según las etiquetas de la model card, incorpora innovaciones como arquitectura loop-transformer, decodificación especulativa (speculative decoding) y multi-token prediction (MTP). La variante "Derisked" sugiere un ajuste orientado a reducir comportamientos de riesgo, aunque la información disponible no detalla el proceso.
 
-El modelo base es un transformer conversacional de aproximadamente 26.070 millones de parametros (26,07 B), orientado a ingles y distribuido bajo licencia "other". La model card etiqueta el modelo con terminos como loop-transformer, dspark, speculative-decoding y mtp, lo que sugiere el uso de tecnicas de decodificacion especulativa y prediccion multi-token, aunque no se detalla su implementacion. El sufijo "Derisked" indica una variante afinada o modificada por Blackfrost-AI sobre un modelo previo, pero no se documenta el proceso concreto.
+Este repositorio no contiene el modelo original, sino versiones cuantizadas en formato GGUF con distintos niveles de compresión (desde IQ1_S de 8,7 GB hasta Q6_K de 23,6 GB), pensadas para ejecución local en hardware de consumo mediante llama.cpp y herramientas compatibles. La relevancia práctica reside en que permite desplegar un modelo de 26B parámetros en GPUs de consumo con cuantizaciones agresivas, manteniendo un equilibrio entre tamaño y calidad.
 
-La relevancia de este repositorio es practica: ofrece una via para desplegar un modelo de 26 B en hardware de consumo mediante cuantizaciones agresivas, manteniendo la posibilidad de usar cuantizaciones de mayor calidad (Q5_K_M, Q6_K) en GPUs profesionales. No obstante, la informacion publicada es escasa: no hay benchmarks, no se detalla la composicion del dataset de entrenamiento y la licencia "other" exige revisar los terminos del modelo base antes de cualquier uso comercial.
+La licencia es "other", lo que obliga a consultar los términos del modelo base antes de cualquier uso comercial. El modelo está etiquetado únicamente para inglés y no se dispone de información sobre la longitud de contexto ni sobre los datos de entrenamiento en la documentación proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer conversacional (etiquetado como loop-transformer, con speculative-decoding y mtp segun tags) |
-| Parametros totales | 26.070.385.152 (26,07 B) |
+| Arquitectura | Transformer conversacional con loop-transformer, speculative decoding y MTP (según etiquetas) |
+| Parametros totales | 26.070.385.152 (~26,07 B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small-IQ4_NL), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, mas fichero imatrix |
-| Idiomas soportados | en (ingles) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, Q2_K_S, IQ3_XXS, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (i1/imatrix) |
+| Idiomas soportados | en |
 | Licencia | other |
-| Formato de pesos | GGUF (cuantizaciones generadas con imatrix); el modelo base usa safetensors |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base. Los tags de la model card mencionan "loop-transformer", "dspark", "speculative-decoding" y "mtp" (multi-token prediction), lo que apunta a un transformer con mecanismos de decodificacion especulativa y prediccion de multiples tokens por paso, tecnicas orientadas a reducir latencia en inferencia. No se especifica si incorpora atencion lineal, mezcla de expertos u otras variantes.
+La información disponible no detalla la arquitectura interna más allá de las etiquetas de la model card, que mencionan "loop-transformer", "speculative-decoding" y "mtp" (multi-token prediction). Un loop-transformer implica reutilización iterativa de capas, lo que puede reducir el número de parámetros manteniendo capacidad efectiva; la decodificación especulativa y MTP son técnicas orientadas a acelerar la inferencia y mejorar el throughput. No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF, DPO o ajuste por instrucciones. El termino "Derisked" en el nombre sugiere una intervencion de seguridad o alineacion por parte de Blackfrost-AI, pero no se aporta ningun detalle sobre el metodo. Las cuantizaciones de este repositorio se han generado con imatrix ponderada, un procedimiento que calibra los pesos de cuantizacion con datos representativos para reducir la perdida de calidad en cuantizaciones bajas.
+El proceso de cuantización realizado por mradermacher emplea calibración imatrix (importance matrix) para generar las variantes i1, que según la model card suelen ofrecer mejor calidad que las cuantizaciones estáticas equivalentes en tamaño. También se ofrece un archivo imatrix (0,2 GB) para que otros usuarios puedan generar sus propias cuantizaciones. El modelo base se distribuye en formato transformers/safetensors, y este repositorio contiene únicamente los pesos GGUF derivados.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun el tag "conversational".
-- Razonamiento multi-turno, aunque sin datos publicados sobre su calidad.
-- Posible soporte de decodificacion especulativa y prediccion multi-token (tags "speculative-decoding" y "mtp"), que mejorarian el throughput si el runtime lo aprovecha.
-- Capacidad de vision indicada en la model card del cuantizador ("This is a vision model"), si bien los ficheros mmproj, de existir, estarian en el repositorio estatico, no en este.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun el campo language.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generación de texto conversacional multi-turno (etiqueta "conversational").
+- Razonamiento y respuesta a instrucciones (implícito en un modelo conversacional, aunque no se detalla).
+- Capacidades de visión: la model card indica que es un modelo de visión y que los archivos mmproj, si existen, están en el repositorio estático; no se confirma su disponibilidad en este repositorio.
+- Decodificación especulativa y multi-token prediction como mecanismos de aceleración de inferencia (según etiquetas).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según la etiqueta de idioma.
+- Modo "thinking" u otras capacidades especiales: no disponible.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de 26 B en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M o IQ4_XS permiten cargar el modelo en GPUs de 16-24 GB, util para prototipado y pruebas offline sin depender de APIs.
-- Asistentes conversacionales en ingles para entornos con requisitos de privacidad: al ejecutarse en local con llama.cpp, los datos no salen del equipo, adecuado para documentacion interna o soporte tecnico confidencial.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye desde IQ1_S hasta Q6_K, lo que permite medir el impacto de la cuantizacion en perplejidad y calidad de respuesta sobre un mismo modelo base.
-- Generacion de texto en pipelines por lotes: con vLLM o llama.cpp server se puede exponer una API compatible con OpenAI para tareas de resumen, reescritura o clasificacion de documentos en ingles.
-- Investigacion sobre decodificacion especulativa: si el runtime soporta las tecnicas etiquetadas (speculative-decoding, mtp), el modelo sirve como banco de pruebas para medir aceleraciones de inferencia.
-- Fine-tuning posterior sobre GGUF: aunque el formato GGUF no es ideal para entrenamiento, las cuantizaciones Q6_K o Q5_K_M permiten validar rapidamente un modelo afinado antes de convertirlo a otros formatos.
+- Asistente conversacional local en inglés: el modelo puede gestionar diálogos multi-turno en una máquina de consumo usando cuantizaciones Q4_K_M (17,6 GB) o IQ4_XS (14,5 GB), adecuadas para GPUs con 16-24 GB de VRAM.
+- Prototipado de aplicaciones de chat sin conexión: al ejecutarse con llama.cpp u Ollama, permite desarrollar y probar interfaces conversacionales sin depender de APIs externas ni enviar datos a terceros.
+- Evaluación de técnicas de decodificación especulativa: las etiquetas indican soporte de speculative decoding y MTP, por lo que el modelo sirve para experimentar con aceleración de inferencia en entornos de investigación.
+- Análisis de imágenes (si se confirma el componente de visión): la model card menciona que es un modelo de visión; con los archivos mmproj del repositorio estático podría emplearse en tareas de descripción o extracción de información de imágenes, aunque no se detallan las capacidades exactas.
+- Generación de texto en pipelines de procesamiento por lotes: con cuantizaciones Q5_K_M o Q6_K (20-23,6 GB) en GPUs de 24 GB o superiores, puede emplearse para tareas de generación masiva en inglés donde la calidad prima sobre la velocidad.
+- Investigación sobre ajustes "derisked": el modelo base está etiquetado como "derisked", lo que lo hace útil para estudiar cómo los ajustes de seguridad afectan al comportamiento conversacional en comparación con el modelo original.
+- Despliegue en entornos con recursos limitados: las cuantizaciones IQ2/IQ3 (9,7-14,3 GB) permiten ejecutar un modelo de 26B en GPUs de 12-16 GB, aunque con degradación de calidad notable en los niveles más bajos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: un modelo de 26 B en FP16 requiere aproximadamente 52 GB; en Q8_0, unos 28 GB; en Q6_K, unos 22 GB; en Q5_K_M, unos 19 GB; en Q4_K_M, unos 16 GB; en IQ3_M, unos 12 GB; en IQ2_M, unos 9 GB; en IQ1_S, unos 7 GB (estimaciones a partir del tamano del modelo, no confirmadas por el autor).
-- GPUs recomendadas: A100 80 GB o H100 para FP16 y cuantizaciones altas con contexto largo; RTX 4090 (24 GB) para Q5_K_M o Q6_K; RTX 4080/3090 (16-24 GB) para Q4_K_M; GPUs de 12 GB para IQ3_M o Q3_K_M.
-- Cabe en GPU de consumo: si, en RTX 4090, 4080, 3090, 3080 y modelos con 12 GB o mas segun cuantizacion; las cuantizaciones IQ1/IQ2 permiten incluso GPUs de 8 GB, con perdida de calidad apreciable.
-- Opciones de despliegue: llama.cpp, Ollama (a partir de GGUF), servidores compatibles con la API de OpenAI mediante llama.cpp server; vLLM y TGI no consumen GGUF de forma nativa, requeririan el modelo base en safetensors.
-- Latencia y throughput: no disponibles; dependen del hardware, la cuantizacion y el soporte de decodificacion especulativa en el runtime.
+- VRAM estimada para inferencia (según tamaño del archivo GGUF, más overhead de contexto):
+  - IQ1_S: ~8,7 GB (calidad muy degradada, "for the desperate" según el autor).
+  - IQ2_M: ~10,8 GB.
+  - IQ3_M: ~13,0 GB.
+  - IQ4_XS: ~14,5 GB.
+  - Q4_K_M: ~17,6 GB (recomendado por el autor como "fast, recommended").
+  - Q5_K_M: ~20,0 GB.
+  - Q6_K: ~23,6 GB.
+- GPU recomendadas:
+  - RTX 4090 (24 GB): Q4_K_M, Q5_K_M y Q6_K con contexto moderado.
+  - RTX 4080 / 4070 Ti Super (16 GB): IQ4_XS o Q4_K_S, con contexto limitado.
+  - RTX 3060 12 GB / RTX 4070 (12 GB): IQ2_M o IQ3_XS, con calidad reducida.
+  - A100 / H100: cuantizaciones altas o el modelo base en safetensors.
+- Cabe en GPU de consumo: sí, desde GPUs de 12 GB con cuantizaciones IQ2/IQ3, y con mejor calidad en GPUs de 16-24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers. No se mencionan vLLM ni TGI para esta variante GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Derisked (este) | 26,07 B | no disponible | other | GGUF (imatrix) | Solo ingles; sin benchmarks publicados |
-| Mistral Small 24B | 24 B | 128k (segun version) | Apache 2.0 | safetensors, GGUF | Multilingue, benchmarks publicados; alternativa consolidada en tamano similar |
-| Gemma 2 27B | 27 B | 8k | Gemma license | safetensors, GGUF | Multilingue, benchmarks publicados; requiere aceptar terminos |
-| Qwen2.5 32B | 32,5 B | 128k | Apache 2.0 | safetensors, GGUF | Multilingue, fuerte en codigo y matematicas; algo mayor en parametros |
-
-La comparacion con Mistral Small, Gemma 2 y Qwen2.5 es orientativa por tamano; no se dispone de datos de rendimiento de Inkling-2-Mini-Derisked para una comparacion cuantitativa.
+No disponible. La información proporcionada no incluye datos de rendimiento ni modelos comparables de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles segun el campo language; no se debe asumir calidad en castellano u otros idiomas.
-- No hay benchmarks ni evaluaciones publicadas: el rendimiento real frente a modelos de tamano similar es desconocido.
-- La licencia "other" obliga a revisar los terminos del modelo base (Blackfrost-AI/Inkling-2-Mini-Derisked) antes de cualquier uso comercial; no se garantiza permiso de uso comercial.
-- Riesgo de alucinacion inherente a los modelos generativos; sin datos de alineacion no se puede estimar su magnitud.
-- Las cuantizaciones IQ1 e IQ2 degradan notablemente la calidad; para produccion se recomienda Q4_K_M o superior.
-- El repositorio contiene principalmente el fichero imatrix y cuantizaciones; los ficheros mmproj para vision, si existen, estarian en el repositorio estatico del mismo autor, no en este.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
-- No se documenta la longitud de contexto; planificar el despliegue sin asumir ventanas largas.
+- Licencia "other": es imprescindible revisar los términos del modelo base Blackfrost-AI/Inkling-2-Mini-Derisked antes de cualquier uso comercial; la licencia de esta cuantización hereda las restricciones del original.
+- Idiomas: solo inglés según la etiqueta; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
+- Longitud de contexto desconocida: no se especifica la ventana de contexto, lo que impide planificar aplicaciones que dependan de contextos largos.
+- Calidad degradada en cuantizaciones bajas: el propio autor advierte que IQ1_S es "for the desperate" y Q2_K_S tiene "very low quality"; por debajo de Q4 se espera una pérdida notable de calidad.
+- Riesgo de alucinación: no se dispone de información sobre evaluaciones de fiabilidad; como todo modelo generativo, puede producir contenido incorrecto.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Visión no confirmada en este repositorio: la model card indica que los archivos mmproj estarían en el repositorio estático, pero no se confirma su existencia ni las capacidades de visión reales.
+- Sin datos de benchmarks: no es posible comparar su rendimiento con otros modelos de forma objetiva.
+- Fecha de creación futura (2026-11-25): conviene verificar la vigencia y el soporte del modelo base.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Inkling-2-Mini-Derisked-i1-GGUF
 - Modelo base: https://huggingface.co/Blackfrost-AI/Inkling-2-Mini-Derisked
-- Cuantizaciones estaticas del mismo autor: https://huggingface.co/mradermacher/Inkling-2-Mini-Derisked-GGUF
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Inkling-2-Mini-Derisked-i1-GGUF
-- Guia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Notas sobre tipos de cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Inkling-2-Mini-Derisked-GGUF
+- Página de descarga del autor: https://hf.tst.eu/model#Inkling-2-Mini-Derisked-i1-GGUF
+- README de referencia para GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

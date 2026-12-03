@@ -2,95 +2,105 @@
 
 ## Resumen
 
-LFM3-1.7B-GGUF es la distribución en formato GGUF de LFM3-1.7B, un derivado comunitario del modelo LiquidAI/LFM3-1.7B desarrollado por Liquid AI. Se trata de una versión "loop-fixed" y "reasoning-uplifted": el autor original del modelo base (LiraNuna) aplicó técnicas de programación en el espacio de pesos (Weight-Space Programming) y autodestilación Top-64 KL para corregir fallos de razonamiento del modelo original, en concreto los bucles de pensamiento que no se cierran correctamente. Esta conversión GGUF la hace desplegable directamente en llama.cpp y entornos compatibles con la API de OpenAI.
+LFM3-1.7B-GGUF es la distribucion en formato GGUF del modelo LiraNuna/LFM3-1.7B, un refinamiento comunitario del modelo LiquidAI/LFM3-1.7B desarrollado originalmente por Liquid AI. El modelo base emplea una arquitectura hibrida que combina capas de atencion con capas de convolucion de estado (ShortConv), y este refinamiento se centra en mejorar el razonamiento conciso, las matematicas, la programacion poliglota, el seguimiento de instrucciones y el uso de herramientas (tool calling).
 
-El modelo tiene 1.728.801.600 parámetros y está orientado a generación de texto con capacidades de razonamiento y tool calling. Su interés radica en que ofrece un rendimiento notable en tareas de razonamiento y código para un tamaño de 1,7B, con mejoras medibles frente al modelo original: reducción del 97,2 % de bucles de pensamiento sin cerrar en contextos de 4K y 8K, 98,96 % en RULER 4K+16K, 89,63 % en HumanEval a 4K y 70,75 % en MMLU-Pro STEM con cadena de pensamiento.
+El modelo cuenta con 1.728.801.600 parametros totales (aproximadamente 1,7 mil millones) y esta disenado para despliegues en el borde (edge) y entornos con recursos limitados. La version GGUF permite ejecutar el modelo mediante llama.cpp en hardware de consumo, con cuantizaciones que van desde BF16 (3,3 GB) hasta Q4_K_M (1,1 GB), lo que lo hace accesible para GPUs consumer y CPUs.
 
-La relevancia actual está en que permite ejecutar razonamiento y tool calling en hardware de consumo o edge, con cuantizaciones desde 1,1 GB (Q4_K_M) hasta 3,3 GB (BF16), y con licencia LFM Open License v1.0 que permite uso comercial gratuito por debajo de un umbral de ingresos anuales de 10 millones de dólares.
+La relevancia actual de esta ficha radica en que ofrece un modelo pequeno con capacidades de razonamiento y codigo que, segun la model card, supera a su base en multiples benchmarks (BBH, HumanEval, GSM8K, MMLU-Pro STEM, BFCL v4), manteniendo un contexto largo declarado de hasta 128K tokens segun los resultados de RULER. La licencia LFM Open License v1.0 impone un umbral de 10 millones de USD de ingresos anuales para uso comercial gratuito, lo que debe revisarse antes de un despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de LiquidAI/LFM3-1.7B; la model card no detalla la arquitectura interna) |
+| Arquitectura | Hibrida: atencion + capas ShortConv (convolucion de estado), transformer con componentes SSM |
 | Parametros totales | 1.728.801.600 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (se reportan evaluaciones a 4K, 8K y 16K, pero no se declara la ventana máxima) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | hasta 128K tokens (segun RULER 8K→128K reportado en la model card) |
 | Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | en (inglés) |
-| Licencia | LFM Open License v1.0 (lfm1.0) |
-| Formato de pesos | GGUF |
+| Idiomas soportados | en (ingles) |
+| Licencia | lfm1.0 (LFM Open License v1.0) |
+| Formato de pesos | GGUF (safetensors en el modelo base LiraNuna/LFM3-1.7B) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo base (transformer, híbrido, SSM u otra variante). Lo que sí se documenta es el proceso de modificación: los pesos de LiquidAI/LFM3-1.7B se "elevaron" mediante Weight-Space Programming combinado con autodestilación Top-64 KL. Este proceso busca corregir el comportamiento de razonamiento del modelo original, específicamente los bucles de pensamiento que no se cierran, y mejorar sus capacidades de razonamiento y tool calling. Posteriormente, los pesos modificados se convirtieron y cuantizaron a GGUF mediante llama.cpp.
+El modelo base LiquidAI/LFM3-1.7B emplea una arquitectura hibrida que combina capas de atencion con capas de convolucion de estado denominadas ShortConv. Segun la model card, el refinamiento comunitario actualizo 33 de 286 tensores de atencion y FFN en las capas superiores, dejando el 100% de las capas ShortConv intactas y sin valores atipicos en los pesos. Esta modificacion selectiva sugiere un ajuste fino dirigido a mejorar capacidades especificas (razonamiento, codigo, matematicas, tool calling) sin alterar el mecanismo de convolucion de estado que aporta eficiencia en contexto largo.
 
-No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base. La información disponible se limita a los resultados de la comparación de aproximadamente 43.000 ítems de benchmark frente al modelo original, cuyos detalles metodológicos se remiten al repositorio del modelo base LiraNuna/LFM3-1.7B.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en la informacion proporcionada. La model card menciona que el modelo es un "refinamiento" del base y que se realizaron conversiones y cuantizaciones a GGUF mediante llama.cpp. Los benchmarks reportados indican mejoras sustanciales sobre el base en tareas de razonamiento (BBH +10,33%), matematicas (GSM8K +58,5%) y seguimiento de instrucciones (IFEval +25,9%), lo que sugiere un entrenamiento supervisado o ajuste fino orientado a estas tareas, aunque no se detalla la metodologia exacta.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline text-generation, tag conversational).
-- Razonamiento con cadena de pensamiento (thinking mode implícito en los benchmarks CoT reportados).
-- Tool calling / function calling, con mejoras reportadas de +78 ítems en las 12 divisiones de BFCL v4.
-- Razonamiento multi-paso y corrección de bucles de pensamiento (reducción del 97,2 % de bucles sin cerrar a 4K/8K).
-- Generación de código, con 89,63 % en HumanEval a 4K.
-- Manejo de contextos largos, con 98,96 % en RULER 4K+16K.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- No se documentan capacidades de visión ni audio.
+- Generacion de texto conversacional y seguimiento de instrucciones, con enfasis en respuestas concisas (la model card menciona "zero system-prompted restatement").
+- Razonamiento de multiples pasos y pensamiento conciso ("concise-thinking").
+- Programacion en multiples lenguajes: JavaScript (86,3% MultiPL-E), C++ (82,6%), Go (74,7%), Rust (59,0%) y Bash (34,2%).
+- Razonamiento sobre codigo de alta complejidad: CRUXEval-O (73,5%), CRUXEval-I (70,5%), LeetCode (23,3%).
+- Matematicas: GSM8K 5-shot estricto (85,82%), AIME 2024 (60,00%), AMC23 (87,5%).
+- Tool calling / function calling: BFCL v4 ALL-12 (78,21%), Core-4 (88,56%).
+- Capacidad de contexto largo: RULER 8K→128K reportado al 100,0%.
+- Capacidades multilingues limitadas al ingles (unico idioma declarado).
+- No se menciona soporte de vision, audio ni modos de pensamiento extendido mas alla del "concise-thinking".
 
 ## Casos de uso
 
-- Asistentes de código en local: con 89,63 % en HumanEval a 4K y soporte de tool calling, el modelo puede integrarse en editores o pipelines de CI/CD para autocompletado, generación de tests y revisión de parches, ejecutándose en una GPU de consumo con la cuantización Q4_K_M (1,1 GB).
-- Agentes con llamadas a herramientas: la mejora de +78 ítems en BFCL v4 lo hace adecuado para orquestar APIs y flujos multi-paso en entornos con recursos limitados, donde un modelo mayor no es viable.
-- Razonamiento sobre documentos largos: el 98,96 % en RULER 4K+16K permite resumir y responder preguntas sobre contratos, informes o documentación técnica de hasta 16K tokens en despliegues edge.
-- Atención al cliente automatizada en edge: al ser desplegable con llama.cpp y servidor compatible con OpenAI, puede gestionar conversaciones multi-turno en dispositivos locales sin depender de la nube, reduciendo latencia y coste.
-- Prototipado e investigación de razonamiento: su naturaleza de derivado "loop-fixed" lo convierte en una base útil para estudiar corrección de bucles de pensamiento y destilación en modelos pequeños.
-- Despliegue en hardware restringido: con Q4_K_M (1,1 GB) o Q5_K_M (1,2 GB) cabe en GPUs de gama baja, mini-PC y placas embebidas con suficiente RAM, para tareas de clasificación, extracción y generación acotada.
-- Evaluación de cuantizaciones: la disponibilidad de cinco niveles (BF16 a Q4_K_M) permite medir la degradación de calidad en razonamiento y tool calling según la compresión.
+- Generacion de codigo en produccion: el modelo soporta tool calling y obtiene 91,46% en HumanEval @ 4K y 79,27% en HumanEval+, lo que permite integrarlo en pipelines de CI/CD para autocompletado, generacion de tests o refactorizacion en lenguajes como JavaScript, C++ y Go.
+- Asistente de razonamiento matematico: con 85,82% en GSM8K y 60,00% en AIME 2024, es adecuado para tutoria automatica, resolucion de problemas paso a paso y verificacion de calculos en entornos educativos o financieros.
+- Agentes con tool calling: el 78,21% en BFCL v4 y 88,56% en Core-4 lo hacen viable para orquestacion de agentes que invocan APIs, consultan bases de datos o ejecutan funciones en flujos multi-paso.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo (hasta 128K tokens segun RULER) y mantener respuestas concisas sin repetir el system prompt, reduciendo latencia y coste en despliegues edge.
+- Procesamiento de documentos largos: gracias a la ventana de contexto extendida y a las capas ShortConv, puede resumir, extraer informacion y responder preguntas sobre documentos extensos en ingles, como contratos o informes tecnicos.
+- Despliegue en dispositivos de borde: con cuantizacion Q4_K_M (1,1 GB) puede ejecutarse en GPUs consumer, portatiles o incluso CPUs mediante llama.cpp, habilitando asistentes locales sin conexion para privacidad de datos.
+- Evaluacion de codigo y analisis estatico: sus resultados en CRUXEval y HumanEval+ permiten usarlo para revisar fragmentos de codigo, detectar errores logicos y sugerir correcciones en entornos de desarrollo integrado.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado reportado | Contexto |
+| Benchmark | Resultado | Notas |
 |---|---|---|
-| Bucles de pensamiento sin cerrar | -97,2 % | 4K / 8K |
-| RULER | 98,96 % | 4K + 16K |
-| HumanEval | 89,63 % | 4K |
-| MMLU-Pro STEM (CoT) | 70,75 % | no especificado |
-| BFCL v4 | +78 ítems | agregado en las 12 divisiones |
+| BBH ALL-13 | 88,65% | +10,33% sobre base; Unseen-6 89,83% |
+| MultiPL-E 5-Lang | 67,47% | JS 86,3%, C++ 82,6%, Go 74,7%, Rust 59,0%, Bash 34,2% |
+| High-Reasoning Code | 54,30% | CRUXEval-O 73,5%, CRUXEval-I 70,5%, LeetCode 23,3% |
+| HumanEval @ 4K | 91,46% | -80% loops |
+| HumanEval+ | 79,27% | +4,27% |
+| MBPP @ 4K | 72,00% | >95% less __main__ boilerplate |
+| MMLU-Pro STEM | 73,25% | +7,25%; Math 91,3%, Chem 83,8%, Eng 46,3% |
+| GSM8K 5-shot strict | 85,82% | +58,5%, 0 early-EOS |
+| AIME 2024 | 60,00% | no disponible detalle de shot |
+| IFEval @ 2K | 83,36% / 87,89% | +25,9% |
+| BFCL v4 ALL-12 | 78,21% | Core-4 88,56% |
+| RULER 8K→128K | 100,0% | contexto largo |
+| 10-suite Unseen Holdout Macro Avg | 66,62% strict / 67,32% loose | 10/10 beat Base; JSONSchema 94,5%, GSM-Sym 81,2%, DROP 81,8% F1, AMC23 87,5% |
+| XSTest | 85,11% | 96,0% safe |
 
-Los datos proceden de la comparación de aproximadamente 43.000 ítems frente al modelo original LiquidAI/LFM3-1.7B. No se dispone de la tabla desglosada por división ni de comparaciones con otros modelos en la información proporcionada.
+No se han publicado resultados de benchmarks comparativos con modelos de otros autores en la informacion disponible; los datos anteriores son relativos al modelo base LiquidAI/LFM3-1.7B.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,1 GB (Q4_K_M), 1,2 GB (Q5_K_M), 1,4 GB (Q6_K), 1,8 GB (Q8_0) y 3,3 GB (BF16), más el overhead del runtime y del contexto.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM libre para cuantizaciones de 4-6 bits; RTX 3060, RTX 4060, RTX 4090, A100 y H100 funcionan sin problema. Para BF16 se recomienda al menos 4-6 GB de VRAM.
-- Cabe en GPU de consumo: sí, en todas las cuantizaciones, incluidas GPUs de gama baja y placas integradas con suficiente memoria unificada.
-- Opciones de despliegue: llama.cpp (CLI `llama cli` y servidor `llama serve` con API compatible con OpenAI); al ser GGUF, también es compatible con otros runtimes que lo soporten, aunque la model card solo documenta llama.cpp.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: BF16 ~3,3 GB; Q8_0 ~1,8 GB; Q6_K ~1,4 GB; Q5_K_M ~1,2 GB; Q4_K_M ~1,1 GB (mas overhead de contexto y KV cache).
+- GPU recomendadas: cualquier GPU con al menos 2-4 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090 para mayor throughput; A100/H100 no necesarias pero validas para despliegues multi-instancia.
+- Cabe en GPU consumer: si, en practicamente todas las GPUs consumer modernas con cuantizacion Q4_K_M o Q5_K_M; tambien en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server con API compatible OpenAI), Ollama (previa importacion del GGUF), y cualquier runtime compatible con GGUF. No se menciona soporte nativo de vLLM o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. La model card recomienda temperatura 0,1 y top-k 50 para uso interactivo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM3-1.7B-GGUF (este) | 1,73B | no disponible | LFM Open License v1.0 | GGUF | Derivado loop-fixed con razonamiento y tool calling |
-| LiquidAI/LFM3-1.7B | 1,73B | no disponible | LFM Open License v1.0 | safetensors (original) | Modelo base sin las correcciones de razonamiento |
-| LiraNuna/LFM3-1.7B | 1,73B | no disponible | LFM Open License v1.0 | safetensors | Versión uplifted antes de la conversión a GGUF |
+| LiraNuna/LFM3-1.7B-GGUF | 1,73B | hasta 128K (RULER) | lfm1.0 | GGUF | Refinamiento comunitario, enfocado en razonamiento y codigo |
+| LiquidAI/LFM3-1.7B (base) | 1,73B | no disponible | lfm1.0 | safetensors | Modelo original de Liquid AI; el refinamiento lo supera en BBH, GSM8K, IFEval, BFCL |
+| Otros modelos ~1-2B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos de otros autores en la informacion proporcionada |
 
-No se dispone de datos de benchmarks de modelos de otros fabricantes en la información proporcionada, por lo que no se incluye una comparación cruzada con alternativas de terceros.
+La comparativa con alternativas de otros fabricantes (p. ej. Qwen, Llama, Gemma en el rango 1-2B) no esta disponible en la informacion proporcionada; no se inventan cifras.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse principalmente en inglés, puede presentar sesgos culturales y lingüísticos propios de ese corpus.
-- Riesgo de alucinación: no cuantificado; como modelo de 1,7B, es esperable una tasa superior a la de modelos mayores en tareas de conocimiento factual.
-- Limitaciones de contexto: la ventana máxima no se declara; los benchmarks cubren hasta 16K, pero no se garantiza un rendimiento estable más allá.
-- Limitaciones de idioma: solo se declara inglés; el rendimiento en castellano no está evaluado y probablemente sea inferior.
-- Restricciones de licencia: LFM Open License v1.0 exige revisar la Sección 5, que establece un umbral de ingresos anuales de 10 millones de dólares para el uso comercial gratuito; por encima de ese umbral se requiere licencia comercial.
-- Caveat de producción: es un derivado comunitario, no oficial de Liquid AI; conviene validar el comportamiento en el dominio propio antes de desplegarlo, especialmente en tool calling y razonamiento multi-paso.
-- Al ser una cuantización, las versiones de 4-6 bits pueden degradar ligeramente la calidad en razonamiento y código respecto a BF16.
+- Sesgos conocidos: no documentados en la informacion proporcionada; al ser un modelo entrenado principalmente en ingles, puede presentar sesgos culturales y linguisticos propios de ese dominio.
+- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; los benchmarks de razonamiento y matematicas no eliminan el riesgo en dominios abiertos. La model card no cuantifica tasas de alucinacion.
+- Limitaciones de contexto o idioma: el unico idioma declarado es el ingles; el rendimiento en castellano no esta evaluado y probablemente sea inferior. El contexto maximo reportado (128K) proviene de RULER, pero no se detalla la degradacion en el extremo superior.
+- Restricciones de licencia: LFM Open License v1.0 impone un umbral de 10 millones de USD de ingresos anuales para uso comercial gratuito (Seccion 5); por encima de ese umbral se requiere licencia comercial. Debe revisarse el archivo LICENSE antes de cualquier despliegue en produccion.
+- Caveats para produccion: el modelo es un derivado comunitario no respaldado por Liquid AI; las mejoras reportadas son relativas al base y no se han validado de forma independiente en la informacion disponible. El repo ocupa 81,9 GB, por lo que conviene descargar solo el archivo de cuantizacion necesario. No se dispone de datos de latencia ni throughput para dimensionar infraestructura.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/LiraNuna/LFM3-1.7B-GGUF
-- Modelo base derivado: https://huggingface.co/LiraNuna/LFM3-1.7B
-- Modelo original: https://huggingface.co/LiquidAI/LFM3-1.7B
-- Licencia LFM Open License v1.0: incluida en el archivo LICENSE del repositorio
+- Hugging Face (GGUF): https://huggingface.co/LiraNuna/LFM3-1.7B-GGUF
+- Modelo base refinado: https://huggingface.co/LiraNuna/LFM3-1.7B
+- Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM3-1.7B
+- Licencia LFM Open License v1.0: https://huggingface.co/LiraNuna/LFM3-1.7B-GGUF/blob/main/LICENSE
+- llama.cpp (runtime recomendado): no disponible enlace directo en la informacion proporcionada
+- Papers, blogs o demos adicionales: no disponibles en la informacion proporcionada

@@ -2,106 +2,101 @@
 
 ## Resumen
 
-Qwen3.8-Flash-Next-Gyro-abliterated-Huihui-GGUF es una cuantizacion GGUF del modelo Qwen3.8-Flash-Next sometido a *abliteration* por huihui-ai, publicada por agentionai. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con aproximadamente 125.700 millones de parametros totales, derivado de la familia Qwen. La abliteration elimina la direccion de rechazo de los pesos, de modo que el modelo practicamente no rechaza peticiones; agentionai se limita a cuantizar el resultado en tres tamanos (Gyro-S, Gyro-M y Gyro-L) optimizados para GPUs de 32, 48 y 64 GB respectivamente.
+Qwen3.8-Flash-Next-Gyro-abliterated-Huihui-GGUF es una cuantización GGUF del modelo huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated, que a su vez es una versión "abliterated" (sin la dirección de rechazo en los pesos) del Qwen3.8-Flash-Next. El trabajo de abliteración es de huihui-ai; el repositorio lo publica agentionai, que se limita a codificar los pesos con su formato propietario de cuantización trellis (tipos TQK6/TQK7, TQ2_T y TQP5-7 según el tamaño). Se trata de un modelo experimental de la familia Qwen, con arquitectura híbrida de atención y atención lineal, y pipeline image-text-to-text (capacidades multimodales).
 
-La relevancia de esta ficha es doble. Por un lado, demuestra que un MoE de 125B puede ejecutarse en una sola tarjeta de 32 GB con 64k de contexto (Gyro-S ocupa 28,8 GiB), gracias a tipos de cuantizacion trellis propietarios (TQK6/TQK7, TQ2_T, TQP5-7). Por otro, los ficheros no cargan en llama.cpp upstream: requieren runtimes especificos como Strata 0.2.0 o los forks de agentionai y strix-llama.cpp, lo que condiciona su adopcion en produccion.
+El dato de parámetros reales en safetensors es de 125.743.653.760 (aproximadamente 125,7 mil millones), lo que lo sitúa como un modelo de gran tamaño tipo MoE (los archivos se describen con expertos enrutados y compartidos). El repositorio ocupa 536,7 GB y ofrece tres clases de archivo (Gyro-S, Gyro-M, Gyro-L) pensadas para GPUs de 32 GB, 48 GB y 64 GB de memoria unificada respectivamente, con contexto de hasta 64k tokens. La licencia declarada es qwen-community-1.0, con la etiqueta `license: other`.
 
-El pipeline declarado es `image-text-to-text`, e incluye un proyector de vision (`mmproj-F16.gguf`) y un draft model MTP para decodificacion especulativa. La licencia es `qwen-community-1.0`, con las restricciones que ello implica para uso comercial.
+Su relevancia actual radica en que permite ejecutar un modelo de ~125B con capacidades multimodales y contexto largo en una sola GPU de 32 GB (Gyro-S usa 28,8 GiB a 64k de contexto), gracias a un esquema de cuantización agresivo. El coste es una divergencia KL notable frente al modelo original (0,397 en Gyro-S, 0,295 en Gyro-M, 0,164 en Gyro-L) y la necesidad de runtimes específicos: llama.cpp upstream todavía no carga estos archivos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con atencion lineal hibrida; derivado de Qwen3.8-Flash-Next |
+| Arquitectura | Transformer híbrido con atención y atención lineal (según descripción de tensores: salidas de atención, atención lineal y proyecciones down de expertos compartidos y enrutados); MoE con expertos compartidos y enrutados |
 | Parametros totales | 125.743.653.760 (~125,7B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 64k tokens (segun la model card, en las tres variantes) |
-| Tipos de cuantizacion | Trellis propietarios: TQK6/TQK7 (Gyro-S), TQ2_T (Gyro-M), TQP5-7 (Gyro-L); ficheros etiquetados TQ1_0, TQ2_0, TQ3_0 como clase de tamano |
+| Longitud de contexto | hasta 64k tokens (configuración de referencia de los archivos) |
+| Tipos de cuantizacion | Trellis: TQK6/TQK7 (Gyro-S), TQ2_T (Gyro-M), TQP5-7 (Gyro-L); sufijos de archivo TQ1_0, TQ2_0, TQ3_0 como clase de tamaño |
 | Idiomas soportados | no disponible |
-| Licencia | qwen-community-1.0 (etiquetada como `other` en el Hub) |
-| Formato de pesos | GGUF (con proyector de vision `mmproj-F16.gguf` y draft MTP `mtp-Qwen3.8-Flash-Next-draft.gguf`) |
+| Licencia | qwen-community-1.0 (etiqueta `license: other`) |
+| Formato de pesos | GGUF (con MTP draft y proyector de visión mmproj-F16 opcionales) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con componentes de atencion lineal (linear-attention), segun se deduce de la descripcion de las tensores modificados por la abliteration: salidas de atencion, salidas de atencion lineal y proyecciones *down* de los expertos compartidos y enrutados. En Gyro-S y Gyro-M (huihui-ai v1) se alteraron 144 de 1.224 tensores; en Gyro-L (huihui-ai v2) solo 96, dejando los expertos enrutados identicos a los del modelo Gyro original. El resto de tensores es byte-identico a los ficheros Gyro sin abliterar. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo base es un transformer con mezcla de expertos (MoE) que combina capas de atención estándar y de atención lineal, e incluye un proyector de visión (mmproj) para entrada image-text-to-text. La abliteración de huihui-ai modifica únicamente los tensores que escriben en el residual stream: en Gyro-S y Gyro-M (v1) son 144 de 1.224 tensores (salidas de atención y atención lineal, y proyecciones down de expertos compartidos y enrutados); en Gyro-L (v2) son 96 tensores (salidas de atención y atención lineal, y proyecciones down de los expertos compartidos), con los expertos enrutados idénticos a los del modelo Gyro original. El resto de tensores es byte-idéntico a los archivos Gyro.
 
-La innovacion tecnica principal no esta en el entrenamiento sino en la codificacion: agentionai aplica tipos de cuantizacion trellis (TQK6/TQK7, TQ2_T, TQP5-7) que permiten comprimir un MoE de 125B a 28,8 GiB manteniendo 64k de contexto. La model card reporta divergencias KL frente al modelo original de 0,397 (Gyro-S), 0,295 (Gyro-M) y 0,164 (Gyro-L), y afirma que la abliteration apenas degrada el rendimiento en texto tecnico y codigo (diferencias inferiores a 0,005 KL respecto a los ficheros Gyro no abliterados). Se incluye soporte de decodificacion especulativa mediante un draft model MTP separado.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO en la información proporcionada. La innovación técnica destacable es el esquema de cuantización trellis propietario de agentionai, que permite comprimir un modelo de ~125B a 28,8 GiB para 64k de contexto, junto con soporte de decodificación especulativa mediante un draft MTP (mtp-Qwen3.8-Flash-Next-draft.gguf) y capacidades multimodales vía proyector de visión.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con ventana de 64k tokens.
-- Procesamiento de imagen y texto (`image-text-to-text`) mediante el proyector `mmproj-F16.gguf`.
-- Razonamiento y generacion de codigo; la model card menciona un agente de codigo propio (Marshall) como caso de uso del ecosistema.
-- Decodificacion especulativa con draft model MTP para acelerar la inferencia.
-- Ausencia practica de rechazos: la abliteration elimina la direccion de rechazo, por lo que el modelo responde a peticiones que el original declinaria.
-- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion disponible.
-- Capacidades de agente multi-paso: no confirmadas explicitamente, aunque el ecosistema del autor incluye un agente de codigo.
-- Capacidades multilingues: no disponibles.
+- Generación de texto conversacional multi-turno (pipeline `conversational`).
+- Procesamiento image-text-to-text: entrada de imágenes junto con texto mediante el proyector mmproj-F16.
+- Razonamiento y generación de código (el modelo card menciona que la abliteración "cuesta poco en texto técnico y código", medido por KL divergence).
+- Decodificación especulativa con draft MTP para acelerar la inferencia.
+- Contexto largo de hasta 64k tokens.
+- Modelo "uncensored": la abliteración elimina la mayor parte de los rechazos del modelo original.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada (el ecosistema agentionai incluye un agente de código llamado Marshall, pero no se detalla su integración con este modelo).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de 125B en una sola GPU de 32 GB: Gyro-S ocupa 28,8 GiB con 64k de contexto, lo que permite desplegar el modelo en estaciones de trabajo con una RTX 5090 o similar sin infraestructura multi-GPU.
-- Analisis de documentos tecnicos largos: la ventana de 64k tokens permite procesar manuales, especificaciones o bases de codigo extensas en una sola pasada, con la ventaja de que la abliteration no degrada el rendimiento en texto tecnico segun la KL reportada.
-- Generacion de codigo en pipelines internos: el modelo puede integrarse como backend de un servidor compatible con la API de llama.cpp (puerto 8080) y usarse desde herramientas de CI/CD o asistentes de IDE, siempre que se acepte la licencia qwen-community-1.0.
-- Procesamiento de imagenes con texto (OCR, descripcion, VQA): cargando el proyector `mmproj-F16.gguf` junto con los pesos, el modelo acepta entradas imagen-texto para tareas de extraccion o descripcion.
-- Investigacion sobre alineacion y abliteration: el modelo permite estudiar como la eliminacion de la direccion de rechazo afecta al comportamiento en dominios sensibles, comparando con el modelo original y con las variantes Gyro no abliteradas.
-- Despliegue en hardware AMD: los runtimes Strata y strix-llama.cpp soportan RX 7000, RX 9000, R9700 y Strix Halo (memoria unificada de 64 GB), lo que habilita ejecutar Gyro-L en equipos sin GPU NVIDIA.
-- Aceleracion de inferencia con decodificacion especulativa: el draft model MTP permite reducir la latencia en cargas de generacion interactiva, util en asistentes conversacionales.
+- Asistencia de código en local con GPU de 32 GB: el archivo Gyro-S cabe en 28,8 GiB a 64k de contexto, lo que permite ejecutar un modelo de ~125B para autocompletado, refactorización y explicación de código sin depender de la nube.
+- Análisis de documentos técnicos largos: con 64k tokens de contexto se pueden procesar manuales, informes o bases de código extensas en una sola pasada, manteniendo coherencia entre secciones.
+- Procesamiento de imágenes con texto (image-text-to-text): descripción de capturas, extracción de información de diagramas o lectura de documentación escaneada usando el proyector mmproj-F16 junto con el modelo.
+- Investigación sobre alineación y seguridad: al ser un modelo abliterated, sirve para estudiar el efecto de eliminar la dirección de rechazo en los pesos, comparando su comportamiento con el modelo original.
+- Despliegue en estaciones de trabajo con memoria unificada (Strix Halo, 64 GB): el archivo Gyro-L (50,21 GiB de pesos) permite mayor calidad (KLD 0,164) en hardware sin GPUs discretas de gran VRAM.
+- Generación de contenido sin restricciones de rechazo en entornos controlados: útil para pruebas de robustez, red teaming o generación de texto creativo donde los filtros del modelo base interfieren.
+- Servicio de inferencia local con API compatible con endpoints: el contenedor de agentionai expone un servidor en http://localhost:8080 que las aplicaciones pueden consumir como backend conversacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card unicamente reporta divergencia KL frente al modelo original:
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos cuantitativos son de divergencia KL frente al modelo original y de memoria:
 
-| Variante | Memoria GPU (64k contexto) | KLD vs modelo original |
+| Archivo | Memoria GPU (64k contexto) | KLD vs modelo original |
 |---|---:|---:|
-| Gyro-S (TQ1_0) | 28,8 GiB | 0,397 |
-| Gyro-M (TQ2_0) | ~37 GiB | 0,295 |
-| Gyro-L (TQ3_0) | 50,21 GiB (pesos) | 0,164 |
-
-La model card afirma ademas que Gyro-S y Gyro-M estan a menos de 0,005 KL de los ficheros Gyro no abliterados, es decir, que la abliteration apenas altera la distribucion en texto tecnico y codigo.
+| Gyro-S-abliterated-TQ1_0.gguf | 28,8 GiB | 0,397 |
+| Gyro-M-abliterated-TQ2_0.gguf | ~37 GiB | 0,295 |
+| Gyro-L-abliterated-TQ3_0.gguf | 50,21 GiB (pesos) | 0,164 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 28,8 GiB (Gyro-S, 64k contexto), ~37 GiB (Gyro-M), 50,21 GiB solo de pesos (Gyro-L).
-- GPU recomendadas: 32 GB para Gyro-S (RTX 5090, A100 40 GB, L40S); 48 GB o 2x24 GB para Gyro-M; 64 GB de memoria unificada para Gyro-L (Strix Halo).
-- Cabe en GPU de consumo: si, Gyro-S en tarjetas de 32 GB; Gyro-M en configuraciones de 2x24 GB; Gyro-L requiere memoria unificada de 64 GB o GPUs profesionales.
-- Runtimes soportados: Strata 0.2.0 o superior (NVIDIA, AMD RX 7000/RX 9000/R9700), halo-box/strix-llama.cpp master (AMD Strix Halo; CPU, Vulkan, HIP), agentionai/llama.cpp (CPU, Vulkan, CUDA). Gyro-L requiere los tipos pair-trellis de agentionai/llama.cpp o de la rama `main` de agentionai-group/strata.
-- llama.cpp upstream no puede cargar estos ficheros todavia.
-- Contenedor oficial de agentionai con llama.cpp precompilado (Vulkan; CUDA compilando manualmente) y servidor en `http://localhost:8080`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 28,8 GiB para Gyro-S a 64k de contexto; ~37 GiB para Gyro-M; 50,21 GiB de pesos para Gyro-L.
+- GPUs recomendadas: tarjetas de 32 GB (Gyro-S), 48 GB o 2×24 GB (Gyro-M), y máquinas con 64 GB de memoria unificada tipo Strix Halo (Gyro-L).
+- Cabe en GPU consumer de gama alta: una GPU de 32 GB ejecuta Gyro-S; una de 24 GB no cubre los requisitos indicados para ninguno de los archivos.
+- Opciones de despliegue: Strata 0.2.0 o superior (NVIDIA, AMD RX 7000 / RX 9000 / R9700), halo-box/strix-llama.cpp master (AMD Strix Halo; CPU, Vulkan, HIP) y agentionai/llama.cpp (CPU, Vulkan, CUDA). Gyro-L requiere los tipos pair-trellis: agentionai/llama.cpp o la rama agentionai-group/strata `main`. llama.cpp upstream no puede cargar estos archivos todavía. Hay contenedor Docker con agentionai/llama.cpp (Vulkan; CUDA compilado manualmente).
+- Latencia y throughput: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Memoria para 64k | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-Gyro-abliterated (este) | ~125,7B MoE | 64k | qwen-community-1.0 | GGUF, runtimes especificos | Abliterado, cuantizacion trellis propietaria |
-| agentionai/Qwen3.8-Flash-Next-Gyro-GGUF | ~125,7B MoE | 64k | qwen-community-1.0 | GGUF, mismos runtimes | Version no abliterada del mismo autor |
-| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated | ~125,7B MoE | no disponible | no disponible | Safetensors / GGUF | Modelo base de esta cuantizacion |
-| Qwen3.8-Flash-Next original | ~125,7B MoE | no disponible | qwen-community-1.0 | pesos originales | Modelo sin abliterar del que deriva la familia |
+| Qwen3.8-Flash-Next-Gyro-abliterated (este) | ~125,7B | 64k | 28,8 GiB (S) / ~37 GiB (M) / 50,21 GiB (L) | qwen-community-1.0 | GGUF en HF; requiere runtimes específicos |
+| agentionai/Qwen3.8-Flash-Next-Gyro-GGUF (sin abliterar) | ~125,7B | 64k | misma clase de tamaños | qwen-community-1.0 | GGUF en HF; mismos runtimes |
+| huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated (original) | ~125,7B | no disponible | no disponible | no disponible | safetensors en HF |
 
-No se dispone de datos de rendimiento comparativo (benchmarks) entre estas variantes en la informacion proporcionada.
+Las alternativas comparables en la información disponible son las versiones sin cuantizar o sin abliterar del mismo modelo base; no se proporcionan datos de otros modelos de la misma categoría para comparar rendimiento.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina la mayoria de los rechazos del modelo; la model card incluye una advertencia de uso explicita. No es adecuado para aplicaciones donde se requiera moderacion de contenido por defecto.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo, puede producir contenido incorrecto con apariencia de veracidad.
-- Licencia qwen-community-1.0: impone restricciones para uso comercial; es necesario revisar los terminos antes de desplegar en produccion.
-- Compatibilidad limitada: los ficheros no cargan en llama.cpp upstream y requieren runtimes especificos (Strata, strix-llama.cpp o agentionai/llama.cpp), lo que reduce la portabilidad y aumenta el coste de mantenimiento.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingue.
-- Parametros activos del MoE no disponibles, lo que dificulta estimar el coste computacional real por token.
-- El modelo esta marcado como `experimental` en los tags del Hub.
-- La cuantizacion trellis propietaria dificulta la inspeccion y conversion a otros formatos.
-- No hay benchmarks publicados que permitan validar la calidad frente a alternativas.
+- La abliteración elimina la mayor parte de los rechazos del modelo: puede generar contenido dañino, ofensivo o inseguro sin filtros, y no debe desplegarse en producción orientada al público sin moderación externa.
+- Divergencia KL significativa frente al modelo original (0,397 en Gyro-S), lo que implica degradación de calidad respecto al modelo sin cuantizar, especialmente en el archivo más comprimido.
+- llama.cpp upstream no carga estos archivos; el despliegue queda atado a runtimes específicos (Strata, strix-llama.cpp, agentionai/llama.cpp), lo que reduce la portabilidad y el soporte de la comunidad.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad en la información disponible; el modelo base es de tipo conversacional y la cuantización agresiva puede aumentar los errores.
+- Idiomas soportados no disponibles: no se puede garantizar un rendimiento adecuado en castellano u otros idiomas sin evaluación previa.
+- Restricciones de licencia: la licencia qwen-community-1.0 (etiqueta `license: other`) puede imponer condiciones al uso comercial; debe revisarse el texto completo antes de desplegar.
+- Modelo marcado como experimental: los autores no garantizan estabilidad ni soporte a largo plazo.
+- El repositorio ocupa 536,7 GB, lo que exige planificación de almacenamiento y ancho de banda para la descarga.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/agentionai/Qwen3.8-Flash-Next-Gyro-abliterated-Huihui-GGUF
-- Gyro card (guia completa): https://huggingface.co/agentionai/Qwen3.8-Flash-Next-Gyro-GGUF
-- Modelo base de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
-- Version v2 de huihui-ai (GGUF): https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF
+- Hugging Face: https://huggingface.co/agentionai/Qwen3.8-Flash-Next-Gyro-abliterated-Huihui-GGUF
+- Modelo base (abliterated): https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated
+- Modelo base v2 GGUF: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-Flash-Next-abliterated-v2-GGUF
+- Gyro card (guía completa): https://huggingface.co/agentionai/Qwen3.8-Flash-Next-Gyro-GGUF
 - Web de agentionai: https://www.agention.ai/
-- Agente de codigo Marshall: https://marshall.agention.ai
+- Agente de código Marshall: https://marshall.agention.ai
 - Runtime Strata: https://github.com/Niko1221/Strata
-- Fork strix-llama.cpp: https://github.com/halo-box/strix-llama.cpp
-- Fork agentionai/llama.cpp: https://gitlab.com/agentionai-group/llama.cpp
+- Runtime strix-llama.cpp: https://github.com/halo-box/strix-llama.cpp
+- llama.cpp de agentionai: https://gitlab.com/agentionai-group/llama.cpp
 - Rama Strata de agentionai: https://gitlab.com/agentionai-group/strata/-/tree/main

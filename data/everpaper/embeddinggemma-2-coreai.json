@@ -31,7 +31,7 @@
     "feature-extraction",
     "multilingual",
     "base_model:google/embeddinggemma-2",
-    "base_model:finetune:google/embeddinggemma-2",
+    "base_model:quantized:google/embeddinggemma-2",
     "license:apache-2.0",
     "region:us"
   ],

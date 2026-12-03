@@ -2,113 +2,93 @@
 
 ## Resumen
 
-Ternary-Bonsai-2.5-27B-QSA-GGUF es una cuantizacion ternaria de 2 bits de un modelo Qwen de 27.373 millones de parametros, empaquetada en un unico fichero GGUF de 6,14 GiB. Lo publica el usuario `sahenjp` combinando los pesos ternarios de PrismML (`prism-ml/Ternary-Bonsai-2.5-27B-GGUF`, derivados de `Qwen/Qwen3.8-27B`) con 80 tensores FP32 de indice de atencion dispersa Qwen Sparse Attention (QSA), destilados especificamente contra las distribuciones de atencion densa del propio modelo ternario.
+Ternary-Bonsai-2.5-27B-QSA-GGUF es una cuantización ternaria de 2 bits del modelo Qwen3.8-27B (26.948.433.408 parámetros) publicada por el usuario sahenjp, que añade Qwen Sparse Attention (QSA, arXiv:2608.30320) a la familia Ternary-Bonsai-2.5-27B de PrismML. El resultado es un modelo de 27B que cabe en una sola GPU de 24 GB con 256K de contexto (15,85 GiB de VRAM pico) y en una GPU de 16 GB con 192K de contexto (13,23 GiB), manteniendo los pesos ternarios originales sin modificar.
 
-El modelo resuelve un problema concreto: permitir contexto largo (hasta 262.144 tokens) en GPUs de consumo y en tarjetas de 16-24 GB, algo inviable con un transformer denso de ese tamano. Para ello combina una arquitectura hibrida de 64 capas (48 Gated DeltaNet con estado recurrente O(1) y 16 capas de atencion completa con QSA) con una cabeza de prediccion multi-token (MTP) que acelera la decodificacion especulativa.
+La innovación principal es la incorporación de 80 tensores FP32 de indexación QSA (top_k=2048, block_size=4) destilados contra Ternary-Bonsai-2.5-27B, que permiten atención block-sparse con máscara cero sobre una arquitectura híbrida en la que 48 de las 64 capas son Gated DeltaNet de coste O(1). Esto reduce el crecimiento de VRAM al limitar la caché KV a las 16 capas de atención restantes.
 
-Es relevante ahora porque demuestra que una cuantizacion agresiva a 1,75 bits por peso puede mantener paridad funcional casi total con el modelo denso (98,4-100% en 62 tareas) y ganar hasta 4,32x en velocidad de decodificacion a 128K. El principal caveat es que requiere un parche propio sobre una rama especifica de `llama.cpp`; el motor estandar no puede ejecutar los GGUF con QSA.
+El modelo está pensado para despliegue en llama.cpp con un parche de motor específico (rama `prism` de PrismML-Eng/llama.cpp), soporta decodificación especulativa mediante una cabeza MTP (Multi-Token Prediction) empaquetada y está orientado a cargas agénticas y de tool calling con contexto largo. Se distribuye en seis variantes GGUF (PTQ1_0, PQ2_0, Q2_0, con y sin MTP) bajo licencia Apache-2.0, con idiomas declarados inglés y japonés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido de 64 capas: 48 Gated DeltaNet + 16 capas de atencion completa con Qwen Sparse Attention (QSA) en las capas 3, 7, ..., 63; cabeza MTP en `blk.64` |
-| Parametros totales | 27.373.132.800 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 262.144 tokens (256K) verificado en una sola GPU de 24 GB |
-| Tipos de cuantizacion | Ternaria `PTQ1_0` a 1,75 bpw (866 tensores base) + 80 tensores FP32 de indice QSA (52.434.944 parametros, 200 MiB) |
-| Idiomas soportados | Ingles (en) y japones (ja) |
-| Licencia | Apache-2.0 (pesos, indices, scripts y docs); MIT (parche de motor `patches/bonsai-qsa-engine.patch`) |
-| Formato de pesos | GGUF (6.442.564.320 bytes, 946 tensores) |
+| Arquitectura | Híbrida: 64 capas, 48 Gated DeltaNet (O(1)) + 16 capas de atención con Qwen Sparse Attention (QSA) block-sparse |
+| Parametros totales | 26.948.433.408 (≈27B) |
+| Parametros activos | No disponible (no se declara como MoE) |
+| Longitud de contexto | 256K (192K en GPU de 16 GB; 64K–96K en GPU de 12 GB) |
+| Tipos de cuantizacion | Ternaria 2-bit: PTQ1_0 (1,75 bpw), PQ2_0 (2,13 bpw), Q2_0; caché KV en F16 y Q8_0 (rotada con Hadamard) |
+| Idiomas soportados | Inglés (en), japonés (ja) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (6 variantes, 5,78–7,56 GiB) + indexadores QSA en safetensors (200 MiB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es hibrida: 48 de las 64 capas usan Gated DeltaNet, un mecanismo recurrente con estado de complejidad O(1) que no hace crecer la cache KV con el contexto; las 16 restantes son capas de atencion completa equipadas con Qwen Sparse Attention. La configuracion QSA usa `block_size = 4` y `top_k = 2048` (512 bloques mas el bloque causal propio, hasta 2.052 tokens KV atendidos), con 4 cabezas Q y 1 cabeza K, `head_dim = 128` y `rope_dim = 64`. Ademas incluye una cabeza MTP en `blk.64` para decodificacion especulativa.
+El modelo parte de Qwen3.8-27B y hereda la cuantización ternaria de PrismML (Ternary-Bonsai-2.5-27B), que se preserva verbatim en las seis variantes GGUF. La modificación de sahenjp consiste en destilar 80 tensores FP32 de indexación QSA contra el modelo ternario original e integrarlos en el grafo, de modo que la atención de las 16 capas densas pasa a ser block-sparse con máscara cero (top_k=2048, block_size=4). Las 48 capas restantes son Gated DeltaNet con coste O(1), lo que explica que la VRAM escale solo con la caché KV de las 16 capas de atención.
 
-Los pesos base son una cuantizacion post-entrenamiento ternaria (PTQ) a 1,75 bpw realizada por PrismML sobre `Qwen/Qwen3.8-27B`; los 866 tensores se copian literalmente sin recuantizar. La innovacion de esta ficha son los 80 tensores FP32 del indice QSA, calentados desde la version v2 de `higa2515` y destilados contra las distribuciones de atencion densa en `PTQ1_0` del propio modelo ternario: reducen la KL de validacion en las 16 capas de atencion un 19,3% (0,4102 a 0,3309) y hasta un 40,5% en la capa 59 (0,8382 a 0,4987). No se detalla en la informacion disponible el volumen de tokens de entrenamiento ni la composicion del dataset original de Qwen3.8-27B.
+El paquete incluye una cabeza MTP (Multi-Token Prediction) opcional para decodificación especulativa, con parámetros de control `--spec-type draft-mtp --spec-draft-n-max 2` y `--spec-draft-window`. El kernel QSA (`qsa-attn.cu`) no asigna el buffer denso `[n_kv, n_tokens]`, lo que habilita el contexto largo en hardware consumer. No se dispone de información sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO en la información proporcionada. El script `scripts/bonsai_qsa_graft.py` permite injertar los indexadores de forma independiente.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento de proposito general.
-- Codigo: ejecucion verificada en tareas de Python con paridad del 98,4-100% frente al modelo denso.
-- Matematicas: evaluado en GSM8K-30 con paridad exacta de respuesta frente a la version densa.
-- Tool calling: soporte de `tool_calls` en formato OpenAI, con paridad verificada frente a denso.
-- Uso agentico y razonamiento multi-paso, etiquetado explicitamente en la model card.
-- Contexto largo real: recuperacion de agujas a multiples profundidades al 100% en 64K (8/8), 128K (5/5) y 256K (5/5).
-- Razonamiento semantico sin solapamiento lexico (NoLiMa): 100% (8/8) en 64K y 128K.
-- Memoria de restricciones multi-turno en japones a 64K: 100% (8/8).
-- Decodificacion especulativa mediante cabeza MTP integrada.
-- Multilingue limitado a ingles y japones.
+- Generación de texto conversacional multi-turno con ventana de hasta 256K tokens.
+- Razonamiento de múltiples pasos y flujos agénticos con contexto largo sostenido.
+- Tool calling / function calling (etiqueta `tool-calling` y `agentic` en el modelo).
+- Decodificación especulativa mediante cabeza MTP empaquetada (hasta 128K de contexto recomendado).
+- Soporte multilingüe limitado a inglés y japonés.
+- Inferencia en CPU y CUDA mediante llama.cpp parcheado (kernel QSA block-sparse).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se declaran capacidades de visión, audio ni modo thinking explícito en la información disponible.
 
 ## Casos de uso
 
-- Atencion al cliente con historial largo: el modelo puede mantener conversaciones multi-turno con hasta 256K tokens de contexto en una unica GPU de 24 GB, lo que permite adjuntar manuales, tickets previos y politicas completas sin recuperacion externa.
-- Analisis de repositorios de codigo: con 256K de contexto y paridad de ejecucion en Python, es viable cargar modulos completos y razonar sobre ellos; su soporte de `tool_calls` permite encadenar ejecucion de tests dentro del bucle del agente.
-- Agentes autonomos con herramientas: la combinacion de tool calling verificado, razonamiento multi-paso y MTP para reducir latencia lo hace adecuado para pipelines de agentes en produccion sobre hardware modesto.
-- Procesamiento de documentos legales o tecnicos en japones e ingles: los resultados de memoria de restricciones y NoLiMa en japones a 64K respaldan resumenes y QA sobre contratos o normativa extensa.
-- Despliegue en el borde o en estaciones de trabajo: con 6,14 GiB de pesos y unos 8,6-9,9 GiB de VRAM a 64-96K en una RTX 3060 o 4070, cabe en equipos de desarrollo sin GPU de datacenter.
-- Analisis de trazas y logs de sistemas: la ventana de 256K permite ingerir series largas de eventos y correlacionarlos; la atencion dispersa mantiene el coste de prefill controlado (841 tok/s a 256K en A10G).
-- Servicio de inferencia de bajo coste en T4: con 13,23 GiB de VRAM a 192K y 21,51 tok/s de decodificacion, es una opcion realista para endpoints en GPUs de gama baja de cloud.
+- Asistencia agéntica con contexto largo: el modelo puede mantener 256K tokens de historial y documentos en una sola GPU de 24 GB, adecuado para agentes que acumulan trazas de herramientas y resultados de búsqueda sin truncar.
+- Análisis de repositorios y bases de código: con 192K de contexto en una T4 de 16 GB (13,23 GiB pico) se pueden cargar múltiples ficheros y mantener coherencia entre ellos en tareas de revisión o refactorización.
+- Atención al cliente automatizada: conversaciones multi-turno con recuperación de documentos largos (manuales, políticas) caben en la ventana de 128K–256K con caché KV en Q8_0.
+- Despliegue en hardware consumer: una RTX 3060 o 4070 de 12 GB soporta 64K–96K de contexto con ~8,6–9,9 GiB de VRAM, lo que permite prototipado local de agentes sin GPU de datacenter.
+- Generación de código en pipelines: el soporte de tool calling y la decodificación MTP (36,6–86,5 tok/s según contexto) permiten integrarlo en flujos de CI/CD o asistentes de IDE con latencia aceptable.
+- Procesamiento de documentos largos en japonés e inglés: resúmenes y extracción sobre contratos o informes extensos aprovechando la ventana de 256K y el soporte bilingüe declarado.
+- Servicio de inferencia de bajo coste: al ocupar 5,78–7,56 GiB en disco y 15,85 GiB de VRAM pico a 256K, se pueden multiplexar varias instancias en una GPU de 48 GB (L40S/A6000).
 
 ## Benchmarks y rendimiento
 
-| Prueba | Resultado | Referencia |
-|---|---|---|
-| Decodificacion a 128K en Tesla T4 | 23,18 tok/s (desde 5,37) | Aceleracion 4,32x; prefill 1,55x |
-| Decodificacion a 256K en NVIDIA A10G | 44,06 tok/s (desde 18,64) | Aceleracion 2,36x; prefill 543,05 a 841,19 tok/s |
-| MTP de 8K a 64K | +50% a +68% de throughput | Cabeza `blk.64` con `--spec-draft-n-max 2` |
-| KL de validacion en 16 capas de atencion | 0,4102 a 0,3309 (-19,3%) | Capa 59: 0,8382 a 0,4987 (-40,5%) |
-| Perplejidad a 64K, PG-19 ingles | +1,155% frente a denso | Mejor delta entre los indices probados |
-| Perplejidad a 32K, Wikipedia japones | +0,741% frente a denso | — |
-| Perplejidad a 32K, codigo Python | +0,126% frente a denso | — |
-| Recuperacion de agujas | 100% en 64K, 128K y 256K | 8/8, 5/5 y 5/5 |
-| NoLiMa (parafrasis sin solapamiento lexico) | 100% en 64K y 128K | 8/8 |
-| Memoria de restricciones en japones a 64K | 100% | 8/8, 4 turnos |
-| `recall-grid` duro a 128K | 201/240 (83,75%) | Denso: 225/240; higa2515-v2: 202/240 |
-| Paridad exacta en 62 tareas generales | 98,4% a 100,0% | GSM8K-30, codigo Python, `tool_calls` |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible. Sí se publican métricas de throughput y VRAM medidas en una sola GPU con PTQ1_0 (`-ngl 999 -fa on -np 1 -b 512 -ub 512`):
 
-No se han publicado resultados de MMLU, HumanEval u otros benchmarks academicos estandar en la informacion disponible.
+| GPU | Contexto práctico | VRAM pico (PTQ1_0) | Decode medido (tok/s) |
+|---|---:|---:|---:|
+| 12 GB (RTX 3060 / 4070) | 64K–96K | ~8,6–9,9 GiB | No disponible (escala con ancho de banda) |
+| 16 GB (Tesla T4, sm_75) | 128K–192K | 10,77 GiB (128K) / 13,23 GiB (192K) | 23,18 (128K) / 21,51 (192K) |
+| 24 GB (A10G / RTX 3090 / 4090) | 256K | 15,85 GiB (256K) | 44,06 (256K en A10G) |
+| 48 GB (L40S / A6000) | 256K | 16,04 GiB (Q8_0 a 256K) | 58,09 (256K, 2.224 PP) |
 
-## Requisitos de hardware
-
-- Pesos en disco y VRAM base: 6,14 GiB de fichero GGUF; el peso en VRAM depende de la cache KV, que solo crece en las 16 capas de atencion completa.
-- GPU de 12 GB (RTX 3060, RTX 4070): contexto practico de 64K a 96K con cache KV `q8_0`, pico medido de 8,6 a 9,9 GiB.
-- GPU de 16 GB (Tesla T4, `sm_75`): 128K con 10,77 GiB y 192K con 13,23 GiB; decodificacion de 23,18 y 21,51 tok/s respectivamente.
-- GPU de 24 GB (A10G, RTX 3090, RTX 4090): 256K con 15,85 GiB (16.227 MiB) y 44,06 tok/s en A10G.
-- GPU de 48 GB (L40S, A6000): 256K con 16,04 GiB en `q8_0`, 58,09 tok/s y prefill de 2.224 tok/s.
-- Cabe en GPU de consumo: si, desde una RTX 3060 de 12 GB (hasta 96K) y con 256K en RTX 3090 o 4090.
-- Despliegue: exclusivamente `llama.cpp` con el parche `patches/bonsai-qsa-engine.patch` aplicado sobre la rama `prism` de `PrismML-Eng/llama.cpp`. El kernel `qsa-attn.cu` soporta cache KV en F16 y Q8_0 con rotacion de Hadamard; existe el conmutador `LLAMA_QSA_DENSE=1` para comparacion densa exacta sobre el mismo fichero. No hay soporte indicado para vLLM, TGI, Ollama ni motores estandar.
-- Parametros de ejecucion medidos: `-ngl 999 -fa on -np 1 -b 512 -ub 512`, con `-ctk q8_0 -ctv q8_0` para contextos largos.
+Aceleración declarada frente a atención densa: 2,36x en decode y 1,55x en prefill a 256K; 4,32x en decode a 128K en GPU de 16 GB. Con MTP activo en T4: 36,6–44,3 tok/s entre 8K y 64K; en GPU de 24 GB: 50,4–86,5 tok/s entre 8K y 128K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
-|---|---|---|---|---|---|
-| Ternary-Bonsai-2.5-27B-QSA (esta ficha) | 27,37B | 256K | Ternaria 1,75 bpw + indices FP32 | Apache-2.0 / MIT (parche) | Requiere parche de motor; 6,14 GiB |
-| Ternary-Bonsai-2.5-27B (PrismML) | 27,37B | No disponible en la informacion | Ternaria `PTQ1_0` | No disponible | Modelo base sin QSA; mismo tamano de pesos |
-| Qwen/Qwen3.8-27B | 27,37B | No disponible en la informacion | BF16 y otras | No disponible | Modelo denso original; sin cuantizar no cabe en GPU de consumo |
-| higa2515/Qwen3.8-27B-QSA-BF16 | 27,37B | No disponible en la informacion | BF16 con QSA | No disponible | Version densa con atencion dispersa; mayor huella de VRAM |
+| Modelo | Parámetros | Contexto | Cuantización | Licencia | Disponibilidad |
+|---|---|---:|---|---|---|
+| Ternary-Bonsai-2.5-27B-QSA (este) | 27B | 256K | Ternaria 2-bit + QSA | Apache-2.0 | GGUF en HF, requiere llama.cpp parcheado |
+| prism-ml/Ternary-Bonsai-2.5-27B-GGUF (base) | 27B | No disponible | Ternaria 2-bit | No disponible en la información | GGUF en HF |
+| Qwen/Qwen3.8-27B (modelo original) | 27B | No disponible | BF16 | No disponible en la información | Pesos en HF |
+| higa2515/Qwen3.8-27B-QSA-BF16 | 27B | No disponible | BF16 + QSA | No disponible en la información | Safetensors en HF |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la informacion proporcionada.
+La comparativa se limita a los modelos de la cadena de derivación; no se dispone de datos de benchmarks que permitan comparar calidad frente a alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Dependencia de motor: los GGUF con QSA no funcionan en `llama.cpp` estandar; sin el parche sobre la rama `prism` el modelo no es ejecutable. Esto complica el despliegue en produccion y ata la version del motor.
-- Idiomas: solo ingles y japones declarados; el rendimiento en castellano no esta verificado y probablemente sea inferior.
-- Perdida de precision por cuantizacion: la perplejidad aumenta entre un 0,126% y un 1,155% segun dominio y longitud, y en `recall-grid` duro a 128K cae a 201/240 frente a 225/240 del denso.
-- Riesgo de alucinacion: no se documentan evaluaciones de factualidad ni de calibracion; la cuantizacion ternaria agresiva puede ampliar la deriva en generacion abierta.
-- Sesgos: no se proporciona ninguna evaluacion de sesgos, toxicidad o alineacion del modelo base ni del proceso de destilacion.
-- Uso comercial: los pesos y scripts son Apache-2.0, pero el parche de motor es MIT y el modelo base Qwen3.8-27B tiene su propia licencia, que debe verificarse por separado antes de un despliegue comercial.
-- Madurez: el repositorio tiene 0 descargas y 1 like en el momento de la consulta; es una publicacion reciente y sin validacion independiente de terceros.
-- Reproducibilidad: las cifras de rendimiento dependen de la version exacta del parche y de la rama `prism`, no de un release estable de `llama.cpp`.
+- Requiere un parche de motor no upstream: llama.cpp estándar no ejecuta GGUFs QSA; hay que aplicar `patches/bonsai-qsa-engine.patch` sobre la rama `prism` de PrismML-Eng/llama.cpp y recompilar con CUDA Toolkit 12+ (o CPU).
+- Idiomas limitados a inglés y japonés; el rendimiento en castellano no está declarado ni medido.
+- La cuantización ternaria de 2 bits implica una pérdida de calidad frente al modelo BF16 original que no se cuantifica en la información disponible.
+- Riesgo de alucinación inherente a modelos de 27B cuantizados; no se documentan evaluaciones de fidelidad.
+- La cabeza MTP no se recomienda a 256K (conviene omitirla o usar `--spec-draft-window`), lo que reduce el throughput en el extremo de contexto.
+- La ventana práctica depende fuertemente de la VRAM: 12 GB limita a 64K–96K, muy por debajo de los 256K nominales.
+- Aunque la licencia es Apache-2.0, las licencias de los modelos base (Qwen3.8-27B, Ternary-Bonsai-2.5-27B) no se detallan en la información proporcionada; conviene verificarlas antes de uso comercial.
+- El repositorio ocupa 44 GB y contiene seis variantes; es necesario descargar solo la variante deseada y verificar con `SHA256SUMS`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/sahenjp/Ternary-Bonsai-2.5-27B-QSA-GGUF
-- Modelo base ternario (PrismML): https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
-- Modelo denso original: https://huggingface.co/Qwen/Qwen3.8-27B
-- Version BF16 con QSA: https://huggingface.co/higa2515/Qwen3.8-27B-QSA-BF16
-- Paper de referencia: https://arxiv.org/abs/2608.30320
-- Repositorio del motor: https://github.com/PrismML-Eng/llama.cpp (rama `prism`)
-- Parche de motor: `patches/bonsai-qsa-engine.patch` (incluido en el repositorio del modelo, licencia MIT)
-- Indices QSA destilados: `bonsai25-qsa-indexers.safetensors` (incluido en el repositorio del modelo)
+- Paper QSA: https://arxiv.org/abs/2608.30320
+- Modelo base ternario: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+- Modelo original: https://huggingface.co/Qwen/Qwen3.8-27B
+- Variante BF16 con QSA: https://huggingface.co/higa2515/Qwen3.8-27B-QSA-BF16
+- Motor llama.cpp parcheado: https://github.com/PrismML-Eng/llama.cpp (rama `prism`)
+- README en japonés: README.ja.md (en el repositorio del modelo)

@@ -2,97 +2,89 @@
 
 ## Resumen
 
-`meshllm/GLM-5.3-Flash-UD-Q4_K_XL-layers` no es un modelo entrenado desde cero, sino un paquete de distribucion en capas (layer package) para inferencia distribuida del modelo GLM-5.3-Flash en cuantizacion `UD-Q4_K_XL`. Lo publica el proyecto Mesh LLM, que mantiene un runtime de inferencia local capaz de repartir las capas de un GGUF entre varias maquinas de una red y exponer un endpoint compatible con la API de OpenAI. El paquete deriva del repositorio `unsloth/GLM-5.3-Flash-GGUF` y conserva la identidad del GGUF original (revision `621d456e...`) junto con checksums SHA-256 por artefacto.
+GLM-5.3-Flash-UD-Q4_K_XL-layers es un paquete de inferencia distribuida en formato GGUF publicado por meshllm bajo el identificador `meshllm/GLM-5.3-Flash-UD-Q4_K_XL-layers`. No se trata de un modelo entrenado desde cero, sino de una redistribución por capas del modelo base `unsloth/GLM-5.3-Flash-GGUF` en su variante de cuantización UD-Q4_K_XL. El paquete descompone el modelo en 46 capas independientes más artefactos compartidos (metadatos y tensores comunes), lo que permite repartir la inferencia entre varias máquinas y agregar memoria y cómputo de forma distribuida.
 
-El interes practico esta en el formato: el GGUF original viene dividido en seis ficheros (`00001-of-00006` a `00006-of-00006`) y este repositorio lo reempaqueta en artefactos por capa, de modo que cada nodo del cluster solo necesita almacenar y cargar un subconjunto de las 46 capas del modelo. El repositorio ocupa 402,6 GB, lo que da una idea de la escala del modelo subyacente: no cabe en una sola GPU de consumo y esta pensado para despliegues multi-host.
+La relevancia de esta ficha radica en su enfoque de despliegue: el autor lo presenta como una solución de inferencia local y privada con servidor compatible con la API de OpenAI, gestionada a través de la librería `skippy`. El repositorio ocupa 605,1 GB y declara un paquete de 202.442.707.840 bytes (unos 202,4 GB) para la variante cuantizada, con un total de 289.521.910 parámetros según los datos reales de safetensors registrados en Hugging Face.
 
-La model card es deliberadamente escasa en datos de arquitectura: no registra el numero de parametros, la anchura de activacion, la longitud de contexto ni los idiomas. Cualquier detalle sobre entrenamiento, benchmarks o plantilla de chat remite al repositorio de Unsloth. La licencia declarada es MIT, heredada del modelo base.
+Conviene subrayar que la información disponible en la model card es fundamentalmente de empaquetado y despliegue, no de arquitectura interna, datos de entrenamiento o evaluación. Los datos de arquitectura, contexto, idiomas o benchmarks del modelo subyacente no se detallan en la información proporcionada y se marcan como no disponibles en esta ficha.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia GLM; el paquete no documenta el tipo de transformer) |
-| Parametros totales | no disponible (la model card indica "not recorded"; el campo de parametros del repo, 289.521.910, no es coherente con un repo de 402,6 GB y debe considerarse no fiable) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `UD-Q4_K_XL` (unica variante empaquetada) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base GLM-5.3-Flash; el paquete declara 46 capas) |
+| Parámetros totales | 289.521.910 (dato real de safetensors) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | UD-Q4_K_XL (variante cuantizada del modelo base) |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF dividido en artefactos por capa (46 capas); manifiesto `model-package.json` |
-| Tamano del repositorio | 402,6 GB |
-| Numero de capas | 46 |
-| Fichero origen | `UD-Q4_K_XL/GLM-5.3-Flash-UD-Q4_K_XL-00001-of-00006.gguf` |
-| Revision del modelo base | `621d456e93e926e4b52f85cff5f634358c1828f9` |
-| SHA-256 del origen | `00dceaf3ed08781b1e44513a44ebb19e96248d01ba2a80b17f675a2b6fa9a1ee` |
-| SHA-256 del manifiesto | `a55bd9a19a6e28dea06ad76d4d4ab85b4a7d5b81d2a737e7f7f68f69e465883` |
-| Runtime | mesh-llm (libreria declarada en el repo) |
-| API expuesta | compatible con OpenAI (`/v1/chat/completions`, `/v1/models`) |
+| Formato de pesos | GGUF (paquete por capas: `shared/metadata.gguf`, `shared/common.gguf` y `layers/layer-00000.gguf` a `layer-00045.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El paquete no aporta informacion sobre la arquitectura interna de GLM-5.3-Flash ni sobre su proceso de entrenamiento. Lo unico documentado es la estructura de empaquetado: 46 capas, cuantizacion `UD-Q4_K_XL` (variante de Unsloth dentro de la familia Q4_K), y un manifiesto JSON que registra el esquema del paquete, la identidad exacta del fichero fuente y los checksums de cada artefacto. El splitter empleado es `skippy-model-package write-package`, ejecutado desde la referencia `f932c4d1dc12b3e3a670d5f470cedd5cdcc5db39` del repositorio de Mesh LLM.
+El paquete no documenta la arquitectura interna del modelo base más allá de indicar 46 capas y una estrategia de decodificación especulativa nativa basada en MTP (multi-token prediction) con profundidad de predicción 1 sobre el índice de capa 45 y una ventana fija de tamaño 1. La organización por capas en archivos GGUF independientes sugiere una arquitectura transformer estándar particionada para ejecución distribuida, pero no se especifica si el modelo base emplea mezcla de expertos, atención lineal u otro esquema.
 
-La innovacion tecnica relevante no esta en el modelo sino en el formato de distribucion: cada artefacto se verifica con SHA-256 al escribirse, se sube al repositorio y se elimina del espacio de trabajo del job antes de generar el siguiente, lo que permite producir paquetes de cientos de gigabytes sin requerir almacenamiento temporal equivalente al total. El campo `Skippy ABI` figura como "not recorded", por lo que la compatibilidad binaria exacta con versiones concretas del runtime no esta garantizada por la documentacion.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. La model card remite explícitamente a la ficha del modelo base (`unsloth/GLM-5.3-Flash-GGUF`) para consultar arquitectura, licencia, plantillas y recomendaciones de muestreo. La innovación técnica destacable de este repositorio es el empaquetado por capas con identidades SHA-256 por artefacto, un manifiesto verificable y una ABI nativa declarada (0.1.89), orientado a servir el modelo en múltiples máquinas con memoria agregada.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el paquete se declara con `pipeline_tag: text-generation` y tag `conversational`, y se sirve mediante `/v1/chat/completions`.
-- Inferencia local y privada: todo el computo ocurre en hardware propio, sin llamadas a APIs externas.
-- Inferencia distribuida: reparto de las 46 capas entre varios nodos de una malla local, lo que permite servir modelos que no caben en un solo host.
-- Compatibilidad con clientes OpenAI: cualquier SDK o herramienta que apunte a una `base_url` compatible puede usar el endpoint local en el puerto 3131.
-- Descubrimiento de modelos: endpoint `/v1/models` y estado de la malla en `/api/status`.
-- El resto de capacidades del modelo subyacente (razonamiento, codigo, matematicas, tool calling, multilingueismo, modo thinking) no estan documentadas en la informacion disponible y deben consultarse en la model card de `unsloth/GLM-5.3-Flash-GGUF`.
+- Generación de texto conversacional, según la etiqueta `conversational` y el pipeline `text-generation`.
+- Servido compatible con la API de OpenAI (`openai-compatible`, `endpoints_compatible`), lo que permite integrarlo con clientes existentes.
+- Inferencia local y privada, sin dependencia de servicios en la nube.
+- Inferencia distribuida entre varias máquinas mediante reparto de capas (`distributed-inference`, `layer-package`).
+- Decodificación especulativa nativa con MTP (predicción multi-token) declarada en el manifiesto del paquete.
+- Uso de matrices de importancia (`imatrix`) en el proceso de cuantización.
+- Capacidades adicionales del modelo base (razonamiento, código, matemáticas, tool calling, agentes, multilingüismo, visión o audio): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue de un LLM grande en un laboratorio con varias estaciones de trabajo: en lugar de comprar una GPU de 80 GB, se instala `mesh-llm serve` en cada maquina y las capas se reparten por la red local, manteniendo los pesos dentro de la infraestructura propia.
-- Sustitucion de una API comercial en herramientas internas: al exponer `/v1/chat/completions`, editores, asistentes de codigo o frameworks de agentes que aceptan una `base_url` personalizada pueden apuntar al nodo local sin cambios de codigo.
-- Prototipado de agentes con requisitos de privacidad: datos de clientes o codigo propietario no salen de la red, algo critico en sectores regulados donde el envio a APIs de terceros requiere evaluaciones de cumplimiento.
-- Investigacion sobre inferencia distribuida: el formato por capas y el manifiesto con checksums permiten medir latencia entre nodos, coste de transferencia de activaciones y escalado al anadir peers.
-- Servicio interno multiusuario de baja concurrencia: un endpoint compatible con OpenAI en la intranet cubre consultas de documentacion tecnica o generacion de borradores sin depender de cuotas externas.
-- Reproducibilidad y auditoria: los SHA-256 del fichero fuente y del manifiesto permiten verificar que el paquete desplegado corresponde exactamente a la revision declarada del GGUF de Unsloth.
+- Despliegue privado en infraestructura propia: el paquete está pensado para servir el modelo sin salir de la red local, lo que encaja en entornos con requisitos de confidencialidad de datos y sin acceso a APIs externas.
+- Inferencia distribuida en clúster de varias máquinas: al estar dividido en 46 capas con artefactos verificables, se puede repartir la carga entre nodos y agregar memoria y cómputo, útil cuando una sola máquina no aloja la variante cuantizada completa.
+- Sustitución directa de endpoints OpenAI: gracias a la compatibilidad declarada con la API de OpenAI, se puede apuntar una aplicación existente al servidor de `skippy` cambiando la URL base, sin reescribir el cliente.
+- Laboratorios de investigación con presupuesto limitado: la variante Q4_K_XL reduce el espacio de pesos frente a precisiones mayores, lo que facilita experimentar con el modelo en hardware propio agregando recursos entre equipos.
+- Evaluación comparativa de cuantizaciones: al existir el paquete por capas y el GGUF original de Unsloth, se puede medir el impacto de la cuantización UD-Q4_K_XL en tareas concretas antes de fijar una variante para producción.
+- Reproducibilidad y auditoría de despliegues: cada capa y artefacto compartido incluye su SHA-256 y el paquete declara una identidad y un manifiesto verificables, lo que permite comprobar la integridad de los pesos descargados en pipelines automatizados.
+- Servicio conversacional interno: la etiqueta `conversational` y el pipeline de generación de texto permiten montar asistentes de chat sobre el endpoint compatible con OpenAI para uso interno del equipo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card remite explicitamente a la model card del modelo fuente para notas de rendimiento y benchmarks.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma directa. El repositorio ocupa 402,6 GB, pero ese tamano incluye artefactos por capa y metadatos; el peso real de los tensores en `UD-Q4_K_XL` debe calcularse a partir del GGUF fuente de Unsloth.
-- El modelo no cabe en una GPU de consumo. El planteamiento del paquete es precisamente el reparto entre varios hosts.
-- GPU recomendadas: no especificadas por el autor. Para servir un modelo de esta escala en un solo nodo harian falta configuraciones multi-GPU de clase centro de datos (A100/H100); para el modo malla, cada peer aporta la memoria y el computo que pueda.
-- Opciones de despliegue: `mesh-llm serve --model "meshllm/GLM-5.3-Flash-UD-Q4_K_XL-layers"` en cada maquina. El paquete es especifico del runtime mesh-llm; no se documenta su uso con llama.cpp, vLLM, Ollama o TGI, y el formato por capas probablemente no sea compatible con esos runners sin conversion.
-- Latencia y throughput: no disponibles. Dependen del numero de peers, del ancho de banda de la red y de la topologia de reparto de capas.
-- Puertos por defecto: 3131 para la API local.
+- Tamaño del paquete cuantizado: 202.442.707.840 bytes declarados (aproximadamente 202,4 GB) para la variante UD-Q4_K_XL; el repositorio completo ocupa 605,1 GB.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamaño del paquete, la variante completa no cabe en una única GPU de consumo y requiere agregación de memoria entre varias máquinas o nodos.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Viabilidad en GPU de consumo: no confirmada; el diseño por capas está orientado precisamente a repartir la carga cuando un solo equipo no es suficiente.
+- Opciones de despliegue: servidor `skippy` mediante `skippy serve --model "meshllm/GLM-5.3-Flash-UD-Q4_K_XL-layers"`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Enfoque |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Enfoque |
 |---|---|---|---|---|---|
-| meshllm/GLM-5.3-Flash-UD-Q4_K_XL-layers | no disponible | no disponible | GGUF por capas | MIT | Inferencia distribuida multi-host |
-| unsloth/GLM-5.3-Flash-GGUF | no disponible | no disponible | GGUF dividido en 6 ficheros | MIT (heredada) | Cuantizacion para llama.cpp y derivados |
-| Modelo GLM-5.3-Flash original | no disponible | no disponible | safetensors (presumible) | no disponible | Pesos de referencia sin cuantizar |
+| meshllm/GLM-5.3-Flash-UD-Q4_K_XL-layers | 289.521.910 (safetensors) | No disponible | GGUF por capas | MIT | Inferencia distribuida y local |
+| unsloth/GLM-5.3-Flash-GGUF | No disponible | No disponible | GGUF monolítico | No disponible en esta ficha | Cuantización GGUF del modelo base |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de rendimiento para establecer una comparacion cuantitativa con alternativas de la misma categoria. La diferencia funcional frente al GGUF de Unsloth es el empaquetado por capas y el runtime asociado, no la calidad del modelo.
+La información proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparación cuantitativa con otros modelos. La comparación directa más relevante es con el GGUF original de Unsloth, del que este paquete es una redistribución por capas con la misma variante de cuantización.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta arquitectura, contexto, idiomas ni parametros; no es posible evaluar el modelo a partir de este repositorio sin consultar el modelo fuente.
-- El campo de parametros del repositorio (289.521.910) es incompatible con un tamano de 402,6 GB y con un modelo de 46 capas de la familia GLM; no debe usarse en calculos de memoria.
-- El campo `Package size` figura como 0 B y `Skippy ABI` como "not recorded", lo que sugiere metadatos incompletos en la generacion del paquete.
-- Dependencia fuerte del runtime mesh-llm: no hay evidencia de compatibilidad con llama.cpp, Ollama, vLLM o TGI. Migrar el paquete a otro stack requeriria reensamblar el GGUF original.
-- La licencia MIT se hereda del modelo base; conviene verificar en `unsloth/GLM-5.3-Flash-GGUF` que no existan terminos adicionales del autor original de GLM que prevalezcan sobre la redistribucion.
-- Riesgo de alucinacion y sesgos: no evaluados en la informacion disponible. Al ser una cuantizacion Q4, cabe esperar una degradacion menor frente a los pesos completos, no cuantificada por el autor.
-- La inferencia distribuida anade fallos de red y sincronizacion como fuente de errores en produccion; no se documentan mecanismos de tolerancia a la caida de un peer.
-- Solo se publica la variante `UD-Q4_K_XL`; no hay opciones Q5, Q6, Q8 ni FP16 en este repositorio.
+- La model card no documenta sesgos del modelo base ni del proceso de cuantización; no se puede evaluar su comportamiento en dominios sensibles con la información disponible.
+- Riesgo de alucinación: no cuantificado en la información proporcionada; debe evaluarse empíricamente antes de usar el modelo en producción.
+- Idiomas soportados no declarados: no hay garantía documentada de calidad multilingüe.
+- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin consultar la ficha del modelo base.
+- La licencia MIT se resuelve desde la tarjeta del modelo base según el propio autor; conviene verificar la licencia del modelo original antes de un uso comercial.
+- El paquete depende de la librería `skippy` y de una ABI nativa concreta (0.1.89); cambios de versión pueden afectar a la compatibilidad.
+- El tamaño del repositorio (605,1 GB) y del paquete (unos 202,4 GB) exige planificación de almacenamiento y ancho de banda considerables.
+- La integridad de los pesos debe comprobarse con los SHA-256 y el manifiesto declarados; una descarga parcial o corrupta invalidaría el despliegue.
+- No hay información sobre latencia ni throughput, por lo que no se pueden establecer acuerdos de nivel de servicio sin mediciones propias.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/meshllm/GLM-5.3-Flash-UD-Q4_K_XL-layers
+- Repositorio en Hugging Face: https://huggingface.co/meshllm/GLM-5.3-Flash-UD-Q4_K_XL-layers
 - Modelo base (GGUF de Unsloth): https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
-- Web de Mesh LLM: https://www.meshllm.cloud
-- Repositorio de Mesh LLM en GitHub: https://github.com/Mesh-LLM/mesh-llm
-- Especificacion del formato de layer packages: https://github.com/Mesh-LLM/mesh-llm/blob/main/docs/specs/layer-package-repos.md
-- Catalogo de paquetes: https://huggingface.co/datasets/meshllm/catalog
-- Discord del proyecto: https://discord.gg/rs6fmc63eN
+- Revisión del modelo base referenciada: `a38483c8cd5df544f53d70fb281afe97369d5ab6`
+- Paper, blog, repositorio de código o demo: no disponibles en la información proporcionada.
